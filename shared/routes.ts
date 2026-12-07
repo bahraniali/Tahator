@@ -8,6 +8,7 @@
 export const PAGES = {
   'page.login': ['GET', '/login'],
   'page.home': ['GET', '/'],
+  'page.today': ['GET', '/today'],
   'page.board': ['GET', '/board/:kind'],
   'page.case': ['GET', '/cases/:id'],
   'page.requests': ['GET', '/requests'],
@@ -32,6 +33,7 @@ export const API = {
   'auth.login': ['POST', '/api/login'],
   'auth.logout': ['POST', '/api/logout'],
   'auth.me': ['GET', '/api/me'],
+  'nav.counts': ['GET', '/api/nav/counts'],
   'users.list': ['GET', '/api/users'],
   'users.create': ['POST', '/api/users'],
   'users.roles': ['POST', '/api/users/:id/roles'],

@@ -5,7 +5,7 @@
 - `client/src/Components/Obligation.tsx` — One obligation as a card, used on the case page, the inspector's page and the portal — exports: Obligation, ObligationCard
   - calls: disputes.open, documents.download, obligations.review
 - `client/src/Components/Shell.tsx` — The frame around every page — exports: Shell
-  - calls: auth.logout
+  - calls: auth.logout, nav.counts
 - `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, Input, Textarea, Select, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money
 - `client/src/Pages/Board.tsx` — The board — exports: Board
   - calls: cases.create, parties.list
@@ -48,12 +48,13 @@
 - `client/src/Pages/case/RfqPanel.tsx` — The purchase case's request-for-quotes tab — exports: RfqPanel
   - calls: parties.list, rfqs.create
 - `client/src/lib/api.ts` — Calls the server — exports: setCsrf, ApiError, OFFLINE, get, post, postFile, href
+- `client/src/lib/icons.tsx` — The only door to icons (Tabler Icons, MIT) — exports: IconName, Icon
 - `client/src/lib/offline.ts` — The inspector's offline queue — exports: QueuedEvidence, queue, onQueueChange, flush, recordEvidence, locate
   - calls: documents.upload, obligations.evidence
 - `client/src/lib/page.ts` — Page props from Inertia — exports: usePageData, useQueryState
 - `client/src/lib/router.tsx` — Navigation over Inertia — exports: navigate, usePath, matchPath, registerPrefetch, Link, useQuery
 - `client/src/main.tsx` — The app entry — exports: Me, useMe, can
-- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, BANNED_WORDS
+- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, BOARD_KIND_LABEL, BANNED_WORDS
 - `shared/money.ts` — Money rules shared by server and client — exports: MAX_RIALS, isValidRials, formatToman, parseTomanToRials, FULL_SHARE_BP, applyBp
 - `shared/routes.ts` — Named routes shared by server and client — exports: PAGES, API, ROUTES, PageName, ApiName, RouteName, route
 - `shared/time.ts` — Business time — exports: BUSINESS_TZ, todayTehran, addDays, daysBetween, showDay, showInstant, JALALI_MONTHS, toJalali, fromJalali, jalaliMonthLength

@@ -82,7 +82,7 @@ try {
   const b = await session('broker');
   await check(b.page, '01-broker-today');
   b.reset();
-  await b.tap(b.page.getByRole('link', { name: 'تخته تهاتر' }));
+  await b.tap(b.page.getByRole('link', { name: /^پرونده‌ها/ }));
   await b.page.waitForURL(/\/board\/barter/); // an Inertia visit swaps the page when the server answers
   await b.page.getByText('آسانسور در برابر سهم واحد ۸').waitFor();
   await check(b.page, '02-board-mobile');
@@ -91,7 +91,7 @@ try {
   await b.page.selectOption('#nc-party', { label: 'ساختمان‌سازی نارون' });
   await b.tap(b.page.getByRole('button', { name: 'باز کردن پرونده' }));
   await b.page.waitForURL(/\/cases\/\d+/);
-  record('کارگزار: باز کردن پرونده تهاتر از تخته', b.taps(), 'تخته → پرونده تازه → عنوان و طرف → باز کردن');
+  record('کارگزار: باز کردن پرونده تهاتر از تخته', b.taps(), 'پرونده‌ها → پرونده تازه → عنوان و طرف → باز کردن');
   await check(b.page, '03-new-case');
   b.reset();
   await b.tap(b.page.getByRole('button', { name: 'انجام شد' }));
@@ -160,7 +160,7 @@ try {
   // 4. inspector: accept the proof in one tap
   const i = await session('inspector');
   i.reset();
-  await i.tap(i.page.getByRole('link', { name: 'بازدید و تأیید' }));
+  await i.tap(i.page.getByRole('link', { name: /^تأیید مدرک/ }));
   await i.page.waitForURL(/\/inspect/);
   await i.page.getByRole('button', { name: 'تأیید', exact: true }).first().waitFor();
   await check(i.page, '11-inspector-queue');
@@ -177,7 +177,7 @@ try {
   step('owner pages');
   // 6. owner pages, phone and desktop
   const a = await session('admin');
-  for (const [path, name] of [['/reports', '14-reports'], ['/investors', '15-investors'], ['/liquidity', '16-liquidity'], ['/disputes', '17-disputes'], ['/parties', '18-parties'], ['/projects', '19-projects'], ['/catalog', '20-catalog'], ['/requests', '21-requests'], ['/users', '22-users'], ['/settings/updates', '23-updates']]) {
+  for (const [path, name] of [['/', '13b-admin-dashboard-home'], ['/today', '13c-admin-today'], ['/reports', '14-reports'], ['/investors', '15-investors'], ['/liquidity', '16-liquidity'], ['/disputes', '17-disputes'], ['/parties', '18-parties'], ['/projects', '19-projects'], ['/catalog', '20-catalog'], ['/requests', '21-requests'], ['/users', '22-users'], ['/settings/updates', '23-updates']]) {
     await a.page.goto(base + path);
     await check(a.page, name);
   }

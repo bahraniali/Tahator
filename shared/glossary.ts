@@ -35,4 +35,13 @@ export const LIQUIDITY_STATUS_LABEL: Record<string, string> = { queued: 'در ص
 export const POSITION_KIND_LABEL: Record<string, string> = { buy_share: 'خرید سهم تأمین‌کننده', guarantee: 'ضمانت تعهدات', full_intermediary: 'واسط کامل' };
 
 /** Words that must never reach the screen (technical or replaced terms). */
+/** Menu labels (one or two words; the icon for each is the same key in client/src/lib/icons.tsx). */
+export const NAV_LABEL = {
+  today: 'امروز', dashboard: 'داشبورد', cases: 'پرونده‌ها', requests: 'درخواست‌ها', parties: 'طرف‌ها', review: 'تأیید مدرک',
+  projects: 'پروژه‌ها', catalog: 'کالا و خدمات', disputes: 'اختلاف‌ها', liquidity: 'نقدشوندگی', investors: 'سرمایه‌گذاری',
+  users: 'کاربران', updates: 'به‌روزرسانی', more: 'بیشتر', logout: 'خروج', portal: 'پرونده‌های من',
+} as const;
+export const NAV_GROUP_LABEL = { daily: 'کار روزانه', people: 'طرف‌ها و دارایی‌ها', money: 'پول', admin: 'مدیریت' } as const;
+export const BOARD_KIND_LABEL: Record<string, string> = { barter: 'تهاتر', purchase: 'خرید نقدی' };
+
 export const BANNED_WORDS = ['کوالیفیکیشن', 'تسک', 'بکاپ', 'دیتابیس', 'Error:', 'undefined', 'null', 'HTTP ', 'status code', 'enum'];

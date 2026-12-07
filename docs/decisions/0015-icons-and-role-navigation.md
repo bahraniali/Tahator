@@ -1,0 +1,11 @@
+# 0015 Tabler icons through one door; a menu for each role; the manager's first page is «داشبورد»
+- Date: 2026-12-07 (owner: «کم کردن نوشته‌های صفحات و استفاده از آیکون‌ها؛ داشبورد و آیکون‌ها از tabler.io»; design meeting of four agents, notes in project files design-meeting/meeting-notes.md; owner chose «داشبورد» over «پیشخوان»)
+- Status: accepted
+## Decision
+- Icons: Tabler Icons (MIT) imported per icon, only in client/src/lib/icons.tsx, named by meaning; one meaning has one icon; directional icons are mirrored; sizes bar 24, inline 20, badge 16, empty 48. An icon always sits next to its word; only close may be icon-only. A repo test enforces the single door and no reused icon.
+- Navigation: labels in shared/glossary.ts (NAV_LABEL, NAV_GROUP_LABEL). Bottom bar per role, four places plus «بیشتر»: system manager داشبورد · امروز · پرونده‌ها · درخواست‌ها; inspector تأیید مدرک · امروز · پرونده‌ها · طرف‌ها; broker امروز · پرونده‌ها · درخواست‌ها · طرف‌ها. The side menu and «بیشتر» use the groups کار روزانه · طرف‌ها و دارایی‌ها · پول · مدیریت.
+- Badges count what waits (nav.counts): the length of the same list the page shows, so they never disagree.
+- The two boards become one place «پرونده‌ها» with a تهاتر / خرید نقدی switch.
+- The system manager's / is the dashboard (Reports); «امروز» moves to /today for them.
+## Consequences
+First load grows about 3 KB (130.7 of 220 KB). Next from the meeting: one card anatomy with status pills and the dashboard cards (2), network states and the proof loop (3).

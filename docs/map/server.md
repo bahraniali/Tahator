@@ -7,6 +7,7 @@
 - `server/src/domain/board/cases.ts` — Cases on the board — exports: CaseKind, TaskState, Side, CaseRow, TaskRow, GateCheck, registerGate, CLOSED, StageHook, onEnterStage, SkipRule, registerSkipRule, getCaseRow, assertCaseVisible, OpenCaseInput, openCase, addCaseParty, joinCase, setBarterType, setTaskState, TASK_STATE_LABEL, autoDone, gateBlockers, advanceStage, moveBack, sendBack, setHold, exitCase, endCase, board, casePartyNames, getCase, stageIndex
 - `server/src/domain/board/fractional.ts` — Fractional barter — exports: createChildCase
 - `server/src/domain/board/inbox.ts` — The «today» list — exports: InboxItem, InboxProvider, registerInboxProvider, todayInbox
+- `server/src/domain/board/navCounts.ts` — The small numbers on the menu — exports: NavCounts, navCounts
 - `server/src/domain/board/templates.ts` — Versioned board templates — exports: BarterType, BARTER_TYPES, TaskDef, StageDef, TemplateDef, BARTER_V1, PURCHASE_V1, DEFAULT_TEMPLATES, ensureDefaultTemplates, addTemplateVersion, latestTemplateId, templateDef
 - `server/src/domain/catalog/catalog.ts` — Supplier catalog — exports: OfferingLineInput, createOffering, listOfferings, offeringLines
 - `server/src/domain/context.ts` — The shared context every domain function receives — exports: StaffRole, Role, Permission, ROLE_PERMISSIONS, ALL_PERMISSIONS, Actor, Notifier, Deps, can, requirePerm, requireStaff, nowIso, today, audit, notify
