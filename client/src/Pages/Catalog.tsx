@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
 import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useLoad } from '../Components/ui.tsx';
+import { CategoryPicker } from '../Components/CategoryPicker.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { can, useMe } from '../main.tsx';
 import { LINE_KIND_LABEL, NAV_LABEL, OFFERING_KIND_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
@@ -51,7 +52,7 @@ export function Catalog() {
 
 function NewOffering(props: { open: boolean; onClose: () => void; onDone: () => void }) {
   const parties = useLoad(() => (props.open ? get<{ id: number; name: string; roles: string[] }[]>('parties.list') : Promise.resolve([])), [props.open]);
-  const f = useForm({ supplierPartyId: '', category: '', title: '', kind: 'goods', unit: '', cashPriceRials: null as number | null, barterPriceRials: null as number | null, region: '', lines: [] as Line[] });
+  const f = useForm({ supplierPartyId: '', categoryId: '', title: '', kind: 'goods', unit: '', cashPriceRials: null as number | null, barterPriceRials: null as number | null, region: '', lines: [] as Line[] });
   const [line, setLine] = useState<{ lineKind: 'goods' | 'service'; title: string; priceRials: number | null }>({ lineKind: 'goods', title: '', priceRials: null });
   const addLine = () => {
     if (!line.title.trim() || !line.priceRials) return;
@@ -62,12 +63,12 @@ function NewOffering(props: { open: boolean; onClose: () => void; onDone: () => 
   return (
     <Dialog open={props.open} onClose={props.onClose} title="کالا یا خدمت تازه">
       <form className="space-y-3" onSubmit={f.submit(async (v, key) => {
-        await post('offerings.create', {}, { ...v, supplierPartyId: Number(v.supplierPartyId), cashPriceRials: v.cashPriceRials ?? undefined, barterPriceRials: v.barterPriceRials ?? undefined, lines: isPackage ? v.lines : [] }, key);
+        await post('offerings.create', {}, { ...v, supplierPartyId: Number(v.supplierPartyId), categoryId: Number(v.categoryId) || undefined, cashPriceRials: v.cashPriceRials ?? undefined, barterPriceRials: v.barterPriceRials ?? undefined, lines: isPackage ? v.lines : [] }, key);
         f.reset(); props.onDone();
       })}>
         <Field label="تأمین‌کننده یا پیمانکار" error={f.errors.supplierPartyId}><Select value={f.values.supplierPartyId} onChange={(v) => f.set('supplierPartyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => p.roles.includes('supplier') || p.roles.includes('service_provider')).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
         <Field label="نوع" error={f.errors.kind}><Select value={f.values.kind} onChange={(v) => f.set('kind', v)} options={Object.entries(OFFERING_KIND_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
-        <Field label="دسته" error={f.errors.category}><Input value={f.values.category} onChange={(v) => f.set('category', v)} placeholder="تأسیسات، آسانسور، نما…" /></Field>
+        <Field label="دسته" error={f.errors.category}><CategoryPicker value={f.values.categoryId} kind={f.values.kind === 'package' ? undefined : f.values.kind as 'goods'} onChange={(id, node) => { f.set('categoryId', id); if (!f.values.unit && node?.units[0]) f.set('unit', node.units[0]); }} /></Field>
         <Field label="عنوان" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} /></Field>
         {!isPackage && <>
           <Field label="واحد"><Input value={f.values.unit} onChange={(v) => f.set('unit', v)} placeholder="دستگاه، تن، متر مربع…" /></Field>

@@ -27,7 +27,7 @@ export async function cast(): Promise<Cast> {
   const project = await createProject(w.deps, w.admin, { name: 'برج نارون', city: 'تهران', builderPartyId: builder, progressPct: 40, plannedDeliveryDay: '2027-12-20' });
   const unit = await createAsset(w.deps, w.admin, { projectId: project, ownerPartyId: builder, kind: 'unit_under_construction', title: 'واحد ۷', uniqueId: `U-${Math.random()}`, areaM2: 120, floor: 3, baseValueRials: 100 * B });
   const pkg = await createOffering(w.deps, w.admin, {
-      supplierPartyId: supplier, category: 'تأسیسات', title: 'موتورخانه و چیلر', kind: 'package',
+      supplierPartyId: supplier, category: 'تأسیسات مکانیکی', title: 'موتورخانه و چیلر', kind: 'package',
       lines: [{ lineKind: 'goods', title: 'چیلر و پمپ‌ها', priceRials: 60 * B }, { lineKind: 'service', title: 'نصب و راه‌اندازی', priceRials: 20 * B }],
     });
   return {

@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { get, href, post } from '../lib/api.ts';
 import { Link } from '../lib/router.tsx';
 import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Textarea, useForm, useLoad, useToast, type StatusKey } from '../Components/ui.tsx';
+import { CategoryPicker } from '../Components/CategoryPicker.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { ObligationCard, type Obligation } from '../Components/Obligation.tsx';
 import { useMe } from '../main.tsx';
@@ -111,12 +112,12 @@ export function PortalHome() {
 
 function NewRequest(props: { open: boolean; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
-  const f = useForm({ direction: 'offer', category: '', title: '', description: '', estValueRials: null as number | null, region: '', urgency: 'normal' });
+  const f = useForm({ direction: 'offer', categoryId: '', title: '', description: '', estValueRials: null as number | null, region: '', urgency: 'normal' });
   return (
     <Dialog open={props.open} onClose={props.onClose} title="درخواست تازه">
-      <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('portal.request', {}, { ...v, estValueRials: v.estValueRials ?? undefined }, key); toast({ tone: 'ok', text: 'درخواست رسید.' }); f.reset(); props.onDone(); })}>
+      <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('portal.request', {}, { ...v, categoryId: Number(v.categoryId) || undefined, estValueRials: v.estValueRials ?? undefined }, key); toast({ tone: 'ok', text: 'درخواست رسید.' }); f.reset(); props.onDone(); })}>
         <Field label="نوع"><Select value={f.values.direction} onChange={(v) => f.set('direction', v)} options={[{ value: 'offer', label: 'می‌دهم، در برابر ملک' }, { value: 'need', label: 'لازم دارم، در برابر ملک' }, { value: 'purchase', label: 'خرید نقدی' }]} /></Field>
-        <Field label="دسته" error={f.errors.category}><Input value={f.values.category} onChange={(v) => f.set('category', v)} placeholder="آسانسور، تأسیسات، کاشی…" /></Field>
+        <Field label="دسته" error={f.errors.category}><CategoryPicker value={f.values.categoryId} onChange={(id) => f.set('categoryId', id)} /></Field>
         <Field label="عنوان" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} /></Field>
         <Field label="توضیح"><Textarea value={f.values.description} onChange={(v) => f.set('description', v)} /></Field>
         <Field label="ارزش تقریبی"><MoneyInput rials={f.values.estValueRials} onChange={(v) => f.set('estValueRials', v)} /></Field>

@@ -39,6 +39,7 @@ function staffItems(me: Me): Item[] {
     { key: 'investors', to: '/investors', group: 'money', perm: 'ledger.read' },
     { key: 'users', to: '/users', group: 'admin', perm: 'users.manage' },
     { key: 'roles', to: '/settings/roles', group: 'admin', perm: 'users.manage' },
+    { key: 'categories', icon: 'category', to: '/settings/categories', group: 'admin', perm: 'settings.write' },
     { key: 'updates', to: '/settings/updates', group: 'admin', perm: 'system.update' },
     { key: 'appearance', to: '/settings/appearance', group: 'admin' },
   ];

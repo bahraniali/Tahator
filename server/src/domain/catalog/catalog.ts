@@ -12,15 +12,16 @@ import { assertParty } from '../parties/parties.ts';
 import { isValidRials } from '../../../../shared/money.ts';
 import { mapAsync } from '../../lib/async.ts';
 import { idOf } from '../../db/db.ts';
+import { resolveCategory } from './categories.ts';
 
 export interface OfferingLineInput { lineKind: 'goods' | 'service'; title: string; priceRials: number }
 
 /** Adds an offering; for a package, the lines are required and the prices are summed. */
-export async function createOffering(deps: Deps, actor: Actor, input: { supplierPartyId: number; category: string; title: string; kind: 'goods' | 'service' | 'package'; unit?: string; cashPriceRials?: number; barterPriceRials?: number; monthlyCapacity?: number; region?: string; lines?: OfferingLineInput[] }): Promise<number> {
+export async function createOffering(deps: Deps, actor: Actor, input: { supplierPartyId: number; categoryId?: number | null; category?: string; title: string; kind: 'goods' | 'service' | 'package'; unit?: string; cashPriceRials?: number; barterPriceRials?: number; monthlyCapacity?: number; region?: string; lines?: OfferingLineInput[] }): Promise<number> {
   requirePerm(actor, 'catalog.write');
   await assertParty(deps, input.supplierPartyId, 'supplierPartyId');
   ensure(input.title.trim().length >= 2, 'عنوان را بنویسید.', 'title');
-  ensure(input.category.trim().length >= 2, 'دسته را انتخاب کنید.', 'category');
+  const cat = await resolveCategory(deps, input);
   ensure(['goods', 'service', 'package'].includes(input.kind), 'نوع را انتخاب کنید.', 'kind');
   const lines = input.lines ?? [];
   if (input.kind === 'package') {
@@ -34,7 +35,7 @@ export async function createOffering(deps: Deps, actor: Actor, input: { supplier
   if (barter != null) ensure(isValidRials(barter), 'قیمت تهاتری درست نیست.', 'barterPriceRials');
   return deps.db.tx(async () => {
     const id = idOf(await deps.db.q.insertInto('offerings').values({
-      supplier_party_id: input.supplierPartyId, category: input.category.trim(), title: input.title.trim(), kind: input.kind, unit: input.unit ?? null,
+      supplier_party_id: input.supplierPartyId, category: cat.name, category_id: cat.id, title: input.title.trim(), kind: input.kind, unit: input.unit ?? null,
       cash_price_rials: cash, barter_price_rials: barter, monthly_capacity: input.monthlyCapacity ?? null, region: input.region ?? null, created_at: nowIso(deps),
     }).executeTakeFirstOrThrow());
     if (lines.length) await deps.db.q.insertInto('offering_lines').values(lines.map((l) => ({ offering_id: id, line_kind: l.lineKind, title: l.title.trim(), price_rials: l.priceRials }))).execute();
@@ -47,7 +48,7 @@ export async function createOffering(deps: Deps, actor: Actor, input: { supplier
 export async function listOfferings(deps: Deps, actor: Actor, filter: { category?: string; supplierPartyId?: number } = {}) {
   requirePerm(actor, 'cases.read');
   let q = deps.db.q.selectFrom('offerings as o').innerJoin('parties as s', 's.id', 'o.supplier_party_id')
-    .select(['o.id', 'o.supplier_party_id as supplierPartyId', 's.name as supplierName', 'o.category', 'o.title', 'o.kind', 'o.unit',
+    .select(['o.id', 'o.supplier_party_id as supplierPartyId', 's.name as supplierName', 'o.category', 'o.category_id as categoryId', 'o.title', 'o.kind', 'o.unit',
       'o.cash_price_rials as cashPriceRials', 'o.barter_price_rials as barterPriceRials', 'o.monthly_capacity as monthlyCapacity', 'o.region'])
     .where('o.active', '=', 1);
   if (filter.category) q = q.where('o.category', '=', filter.category);

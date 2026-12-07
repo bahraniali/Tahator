@@ -44,7 +44,7 @@ export function Button(props: { children?: ReactNode; onClick?: () => void; type
 
 export function Field(props: { label: string; error?: string; hint?: string; children?: ReactNode; id?: string }) {
   // A picker holds many buttons; a wrapping <label> would name the first one after the field, so pickers get a named group instead.
-  const picker = isValidElement(props.children) && (props.children.type === Select || props.children.type === DateField);
+  const picker = isValidElement(props.children) && !!(props.children.type as { isPicker?: boolean }).isPicker;
   const lid = useId();
   const body = (
     <>
@@ -60,7 +60,7 @@ export function Field(props: { label: string; error?: string; hint?: string; chi
 }
 
 const inputCls = 'block min-h-11 w-full rounded-ctl border border-line bg-surface px-3 text-base text-ink placeholder:text-muted';
-const triggerCls = 'press flex min-h-11 items-center justify-between gap-2 rounded-ctl border border-line bg-surface px-3 text-start text-base text-ink';
+export const triggerCls = 'press flex min-h-11 items-center justify-between gap-2 rounded-ctl border border-line bg-surface px-3 text-start text-base text-ink';
 
 export function Input(props: { value: string; onChange: (v: string) => void; type?: string; inputMode?: HTMLAttributes<HTMLInputElement>['inputMode']; placeholder?: string; id?: string; autoComplete?: string; dir?: string; required?: boolean; name?: string }) {
   return <input id={props.id} name={props.name} className={inputCls} value={props.value} onChange={(e: { target: HTMLInputElement }) => props.onChange(e.target.value)} type={props.type ?? 'text'} inputMode={props.inputMode} placeholder={props.placeholder} autoComplete={props.autoComplete} dir={props.dir} required={props.required} />;
@@ -71,7 +71,7 @@ export function Textarea(props: { value: string; onChange: (v: string) => void; 
 }
 
 /** The label of the enclosing Field, so a picker sheet can title itself without the page repeating it. */
-const FieldLabelCtx = createContext<string>('');
+export const FieldLabelCtx = createContext<string>('');
 
 type Opt = { value: string; label: string };
 
@@ -160,6 +160,8 @@ export function SheetPicker(props: { value: string; onChange: (v: string) => voi
   );
 }
 
+Select.isPicker = true;
+
 /** Toman input: accepts Persian or Latin digits and separators, reports rials to the form. */
 export function MoneyInput(props: { rials: number | null; onChange: (rials: number | null) => void; id?: string }) {
   const [text, setText] = useState(props.rials != null ? String(props.rials / 10) : '');
@@ -208,6 +210,8 @@ export function DateField(props: { value: string; onChange: (day: string) => voi
     </div>
   );
 }
+
+DateField.isPicker = true;
 
 export function Card(props: { children?: ReactNode; className?: string; title?: string; actions?: ReactNode }) {
   return (

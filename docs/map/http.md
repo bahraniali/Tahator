@@ -16,6 +16,9 @@
 - cases.hold ← Pages/CaseShow.tsx
 - cases.show
 - cases.type ← Pages/CaseShow.tsx
+- categories.active ← Pages/Categories.tsx
+- categories.add ← Pages/Categories.tsx
+- categories.list ← Components/CategoryPicker.tsx
 - documents.download ← Components/Files.tsx, Components/Obligation.tsx
 - documents.list ← Components/Files.tsx
 - documents.upload ← Components/Files.tsx, lib/offline.ts
@@ -142,6 +145,7 @@
 - `server/src/domain/board/navCounts.ts` ← core.ts
 - `server/src/domain/board/templates.ts` ← core.ts
 - `server/src/domain/catalog/catalog.ts` ← core.ts
+- `server/src/domain/catalog/categories.ts` ← core.ts
 - `server/src/domain/context.ts` ← core.ts, pages.ts
 - `server/src/domain/contracts/contracts.ts` ← deals.ts
 - `server/src/domain/deals/deals.ts` ← deals.ts, execution.ts

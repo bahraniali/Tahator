@@ -1,12 +1,14 @@
 # Client modules
 
+- `client/src/Components/CategoryPicker.tsx` — Picks a category from the fixed tree in two taps — exports: CategoryNode, loadCategories, CategoryPicker
+  - calls: categories.list
 - `client/src/Components/Files.tsx` — Files of one record — exports: fileToBase64, Files
   - calls: documents.download, documents.list, documents.upload
 - `client/src/Components/Obligation.tsx` — One obligation as a card, used on the case page, the inspector's page and the portal — exports: Obligation, ObligationCard
   - calls: disputes.open, documents.download, obligations.review
 - `client/src/Components/Shell.tsx` — The frame around every page — exports: Brand, BrandMark, Shell
   - calls: auth.logout, nav.counts
-- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, Input, Textarea, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Ring
+- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, triggerCls, Input, Textarea, FieldLabelCtx, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Ring
 - `client/src/Pages/Appearance.tsx` — Settings → «ظاهر» — exports: Appearance
   - calls: appearance.brand, identity.font, identity.fontRemove, identity.logoRemove, identity.name
 - `client/src/Pages/Board.tsx` — The board — exports: Board
@@ -15,6 +17,8 @@
   - calls: cases.addParty, cases.advance, cases.back, cases.exit, cases.hold, cases.type, parties.list, tasks.state
 - `client/src/Pages/Catalog.tsx` — What suppliers offer — exports: Catalog
   - calls: offerings.create, parties.list
+- `client/src/Pages/Categories.tsx` — Settings → «دسته‌بندی‌ها» — exports: Categories
+  - calls: categories.active, categories.add
 - `client/src/Pages/Disputes.tsx` — Disputes — exports: Disputes, DisputeShow
   - calls: disputes.bundle, disputes.close, disputes.resolve, parties.list
 - `client/src/Pages/Inspect.tsx` — The inspector's phone page — exports: Inspect

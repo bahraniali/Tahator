@@ -27,6 +27,7 @@ page('page.party', staff, 'PartyShow', async (ctx) => ({ id: id(ctx.params), dat
 page('page.projects', staff, 'Projects', async (ctx) => ({ projects: await callRoute('projects.list', ctx), assets: await callRoute('assets.list', ctx) }));
 page('page.catalog', staff, 'Catalog', async (ctx) => ({ data: await callRoute('offerings.list', ctx) }));
 page('page.users', staff, 'Users', async (ctx) => ({ data: await callRoute('users.list', ctx) }));
+page('page.categories', staff, 'Categories', async (ctx) => { ctx.query.set('all', '1'); return { data: await callRoute('categories.list', ctx) }; });
 page('page.roles', staff, 'Roles', async (ctx) => ({ data: await callRoute('roles.show', ctx) }));
 page('page.rfq', staff, 'RfqShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('rfqs.show', ctx) }));
 page('page.inspect', staff, 'Inspect', async (ctx) => ({ data: await callRoute('obligations.mine', ctx) }));

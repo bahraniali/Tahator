@@ -179,14 +179,14 @@ test('matching: a builder\'s need finds offers of the same category and region, 
   const c = await cast();
   await qualify(c, c.supplier);
   const weak = await c.w.party(['supplier'], 'تأسیسات ضعیف');
-  await createOffering(c.w.deps, c.w.admin, { supplierPartyId: weak, category: 'تأسیسات', title: 'موتورخانه ارزان', kind: 'goods', barterPriceRials: 80 * B });
+  await createOffering(c.w.deps, c.w.admin, { supplierPartyId: weak, category: 'تأسیسات مکانیکی', title: 'موتورخانه ارزان', kind: 'goods', barterPriceRials: 80 * B });
   await qualify(c, weak, 11);
-  const need = await createRequest(c.w.deps, c.broker, { partyId: c.builder, direction: 'need', category: 'تأسیسات', title: 'موتورخانه برج', estValueRials: 80 * B, region: 'تهران' });
+  const need = await createRequest(c.w.deps, c.broker, { partyId: c.builder, direction: 'need', category: 'تأسیسات مکانیکی', title: 'موتورخانه برج', estValueRials: 80 * B, region: 'تهران' });
   const m = await matchesFor(c.w.deps, c.broker, need);
   assert.ok(m.length >= 2);
   assert.equal(m[0]!.partyId, c.supplier);
   assert.ok(m[0]!.why.includes('هم‌دسته'));
   assert.ok(m.some((x) => x.partyId === weak && x.why.includes('رتبه C')));
-  const offer = await createRequest(c.w.deps, c.broker, { partyId: c.supplier, direction: 'offer', category: 'تأسیسات', title: 'موتورخانه برای تهاتر', estValueRials: 90 * B });
+  const offer = await createRequest(c.w.deps, c.broker, { partyId: c.supplier, direction: 'offer', category: 'تأسیسات مکانیکی', title: 'موتورخانه برای تهاتر', estValueRials: 90 * B });
   assert.ok((await matchesFor(c.w.deps, c.broker, offer)).some((x) => x.requestId === need || x.title.includes('واحد ۷')));
 });
