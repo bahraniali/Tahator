@@ -5,6 +5,7 @@
  * Never: string-concatenates user input into SQL; every value goes through a bound parameter.
  */
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 export type Row = Record<string, unknown>;
 export type Param = string | number | bigint | null | Uint8Array;
@@ -13,7 +14,6 @@ export type Param = string | number | bigint | null | Uint8Array;
 export class Db {
   readonly raw: DatabaseSync;
   private cache = new Map<string, StatementSync>();
-  private depth = 0;
   queryCount = 0;
 
   constructor(file: string) {
@@ -32,23 +32,23 @@ export class Db {
   }
 
   /** Returns all rows of a query. */
-  all<T = Row>(sql: string, ...params: Param[]): T[] {
+  async all<T = Row>(sql: string, ...params: Param[]): Promise<T[]> {
     return this.stmt(sql).all(...params) as T[];
   }
 
   /** Returns the first row of a query, or undefined. */
-  get<T = Row>(sql: string, ...params: Param[]): T | undefined {
+  async get<T = Row>(sql: string, ...params: Param[]): Promise<T | undefined> {
     return this.stmt(sql).get(...params) as T | undefined;
   }
 
   /** Runs a write and returns the new row id and change count. */
-  run(sql: string, ...params: Param[]): { id: number; changes: number } {
+  async run(sql: string, ...params: Param[]): Promise<{ id: number; changes: number }> {
     const r = this.stmt(sql).run(...params);
     return { id: Number(r.lastInsertRowid), changes: Number(r.changes) };
   }
 
   /** Returns a sum as bigint, so large ledger totals never lose precision. */
-  sumBig(sql: string, ...params: Param[]): bigint {
+  async sumBig(sql: string, ...params: Param[]): Promise<bigint> {
     const s = this.raw.prepare(sql);
     s.setReadBigInts(true);
     this.queryCount++;
@@ -58,42 +58,45 @@ export class Db {
   }
 
   /** Executes raw SQL text (migrations only). */
-  exec(sql: string): void {
+  async exec(sql: string): Promise<void> {
     this.raw.exec(sql);
   }
 
+  private als = new AsyncLocalStorage<number>();
+  private queue: Promise<unknown> = Promise.resolve();
+
   /**
-   * Runs fn in one transaction. The outermost call takes the write lock up front (BEGIN IMMEDIATE),
-   * so two concurrent multi-step changes (for example two brokers locking one unit) never interleave.
+   * Runs fn in one transaction. Outermost calls are queued one after another (the write lock),
+   * so two concurrent multi-step changes never interleave; nested calls become savepoints.
    */
-  tx<T>(fn: () => T): T {
-    if (this.depth > 0) {
-      const name = `sp${this.depth}`;
+  async tx<T>(fn: () => Promise<T>): Promise<T> {
+    const depth = this.als.getStore();
+    if (depth !== undefined) {
+      const name = `sp${depth}`;
       this.raw.exec(`SAVEPOINT ${name}`);
-      this.depth++;
       try {
-        const r = fn();
+        const r = await this.als.run(depth + 1, fn);
         this.raw.exec(`RELEASE ${name}`);
         return r;
       } catch (e) {
         this.raw.exec(`ROLLBACK TO ${name}; RELEASE ${name}`);
         throw e;
-      } finally {
-        this.depth--;
       }
     }
-    this.raw.exec('BEGIN IMMEDIATE');
-    this.depth = 1;
-    try {
-      const r = fn();
-      this.raw.exec('COMMIT');
-      return r;
-    } catch (e) {
-      this.raw.exec('ROLLBACK');
-      throw e;
-    } finally {
-      this.depth = 0;
-    }
+    const run = async () => {
+      this.raw.exec('BEGIN IMMEDIATE');
+      try {
+        const r = await this.als.run(1, fn);
+        this.raw.exec('COMMIT');
+        return r;
+      } catch (e) {
+        this.raw.exec('ROLLBACK');
+        throw e;
+      }
+    };
+    const p = this.queue.then(run, run);
+    this.queue = p.catch(() => undefined);
+    return p;
   }
 
   close(): void {

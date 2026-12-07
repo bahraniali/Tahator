@@ -80,9 +80,9 @@ export function world(orgName = 'مجموعه آزمون'): World {
 }
 
 /** Runs fn and returns the thrown error's class name and message (or null). */
-export function caught(fn: () => unknown): { name: string; message: string } | null {
+export async function caught(fn: () => unknown): Promise<{ name: string; message: string } | null> {
   try {
-    fn();
+    await fn();
     return null;
   } catch (e) {
     return { name: (e as Error).constructor.name, message: (e as Error).message };
