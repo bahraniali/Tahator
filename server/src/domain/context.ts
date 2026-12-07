@@ -18,7 +18,7 @@ export type Permission =
   | 'requests.write' | 'cases.read' | 'cases.write' | 'tasks.write' | 'deals.write' | 'valuation.write'
   | 'qualification.write' | 'committee.decide' | 'contracts.write' | 'ledger.read' | 'ledger.write'
   | 'guarantees.write' | 'obligations.review' | 'evidence.write' | 'disputes.write' | 'procurement.write'
-  | 'liquidity.write' | 'investors.write' | 'reports.read' | 'documents.read';
+  | 'liquidity.write' | 'investors.write' | 'reports.read' | 'documents.read' | 'system.update';
 
 /** Which permissions each staff role carries. Admin carries all of them. */
 export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
@@ -32,7 +32,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   inspector: ['cases.read', 'obligations.review', 'evidence.write', 'tasks.write', 'documents.read'],
 };
 
-export const ALL_PERMISSIONS: Permission[] = [...new Set(Object.values(ROLE_PERMISSIONS).flat()), 'users.manage'];
+/** Admin-only permissions (no other role carries them): managing users and software updates. */
+export const ALL_PERMISSIONS: Permission[] = [...new Set(Object.values(ROLE_PERMISSIONS).flat()), 'users.manage', 'system.update'];
 
 /** Who is acting. Party actors (builders, suppliers) only ever see their own cases. */
 export interface Actor {
@@ -55,6 +56,8 @@ export interface Deps {
   dataDir: string;
   clock: () => Date;
   notifier: Notifier;
+  /** Where the web app drops update requests and uploaded releases for the server's updater (UPDATE_DIR; decision 0012). */
+  updateDir?: string;
 }
 
 /** True when the actor holds the permission. */

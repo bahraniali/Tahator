@@ -20,6 +20,8 @@ export interface Ctx {
   params: Record<string, string>;
   query: URLSearchParams;
   body: Record<string, unknown>;
+  /** The raw request body, only for routes registered with { raw: true } (file uploads that are not JSON). */
+  raw?: Buffer;
   /** The session's CSRF token ('' without a session). */
   csrf: string;
   req: IncomingMessage;
@@ -37,14 +39,15 @@ export interface RouteDef {
   handler: (ctx: Ctx) => Promise<Result> | Result;
   idempotent: boolean;
   maxBody: number;
+  raw: boolean;
 }
 
 const registry = new Map<ApiName, RouteDef>();
 
 /** Registers a handler for a named route. POST routes are idempotent by default (the client sends a key per form). */
-export function on(name: ApiName, guard: Guard, handler: (ctx: Ctx) => Promise<Result> | Result, opts: { idempotent?: boolean; maxBody?: number } = {}): void {
+export function on(name: ApiName, guard: Guard, handler: (ctx: Ctx) => Promise<Result> | Result, opts: { idempotent?: boolean; maxBody?: number; raw?: boolean } = {}): void {
   const [method, path] = ROUTES[name];
-  registry.set(name, { name, method, path, guard, handler, idempotent: opts.idempotent ?? method === 'POST', maxBody: opts.maxBody ?? 1_000_000 });
+  registry.set(name, { name, method, path, guard, handler, idempotent: opts.idempotent ?? method === 'POST', maxBody: opts.maxBody ?? 1_000_000, raw: opts.raw ?? false });
 }
 
 /** All registered JSON routes (for the guard test and the map). */

@@ -12,7 +12,7 @@ import { actorFromSession } from '../domain/auth/auth.ts';
 import { Forbidden, NotFound, Unauthenticated } from '../lib/errors.ts';
 import { safeEqual } from '../lib/crypto.ts';
 import { allPages, allRoutes, REDIRECT_HOME, SESSION_COOKIE, type Ctx, type Guard } from './router.ts';
-import { cookies, readBody, sendError, sendJson } from './app.ts';
+import { cookies, readBody, readRaw, sendError, sendJson } from './app.ts';
 import type { InertiaShell } from './inertia.ts';
 import { me } from './controllers/core.ts';
 import './controllers/index.ts';
@@ -55,10 +55,11 @@ export function mountRoutes(app: Express, deps: Deps, shell: InertiaShell, opts:
           if (req.method !== 'GET' && !safeEqual(String(req.get('x-csrf-token') ?? ''), csrf)) throw new Forbidden('نشست شما کهنه شده است؛ صفحه را دوباره باز کنید.');
           if (!guardAllows(route.guard, actor)) throw new NotFound();
         }
-        const body = req.method === 'GET' ? {} : await readBody(req, route.maxBody);
+        const raw = route.raw ? await readRaw(req, route.maxBody) : undefined;
+        const body = req.method === 'GET' || route.raw ? {} : await readBody(req, route.maxBody);
         const setCookies: string[] = [];
         const url = new URL(req.originalUrl, 'http://local');
-        const ctx: Ctx = { deps, actor: actor ?? NOBODY, params: params(req), query: url.searchParams, body, csrf, req, res, setCookie: (v) => setCookies.push(v) };
+        const ctx: Ctx = { deps, actor: actor ?? NOBODY, params: params(req), query: url.searchParams, body, raw, csrf, req, res, setCookie: (v) => setCookies.push(v) };
         const idemKey = String(req.get('idempotency-key') ?? '');
         let result: unknown;
         if (route.idempotent && idemKey && actor) {

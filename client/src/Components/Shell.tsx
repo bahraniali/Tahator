@@ -26,6 +26,7 @@ const STAFF_ITEMS: Item[] = [
   { to: '/investors', label: 'سرمایه و سقف ریسک', perm: 'ledger.read' },
   { to: '/reports', label: 'گزارش', perm: 'reports.read' },
   { to: '/users', label: 'کاربران', perm: 'users.manage' },
+  { to: '/settings/updates', label: 'به‌روزرسانی', perm: 'system.update' },
 ];
 const PARTY_ITEMS: Item[] = [{ to: '/portal', label: 'پرونده‌های من', daily: true }];
 

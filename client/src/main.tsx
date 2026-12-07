@@ -37,6 +37,7 @@ const load = {
   investors: () => import('./Pages/Investors.tsx'),
   reports: () => import('./Pages/Reports.tsx'),
   portal: () => import('./Pages/Portal.tsx'),
+  updates: () => import('./Pages/Updates.tsx'),
 };
 
 registerPrefetch('/requests', load.requests);
@@ -51,6 +52,7 @@ registerPrefetch('/liquidity', load.liquidity);
 registerPrefetch('/investors', load.investors);
 registerPrefetch('/reports', load.reports);
 registerPrefetch('/portal', load.portal);
+registerPrefetch('/settings/updates', load.updates);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyPage = ComponentType<any>;
@@ -76,6 +78,7 @@ const PAGES: Record<string, () => AnyPage | Promise<AnyPage>> = {
   Reports: () => load.reports().then((m) => m.Reports),
   PortalHome: () => load.portal().then((m) => m.PortalHome),
   PortalCase: () => load.portal().then((m) => m.PortalCase),
+  Updates: () => load.updates().then((m) => m.Updates),
 };
 
 function LoginPage() {

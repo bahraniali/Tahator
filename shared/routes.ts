@@ -25,6 +25,7 @@ export const PAGES = {
   'page.reports': ['GET', '/reports'],
   'page.portal': ['GET', '/portal'],
   'page.portalCase': ['GET', '/portal/cases/:id'],
+  'page.updates': ['GET', '/settings/updates'],
 } as const;
 
 export const API = {
@@ -119,6 +120,11 @@ export const API = {
   'intermediary.guarantee': ['POST', '/api/deals/:id/platform-guarantee'],
   'intermediary.full': ['POST', '/api/cases/:id/full-intermediary'],
   'positions.close': ['POST', '/api/positions/:id/close'],
+  'updates.show': ['GET', '/api/settings/updates'],
+  'updates.install': ['POST', '/api/settings/updates/install'],
+  'updates.rollback': ['POST', '/api/settings/updates/rollback'],
+  'updates.cancel': ['POST', '/api/settings/updates/requests/:id/cancel'],
+  'updates.upload': ['POST', '/api/settings/updates/upload'],
 } as const;
 
 export const ROUTES = { ...PAGES, ...API } as const;
