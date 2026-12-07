@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Sends one line to the owner's Bale chat (used by backup, restore drill and heartbeat; the updater sends its own).
+# Rules: reads BALE_BOT_TOKEN and BALE_CHAT_ID from /etc/tahator/updater.env (root-only); silent when they are not set.
+# Never: prints the token or puts it in a command line visible to other users (curl reads it from a here-string config).
+set -euo pipefail
+ENV_FILE="${TAHATOR_UPDATER_ENV:-/etc/tahator/updater.env}"
+[ -r "$ENV_FILE" ] && set -a && . "$ENV_FILE" && set +a
+[ -n "${BALE_BOT_TOKEN:-}" ] && [ -n "${BALE_CHAT_ID:-}" ] || exit 0
+text="${1:-}"
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+node -e 'process.stdout.write(JSON.stringify({chat_id:process.argv[1],text:process.argv[2]}))' "$BALE_CHAT_ID" "$text" > "$tmp"
+curl -sS --max-time 15 -o /dev/null -H 'Content-Type: application/json' --data-binary @"$tmp" -K - <<CFG || true
+url = "https://tapi.bale.ai/bot${BALE_BOT_TOKEN}/sendMessage"
+CFG

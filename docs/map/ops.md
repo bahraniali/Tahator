@@ -12,15 +12,16 @@
 ## Scripts
 
 - `scripts/build-client.mjs` — Builds the browser app with Vite into dist/client, pre-compresses every file (br, gz), prints a report of every chunk,
-- `scripts/build-release.mjs` — Builds a release folder from a clean checkout: runs the full gate, copies only what the server needs (server source, migrations,
+- `scripts/build-release.mjs` — Builds a release folder from a clean checkout of main: runs the full gate, packs what the server needs (server source, migrations,
 - `scripts/db-types.ts` — Regenerates server/src/db/schema.ts (the Kysely types) from the migrations: migrates a scratch database, runs kysely-codegen on it,
 - `scripts/e2e-seed.ts` — Seeds an end-to-end test installation (a temporary folder only): staff with each role, a builder, two suppliers with portal access,
 - `scripts/e2e.mjs` — Browser test on a phone-sized screen (390×844) and a desktop: seeds a temporary installation, starts the real server,
 - `scripts/gate.mjs` — The local gate: typecheck (incremental), the Kysely types against the migrations, all tests (Vitest, one MariaDB database per worker),
 - `scripts/map.mjs` — Builds the code map in docs/map.md and docs/map/*.md from the code itself (parsed with the TypeScript compiler, never run):
-- `scripts/sign-release.mjs` — Signs a release's SHA256SUMS with the Ed25519 private key, run by the key holder on their own machine.
+- `scripts/publish-release.mjs` — Publishes a signed release: adds release-out/<version>/ as the folder <version>/ on the append-only «releases» branch, tags the
+- `scripts/sign-release.mjs` — Signs a release, or attaches a signature made elsewhere. Three ways, all ending in release-out/<version>/SHA256SUMS.sig:
 - `scripts/test-changed.mjs` — Runs only the test files related to what changed since the last commit (a test whose name or imports match a changed module),
-- `scripts/verify-release.mjs` — Verifies a release folder before install (run by the server's updater, as its own user): the signature over SHA256SUMS against
+- `scripts/verify-release.mjs` — Verifies a release folder from the command line (the same check the server's updater runs): signature over SHA256SUMS against
 
 ## Decisions
 
@@ -37,3 +38,4 @@
 - `docs/decisions/0011-single-company-separate-repo.md` — 0011 One company, one separate repository; standard stack before the server
 - `docs/decisions/0012-updates-from-settings.md` — 0012 Software updates from the app's own settings page
 - `docs/decisions/0013-standard-stack.md` — 0013 Standard stack on MariaDB, one company
+- `docs/decisions/0014-release-signing-and-server-ops.md` — 0014 Release signing on the owner's phone, release format, updater spool, server operations

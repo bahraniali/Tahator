@@ -139,6 +139,12 @@ async function switchTraffic(sys, cfg, slot) {
   await sys.run('systemctl', ['reload', 'nginx']);
 }
 
+/** Makes the live slot the one that starts after a reboot (enable) and the other one not; a failure here never undoes a good switch. */
+async function bootSlot(sys, live) {
+  await sys.run('systemctl', ['enable', `tahator@${live}`]).catch(() => {});
+  await sys.run('systemctl', ['disable', `tahator@${otherSlot(live)}`]).catch(() => {});
+}
+
 function otherSlot(slot) {
   return slot === 'blue' ? 'green' : 'blue';
 }
@@ -174,6 +180,7 @@ async function install(sys, cfg, state, req) {
     return { result: 'rolled_back', message: `جابه‌جایی Nginx انجام نشد (${String(e.message ?? e).slice(0, 120)})؛ نسخهٔ قبلی همچنان کار می‌کند.` };
   }
   if (from) await sys.run('systemctl', ['stop', `tahator@${from.slot}`]).catch(() => {});
+  await bootSlot(sys, slot);
   state.previous = from;
   state.running = { version: v, slot, since: sys.now() };
   return { result: 'installed', message: `نسخهٔ ${v} نصب شد و کار می‌کند.` };
@@ -193,6 +200,7 @@ async function rollback(sys, cfg, state) {
   state.current.step = 'switch';
   await switchTraffic(sys, cfg, prev.slot);
   await sys.run('systemctl', ['stop', `tahator@${cur.slot}`]).catch(() => {});
+  await bootSlot(sys, prev.slot);
   state.running = { ...prev, since: sys.now() };
   state.previous = cur;
   return { result: 'rolled_back', message: `به نسخهٔ ${prev.version} برگشت.` };

@@ -1,0 +1,13 @@
+# Weekly restore drill: loads the newest backup into a scratch database and checks it (tahator-restore-drill).
+[Unit]
+Description=Tahator restore drill
+After=mariadb.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tahator/bin/tahator-restore-drill
+TimeoutStartSec=2h
+Nice=10
+NoNewPrivileges=yes
+ProtectHome=read-only
+PrivateTmp=yes

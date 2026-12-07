@@ -73,3 +73,18 @@ test('HTTP: the upload is stored as sent for the updater; a wrong name is refuse
     await s.close();
   }
 });
+
+test('the page shows the backup, restore drill and heartbeat reports, and a broken report as missing', async () => {
+  const w = await world();
+  const dir = mkdtempSync(join(tmpdir(), 'upd-checks-'));
+  w.deps.updateDir = dir;
+  withState(dir, {});
+  assert.deepEqual(updatesOverview(w.deps, w.admin).checks, { backup: null, drill: null, heartbeat: null });
+  writeFileSync(join(dir, 'backup.json'), '{"ok":true,"at":"2026-12-07T00:00:00Z","reason":"nightly","kb":2048}');
+  writeFileSync(join(dir, 'heartbeat.json'), '{"ok":false,"at":"2026-12-07T00:05:00Z","problems":"دیسک تقریباً پر است"}');
+  writeFileSync(join(dir, 'restore-drill.json'), 'not json');
+  const c = updatesOverview(w.deps, w.admin).checks;
+  assert.equal(c.backup?.kb, 2048);
+  assert.equal(c.heartbeat?.ok, false);
+  assert.equal(c.drill, null);
+});

@@ -35,6 +35,8 @@
 - `client/src/Pages/Rfq.tsx` — A request for quotes — exports: RfqShow
   - calls: rfqs.award, rfqs.quote
 - `client/src/Pages/Today.tsx` — «امروز» — exports: Today
+- `client/src/Pages/Updates.tsx` — Settings → «به‌روزرسانی» — exports: Updates
+  - calls: updates.cancel, updates.install, updates.rollback
 - `client/src/Pages/Users.tsx` — Staff users and their roles — exports: Users
   - calls: users.create, users.roles
 - `client/src/Pages/case/ContractPanel.tsx` — The contract tab — exports: ContractPanel
@@ -45,7 +47,7 @@
   - calls: deals.retention, obligations.forCase
 - `client/src/Pages/case/RfqPanel.tsx` — The purchase case's request-for-quotes tab — exports: RfqPanel
   - calls: parties.list, rfqs.create
-- `client/src/lib/api.ts` — Calls the server — exports: setCsrf, ApiError, OFFLINE, get, post, href
+- `client/src/lib/api.ts` — Calls the server — exports: setCsrf, ApiError, OFFLINE, get, post, postFile, href
 - `client/src/lib/offline.ts` — The inspector's offline queue — exports: QueuedEvidence, queue, onQueueChange, flush, recordEvidence, locate
   - calls: documents.upload, obligations.evidence
 - `client/src/lib/page.ts` — Page props from Inertia — exports: usePageData, useQueryState

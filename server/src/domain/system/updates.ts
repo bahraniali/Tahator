@@ -29,6 +29,25 @@ function readState(deps: Deps): UpdaterState | null {
   try { return JSON.parse(readFileSync(f, 'utf8')) as UpdaterState; } catch { return null; }
 }
 
+export interface ServerChecks {
+  backup: { ok: boolean; at: string; reason?: string; folder?: string; kb?: number; error?: string } | null;
+  drill: { ok: boolean; at: string; backup?: string; detail?: string } | null;
+  heartbeat: { ok: boolean; at: string; version?: string; freePct?: number; problems?: string } | null;
+}
+
+/** The status files the server's root scripts write next to state.json (tahator-backup, tahator-restore-drill, tahator-heartbeat). */
+function serverChecks(deps: Deps): ServerChecks {
+  const read = (name: string) => {
+    const f = join(dir(deps), name);
+    if (!existsSync(f)) return null;
+    try {
+      const v = JSON.parse(readFileSync(f, 'utf8')) as { ok?: unknown; at?: unknown };
+      return typeof v.ok === 'boolean' && typeof v.at === 'string' ? v : null;
+    } catch { return null; }
+  };
+  return { backup: read('backup.json'), drill: read('restore-drill.json'), heartbeat: read('heartbeat.json') } as ServerChecks;
+}
+
 function pending(deps: Deps): (UpdateRequest & { file: string })[] {
   const d = join(dir(deps), 'requests');
   if (!existsSync(d)) return [];
@@ -62,6 +81,7 @@ export function updatesOverview(deps: Deps, actor: Actor) {
     current: s?.current ?? null,
     pending: reqs,
     history: (s?.history ?? []).slice(0, 10),
+    checks: serverChecks(deps),
   };
 }
 

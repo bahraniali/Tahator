@@ -1,6 +1,6 @@
 /**
  * Builds a release folder from a clean checkout of main: runs the full gate, packs what the server needs (server source, migrations,
- * shared, the built client, package files and the production node_modules) into tahator-<version>.tar.gz, writes release-requires.json,
+ * shared, the built client, deploy/ (so the installer and updater travel with the release), package files and the production node_modules) into tahator-<version>.tar.gz, writes release-requires.json,
  * NOTES.md and SHA256SUMS, smoke-starts the packed app on a scratch database, and makes the one-file bundle for upload.
  * Signing is a separate step (scripts/sign-release.mjs or the phone signing page); publishing is scripts/publish-release.mjs.
  *
@@ -28,7 +28,7 @@ if (spawnSync('node', ['scripts/gate.mjs', '--e2e'], { stdio: 'inherit' }).statu
 
 // 1. stage the app and install production packages from the lock file
 const stage = mkdtempSync(join(tmpdir(), `tahator-stage-${version}-`));
-for (const p of ['server/src', 'server/migrations', 'shared', 'dist/client', 'package.json', 'package-lock.json']) cpSync(p, join(stage, p), { recursive: true });
+for (const p of ['server/src', 'server/migrations', 'shared', 'dist/client', 'deploy', 'package.json', 'package-lock.json']) cpSync(p, join(stage, p), { recursive: true });
 execFileSync('npm', ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: stage, stdio: 'inherit' });
 
 // 2. smoke start the staged app on a scratch database

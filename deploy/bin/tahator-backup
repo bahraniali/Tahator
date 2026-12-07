@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Backs up the database (mariadb-dump --single-transaction), the encrypted files and app.key into one dated folder with SHA256SUMS.
+#   tahator-backup                 nightly run (the timer); keeps the newest KEEP_NIGHTLY nightly folders
+#   tahator-backup --reason <why>  extra backup (the updater runs it before every install); these are never rotated away
+# Rules: settings from /etc/tahator/app.env (DB_*, DATA_DIR) unless already set; the folder is root-only (it holds app.key);
+#        the result goes to $STATUS_DIR/backup.json for the settings page and to Bale when it fails.
+# Never: deletes a pre-update backup; puts the database password on a command line.
+set -euo pipefail
+umask 077
+APP_ENV="${TAHATOR_APP_ENV:-/etc/tahator/app.env}"
+[ -z "${DB_DATABASE:-}" ] && [ -r "$APP_ENV" ] && set -a && . "$APP_ENV" && set +a
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/tahator}"
+STATUS_DIR="${STATUS_DIR:-${UPDATE_DIR:-/var/lib/tahator/updates}}"
+KEEP_NIGHTLY="${KEEP_NIGHTLY:-14}"
+NOTIFY="${NOTIFY:-/opt/tahator/bin/tahator-notify}"
+reason="nightly"
+[ "${1:-}" = "--reason" ] && reason="${2:?reason}"
+reason="${reason//[^A-Za-z0-9._-]/_}"
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+dest="$BACKUP_DIR/$stamp-$reason"
+
+fail() {
+  mkdir -p "$STATUS_DIR"
+  printf '{"ok":false,"at":"%s","reason":"%s","error":"%s"}\n' "$(date -u +%FT%TZ)" "$reason" "$1" > "$STATUS_DIR/backup.json"
+  chmod 0644 "$STATUS_DIR/backup.json"
+  [ -x "$NOTIFY" ] && "$NOTIFY" "پشتیبان‌گیری تهاتر انجام نشد: $1" || true
+  exit 1
+}
+trap 'fail "خطا در خط $LINENO"' ERR
+
+mkdir -p "$dest"
+defaults=$(mktemp)
+trap 'rm -f "$defaults"' EXIT
+printf '[client]\nuser=%s\npassword=%s\nhost=%s\nport=%s\n' "${DB_USER:-tahator}" "${DB_PASSWORD:-}" "${DB_HOST:-127.0.0.1}" "${DB_PORT:-3306}" > "$defaults"
+mariadb-dump --defaults-extra-file="$defaults" --single-transaction --quick --routines --triggers --events --hex-blob \
+  --default-character-set=utf8mb4 "${DB_DATABASE:-tahator}" | gzip -6 > "$dest/db.sql.gz"
+[ "$(gzip -dc "$dest/db.sql.gz" | tail -n 1 | grep -c 'Dump completed')" = "1" ] || fail "خروجی mariadb-dump ناقص است"
+if [ -d "${DATA_DIR:-/var/lib/tahator/data}" ]; then
+  tar -C "${DATA_DIR:-/var/lib/tahator/data}" -czf "$dest/data.tar.gz" .
+fi
+(cd "$dest" && sha256sum -- * > SHA256SUMS)
+size=$(du -sk "$dest" | cut -f1)
+
+if [ "$reason" = "nightly" ]; then
+  ls -1d "$BACKUP_DIR"/*-nightly 2>/dev/null | sort | head -n -"$KEEP_NIGHTLY" | while read -r old; do rm -rf -- "$old"; done
+fi
+mkdir -p "$STATUS_DIR"
+printf '{"ok":true,"at":"%s","reason":"%s","folder":"%s","kb":%s}\n' "$(date -u +%FT%TZ)" "$reason" "$(basename "$dest")" "$size" > "$STATUS_DIR/backup.json"
+chmod 0644 "$STATUS_DIR/backup.json"
+echo "$dest"

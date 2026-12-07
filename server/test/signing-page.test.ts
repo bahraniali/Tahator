@@ -37,10 +37,10 @@ test('the signing page makes an encrypted key file and a signature that Node ver
     await p.fill('#req', request);
     await p.fill('#pass', 'wrong passphrase 123');
     await p.click('#sign');
-    await p.waitForFunction(() => document.getElementById('signMsg')!.textContent!.includes('رمز درست نیست'));
+    await p.locator('#signMsg', { hasText: 'رمز درست نیست' }).waitFor();
     await p.fill('#pass', pass);
     await p.click('#sign');
-    await p.waitForFunction(() => !document.getElementById('sigBox')!.hidden);
+    await p.locator('#sigBox').waitFor({ state: 'visible' });
     const line = (await p.textContent('#sig'))!;
     const m = /^TAHATOR-SIG:1\.4\.0:([A-Za-z0-9+/=]+)$/.exec(line);
     assert.ok(m, line);

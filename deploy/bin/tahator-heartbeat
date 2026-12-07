@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# The server's heartbeat, every five minutes: the app answers /up through Nginx, the database answers, the disk has room, the last
+# backup is under 26 hours old. Writes $STATUS_DIR/heartbeat.json for the settings page, tells Bale only when the state changes,
+# and pings HEARTBEAT_URL (an outside monitor that alerts when the pings stop) only while everything is fine.
+# Rules: one short Persian line per problem; no alert storms (only on change).
+# Never: sends secrets; restarts anything (that is the updater's or a person's decision).
+set -uo pipefail
+APP_ENV="${TAHATOR_APP_ENV:-/etc/tahator/app.env}"
+[ -z "${DB_DATABASE:-}" ] && [ -r "$APP_ENV" ] && set -a && . "$APP_ENV" && set +a
+UPD_ENV="${TAHATOR_UPDATER_ENV:-/etc/tahator/updater.env}"
+[ -r "$UPD_ENV" ] && HEARTBEAT_URL="${HEARTBEAT_URL:-$(grep -E '^HEARTBEAT_URL=' "$UPD_ENV" | cut -d= -f2-)}"
+STATUS_DIR="${STATUS_DIR:-${UPDATE_DIR:-/var/lib/tahator/updates}}"
+NOTIFY="${NOTIFY:-/opt/tahator/bin/tahator-notify}"
+UP_URL="${UP_URL:-https://127.0.0.1/up}"
+problems=()
+
+version=$(curl -sk --max-time 5 -D - -o /dev/null "$UP_URL" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-app-version"{print $2}')
+[ -n "$version" ] || problems+=("برنامه جواب نمی‌دهد")
+defaults=$(mktemp); trap 'rm -f "$defaults"' EXIT
+printf '[client]\nuser=%s\npassword=%s\nhost=%s\nport=%s\n' "${DB_USER:-tahator}" "${DB_PASSWORD:-}" "${DB_HOST:-127.0.0.1}" "${DB_PORT:-3306}" > "$defaults"
+mariadb --defaults-extra-file="$defaults" -N -B -e 'SELECT 1' > /dev/null 2>&1 || problems+=("پایگاه داده جواب نمی‌دهد")
+free=$(df -P "${DATA_DIR:-/var/lib/tahator}" | awk 'NR==2{print 100-$5}')
+[ "${free:-0}" -ge 10 ] || problems+=("دیسک تقریباً پر است (${free}٪ آزاد)")
+if [ -f "$STATUS_DIR/backup.json" ]; then
+  age=$(( $(date +%s) - $(stat -c %Y "$STATUS_DIR/backup.json") ))
+  grep -q '"ok":true' "$STATUS_DIR/backup.json" || problems+=("آخرین پشتیبان‌گیری شکست خورده")
+  [ "$age" -lt $((26 * 3600)) ] || problems+=("بیش از یک روز پشتیبان گرفته نشده")
+else
+  problems+=("هنوز پشتیبانی گرفته نشده")
+fi
+
+mkdir -p "$STATUS_DIR"
+ok=true; [ ${#problems[@]} -eq 0 ] || ok=false
+joined=""
+for p in "${problems[@]}"; do joined="${joined:+$joined، }$p"; done
+prev=$(grep -o '"ok":[a-z]*' "$STATUS_DIR/heartbeat.json" 2>/dev/null | cut -d: -f2)
+printf '{"ok":%s,"at":"%s","version":"%s","freePct":%s,"problems":"%s"}\n' "$ok" "$(date -u +%FT%TZ)" "$version" "${free:-0}" "$joined" > "$STATUS_DIR/heartbeat.json.tmp"
+chmod 0644 "$STATUS_DIR/heartbeat.json.tmp"
+mv "$STATUS_DIR/heartbeat.json.tmp" "$STATUS_DIR/heartbeat.json"
+if [ "$ok" = true ]; then
+  [ -n "${HEARTBEAT_URL:-}" ] && curl -fsS --max-time 10 -o /dev/null "$HEARTBEAT_URL" || true
+  [ "$prev" = false ] && [ -x "$NOTIFY" ] && "$NOTIFY" "سرور تهاتر دوباره سالم است (نسخهٔ $version)."
+else
+  [ "$prev" != false ] && [ -x "$NOTIFY" ] && "$NOTIFY" "هشدار سرور تهاتر: $joined"
+fi
+exit 0

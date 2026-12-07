@@ -23,6 +23,11 @@ interface Overview {
   rejected: { name: string; reason: string; at: string }[];
   current: { action: string; version: string | null; step: string; startedAt: string } | null;
   pending: { id: string; action: 'install' | 'rollback'; version: string | null; by: string; at: string }[];
+  checks: {
+    backup: { ok: boolean; at: string; reason?: string; kb?: number; error?: string } | null;
+    drill: { ok: boolean; at: string; detail?: string } | null;
+    heartbeat: { ok: boolean; at: string; freePct?: number; problems?: string } | null;
+  };
   history: { id: string; action: string; version: string | null; by: string | null; result: 'installed' | 'rolled_back' | 'failed'; message: string; at: string }[];
 }
 
@@ -162,6 +167,8 @@ export function Updates() {
         </Card>
       )}
 
+      {d.configured && <ServerChecks checks={d.checks} />}
+
       {d.configured && (
         <p className="text-xs text-muted">
           آخرین سر زدن به‌روزرسان: {d.checkedAt ? showInstant(d.checkedAt) : '—'}
@@ -169,5 +176,30 @@ export function Updates() {
         </p>
       )}
     </div>
+  );
+}
+
+/** Backup, restore drill and heartbeat as the server's own scripts last reported them; a missing report is shown as missing, not as fine. */
+function ServerChecks({ checks }: { checks: Overview['checks'] }) {
+  const rows: { label: string; r: { ok: boolean; at: string } | null; text: string }[] = [
+    { label: 'پشتیبان شبانه', r: checks.backup, text: checks.backup ? (checks.backup.ok ? `${Math.round((checks.backup.kb ?? 0) / 1024)} مگابایت` : checks.backup.error ?? '') : 'هنوز گرفته نشده' },
+    { label: 'تمرین بازگردانی', r: checks.drill, text: checks.drill ? checks.drill.detail ?? '' : 'هنوز انجام نشده' },
+    { label: 'سلامت سرور', r: checks.heartbeat, text: checks.heartbeat ? (checks.heartbeat.ok ? `${checks.heartbeat.freePct ?? '—'}٪ دیسک آزاد` : checks.heartbeat.problems ?? '') : 'هنوز گزارشی نیامده' },
+  ];
+  return (
+    <Card title="پشتیبان و سلامت">
+      <ul className="divide-y divide-line">
+        {rows.map(({ label, r, text }) => (
+          <li key={label} className="py-2 text-sm">
+            <div className="flex items-center gap-2">
+              <Badge tone={!r ? 'warn' : r.ok ? 'ok' : 'bad'}>{!r ? 'نامعلوم' : r.ok ? 'خوب' : 'مشکل'}</Badge>
+              <span className="font-medium">{label}</span>
+              {r && <span className="text-muted">{showInstant(r.at)}</span>}
+            </div>
+            {text && <p className="mt-1 text-muted">{text}</p>}
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

@@ -100,6 +100,7 @@ test('install: backup first, the new slot must answer /up three times, then Ngin
   assert.deepEqual(s.running && [s.running.version, s.running.slot], ['1.0.0', 'blue']);
   assert.match(readFileSync(m.cfg.nginxUpstream, 'utf8'), /127\.0\.0\.1:8301/);
   assert.ok(m.log.indexOf(`${m.cfg.backupScript} --reason before-1.0.0`) < m.log.indexOf('systemctl start tahator@blue'), 'backup before start');
+  assert.ok(m.log.includes('systemctl enable tahator@blue'), 'the live slot starts after a reboot');
 
   m.request('install', '1.1.0');
   s = await runOnce(m.sys, m.cfg);

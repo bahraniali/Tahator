@@ -1,14 +1,26 @@
-# Deploy (pull-based, signed)
+# Deploy (pull-based, signed; decisions 0012, 0014)
 
-Nothing here has run on a real server yet (no server was available to the build).
+Nothing here has run on a real server yet. Tests run the updater with a fake machine and the backup, restore drill and heartbeat scripts against a local MariaDB; systemd, Nginx and Bale are not exercised.
 
-1. On a clean checkout with the gate passing: `npm run release` → `release-out/<version>/` with `SHA256SUMS`, `release-requires.json`; the script smoke-starts the package and checks `/up` returns `X-App-Version`.
-2. The key holder signs on their own machine: `RELEASE_SIGNING_KEY=<path> node scripts/sign-release.mjs <version>`. First time: `node scripts/sign-release.mjs --new-key <dir outside the repo>`; the public key is appended to `deploy/release-keys.pem` (commit it). Never paste a private key anywhere.
-3. The server's updater (its own user) pulls the folder, runs `VERIFY_KEY_OWNER=1 node scripts/verify-release.mjs <dir> /etc/tahator/release-keys.pem`, backs up the data folder, switches the blue/green port, waits for `/up`, and switches back if it does not come up.
-4. The web app never builds, never unpacks a release, never runs a command.
+## Making a release (only when the owner says «نسخه بساز»)
+1. Write `docs/releases/<version>.md` (Persian notes for the owner), set the version in package.json, merge to main.
+2. On a clean checkout of main: `npm run release` → runs the full gate with e2e, packs `release-out/<version>/`, smoke-starts the packed app, prints `TAHATOR-SIGN:…`.
+3. The owner opens the signing page on the phone (deploy/signing/sign.html), pastes that line with the passphrase, and pastes back `TAHATOR-SIG:<version>:…`.
+4. `node scripts/sign-release.mjs <version> --signature '<that line>'` (verifies before writing), then `npm run release:publish -- <version>` → commits the folder to the `releases` branch, tags `v<version>`, writes `release-out/tahator-<version>.release` for upload when GitHub is cut off.
 
-Process: `node --import tsx server/src/main.ts` under systemd as a dedicated user, listening on 127.0.0.1; a reverse proxy terminates TLS (set NODE_ENV=production for secure cookies and HSTS). Database: MariaDB 10.11 on the same server, its own user with rights only on the app database (DB_* settings).
-Data: MariaDB holds the records; `DATA_DIR` holds `app.key` (mode 600, back it up separately — without it sealed fields and files cannot be read) and `files/` (encrypted).
-Backup: nightly `mariadb-dump --single-transaction` plus `files/` and `app.key` to the backup host; test a restore monthly (decision 0012 builds this). Provider still open.
-Health: `/up` (cheap, with version), `/health` (database and queue); slow requests (> 500 ms or > 50 queries) are logged.
-Bale: set `BALE_BOT_TOKEN`; each user's chat id goes in users.bale_chat_id (a linking page is a next step).
+## First server (Ubuntu 22.04/24.04)
+`sudo bash deploy/install.sh` from a copy of the repository or of a release (`--release <file>` to install from an uploaded file). It installs packages and Node 22 (NodeSource, else `NODE_MIRROR`), creates the tahator user, the database with a generated password, a self-signed certificate for the IP, Nginx, the systemd units and timers, the firewall (ssh, 80, 443), and a GitHub deploy key whose public line it prints; add that line as a read-only deploy key and run it again. It then installs the newest signed release. The admin account is made on the setup page (step ج).
+
+## On the server
+| what | where |
+|---|---|
+| app slots | /opt/tahator/slots/{blue,green}, `tahator@blue` :8301, `tahator@green` :8302, user tahator, hardened unit |
+| settings | /etc/tahator/app.env (DB_*, DATA_DIR, UPDATE_DIR; 0640 root:tahator), slot-*.env (PORT), updater.env (deploy key command, Bale token, HEARTBEAT_URL; 0600 root) |
+| data | /var/lib/tahator/data (app.key, encrypted files), MariaDB database `tahator` |
+| updates | /var/lib/tahator/updates (requests/ and inbox/ written by the app; state.json and the status files by root), /var/lib/tahator-updater (verified releases, git mirror) |
+| timers | tahator-updater every minute, tahator-backup 03:30 Tehran, tahator-restore-drill Friday 05:00, tahator-heartbeat every 5 minutes |
+| backups | /var/backups/tahator/<stamp>-<reason>/ with db.sql.gz, data.tar.gz, SHA256SUMS; 14 nightly kept, pre-install backups never deleted |
+| Nginx | /etc/nginx/sites-available/tahator, upstream in /etc/nginx/tahator-upstream.conf (rewritten by the updater), cert in /etc/tahator/tls |
+
+Install/rollback: the owner taps in Settings → «به‌روزرسانی»; the updater backs up, unpacks into the idle slot, starts it, needs three good `/up` answers with the new version, switches Nginx, stops the old slot and keeps its files for one-tap rollback. A failure leaves the old version serving and is reported on the page and in Bale.
+Health: `/up` (cheap, with X-App-Version), `/health` (database and queue).
