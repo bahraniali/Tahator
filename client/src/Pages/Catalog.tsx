@@ -29,10 +29,10 @@ export function Catalog() {
           {q.data.map((o) => (
             <li key={o.id} className="rounded-card border border-line bg-surface p-3">
               <div className="flex items-start justify-between gap-2">
-                <div><p className="font-medium">{o.title}</p><p className="text-sm text-muted">{o.supplierName} · {o.category}{o.region ? ` · ${o.region}` : ''}</p></div>
+                <div><p className="font-medium">{o.title}</p><p className="text-sm text-muted">{o.supplierName}، {o.category}{o.region ? `، ${o.region}` : ''}</p></div>
                 <Badge tone={o.kind === 'package' ? 'brand' : 'neutral'}>{OFFERING_KIND_LABEL[o.kind]}</Badge>
               </div>
-              <p className="mt-2 text-sm">نقدی: <Money rials={o.cashPriceRials} /> · تهاتری: <Money rials={o.barterPriceRials} /></p>
+              <p className="mt-2 text-sm">نقدی: <Money rials={o.cashPriceRials} />، تهاتری: <Money rials={o.barterPriceRials} /></p>
               {o.lines.length > 0 && (
                 <ul className="mt-2 space-y-0.5 text-sm">
                   {o.lines.map((l) => <li key={l.id} className="flex justify-between gap-2"><span>{l.lineKind === 'goods' ? 'کالا' : 'خدمت'}: {l.title}</span><Money rials={l.priceRials} /></li>)}

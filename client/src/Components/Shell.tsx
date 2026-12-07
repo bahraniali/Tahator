@@ -46,7 +46,7 @@ export function Shell(props: { me: Me; path: string; children?: ReactNode }) {
         <div className="sticky top-0 flex h-dvh flex-col p-3">
           <div className="mb-4 px-2">
             <p className="font-bold">تهاتر ساختمانی</p>
-            <p className="text-xs text-muted">{props.me.name} · {roleText}</p>
+            <p className="text-xs text-muted">{props.me.name}، {roleText}</p>
           </div>
           <nav className="flex-1 space-y-1 overflow-y-auto" aria-label="منوی اصلی">
             {items.map((i) => (
@@ -74,7 +74,7 @@ export function Shell(props: { me: Me; path: string; children?: ReactNode }) {
         </div>
         {more && (
           <div className="max-h-[60dvh] overflow-y-auto border-t border-line p-2" onClick={() => setMore(false)}>
-            <p className="px-3 py-2 text-xs text-muted">{props.me.name} · {roleText}</p>
+            <p className="px-3 py-2 text-xs text-muted">{props.me.name}، {roleText}</p>
             {items.filter((i) => !daily.includes(i)).map((i) => (
               <Link key={i.to} to={i.to} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-sunken">{i.label}</Link>
             ))}

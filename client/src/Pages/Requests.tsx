@@ -53,7 +53,7 @@ function RequestCard(props: { r: Req; onMatch: () => void }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-medium">{r.title}</p>
-          <p className="text-sm text-muted">{r.partyName} · {DIRECTION_LABEL[r.direction]} · {r.category}{r.region ? ` · ${r.region}` : ''}</p>
+          <p className="text-sm text-muted">{r.partyName}، {DIRECTION_LABEL[r.direction]}، {r.category}{r.region ? `، ${r.region}` : ''}</p>
         </div>
         <div className="flex gap-1">
           {r.urgency !== 'normal' && <Badge tone={r.urgency === 'urgent' ? 'bad' : 'warn'}>{URGENCY_LABEL[r.urgency]}</Badge>}
@@ -61,7 +61,7 @@ function RequestCard(props: { r: Req; onMatch: () => void }) {
         </div>
       </div>
       {r.description && <p className="mt-2 text-sm">{r.description}</p>}
-      <p className="mt-1 text-sm">ارزش تقریبی: <Money rials={r.estValueRials} /> · <span className="text-xs text-muted">{showInstant(r.createdAt)}</span></p>
+      <p className="mt-1 text-sm">ارزش تقریبی: <Money rials={r.estValueRials} />، <span className="text-xs text-muted">{showInstant(r.createdAt)}</span></p>
       {err && <p className="mt-2 text-sm text-bad">{err}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
         {r.caseId ? <Button variant="secondary" onClick={() => navigate(`/cases/${r.caseId}`)}>رفتن به پرونده</Button>

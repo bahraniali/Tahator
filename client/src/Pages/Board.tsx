@@ -47,7 +47,7 @@ export function Board(props: { kind: 'barter' | 'purchase' }) {
                             <span>{c.progress.done.toLocaleString('fa-IR')} از {c.progress.total.toLocaleString('fa-IR')} کار اجباری</span>
                           </div>
                           <p className="mt-1 font-medium">{c.title}</p>
-                          <p className="mt-1 text-xs text-muted">{c.parties.map((p) => `${SIDE_LABEL[p.side] ?? p.side}: ${p.name}`).join(' · ') || 'طرفی ثبت نشده'}</p>
+                          <p className="mt-1 text-xs text-muted">{c.parties.map((p) => `${SIDE_LABEL[p.side] ?? p.side}: ${p.name}`).join('، ') || 'طرفی ثبت نشده'}</p>
                           <div className="mt-2 flex flex-wrap gap-1">
                             {c.overdue && <Badge tone="bad">دیرکرد</Badge>}
                             {c.disputed && <Badge tone="bad">در اختلاف</Badge>}

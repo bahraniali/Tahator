@@ -1,0 +1,35 @@
+# Migrations, scripts, decisions
+
+## Migrations
+
+- `server/migrations/0001_base.sql` — Base: organisations, users, sessions, audit, idempotency, jobs, documents, notifications.
+- `server/migrations/0002_cases_and_board.sql` — Phase 1: parties, projects and assets, catalog, requests, versioned board and tasks.
+- `server/migrations/0003_deals_ledger_contracts.sql` — Phase 2: qualification scores, deals and legs, valuations, committee, contracts, ledger, guarantees, purchasing.
+- `server/migrations/0004_execution.sql` — Phase 3: obligations built from legs, evidence, reviews, alert de-duplication.
+- `server/migrations/0005_disputes.sql` — Phase 4: disputes with an escalation ladder.
+- `server/migrations/0006_liquidity_intermediary.sql` — Phase 6: liquidity requests, intermediary positions with investor allocations, exposure limits.
+
+## Scripts
+
+- `scripts/build-client.mjs` — Builds the browser app into dist/client: esbuild bundles the React code with code splitting (rare pages in their own chunks),
+- `scripts/build-release.mjs` — Builds a release folder from a clean checkout: runs the full gate, copies only what the server needs (server source, migrations,
+- `scripts/e2e-seed.ts` — Seeds an end-to-end test installation (a temporary folder only): staff with each role, a builder, two suppliers with portal access,
+- `scripts/e2e.mjs` — Browser test on a phone-sized screen (390×844) and a desktop: seeds a temporary installation, starts the real server,
+- `scripts/gate.mjs` — The local gate: typecheck (incremental), all tests in parallel on real databases, the client build with its bundle budget,
+- `scripts/map.mjs` — Builds the code map in docs/map.md and docs/map/*.md from the code itself (parsed with the TypeScript compiler, never run):
+- `scripts/sign-release.mjs` — Signs a release's SHA256SUMS with the Ed25519 private key, run by the key holder on their own machine.
+- `scripts/test-changed.mjs` — Runs only the test files related to what changed since the last commit (a test whose name or imports match a changed module),
+- `scripts/verify-release.mjs` — Verifies a release folder before install (run by the server's updater, as its own user): the signature over SHA256SUMS against
+
+## Decisions
+
+- `docs/decisions/0001-scope-and-phases.md` — 0001 Scope and phases: barter and cash purchasing on one board
+- `docs/decisions/0002-tenancy.md` — 0002 Every tenant row carries org_id from day one
+- `docs/decisions/0003-disputes-before-portal-and-bale.md` — 0003 Disputes before the portal; alerts through Bale
+- `docs/decisions/0004-glossary-provisional.md` — 0004 Screen words are provisional until owner interviews
+- `docs/decisions/0005-financial-intermediary.md` — 0005 The company as financial intermediary: three shapes, inside the brokerage, with limits
+- `docs/decisions/0006-offline-stack.md` — 0006 Offline build stack and the path to the standard stack
+- `docs/decisions/0007-qualification-defaults.md` — 0007 Qualification axes, tiers and default limits
+- `docs/decisions/0008-contract-templates-need-lawyer.md` — 0008 Contract templates are samples until the lawyer approves them
+- `docs/decisions/0009-business-numbers.md` — 0009 Business numbers left as placeholders
+- `docs/decisions/0010-ledger-and-staged-release.md` — 0010 Ledger accounts and staged release of shares

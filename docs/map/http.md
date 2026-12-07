@@ -1,0 +1,135 @@
+# Routes by controller (← pages that call them)
+
+## `server/src/http/controllers/core.ts`
+
+- assets.create ← Pages/Projects.tsx
+- assets.list ← Pages/Projects.tsx, Pages/case/DealPanel.tsx
+- auth.login ← Pages/Login.tsx
+- auth.logout ← Components/Shell.tsx
+- auth.me ← main.tsx
+- board.show ← Pages/Board.tsx
+- cases.addParty ← Pages/CaseShow.tsx
+- cases.advance ← Pages/CaseShow.tsx
+- cases.back ← Pages/CaseShow.tsx
+- cases.create ← Pages/Board.tsx
+- cases.exit ← Pages/CaseShow.tsx
+- cases.hold ← Pages/CaseShow.tsx
+- cases.show ← Pages/CaseShow.tsx
+- cases.type ← Pages/CaseShow.tsx
+- documents.download ← Components/Files.tsx, Components/Obligation.tsx
+- documents.list ← Components/Files.tsx
+- documents.upload ← Components/Files.tsx, lib/offline.ts
+- inbox.today ← Pages/Today.tsx
+- notifications.list
+- offerings.create ← Pages/Catalog.tsx
+- offerings.list ← Pages/Catalog.tsx
+- parties.create ← Pages/Parties.tsx
+- parties.list ← Pages/Board.tsx, Pages/CaseShow.tsx, Pages/Catalog.tsx, Pages/Disputes.tsx, Pages/Investors.tsx, Pages/Liquidity.tsx, Pages/Parties.tsx, Pages/Projects.tsx, Pages/Requests.tsx, Pages/case/DealPanel.tsx, Pages/case/RfqPanel.tsx
+- parties.portalUser ← Pages/Parties.tsx
+- parties.reveal ← Pages/Parties.tsx
+- parties.show ← Pages/Parties.tsx
+- projects.create ← Pages/Projects.tsx
+- projects.list ← Pages/Investors.tsx, Pages/Projects.tsx
+- projects.progress ← Pages/Projects.tsx
+- requests.create ← Pages/Requests.tsx
+- requests.list ← Pages/Requests.tsx
+- requests.openCase ← Pages/Requests.tsx
+- tasks.state ← Pages/CaseShow.tsx
+- users.create ← Pages/Users.tsx
+- users.list ← Pages/Users.tsx
+- users.roles ← Pages/Users.tsx
+
+## `server/src/http/controllers/deals.ts`
+
+- contracts.amend ← Pages/case/ContractPanel.tsx
+- contracts.draft ← Pages/case/ContractPanel.tsx
+- contracts.register ← Pages/case/ContractPanel.tsx
+- contracts.sign ← Pages/case/ContractPanel.tsx
+- contracts.templates
+- deals.addLeg ← Pages/case/DealPanel.tsx
+- deals.balance ← Pages/case/DealPanel.tsx
+- deals.committee ← Pages/case/DealPanel.tsx
+- deals.create ← Pages/case/DealPanel.tsx
+- deals.forCase ← Pages/case/DealPanel.tsx
+- deals.guarantee ← Pages/case/DealPanel.tsx
+- deals.lockAssets ← Pages/case/DealPanel.tsx
+- deals.removeLeg ← Pages/case/DealPanel.tsx
+- deals.valuation ← Pages/case/DealPanel.tsx
+- guarantees.release ← Pages/case/DealPanel.tsx
+- ledger.accounts
+- ledger.deal
+- parties.score ← Pages/Parties.tsx
+- rfqs.award ← Pages/Rfq.tsx
+- rfqs.create ← Pages/case/RfqPanel.tsx
+- rfqs.quote ← Pages/Portal.tsx, Pages/Rfq.tsx
+- rfqs.show ← Pages/Portal.tsx, Pages/Rfq.tsx
+
+## `server/src/http/controllers/execution.ts`
+
+- deals.retention ← Pages/case/ObligationsPanel.tsx
+- disputes.breach
+- disputes.bundle ← Pages/Disputes.tsx
+- disputes.close ← Pages/Disputes.tsx
+- disputes.escalate
+- disputes.list ← Pages/Disputes.tsx
+- disputes.open ← Components/Obligation.tsx
+- disputes.resolve ← Pages/Disputes.tsx
+- disputes.show ← Pages/Disputes.tsx
+- obligations.evidence ← lib/offline.ts
+- obligations.forCase ← Pages/case/ObligationsPanel.tsx
+- obligations.forDeal
+- obligations.mine ← Pages/Inspect.tsx
+- obligations.review ← Components/Obligation.tsx
+- reports.summary ← Pages/Reports.tsx
+
+## `server/src/http/controllers/index.ts`
+
+
+## `server/src/http/controllers/portal.ts`
+
+- cases.child ← Pages/case/DealPanel.tsx
+- intermediary.full ← Pages/case/DealPanel.tsx
+- intermediary.guarantee ← Pages/case/DealPanel.tsx
+- investors.contribute ← Pages/Investors.tsx
+- investors.limits ← Pages/Investors.tsx
+- investors.overview ← Pages/Investors.tsx
+- liquidity.buyback
+- liquidity.intermediary
+- liquidity.list ← Pages/Liquidity.tsx
+- liquidity.offer ← Pages/Liquidity.tsx
+- liquidity.request ← Pages/Portal.tsx
+- liquidity.transfer
+- portal.case ← Pages/Portal.tsx
+- portal.export ← Pages/Portal.tsx
+- portal.home ← Pages/Portal.tsx
+- portal.request ← Pages/Portal.tsx
+- positions.close ← Pages/Investors.tsx
+- requests.matches ← Pages/Requests.tsx
+
+## Domain modules used by controllers
+
+- `server/src/domain/auth/auth.ts` ← core.ts
+- `server/src/domain/board/cases.ts` ← core.ts, deals.ts, execution.ts
+- `server/src/domain/board/fractional.ts` ← portal.ts
+- `server/src/domain/board/inbox.ts` ← core.ts
+- `server/src/domain/board/templates.ts` ← core.ts
+- `server/src/domain/catalog/catalog.ts` ← core.ts
+- `server/src/domain/context.ts` ← core.ts
+- `server/src/domain/contracts/contracts.ts` ← deals.ts
+- `server/src/domain/deals/deals.ts` ← deals.ts, execution.ts
+- `server/src/domain/disputes/disputes.ts` ← execution.ts
+- `server/src/domain/documents/access.ts` ← core.ts
+- `server/src/domain/documents/documents.ts` ← core.ts
+- `server/src/domain/execution/obligations.ts` ← execution.ts
+- `server/src/domain/ledger/ledger.ts` ← deals.ts
+- `server/src/domain/liquidity/capital.ts` ← portal.ts
+- `server/src/domain/liquidity/liquidity.ts` ← portal.ts
+- `server/src/domain/parties/parties.ts` ← core.ts
+- `server/src/domain/portal/portal.ts` ← portal.ts
+- `server/src/domain/procurement/procurement.ts` ← deals.ts
+- `server/src/domain/projects/projects.ts` ← core.ts
+- `server/src/domain/qualification/qualification.ts` ← core.ts, deals.ts
+- `server/src/domain/register.ts` ← index.ts
+- `server/src/domain/reports/reports.ts` ← execution.ts
+- `server/src/domain/requests/matching.ts` ← portal.ts
+- `server/src/domain/requests/requests.ts` ← core.ts, portal.ts

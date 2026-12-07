@@ -57,7 +57,7 @@ export function CaseShow(props: { id: number }) {
 
   return (
     <div>
-      <PageHeader title={c.title} subtitle={`${c.number} · ${isPurchase ? 'خرید نقدی' : 'تهاتر'} · مرحله: ${c.stageName}`}
+      <PageHeader title={c.title} subtitle={`${c.number}، ${isPurchase ? 'خرید نقدی' : 'تهاتر'}، مرحله: ${c.stageName}`}
         actions={<Link to={isPurchase ? '/board/purchase' : '/board/barter'} className="text-sm text-brand">بازگشت به تخته</Link>} />
       <div className="mb-3 flex flex-wrap gap-1">
         {c.status !== 'active' && <Badge tone={c.status === 'closed' ? 'ok' : 'bad'}>{c.status === 'closed' ? 'بسته شد' : c.status === 'rejected' ? 'رد شد' : 'فسخ شد'}{c.statusReason ? `: ${c.statusReason}` : ''}</Badge>}
@@ -166,7 +166,7 @@ function TaskRow(props: { t: Task; active: boolean; onChange: () => void }) {
         <div>
           <p className={`font-medium ${t.state === 'done' || t.state === 'skipped' ? 'text-muted line-through' : ''}`}>{t.title}</p>
           <p className="mt-0.5 text-xs text-muted">
-            {STAFF_ROLE_LABEL[t.role] ?? t.role}{t.mandatory ? ' · اجباری' : ' · اختیاری'}{t.needsReview ? ' · با بازبینی نفر دوم' : ''}{t.dueDay ? ` · مهلت ${showDay(t.dueDay)}` : ''}
+            {STAFF_ROLE_LABEL[t.role] ?? t.role}{t.mandatory ? '، اجباری' : '، اختیاری'}{t.needsReview ? '، با بازبینی نفر دوم' : ''}{t.dueDay ? `، مهلت ${showDay(t.dueDay)}` : ''}
           </p>
           {t.blockedReason && <p className="mt-1 text-sm text-bad">منتظر: {t.blockedReason}</p>}
           {t.skipReason && <p className="mt-1 text-sm text-muted">نامرتبط: {t.skipReason}</p>}

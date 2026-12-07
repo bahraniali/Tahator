@@ -1,0 +1,51 @@
+# Server modules
+
+## Domain
+
+- `server/src/domain/alerts.ts` — Alerts — exports: alert
+- `server/src/domain/auth/auth.ts` — Sign-in, sessions, users and roles — exports: STAFF_ROLES, bootstrapOrg, createStaffUser, createPartyUser, setRoles, LoginResult, login, actorFromSession, logout, listUsers
+- `server/src/domain/board/cases.ts` — Cases on the board — exports: CaseKind, TaskState, Side, CaseRow, TaskRow, GateCheck, registerGate, CLOSED, StageHook, onEnterStage, SkipRule, registerSkipRule, getCaseRow, assertCaseVisible, OpenCaseInput, openCase, addCaseParty, joinCase, setBarterType, setTaskState, TASK_STATE_LABEL, autoDone, gateBlockers, advanceStage, moveBack, sendBack, setHold, exitCase, endCase, board, casePartyNames, getCase, stageIndex
+- `server/src/domain/board/fractional.ts` — Fractional barter — exports: createChildCase
+- `server/src/domain/board/inbox.ts` — The «today» list — exports: InboxItem, InboxProvider, registerInboxProvider, todayInbox
+- `server/src/domain/board/templates.ts` — Versioned board templates — exports: BarterType, BARTER_TYPES, TaskDef, StageDef, TemplateDef, BARTER_V1, PURCHASE_V1, DEFAULT_TEMPLATES, ensureDefaultTemplates, addTemplateVersion, latestTemplateId, templateDef
+- `server/src/domain/catalog/catalog.ts` — Supplier catalog — exports: OfferingLineInput, createOffering, listOfferings, offeringLines
+- `server/src/domain/context.ts` — The shared context every domain function receives — exports: StaffRole, Role, Permission, ROLE_PERMISSIONS, ALL_PERMISSIONS, Actor, Notifier, Deps, can, requirePerm, requireStaff, nowIso, today, audit, notify
+- `server/src/domain/contracts/contracts.ts` — Contracts — exports: DEFAULT_CONTRACT_TEMPLATES, ensureContractTemplates, listTemplates, draftContract, signContract, registerContract, amendContract, contractsOfDeal
+- `server/src/domain/deals/deals.ts` — Deals — exports: LegKind, DealKind, ValuationMethod, DealRow, LegRow, getDeal, dealOfCase, legsOf, isFractionalParent, dealIdsForCase, createDeal, LegInput, addLeg, removeLeg, dealBalance, balanceDeal, recordValuation, committeeDecide, lockAssets, commitDealShares, GuaranteeKind, addGuarantee, releaseGuarantee, getDealForCase
+- `server/src/domain/disputes/disputes.ts` — Disputes — exports: STEP_DAYS, STEP_NAME, OUTCOME_NAME, openDispute, escalate, recordBreach, ResolveInput, resolveDispute, closeDispute, listDisputes, showDispute, evidenceBundle
+- `server/src/domain/documents/access.ts` — Decides whether an actor may read or attach files of an owner (party, project, asset, case, obligation, dispute, contract) — exports: assertOwnerAccess
+- `server/src/domain/documents/documents.ts` — Stores uploaded files encrypted on disk and serves them only through an audited read — exports: MAX_FILE_BYTES, OwnerType, storeDocument, DocumentRow, documentMeta, readDocument, listDocuments
+- `server/src/domain/execution/obligations.ts` — Execution and monitoring — exports: ObligationKind, ObligationRow, SERVICE_RETENTION_BP, getObligation, AcceptHook, onObligationAccepted, generateObligations, health, EvidenceInput, submitEvidence, reviewObligation, postDelivery, afterAccept, recomputeRelease, releaseRetention, obligationsForCase, obligationsForDeal, myInspections, obligationAlerts
+- `server/src/domain/ledger/ledger.ts` — The ledger — exports: PostingInput, JournalInput, postJournal, balance, dealBalances, dealLedger, accountNames, accountsSummary
+- `server/src/domain/liquidity/capital.ts` — The platform as a financial intermediary — exports: PLATFORM_PROFIT_SHARE_BP, Scope, PositionKind, poolCash, freeCapital, contribute, setLimit, checkExposure, openPosition, payFromPool, closePosition, platformGuarantee, investorsOverview
+- `server/src/domain/liquidity/liquidity.ts` — Liquidity for suppliers who hold a share of a unit (or other asset) and need cash — exports: shareValue, suggestedDiscountBp, requestLiquidity, listLiquidity, makeOffer, executeLiquidity, startFullIntermediary
+- `server/src/domain/parties/parties.ts` — People and companies that take part in deals (builders, suppliers, service providers, landowners, investors, buyers) — exports: PartyRole, PARTY_ROLES, PartyInput, validNationalId, createParty, listParties, findByNationalId, getParty, revealSealed, platformPartyId, assertParty, assertRole, roleLabel
+- `server/src/domain/portal/portal.ts` — The party portal — exports: portalHome, portalCase, portalExport
+- `server/src/domain/procurement/procurement.ts` — Cash purchasing (not barter) — exports: RfqItemInput, createRfq, submitQuote, getRfq, rfqOfCase, awardQuote
+- `server/src/domain/projects/projects.ts` — Projects (buildings) and assets (units, ready properties, land, participation shares) that builders offer in deals — exports: AssetKind, ASSET_KINDS, createProject, setProgress, listProjects, createAsset, listAssets, freeShareBp, commitShare
+- `server/src/domain/qualification/qualification.ts` — Qualification — exports: AXES, Axis, Tier, SCORE_VALID_DAYS, TIER_LIMIT_RIALS, tierOf, currentScore, isQualified, scoreParty, penalize, partyProfile, limitBreaches
+- `server/src/domain/register.ts` — Loads every domain module that registers gates, stage hooks, skip rules, inbox providers, schedulers or acceptance hooks
+- `server/src/domain/reports/reports.ts` — The owner's summary — exports: summary
+- `server/src/domain/requests/matching.ts` — Matching — exports: matchesFor
+- `server/src/domain/requests/requests.ts` — Incoming requests (a supplier offering goods, a builder needing them, or a cash purchase) and opening a case from one — exports: Direction, RequestInput, createRequest, listRequests, openCaseFromRequest
+
+## HTTP, database, worker, tools
+
+- `server/src/cli.ts` — Server-side commands for setting up an installation (run by whoever deploys, never from the web)
+- `server/src/db/db.ts` — Opens the SQLite database and runs work inside transactions; the only module that touches node:sqlite directly — exports: Row, Param, Db
+- `server/src/db/migrate.ts` — Applies SQL migrations forward-only and refuses a database that is newer than the code — exports: MIGRATIONS_DIR, MigrationFile, listMigrations, migrationsHash, migrate
+- `server/src/http/app.ts` — The HTTP request pipeline — exports: SESSION_COOKIE, AppOptions, createApp, health
+- `server/src/http/controllers/core.ts` — Routes for sign-in, users, parties, projects, assets, catalog, requests, the board, tasks, today list, documents and notifications
+- `server/src/http/controllers/deals.ts` — Routes for phase 2
+- `server/src/http/controllers/execution.ts` — Routes for phases 3 and 4
+- `server/src/http/controllers/index.ts` — Loads every controller so its routes register; also loads the domain registrations
+- `server/src/http/controllers/portal.ts` — Routes for phase 5 (the party portal) and phase 6 (liquidity, investors, intermediary positions, fractional children, matching)
+- `server/src/http/router.ts` — Registers handlers against the shared route table; every route declares its guard, and the guard test checks all of them — exports: Guard, Ctx, Result, RouteDef, on, match, allRoutes, idParam, b
+- `server/src/lib/crypto.ts` — Seals sensitive fields with AES-256-GCM, makes blind indexes for searching them, and hashes passwords — exports: AppKeys, deriveKeys, loadOrCreateAppKey, seal, unseal, sealBytes, unsealBytes, normaliseForIndex, blindIndex, toLatinDigits, hashPassword, DUMMY_HASH, verifyPassword, safeEqual, token, sha256
+- `server/src/lib/errors.ts` — Error types that the HTTP layer turns into plain-language answers for the person on the screen — exports: DomainError, NotFound, Forbidden, Unauthenticated, ensure
+- `server/src/lib/log.ts` — Structured one-line JSON logging to stdout (systemd journal collects it) — exports: Level, setQuietLogs, log
+- `server/src/main.ts` — Starts the web server and the background worker in one process
+- `server/src/version.ts` — The running version, read once from package.json and sent in the X-App-Version header of /up — exports: APP_VERSION
+- `server/src/worker/jobs.ts` — The job queue — exports: JobHandler, registerJob, enqueue, acquireLeader, releaseLeader, runDueJobs, requeueMine
+- `server/src/worker/notifier.ts` — Sends messages to the Bale messenger (the owner's chosen messenger) through its bot API — exports: BaleNotifier, NoNotifier, notifierFromEnv
+- `server/src/worker/worker.ts` — The background worker loop — exports: Scheduler, registerScheduler, tick, startWorker

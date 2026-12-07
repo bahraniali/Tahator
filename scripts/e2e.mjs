@@ -1,0 +1,197 @@
+/**
+ * Browser test on a phone-sized screen (390×844) and a desktop: seeds a temporary installation, starts the real server,
+ * and walks the main jobs the way people do them, counting taps; saves a screenshot of every page; fails on a console error,
+ * a sideways scroll on the phone, or a banned word on screen.
+ *
+ * Rules: runs on a temporary folder and a free port; the server is the same one that runs in production (built client included).
+ * Never: touches a real installation.
+ */
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'node:net';
+import { chromium } from 'playwright';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const shots = join(root, 'test-results/screens');
+rmSync(join(root, 'test-results'), { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
+const BANNED = ['کوالیفیکیشن', 'تسک', 'undefined', 'NaN', 'null', '[object Object]', 'Error:'];
+const PASS = 'e2e-password-1';
+
+const freePort = () => new Promise((r) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+const data = mkdtempSync(join(tmpdir(), 'tahator-e2e-'));
+const env = { ...process.env, DATA_DIR: data, E2E_SEED: '1', NO_WORKER: '1', NODE_NO_WARNINGS: '1' };
+const run = (args) => new Promise((res, rej) => { const p = spawn(process.execPath, ['--import', 'tsx', ...args], { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] }); let out = ''; p.stdout.on('data', (d) => { out += d; }); p.on('exit', (c) => (c === 0 ? res(out) : rej(new Error(`${args.join(' ')} exited ${c}`)))); });
+const seed = JSON.parse((await run(['scripts/e2e-seed.ts'])).trim().split('\n').pop());
+const port = await freePort();
+const server = spawn(process.execPath, ['--import', 'tsx', 'server/src/main.ts'], { cwd: root, env: { ...env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'inherit'] });
+const base = `http://127.0.0.1:${port}`;
+for (let i = 0; i < 50; i++) { try { if ((await fetch(`${base}/up`)).ok) break; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 200)); }
+
+const results = [];
+let lastPage = null;
+let stepName = '';
+const step = (n) => { stepName = n; };
+const problems = [];
+const browser = await chromium.launch();
+
+async function session(username, viewport = { width: 390, height: 844 }) {
+  const ctx = await browser.newContext({ viewport, locale: 'fa-IR', hasTouch: viewport.width < 600, isMobile: viewport.width < 600, permissions: ['geolocation'], geolocation: { latitude: 35.7, longitude: 51.4 } });
+  const page = await ctx.newPage();
+  lastPage = page;
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('ERR_INTERNET_DISCONNECTED')) problems.push(`${username}: console error ${m.text()}`); });
+  page.on('pageerror', (e) => problems.push(`${username}: page error ${e.message}`));
+  let taps = 0;
+  const tap = async (locator) => { await locator.first().click(); taps++; };
+  await page.goto(`${base}/login`);
+  await page.fill('#username', username);
+  await page.fill('#password', PASS);
+  await page.getByRole('button', { name: 'ورود' }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  return { ctx, page, tap, taps: () => taps, reset: () => { taps = 0; } };
+}
+
+async function check(page, name) {
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(150);
+  const text = await page.evaluate(() => document.body.innerText);
+  for (const w of BANNED) if (text.includes(w)) problems.push(`${name}: banned word «${w}» on screen`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  if (overflow > 1 && (page.viewportSize()?.width ?? 0) < 600) problems.push(`${name}: sideways scroll of ${overflow}px on the phone`);
+  await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
+}
+
+function record(job, taps, note) {
+  results.push({ job, taps, note });
+}
+
+try {
+  // 1. broker: today, board, open a new case, tick a task, undo it
+  const b = await session('broker');
+  await check(b.page, '01-broker-today');
+  b.reset();
+  await b.tap(b.page.getByRole('link', { name: 'تخته تهاتر' }));
+  await b.page.getByText('آسانسور در برابر سهم واحد ۸').waitFor();
+  await check(b.page, '02-board-mobile');
+  await b.tap(b.page.getByRole('button', { name: 'پرونده تازه' }));
+  await b.page.fill('#nc-title', 'نمای سنگی برج نارون در برابر واحد');
+  await b.page.selectOption('#nc-party', { label: 'ساختمان‌سازی نارون' });
+  await b.tap(b.page.getByRole('button', { name: 'باز کردن پرونده' }));
+  await b.page.waitForURL(/\/cases\/\d+/);
+  record('کارگزار: باز کردن پرونده تهاتر از تخته', b.taps(), 'تخته → پرونده تازه → عنوان و طرف → باز کردن');
+  await check(b.page, '03-new-case');
+  b.reset();
+  await b.tap(b.page.getByRole('button', { name: 'انجام شد' }));
+  await b.page.getByText('برگرداندن').waitFor();
+  record('کارگزار: تیک زدن یک کار', b.taps(), 'یک لمس؛ ۱۰ ثانیه «برگرداندن» دارد');
+  await b.tap(b.page.getByText('برگرداندن'));
+  await b.page.waitForTimeout(300);
+
+  step('deal');
+  // 2. broker: build the deal of the waiting case (elevators for 40 % of unit 8)
+  b.reset();
+  await b.page.goto(`${base}/cases/${seed.waiting}?tab=deal`);
+  await b.tap(b.page.getByRole('button', { name: 'ساختن معامله' }));
+  await b.page.getByText('افزودن قلم').first().waitFor();
+  const form = b.page.locator('form').filter({ hasText: 'افزودن قلم' });
+  await form.locator('select').nth(0).selectOption({ label: 'آسانسور البرز (تأمین‌کننده)' });
+  await form.locator('select').nth(1).selectOption({ label: 'ساختمان‌سازی نارون' });
+  await form.locator('select').nth(3).selectOption({ label: 'دو دستگاه آسانسور ۸ نفره' });
+  await b.tap(form.getByRole('button', { name: 'افزودن' }));
+  step('deal: first leg added');
+  await b.page.getByText('از آسانسور البرز به ساختمان‌سازی نارون').waitFor();
+  await form.locator('select').nth(0).selectOption({ label: 'ساختمان‌سازی نارون (سازنده)' });
+  await form.locator('select').nth(1).selectOption({ label: 'آسانسور البرز' });
+  await form.locator('select').nth(2).selectOption('asset');
+  await form.locator('select').nth(3).selectOption({ index: 2 });
+  await form.locator('input[inputmode="decimal"]').first().fill('40');
+  await form.locator('input[inputmode="numeric"]').first().fill('3500000000');
+  await b.tap(form.getByRole('button', { name: 'افزودن' }));
+  step('deal: second leg');
+  await b.page.getByText('تراز نیست').waitFor();
+  await b.tap(b.page.getByRole('button', { name: 'تراز با مابه‌التفاوت نقدی' }));
+  await b.page.getByText('تراز است').waitFor();
+  record('کارگزار: ساختن معامله دوقلمی و تراز کردن', b.taps(), 'شامل انتخاب‌ها در فرم نیست؛ فقط لمس دکمه‌ها');
+  await check(b.page, '04-deal-balanced');
+  await b.page.goto(`${base}/cases/${seed.live}?tab=contract`);
+  await check(b.page, '05-contract');
+  await b.page.goto(`${base}/cases/${seed.live}?tab=obligations`);
+  await check(b.page, '06-obligations-broker');
+
+  step('portal');
+  // 3. supplier on the portal: send proof with a photo, offline first, then back online
+  const s = await session('supplier');
+  await check(s.page, '07-portal-home');
+  s.reset();
+  await s.tap(s.page.getByRole('link', { name: /موتورخانه برج نارون/ }).first());
+  await s.page.getByText('تعهدها').waitFor();
+  await check(s.page, '08-portal-case');
+  const card = s.page.locator('li').filter({ hasText: 'چیلر و پمپ‌ها' }).filter({ has: s.page.getByRole('button', { name: 'فرستادن مدرک' }) }).first();
+  await s.tap(card.getByRole('button', { name: 'فرستادن مدرک' }));
+  const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
+  await card.locator('input[type=file]').setInputFiles({ name: 'chiller.jpg', mimeType: 'image/jpeg', buffer: jpeg });
+  await s.ctx.setOffline(true);
+  await s.tap(card.getByRole('button', { name: 'فرستادن', exact: true }));
+  await s.page.getByText('اینترنت نیست').waitFor();
+  record('تأمین‌کننده: فرستادن عکس تحویل از درگاه (بدون اینترنت)', s.taps(), 'پرونده → فرستادن مدرک → (گرفتن عکس با دوربین) → فرستادن');
+  await check(s.page, '09-portal-offline-queued');
+  await s.ctx.setOffline(false);
+  await s.page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await s.page.waitForTimeout(1500);
+  await s.page.reload();
+  await s.page.getByText('منتظر تأیید').first().waitFor();
+  await check(s.page, '10-portal-sent-after-online');
+
+  step('inspector');
+  // 4. inspector: accept the proof in one tap
+  const i = await session('inspector');
+  i.reset();
+  await i.tap(i.page.getByRole('link', { name: 'بازدید و تأیید' }));
+  await i.page.getByRole('button', { name: 'تأیید', exact: true }).first().waitFor();
+  await check(i.page, '11-inspector-queue');
+  await i.tap(i.page.getByRole('button', { name: 'تأیید', exact: true }));
+  await i.page.getByText('تأیید شد.').waitFor();
+  record('ناظر: تأیید مدرک رسیده', i.taps(), 'منوی پایین → تأیید');
+  await check(i.page, '12-inspector-after');
+
+  // 5. the share release is visible to the supplier
+  await s.page.goto(`${base}/portal`);
+  await s.page.getByText('آزادشده به نسبت تحویل شما').waitFor();
+  await check(s.page, '13-portal-share-released');
+
+  step('owner pages');
+  // 6. owner pages, phone and desktop
+  const a = await session('admin');
+  for (const [path, name] of [['/reports', '14-reports'], ['/investors', '15-investors'], ['/liquidity', '16-liquidity'], ['/disputes', '17-disputes'], ['/parties', '18-parties'], ['/projects', '19-projects'], ['/catalog', '20-catalog'], ['/requests', '21-requests'], ['/users', '22-users']]) {
+    await a.page.goto(base + path);
+    await check(a.page, name);
+  }
+  const d = await session('admin2', { width: 1366, height: 900 });
+  for (const [path, name] of [['/board/barter', '30-desktop-board'], [`/cases/${seed.live}?tab=deal`, '31-desktop-deal'], ['/reports', '32-desktop-reports'], [`/cases/${seed.live}?tab=obligations`, '33-desktop-obligations']]) {
+    await d.page.goto(base + path);
+    await check(d.page, name);
+  }
+
+  step('portal 404');
+  // 7. a portal user typing a staff address sees «not found», never staff data
+  await s.page.goto(`${base}/board/barter`);
+  await s.page.getByText('این صفحه پیدا نشد').waitFor();
+} catch (e) {
+  problems.push(`flow failed at «${stepName}»: ${e.message.split('\n')[0]}`);
+  if (lastPage) await lastPage.screenshot({ path: join(shots, 'failure.png'), fullPage: true }).catch(() => {});
+} finally {
+  await browser.close();
+  server.kill('SIGTERM');
+}
+
+writeFileSync(join(root, 'test-results/e2e-report.json'), JSON.stringify({ taps: results, problems }, null, 2));
+for (const r of results) console.log(`${String(r.taps).padStart(2)} لمس — ${r.job} (${r.note})`);
+if (problems.length) {
+  console.error(problems.join('\n'));
+  process.exit(1);
+}
+console.log(`e2e ok: ${results.length} jobs, screenshots in test-results/screens`);
+rmSync(data, { recursive: true, force: true });

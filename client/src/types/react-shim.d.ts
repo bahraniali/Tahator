@@ -26,7 +26,8 @@ declare module 'react' {
   export function useId(): string;
   export function useContext<T>(ctx: Context<T>): T;
   export function createContext<T>(defaultValue: T): Context<T>;
-  export function lazy<P>(load: () => Promise<{ default: (props: P) => JSX.Element | null }>): (props: P) => JSX.Element;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  export function lazy<T extends (props: any) => JSX.Element | null>(load: () => Promise<{ default: T }>): T;
   export function startTransition(fn: () => void): void;
   export const Fragment: (props: { children?: ReactNode }) => JSX.Element;
   export const StrictMode: (props: { children?: ReactNode }) => JSX.Element;
@@ -50,3 +51,5 @@ declare namespace JSX {
   interface IntrinsicAttributes { key?: string | number | null }
   interface IntrinsicElements { [tag: string]: Record<string, unknown> }
 }
+
+declare module '*.css';
