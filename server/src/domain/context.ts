@@ -23,7 +23,7 @@ export type Permission =
 /** Which permissions each staff role carries. Admin carries all of them. */
 export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   admin: [],
-  broker: ['parties.read', 'parties.write', 'projects.write', 'catalog.write', 'requests.write', 'cases.read', 'cases.write', 'tasks.write', 'deals.write', 'procurement.write', 'liquidity.write', 'documents.read', 'reports.read'],
+  broker: ['parties.read', 'parties.write', 'projects.write', 'catalog.write', 'requests.write', 'cases.read', 'cases.write', 'tasks.write', 'deals.write', 'procurement.write', 'documents.read', 'reports.read'],
   risk: ['parties.read', 'sealed.read', 'qualification.write', 'cases.read', 'tasks.write', 'documents.read'],
   appraiser: ['parties.read', 'valuation.write', 'cases.read', 'tasks.write', 'documents.read'],
   committee: ['parties.read', 'committee.decide', 'cases.read', 'tasks.write', 'ledger.read', 'reports.read', 'documents.read'],

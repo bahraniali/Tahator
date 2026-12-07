@@ -9,6 +9,7 @@ Date: 2026-12-07. Owner asked: a global font with weights changeable from settin
 - Brand files are sealed on disk (dataDir/brand) and served by two public routes (/api/brand/logo, /api/brand/font/:w) with content-hash URLs and a one-year immutable cache; sign-in needs them before anyone signs in, and they are not private.
 - Roles review: a read-only role «مدیرعامل (فقط دیدن)» (viewer) for a director or partner who follows everything and changes nothing (no sealed fields); its home is the dashboard. The system manager can now turn an account off or on (signs them out at once, with «برگرداندن») and give a new password (signs them out); never their own, and always one active manager. Settings → «نقش‌ها» shows each role, its people and what it may do, built from ROLE_PERMISSIONS (the same table that guards routes).
 
+- «نقدشوندگی» (paying a supplier early) moves money, so only finance and the system manager may offer or execute it; the broker still sees the queue (owner's choice, 2026-12-07).
+
 ## Open for the owner
-- Whether brokers should keep «نقدشوندگی» (paying suppliers early is money; today broker and finance both have it).
 - Whether a role's permissions should be editable from settings (today they are fixed in code and tested).
