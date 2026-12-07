@@ -3,40 +3,40 @@
 ## `server/src/http/controllers/core.ts`
 
 - assets.create ← Pages/Projects.tsx
-- assets.list ← Pages/Projects.tsx, Pages/case/DealPanel.tsx
+- assets.list ← Pages/case/DealPanel.tsx
 - auth.login ← Pages/Login.tsx
 - auth.logout ← Components/Shell.tsx
-- auth.me ← main.tsx
-- board.show ← Pages/Board.tsx
+- auth.me
+- board.show
 - cases.addParty ← Pages/CaseShow.tsx
 - cases.advance ← Pages/CaseShow.tsx
 - cases.back ← Pages/CaseShow.tsx
 - cases.create ← Pages/Board.tsx
 - cases.exit ← Pages/CaseShow.tsx
 - cases.hold ← Pages/CaseShow.tsx
-- cases.show ← Pages/CaseShow.tsx
+- cases.show
 - cases.type ← Pages/CaseShow.tsx
 - documents.download ← Components/Files.tsx, Components/Obligation.tsx
 - documents.list ← Components/Files.tsx
 - documents.upload ← Components/Files.tsx, lib/offline.ts
-- inbox.today ← Pages/Today.tsx
+- inbox.today
 - notifications.list
 - offerings.create ← Pages/Catalog.tsx
-- offerings.list ← Pages/Catalog.tsx
+- offerings.list
 - parties.create ← Pages/Parties.tsx
-- parties.list ← Pages/Board.tsx, Pages/CaseShow.tsx, Pages/Catalog.tsx, Pages/Disputes.tsx, Pages/Investors.tsx, Pages/Liquidity.tsx, Pages/Parties.tsx, Pages/Projects.tsx, Pages/Requests.tsx, Pages/case/DealPanel.tsx, Pages/case/RfqPanel.tsx
+- parties.list ← Pages/Board.tsx, Pages/CaseShow.tsx, Pages/Catalog.tsx, Pages/Disputes.tsx, Pages/Investors.tsx, Pages/Liquidity.tsx, Pages/Projects.tsx, Pages/Requests.tsx, Pages/case/DealPanel.tsx, Pages/case/RfqPanel.tsx
 - parties.portalUser ← Pages/Parties.tsx
 - parties.reveal ← Pages/Parties.tsx
-- parties.show ← Pages/Parties.tsx
+- parties.show
 - projects.create ← Pages/Projects.tsx
-- projects.list ← Pages/Investors.tsx, Pages/Projects.tsx
+- projects.list ← Pages/Investors.tsx
 - projects.progress ← Pages/Projects.tsx
 - requests.create ← Pages/Requests.tsx
-- requests.list ← Pages/Requests.tsx
+- requests.list
 - requests.openCase ← Pages/Requests.tsx
 - tasks.state ← Pages/CaseShow.tsx
 - users.create ← Pages/Users.tsx
-- users.list ← Pages/Users.tsx
+- users.list
 - users.roles ← Pages/Users.tsx
 
 ## `server/src/http/controllers/deals.ts`
@@ -62,7 +62,7 @@
 - rfqs.award ← Pages/Rfq.tsx
 - rfqs.create ← Pages/case/RfqPanel.tsx
 - rfqs.quote ← Pages/Portal.tsx, Pages/Rfq.tsx
-- rfqs.show ← Pages/Portal.tsx, Pages/Rfq.tsx
+- rfqs.show ← Pages/Portal.tsx
 
 ## `server/src/http/controllers/execution.ts`
 
@@ -71,18 +71,21 @@
 - disputes.bundle ← Pages/Disputes.tsx
 - disputes.close ← Pages/Disputes.tsx
 - disputes.escalate
-- disputes.list ← Pages/Disputes.tsx
+- disputes.list
 - disputes.open ← Components/Obligation.tsx
 - disputes.resolve ← Pages/Disputes.tsx
-- disputes.show ← Pages/Disputes.tsx
+- disputes.show
 - obligations.evidence ← lib/offline.ts
 - obligations.forCase ← Pages/case/ObligationsPanel.tsx
 - obligations.forDeal
-- obligations.mine ← Pages/Inspect.tsx
+- obligations.mine
 - obligations.review ← Components/Obligation.tsx
-- reports.summary ← Pages/Reports.tsx
+- reports.summary
 
 ## `server/src/http/controllers/index.ts`
+
+
+## `server/src/http/controllers/pages.ts`
 
 
 ## `server/src/http/controllers/portal.ts`
@@ -92,16 +95,16 @@
 - intermediary.guarantee ← Pages/case/DealPanel.tsx
 - investors.contribute ← Pages/Investors.tsx
 - investors.limits ← Pages/Investors.tsx
-- investors.overview ← Pages/Investors.tsx
+- investors.overview
 - liquidity.buyback
 - liquidity.intermediary
-- liquidity.list ← Pages/Liquidity.tsx
+- liquidity.list
 - liquidity.offer ← Pages/Liquidity.tsx
 - liquidity.request ← Pages/Portal.tsx
 - liquidity.transfer
-- portal.case ← Pages/Portal.tsx
+- portal.case
 - portal.export ← Pages/Portal.tsx
-- portal.home ← Pages/Portal.tsx
+- portal.home
 - portal.request ← Pages/Portal.tsx
 - positions.close ← Pages/Investors.tsx
 - requests.matches ← Pages/Requests.tsx

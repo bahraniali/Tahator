@@ -12,6 +12,7 @@ import { Link } from '../lib/router.tsx';
 import { Badge, Button, Card, Empty, ErrorBox, Field, FormError, Money, MoneyInput, PageHeader, Select, Skeleton, Textarea, useForm, useLoad } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { POSITION_KIND_LABEL } from '../../../shared/glossary.ts';
+import { usePageData } from '../lib/page.ts';
 
 interface Overview {
   poolCashRials: number; feesRials: number; profitShareBp: number;
@@ -23,7 +24,7 @@ const SCOPE: Record<string, string> = { total: 'کل مجموعه', builder: 'ی
 
 export function Investors() {
   const me = useMe();
-  const q = useLoad(() => get<Overview>('investors.overview'));
+  const q = usePageData<Overview>();
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={6} />;
   const d = q.data;

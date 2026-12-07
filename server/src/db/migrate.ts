@@ -1,13 +1,15 @@
 /**
  * Applies SQL migrations forward-only and refuses a database that is newer than the code.
  *
- * Rules: files run in name order, each in its own transaction, and their checksums are recorded.
+ * Rules: files run in name order on one connection that allows several statements per file, and their checksums are recorded;
+ * MariaDB commits DDL at once, so a file is recorded only after all of it ran (a failed file stops the start and is fixed by a new file).
  * Never: edits or re-runs an applied migration; a changed checksum stops the start instead of guessing.
  */
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Db } from './db.ts';
+import { createConnection } from 'mysql2/promise';
+import { poolOptions, type DbConfig } from './db.ts';
 
 export const MIGRATIONS_DIR = new URL('../../migrations/', import.meta.url).pathname;
 
@@ -32,25 +34,29 @@ export function migrationsHash(dir = MIGRATIONS_DIR): string {
 }
 
 /** Applies pending migrations; throws if the database knows a migration the code does not. */
-export function migrate(db: Db, dir = MIGRATIONS_DIR): string[] {
-  db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TEXT NOT NULL)');
-  const files = listMigrations(dir);
-  const known = new Map(files.map((f) => [f.id, f]));
-  const applied = db.all<{ id: string; checksum: string }>('SELECT id, checksum FROM schema_migrations ORDER BY id');
-  for (const a of applied) {
-    const f = known.get(a.id);
-    if (!f) throw new Error(`Database has migration ${a.id} that this version does not know; refusing to run an older version.`);
-    if (f.checksum !== a.checksum) throw new Error(`Migration ${a.id} changed after it was applied; migrations are forward-only.`);
+export async function migrate(config: DbConfig, dir = MIGRATIONS_DIR): Promise<string[]> {
+  const conn = await createConnection({ ...poolOptions(config), multipleStatements: true } as Parameters<typeof createConnection>[0]);
+  try {
+    await conn.query('CREATE TABLE IF NOT EXISTS schema_migrations (id VARCHAR(100) NOT NULL PRIMARY KEY, checksum CHAR(64) NOT NULL, applied_at VARCHAR(32) NOT NULL)');
+    const files = listMigrations(dir);
+    const known = new Map(files.map((f) => [f.id, f]));
+    const [rows] = await conn.query('SELECT id, checksum FROM schema_migrations ORDER BY id');
+    const applied = rows as { id: string; checksum: string }[];
+    for (const a of applied) {
+      const f = known.get(a.id);
+      if (!f) throw new Error(`Database has migration ${a.id} that this version does not know; refusing to run an older version.`);
+      if (f.checksum !== a.checksum) throw new Error(`Migration ${a.id} changed after it was applied; migrations are forward-only.`);
+    }
+    const done = new Set(applied.map((a) => a.id));
+    const ran: string[] = [];
+    for (const f of files) {
+      if (done.has(f.id)) continue;
+      await conn.query(f.sql);
+      await conn.query('INSERT INTO schema_migrations (id, checksum, applied_at) VALUES (?, ?, ?)', [f.id, f.checksum, new Date().toISOString()]);
+      ran.push(f.id);
+    }
+    return ran;
+  } finally {
+    await conn.end();
   }
-  const done = new Set(applied.map((a) => a.id));
-  const ran: string[] = [];
-  for (const f of files) {
-    if (done.has(f.id)) continue;
-    db.tx(() => {
-      db.exec(f.sql);
-      db.run('INSERT INTO schema_migrations (id, checksum, applied_at) VALUES (?, ?, ?)', f.id, f.checksum, new Date().toISOString());
-    });
-    ran.push(f.id);
-  }
-  return ran;
 }

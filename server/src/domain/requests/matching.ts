@@ -8,31 +8,35 @@
 import { requirePerm, type Actor, type Deps } from '../context.ts';
 import { NotFound } from '../../lib/errors.ts';
 import { currentScore } from '../qualification/qualification.ts';
+import { sql } from 'kysely';
 
 interface Candidate { requestId: number | null; offeringId: number | null; partyId: number; partyName: string; category: string; region: string | null; valueRials: number | null; title: string }
 
 const norm = (s: string | null | undefined) => (s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 
-export function matchesFor(deps: Deps, actor: Actor, requestId: number) {
+export async function matchesFor(deps: Deps, actor: Actor, requestId: number) {
   requirePerm(actor, 'cases.read');
-  const r = deps.db.get<{ id: number; party_id: number; direction: string; category: string; region: string | null; est_value_rials: number | null }>('SELECT * FROM requests WHERE id = ? AND org_id = ?', requestId, actor.orgId);
+  const r = await deps.db.q.selectFrom('requests').select(['id', 'party_id', 'direction', 'category', 'region', 'est_value_rials']).where('id', '=', requestId).executeTakeFirst();
   if (!r) throw new NotFound('درخواست پیدا نشد.');
+  const q = deps.db.q;
+  const offerings = () => q.selectFrom('offerings as o').innerJoin('parties as p', 'p.id', 'o.supplier_party_id')
+    .select([sql<null>`NULL`.as('requestId'), 'o.id as offeringId', 'p.id as partyId', 'p.name as partyName', 'o.category', 'o.region',
+      sql<number | null>`COALESCE(o.barter_price_rials, o.cash_price_rials)`.as('valueRials'), 'o.title'])
+    .where('o.active', '=', 1).where('p.id', '<>', r.party_id);
+  const requests = (direction: 'offer' | 'need') => q.selectFrom('requests as x').innerJoin('parties as p', 'p.id', 'x.party_id')
+    .select(['x.id as requestId', sql<null>`NULL`.as('offeringId'), 'p.id as partyId', 'p.name as partyName', 'x.category', 'x.region', 'x.est_value_rials as valueRials', 'x.title'])
+    .where('x.direction', '=', direction).where('x.status', '=', 'new').where('x.party_id', '<>', r.party_id);
   const cands: Candidate[] = [];
   if (r.direction === 'need') {
-    cands.push(...deps.db.all<Candidate>(
-      `SELECT NULL requestId, o.id offeringId, p.id partyId, p.name partyName, o.category, o.region, COALESCE(o.barter_price_rials, o.cash_price_rials) valueRials, o.title
-       FROM offerings o JOIN parties p ON p.id = o.supplier_party_id WHERE o.org_id = ? AND o.active = 1 AND p.id <> ?`, actor.orgId, r.party_id));
-    cands.push(...deps.db.all<Candidate>(
-      `SELECT q.id requestId, NULL offeringId, p.id partyId, p.name partyName, q.category, q.region, q.est_value_rials valueRials, q.title
-       FROM requests q JOIN parties p ON p.id = q.party_id WHERE q.org_id = ? AND q.direction = 'offer' AND q.status = 'new' AND q.party_id <> ?`, actor.orgId, r.party_id));
+    cands.push(...(await offerings().execute()), ...(await requests('offer').execute()));
   } else if (r.direction === 'offer') {
-    cands.push(...deps.db.all<Candidate>(
-      `SELECT q.id requestId, NULL offeringId, p.id partyId, p.name partyName, q.category, q.region, q.est_value_rials valueRials, q.title
-       FROM requests q JOIN parties p ON p.id = q.party_id WHERE q.org_id = ? AND q.direction = 'need' AND q.status = 'new' AND q.party_id <> ?`, actor.orgId, r.party_id));
-    cands.push(...deps.db.all<Candidate>(
-      `SELECT NULL requestId, NULL offeringId, p.id partyId, p.name partyName, '' category, pr.city region, a.base_value_rials valueRials, a.title || ' — ' || COALESCE(pr.name, 'بدون پروژه') title
-       FROM assets a JOIN parties p ON p.id = a.owner_party_id LEFT JOIN projects pr ON pr.id = a.project_id
-       WHERE a.org_id = ? AND a.status IN ('free', 'locked') AND p.id <> ? AND (SELECT COALESCE(SUM(share_bp), 0) FROM asset_shares s WHERE s.asset_id = a.id AND s.status IN ('provisional', 'final', 'blocked')) < 10000`, actor.orgId, r.party_id));
+    cands.push(...(await requests('need').execute()));
+    cands.push(...(await q.selectFrom('assets as a').innerJoin('parties as p', 'p.id', 'a.owner_party_id').leftJoin('projects as pr', 'pr.id', 'a.project_id')
+      .select([sql<null>`NULL`.as('requestId'), sql<null>`NULL`.as('offeringId'), 'p.id as partyId', 'p.name as partyName', sql<string>`''`.as('category'), 'pr.city as region',
+        'a.base_value_rials as valueRials', sql<string>`CONCAT(a.title, ' — ', COALESCE(pr.name, 'بدون پروژه'))`.as('title')])
+      .where('a.status', 'in', ['free', 'locked']).where('p.id', '<>', r.party_id)
+      .where(sql<number>`(SELECT COALESCE(SUM(s.share_bp), 0) FROM asset_shares s WHERE s.asset_id = a.id AND s.status IN ('provisional', 'final', 'blocked'))`, '<', 10000)
+      .execute()));
   }
   const out = [];
   for (const c of cands) {
@@ -47,7 +51,7 @@ export function matchesFor(deps: Deps, actor: Actor, requestId: number) {
       if (fit >= 0.7) why.push('ارزش نزدیک');
       else if (c.valueRials > r.est_value_rials) why.push('ارزش بیشتر؛ مناسب تهاتر چندطرفه یا با مابه‌التفاوت');
     }
-    const s = currentScore(deps, actor.orgId, c.partyId);
+    const s = await currentScore(deps, c.partyId);
     if (s?.tier === 'D') continue;
     score += s ? { A: 20, B: 15, C: 8, D: 0 }[s.tier] : 5;
     why.push(s ? `رتبه ${s.tier}` : 'هنوز اعتبارسنجی نشده');

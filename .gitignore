@@ -5,6 +5,3 @@ data/
 release-out/
 test-results/
 graphify-out/
-*.sqlite
-*.sqlite-wal
-*.sqlite-shm

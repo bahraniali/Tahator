@@ -5,7 +5,7 @@
  * errors appear on the field; success is a short toast, with «برگرداندن» when the action can be undone.
  * Never: a disabled button without a reason beside it; a full-screen dialog for information.
  */
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type FormEvent, type HTMLAttributes } from 'react';
 import { ApiError } from '../lib/api.ts';
 import { formatToman, parseTomanToRials } from '../../../shared/money.ts';
 import { JALALI_MONTHS, fromJalali, jalaliMonthLength, toJalali, todayTehran } from '../../../shared/time.ts';
@@ -51,7 +51,7 @@ export function Field(props: { label: string; error?: string; hint?: string; chi
 
 const inputCls = 'block min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink placeholder:text-muted';
 
-export function Input(props: { value: string; onChange: (v: string) => void; type?: string; inputMode?: string; placeholder?: string; id?: string; autoComplete?: string; dir?: string; required?: boolean; name?: string }) {
+export function Input(props: { value: string; onChange: (v: string) => void; type?: string; inputMode?: HTMLAttributes<HTMLInputElement>['inputMode']; placeholder?: string; id?: string; autoComplete?: string; dir?: string; required?: boolean; name?: string }) {
   return <input id={props.id} name={props.name} className={inputCls} value={props.value} onChange={(e: { target: HTMLInputElement }) => props.onChange(e.target.value)} type={props.type ?? 'text'} inputMode={props.inputMode} placeholder={props.placeholder} autoComplete={props.autoComplete} dir={props.dir} required={props.required} />;
 }
 

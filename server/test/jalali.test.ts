@@ -1,7 +1,7 @@
 /**
  * The Persian calendar conversion used by the date picker: every day for ten years converts both ways, and dates that do not exist are refused.
  */
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { addDays, fromJalali, jalaliMonthLength, toJalali } from '../../shared/time.ts';
 

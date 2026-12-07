@@ -14,6 +14,7 @@ import { ObligationCard, type Obligation } from '../Components/Obligation.tsx';
 import { useMe } from '../main.tsx';
 import { DIRECTION_LABEL, HEALTH_LABEL, LEG_KIND_LABEL, LIQUIDITY_STATUS_LABEL, SIDE_LABEL, URGENCY_LABEL, ASSET_KIND_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
+import { usePageData } from '../lib/page.ts';
 
 interface Home {
   party: { id: number; name: string };
@@ -30,7 +31,7 @@ const pct = (bp: number) => `${(bp / 100).toLocaleString('fa-IR', { maximumFract
 const TONE = { green: 'ok', yellow: 'warn', red: 'bad' } as const;
 
 export function PortalHome() {
-  const q = useLoad(() => get<Home>('portal.home'));
+  const q = usePageData<Home>();
   const [reqOpen, setReqOpen] = useState(false);
   const [quoteFor, setQuoteFor] = useState<number | null>(null);
   const toast = useToast();
@@ -153,7 +154,7 @@ interface PortalCaseData {
 
 export function PortalCase(props: { id: number }) {
   const me = useMe();
-  const q = useLoad(() => get<PortalCaseData>('portal.case', { id: props.id }), [props.id]);
+  const q = usePageData<PortalCaseData>();
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={6} />;
   const c = q.data;

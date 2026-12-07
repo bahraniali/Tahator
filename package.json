@@ -4,30 +4,45 @@
   "private": true,
   "type": "module",
   "description": "Construction barter and purchasing platform",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "node --import tsx server/src/main.ts",
     "start": "node --import tsx server/src/main.ts",
     "cli": "node --import tsx server/src/cli.ts",
     "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.client.json",
-    "test": "node --import tsx --test --test-concurrency=4 \"server/test/**/*.test.ts\"",
+    "test": "vitest run",
     "test:changed": "node scripts/test-changed.mjs",
     "build": "node scripts/build-client.mjs",
     "e2e": "node scripts/e2e.mjs",
     "map": "node scripts/map.mjs",
     "gate": "node scripts/gate.mjs",
-    "release": "node scripts/build-release.mjs"
+    "release": "node scripts/build-release.mjs",
+    "dev:client": "vite build --watch --mode development",
+    "db:types": "node --import tsx scripts/db-types.ts"
   },
   "dependencies": {
+    "@inertiajs/react": "^3.11.0",
+    "express": "^5.3.0",
+    "kysely": "^0.29.9",
+    "mysql2": "^3.26.1",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/express": "^5.0.6",
     "@types/node": "*",
-    "esbuild": "0.28.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "kysely-codegen": "^0.20.0",
     "playwright": "1.63.0",
-    "tailwindcss": "4.3.3",
+    "tailwindcss": "^4.3.5",
     "tsx": "4.23.12",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

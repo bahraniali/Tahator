@@ -12,6 +12,7 @@ import { DateField, Badge, Button, DataList, Dialog, Empty, ErrorBox, Field, For
 import { can, useMe } from '../main.tsx';
 import { ASSET_KIND_LABEL, ASSET_STATUS_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
+import { usePageData } from '../lib/page.ts';
 
 interface Project { id: number; name: string; city: string | null; permitNo: string | null; progressPct: number; plannedDeliveryDay: string | null; builderName: string; builderPartyId: number; assetCount: number; committedCount: number }
 interface Asset { id: number; projectId: number | null; ownerPartyId: number; ownerName: string; kind: string; title: string; uniqueId: string | null; areaM2x100: number | null; floor: number | null; baseValueRials: number; status: string; committedBp: number }
@@ -22,8 +23,8 @@ const pct = (bp: number) => `${(bp / 100).toLocaleString('fa-IR', { maximumFract
 export function Projects() {
   const me = useMe();
   const [tab, setTab] = useState('projects');
-  const projects = useLoad(() => get<Project[]>('projects.list'));
-  const assets = useLoad(() => get<Asset[]>('assets.list'));
+  const projects = usePageData<Project[]>('projects');
+  const assets = usePageData<Asset[]>('assets');
   const [newProject, setNewProject] = useState(false);
   const [newAsset, setNewAsset] = useState(false);
   return (

@@ -2,7 +2,7 @@
 
 ## Migrations
 
-- `server/migrations/0001_base.sql` — Base: organisations, users, sessions, audit, idempotency, jobs, documents, notifications.
+- `server/migrations/0001_base.sql` — Base: users, sessions, audit, idempotency, jobs, leader locks, documents, notifications. One company (decision 0011): no tenant table or tenant column.
 - `server/migrations/0002_cases_and_board.sql` — Phase 1: parties, projects and assets, catalog, requests, versioned board and tasks.
 - `server/migrations/0003_deals_ledger_contracts.sql` — Phase 2: qualification scores, deals and legs, valuations, committee, contracts, ledger, guarantees, purchasing.
 - `server/migrations/0004_execution.sql` — Phase 3: obligations built from legs, evidence, reviews, alert de-duplication.
@@ -11,11 +11,12 @@
 
 ## Scripts
 
-- `scripts/build-client.mjs` — Builds the browser app into dist/client: esbuild bundles the React code with code splitting (rare pages in their own chunks),
+- `scripts/build-client.mjs` — Builds the browser app with Vite into dist/client, pre-compresses every file (br, gz), prints a report of every chunk,
 - `scripts/build-release.mjs` — Builds a release folder from a clean checkout: runs the full gate, copies only what the server needs (server source, migrations,
+- `scripts/db-types.ts` — Regenerates server/src/db/schema.ts (the Kysely types) from the migrations: migrates a scratch database, runs kysely-codegen on it,
 - `scripts/e2e-seed.ts` — Seeds an end-to-end test installation (a temporary folder only): staff with each role, a builder, two suppliers with portal access,
 - `scripts/e2e.mjs` — Browser test on a phone-sized screen (390×844) and a desktop: seeds a temporary installation, starts the real server,
-- `scripts/gate.mjs` — The local gate: typecheck (incremental), all tests in parallel on real databases, the client build with its bundle budget,
+- `scripts/gate.mjs` — The local gate: typecheck (incremental), the Kysely types against the migrations, all tests (Vitest, one MariaDB database per worker),
 - `scripts/map.mjs` — Builds the code map in docs/map.md and docs/map/*.md from the code itself (parsed with the TypeScript compiler, never run):
 - `scripts/sign-release.mjs` — Signs a release's SHA256SUMS with the Ed25519 private key, run by the key holder on their own machine.
 - `scripts/test-changed.mjs` — Runs only the test files related to what changed since the last commit (a test whose name or imports match a changed module),
@@ -35,3 +36,4 @@
 - `docs/decisions/0010-ledger-and-staged-release.md` — 0010 Ledger accounts and staged release of shares
 - `docs/decisions/0011-single-company-separate-repo.md` — 0011 One company, one separate repository; standard stack before the server
 - `docs/decisions/0012-updates-from-settings.md` — 0012 Software updates from the app's own settings page
+- `docs/decisions/0013-standard-stack.md` — 0013 Standard stack on MariaDB, one company

@@ -18,7 +18,7 @@ export class ApiError extends Error {
   }
 }
 
-const OFFLINE = 'اتصال به سرور برقرار نشد. اینترنت را بررسی کنید و دوباره امتحان کنید.';
+export const OFFLINE = 'اتصال به سرور برقرار نشد. اینترنت را بررسی کنید و دوباره امتحان کنید.';
 
 async function request<T>(method: string, url: string, body?: unknown, idemKey?: string): Promise<T> {
   let r: Response;

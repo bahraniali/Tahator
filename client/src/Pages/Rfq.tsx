@@ -4,11 +4,12 @@
  *
  * Rules: cheapest and fastest are marked, not chosen; the award is a deliberate tap at the «انتخاب تأمین‌کننده» stage.
  */
-import { get, post } from '../lib/api.ts';
+import { post } from '../lib/api.ts';
 import { Link, navigate } from '../lib/router.tsx';
-import { Badge, Button, Card, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useLoad, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Card, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useToast } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { showDay } from '../../../shared/time.ts';
+import { usePageData } from '../lib/page.ts';
 
 interface Rfq {
   id: number; caseId: number; title: string; needByDay: string | null; status: string; awardedQuoteId: number | null;
@@ -20,7 +21,7 @@ interface Rfq {
 export function RfqShow(props: { id: number }) {
   const me = useMe();
   const toast = useToast();
-  const q = useLoad(() => get<Rfq>('rfqs.show', { id: props.id }), [props.id]);
+  const q = usePageData<Rfq>();
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={5} />;
   const r = q.data;

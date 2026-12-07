@@ -48,6 +48,6 @@ export async function serve(w: World): Promise<{ server: Server; base: string; c
 }
 
 /** The username of a user id (tests create users with generated names). */
-export function usernameOf(w: World, userId: number): string {
-  return w.deps.db.get<{ username: string }>('SELECT username FROM users WHERE id = ?', userId)!.username;
+export async function usernameOf(w: World, userId: number): Promise<string> {
+  return (await w.deps.db.get<{ username: string }>('SELECT username FROM users WHERE id = ?', userId))!.username;
 }

@@ -1,103 +1,144 @@
 /**
- * Opens the SQLite database and runs work inside transactions; the only module that touches node:sqlite directly.
+ * Opens the MariaDB pool through Kysely and runs work inside transactions; the only module that creates database connections.
  *
- * Rules: every write runs inside tx(); nested tx() calls become savepoints; queries are counted per request for the slow log.
+ * Rules: every multi-step write runs inside tx(); the outermost tx() takes the named write lock (GET_LOCK), so two changes
+ * that must not race (two brokers locking one unit) run one after the other, across processes; nested tx() calls become savepoints;
+ * inside a tx every query goes through that transaction's connection (`db.q`); queries are counted per request for the slow log.
  * Never: string-concatenates user input into SQL; every value goes through a bound parameter.
  */
-import { DatabaseSync, type StatementSync } from 'node:sqlite';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { CompiledQuery, Kysely, MysqlDialect, sql, type Transaction } from 'kysely';
+import { createPool, type PoolOptions } from 'mysql2';
+import type { DB } from './schema.ts';
 
 export type Row = Record<string, unknown>;
-export type Param = string | number | bigint | null | Uint8Array;
+export type Param = string | number | bigint | null | Uint8Array | boolean;
+export type Q = Kysely<DB> | Transaction<DB>;
 
-/** A thin wrapper over DatabaseSync that counts queries and caches prepared statements. */
+export interface DbConfig { host: string; port: number; user: string; password: string; database: string; socketPath?: string; connectionLimit?: number }
+
+/** Reads the connection settings from the environment (DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_DATABASE, DB_SOCKET). */
+export function dbConfigFromEnv(env: NodeJS.ProcessEnv = process.env): DbConfig {
+  return {
+    host: env.DB_HOST ?? '127.0.0.1',
+    port: Number(env.DB_PORT ?? 3306),
+    user: env.DB_USER ?? 'tahator',
+    password: env.DB_PASSWORD ?? '',
+    database: env.DB_DATABASE ?? 'tahator',
+    socketPath: env.DB_SOCKET || undefined,
+  };
+}
+
+/** mysql2 options shared by the app pool and the migration connection. */
+export function poolOptions(c: DbConfig, extra: Partial<PoolOptions> = {}): PoolOptions {
+  return {
+    host: c.host, port: c.port, user: c.user, password: c.password, database: c.database, socketPath: c.socketPath,
+    connectionLimit: c.connectionLimit ?? 10,
+    charset: 'utf8mb4_unicode_ci',
+    timezone: 'Z',
+    dateStrings: true,
+    supportBigNumbers: true,
+    bigNumberStrings: false,
+    decimalNumbers: true,
+    ...extra,
+  };
+}
+
+interface TxState { trx: Transaction<DB>; depth: number }
+
+const WRITE_LOCK = 'tahator_write';
+
+/** The database: a Kysely instance plus the transaction context of the current async call chain. */
 export class Db {
-  readonly raw: DatabaseSync;
-  private cache = new Map<string, StatementSync>();
-  private depth = 0;
+  readonly kysely: Kysely<DB>;
+  private als = new AsyncLocalStorage<TxState>();
   queryCount = 0;
 
-  constructor(file: string) {
-    this.raw = new DatabaseSync(file);
-    this.raw.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL;');
+  constructor(readonly config: DbConfig) {
+    this.kysely = new Kysely<DB>({
+      dialect: new MysqlDialect({ pool: createPool(poolOptions(config)) }),
+      log: () => { this.queryCount++; },
+    });
   }
 
-  private stmt(sql: string): StatementSync {
-    let s = this.cache.get(sql);
-    if (!s) {
-      s = this.raw.prepare(sql);
-      this.cache.set(sql, s);
-    }
-    this.queryCount++;
-    return s;
+  /** The query builder for this moment: the open transaction when inside tx(), else the pool. */
+  get q(): Q {
+    return this.als.getStore()?.trx ?? this.kysely;
   }
 
-  /** Returns all rows of a query. */
-  all<T = Row>(sql: string, ...params: Param[]): T[] {
-    return this.stmt(sql).all(...params) as T[];
+  /** True while inside tx(). */
+  get inTx(): boolean {
+    return this.als.getStore() !== undefined;
   }
 
-  /** Returns the first row of a query, or undefined. */
-  get<T = Row>(sql: string, ...params: Param[]): T | undefined {
-    return this.stmt(sql).get(...params) as T | undefined;
+  private async raw<T>(text: string, params: Param[]) {
+    return this.q.executeQuery<T>(CompiledQuery.raw(text, params as unknown[]));
   }
 
-  /** Runs a write and returns the new row id and change count. */
-  run(sql: string, ...params: Param[]): { id: number; changes: number } {
-    const r = this.stmt(sql).run(...params);
-    return { id: Number(r.lastInsertRowid), changes: Number(r.changes) };
+  /** Returns all rows of a raw query (kept for the few queries the builder cannot say well). */
+  async all<T = Row>(text: string, ...params: Param[]): Promise<T[]> {
+    return (await this.raw<T>(text, params)).rows;
   }
 
-  /** Returns a sum as bigint, so large ledger totals never lose precision. */
-  sumBig(sql: string, ...params: Param[]): bigint {
-    const s = this.raw.prepare(sql);
-    s.setReadBigInts(true);
-    this.queryCount++;
-    const row = s.get(...params) as Record<string, bigint | null> | undefined;
-    const v = row ? Object.values(row)[0] : 0n;
-    return typeof v === 'bigint' ? v : 0n;
+  /** Returns the first row of a raw query, or undefined. */
+  async get<T = Row>(text: string, ...params: Param[]): Promise<T | undefined> {
+    return (await this.raw<T>(text, params)).rows[0];
   }
 
-  /** Executes raw SQL text (migrations only). */
-  exec(sql: string): void {
-    this.raw.exec(sql);
+  /** Runs a raw write and returns the new row id and the number of matched rows. */
+  async run(text: string, ...params: Param[]): Promise<{ id: number; changes: number }> {
+    const r = await this.raw(text, params);
+    return { id: Number(r.insertId ?? 0), changes: Number(r.numAffectedRows ?? 0) };
+  }
+
+  /** Returns a single sum as bigint, so large ledger totals never lose precision. */
+  async sumBig(text: string, ...params: Param[]): Promise<bigint> {
+    const row = (await this.raw<Record<string, unknown>>(text, params)).rows[0];
+    const v = row ? Object.values(row)[0] : 0;
+    return v === null || v === undefined ? 0n : BigInt(String(v).split('.')[0]!);
   }
 
   /**
-   * Runs fn in one transaction. The outermost call takes the write lock up front (BEGIN IMMEDIATE),
-   * so two concurrent multi-step changes (for example two brokers locking one unit) never interleave.
+   * Runs fn in one transaction. The outermost call takes the named write lock first, so it sees every earlier commit
+   * and no other writer interleaves (one writer at a time, so a unit share is never promised twice).
    */
-  tx<T>(fn: () => T): T {
-    if (this.depth > 0) {
-      const name = `sp${this.depth}`;
-      this.raw.exec(`SAVEPOINT ${name}`);
-      this.depth++;
+  async tx<T>(fn: () => Promise<T>): Promise<T> {
+    const st = this.als.getStore();
+    if (st) {
+      const name = sql.raw(`sp${st.depth}`);
+      await sql`SAVEPOINT ${name}`.execute(st.trx);
       try {
-        const r = fn();
-        this.raw.exec(`RELEASE ${name}`);
+        const r = await this.als.run({ trx: st.trx, depth: st.depth + 1 }, fn);
+        await sql`RELEASE SAVEPOINT ${name}`.execute(st.trx);
         return r;
       } catch (e) {
-        this.raw.exec(`ROLLBACK TO ${name}; RELEASE ${name}`);
+        await sql`ROLLBACK TO SAVEPOINT ${name}`.execute(st.trx);
         throw e;
-      } finally {
-        this.depth--;
       }
     }
-    this.raw.exec('BEGIN IMMEDIATE');
-    this.depth = 1;
-    try {
-      const r = fn();
-      this.raw.exec('COMMIT');
-      return r;
-    } catch (e) {
-      this.raw.exec('ROLLBACK');
-      throw e;
-    } finally {
-      this.depth = 0;
-    }
+    return this.kysely.connection().execute(async (conn) => {
+      const got = await sql<{ ok: number | null }>`SELECT GET_LOCK(${WRITE_LOCK}, 30) ok`.execute(conn);
+      if (got.rows[0]?.ok !== 1) throw new Error('write lock timeout');
+      try {
+        return await conn.transaction().execute((trx) => this.als.run({ trx, depth: 1 }, fn));
+      } finally {
+        await sql`SELECT RELEASE_LOCK(${WRITE_LOCK})`.execute(conn);
+      }
+    });
   }
 
-  close(): void {
-    this.cache.clear();
-    this.raw.close();
+  async close(): Promise<void> {
+    await this.kysely.destroy();
   }
+}
+
+/** The new row id of an INSERT result. */
+export function idOf(r: { insertId?: bigint | number }): number {
+  return Number(r.insertId ?? 0);
+}
+
+/** How many rows an UPDATE or DELETE matched. */
+export function changed(r: { numUpdatedRows?: bigint; numDeletedRows?: bigint } | { numUpdatedRows?: bigint; numDeletedRows?: bigint }[]): number {
+  const x = Array.isArray(r) ? r[0] : r;
+  return Number(x?.numUpdatedRows ?? x?.numDeletedRows ?? 0);
 }

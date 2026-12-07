@@ -1,6 +1,6 @@
 /**
  * Server-side commands for setting up an installation (run by whoever deploys, never from the web):
- *   bootstrap <org name> <admin username>   creates the organisation, the platform party, the admin and the default templates;
+ *   bootstrap <company name> <admin username>  creates the company (the platform party), the admin and the default templates;
  *                                            the password is read from TAHATOR_ADMIN_PASSWORD or typed hidden at the prompt.
  *   migrate                                  applies pending migrations and prints them.
  *   check                                    prints migration state, ledger balance and job queue counts.
@@ -10,10 +10,10 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { Db } from './db/db.ts';
+import { Db, dbConfigFromEnv } from './db/db.ts';
 import { migrate, listMigrations } from './db/migrate.ts';
 import { deriveKeys, loadOrCreateAppKey } from './lib/crypto.ts';
-import { bootstrapOrg } from './domain/auth/auth.ts';
+import { bootstrapCompany, isBootstrapped } from './domain/auth/auth.ts';
 import { ensureDefaultTemplates } from './domain/board/templates.ts';
 import { ensureContractTemplates } from './domain/contracts/contracts.ts';
 import { NoNotifier } from './worker/notifier.ts';
@@ -22,7 +22,7 @@ import './domain/register.ts';
 
 const dataDir = process.env.DATA_DIR ?? join(process.cwd(), 'data');
 mkdirSync(dataDir, { recursive: true });
-const db = new Db(join(dataDir, process.env.DB_FILE ?? 'tahator.sqlite'));
+const db = new Db(dbConfigFromEnv());
 const deps: Deps = { db, keys: deriveKeys(loadOrCreateAppKey(join(dataDir, 'app.key'))), dataDir, clock: () => new Date(), notifier: new NoNotifier() };
 
 async function hiddenPrompt(question: string): Promise<string> {
@@ -48,30 +48,25 @@ async function hiddenPrompt(question: string): Promise<string> {
 }
 
 const [cmd, ...args] = process.argv.slice(2);
-const ran = migrate(db);
+const ran = await migrate(db.config);
 if (cmd === 'migrate') {
   console.log(ran.length ? `applied: ${ran.join(', ')}` : 'nothing to apply');
 } else if (cmd === 'bootstrap') {
-  const [orgName, username] = args;
-  if (!orgName || !username) { console.error('usage: cli bootstrap <org name> <admin username>'); process.exit(2); }
-  const existing = db.get<{ id: number }>('SELECT id FROM orgs WHERE name = ?', orgName);
-  if (existing) {
-    ensureDefaultTemplates(deps, existing.id);
-    ensureContractTemplates(deps, existing.id);
-    console.log(`organisation already exists (id ${existing.id}); templates checked`);
-  } else {
+  const [companyName, username] = args;
+  if (!companyName || !username) { console.error('usage: cli bootstrap <company name> <admin username>'); process.exit(2); }
+  if (!(await isBootstrapped(deps))) {
     const password = await hiddenPrompt('admin password (hidden): ');
-    const { orgId } = bootstrapOrg(deps, orgName, { username, displayName: 'مدیر سامانه', password });
-    ensureDefaultTemplates(deps, orgId);
-    ensureContractTemplates(deps, orgId);
-    console.log(`organisation ${orgId} created with admin «${username}»`);
-  }
+    await bootstrapCompany(deps, companyName, { username, displayName: 'مدیر سامانه', password });
+    console.log(`company created with admin «${username}»`);
+  } else console.log('company already exists; templates checked');
+  await ensureDefaultTemplates(deps);
+  await ensureContractTemplates(deps);
 } else if (cmd === 'check') {
-  const total = db.sumBig('SELECT COALESCE(SUM(amount_rials), 0) FROM postings');
-  const jobs = db.all<{ status: string; n: number }>('SELECT status, COUNT(*) n FROM jobs GROUP BY status');
+  const total = await db.sumBig('SELECT COALESCE(SUM(amount_rials), 0) FROM postings');
+  const jobs = (await db.all<{ status: string; n: number }>('SELECT status, COUNT(*) n FROM jobs GROUP BY status')).map((j) => ({ ...j, n: Number(j.n) }));
   console.log(JSON.stringify({ migrations: listMigrations().length, ledgerZero: total === 0n, jobs }, null, 2));
 } else {
-  console.error('commands: bootstrap <org> <admin> | migrate | check');
+  console.error('commands: bootstrap <company> <admin> | migrate | check');
   process.exit(2);
 }
-db.close();
+await db.close();

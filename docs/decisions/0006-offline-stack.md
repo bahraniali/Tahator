@@ -1,6 +1,6 @@
 # 0006 Offline build stack and the path to the standard stack
 - Date: 2026-12-07
-- Status: accepted (temporary)
+- Status: superseded by 0013 (2026-12-07)
 ## Why
 The build environment had no network: npm installs were refused. Only packages already on the machine could be used.
 ## Decision

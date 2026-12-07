@@ -10,7 +10,7 @@ import type { Deps } from '../domain/context.ts';
 import { acquireLeader, registerJob, releaseLeader, requeueMine, runDueJobs } from './jobs.ts';
 import { log } from '../lib/log.ts';
 
-export type Scheduler = (deps: Deps) => void;
+export type Scheduler = (deps: Deps) => Promise<unknown>;
 const schedulers: Scheduler[] = [];
 
 /** Modules add periodic checks (for example obligation deadlines). */
@@ -24,10 +24,10 @@ registerJob('notify.bale', async (deps, p) => {
 
 /** One tick: scheduled checks then due jobs, only when holding the lock. Exposed for tests. */
 export async function tick(deps: Deps, holder: string): Promise<boolean> {
-  if (!acquireLeader(deps, 'worker', holder)) return false;
+  if (!(await acquireLeader(deps, 'worker', holder))) return false;
   for (const s of schedulers) {
     try {
-      s(deps);
+      await s(deps);
     } catch (e) {
       log('error', 'scheduler_failed', { error: (e as Error).message });
     }
@@ -49,8 +49,8 @@ export function startWorker(deps: Deps, intervalMs = 15_000) {
       stopping = true;
       clearInterval(timer);
       await running;
-      requeueMine(deps, holder);
-      releaseLeader(deps, 'worker', holder);
+      await requeueMine(deps, holder);
+      await releaseLeader(deps, 'worker', holder);
     },
   };
 }

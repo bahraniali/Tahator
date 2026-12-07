@@ -8,37 +8,35 @@
   - calls: auth.logout
 - `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, Input, Textarea, Select, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money
 - `client/src/Pages/Board.tsx` — The board — exports: Board
-  - calls: board.show, cases.create, parties.list
+  - calls: cases.create, parties.list
 - `client/src/Pages/CaseShow.tsx` — One case — exports: Task, CaseData, CaseShow
-  - calls: cases.addParty, cases.advance, cases.back, cases.exit, cases.hold, cases.show, cases.type, parties.list, tasks.state
+  - calls: cases.addParty, cases.advance, cases.back, cases.exit, cases.hold, cases.type, parties.list, tasks.state
 - `client/src/Pages/Catalog.tsx` — What suppliers offer — exports: Catalog
-  - calls: offerings.create, offerings.list, parties.list
+  - calls: offerings.create, parties.list
 - `client/src/Pages/Disputes.tsx` — Disputes — exports: Disputes, DisputeShow
-  - calls: disputes.bundle, disputes.close, disputes.list, disputes.resolve, disputes.show, parties.list
+  - calls: disputes.bundle, disputes.close, disputes.resolve, parties.list
 - `client/src/Pages/Inspect.tsx` — The inspector's phone page — exports: Inspect
-  - calls: obligations.mine
 - `client/src/Pages/Investors.tsx` — Capital and risk limits — exports: Investors
-  - calls: investors.contribute, investors.limits, investors.overview, parties.list, positions.close, projects.list
+  - calls: investors.contribute, investors.limits, parties.list, positions.close, projects.list
 - `client/src/Pages/Liquidity.tsx` — The liquidity queue — exports: Liquidity
-  - calls: liquidity.list, liquidity.offer, parties.list
+  - calls: liquidity.offer, parties.list
 - `client/src/Pages/Login.tsx` — Sign-in for staff and parties — exports: Login
   - calls: auth.login
+- `client/src/Pages/NotFound.tsx` — The page for an address that does not exist or is not yours — exports: NotFound
 - `client/src/Pages/Parties.tsx` — Parties (builders, suppliers, service providers, landowners, investors, buyers) — exports: Parties, PartyShow
-  - calls: parties.create, parties.list, parties.portalUser, parties.reveal, parties.score, parties.show
+  - calls: parties.create, parties.portalUser, parties.reveal, parties.score
 - `client/src/Pages/Portal.tsx` — The party portal (builder, supplier, investor, buyer) — exports: PortalHome, PortalCase
-  - calls: liquidity.request, portal.case, portal.export, portal.home, portal.request, rfqs.quote, rfqs.show
+  - calls: liquidity.request, portal.export, portal.request, rfqs.quote, rfqs.show
 - `client/src/Pages/Projects.tsx` — Projects and assets — exports: Projects
-  - calls: assets.create, assets.list, parties.list, projects.create, projects.list, projects.progress
+  - calls: assets.create, parties.list, projects.create, projects.progress
 - `client/src/Pages/Reports.tsx` — The owner's one-screen summary — exports: Reports
-  - calls: reports.summary
 - `client/src/Pages/Requests.tsx` — New requests (from staff or the portal) — exports: Requests
-  - calls: parties.list, requests.create, requests.list, requests.matches, requests.openCase
+  - calls: parties.list, requests.create, requests.matches, requests.openCase
 - `client/src/Pages/Rfq.tsx` — A request for quotes — exports: RfqShow
-  - calls: rfqs.award, rfqs.quote, rfqs.show
+  - calls: rfqs.award, rfqs.quote
 - `client/src/Pages/Today.tsx` — «امروز» — exports: Today
-  - calls: inbox.today
 - `client/src/Pages/Users.tsx` — Staff users and their roles — exports: Users
-  - calls: users.create, users.list, users.roles
+  - calls: users.create, users.roles
 - `client/src/Pages/case/ContractPanel.tsx` — The contract tab — exports: ContractPanel
   - calls: contracts.amend, contracts.draft, contracts.register, contracts.sign
 - `client/src/Pages/case/DealPanel.tsx` — The deal tab — exports: Leg, DealData, useDeal, DealPanel
@@ -47,13 +45,13 @@
   - calls: deals.retention, obligations.forCase
 - `client/src/Pages/case/RfqPanel.tsx` — The purchase case's request-for-quotes tab — exports: RfqPanel
   - calls: parties.list, rfqs.create
-- `client/src/lib/api.ts` — Calls the server — exports: setCsrf, ApiError, get, post, href
+- `client/src/lib/api.ts` — Calls the server — exports: setCsrf, ApiError, OFFLINE, get, post, href
 - `client/src/lib/offline.ts` — The inspector's offline queue — exports: QueuedEvidence, queue, onQueueChange, flush, recordEvidence, locate
   - calls: documents.upload, obligations.evidence
-- `client/src/lib/router.tsx` — A tiny history router — exports: navigate, usePath, matchPath, registerPrefetch, Link, useQuery
+- `client/src/lib/page.ts` — Page props from Inertia — exports: usePageData, useQueryState
+- `client/src/lib/router.tsx` — Navigation over Inertia — exports: navigate, usePath, matchPath, registerPrefetch, Link, useQuery
 - `client/src/main.tsx` — The app entry — exports: Me, useMe, can
-  - calls: auth.me
 - `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, BANNED_WORDS
 - `shared/money.ts` — Money rules shared by server and client — exports: MAX_RIALS, isValidRials, formatToman, parseTomanToRials, FULL_SHARE_BP, applyBp
-- `shared/routes.ts` — Named routes shared by server and client — exports: ROUTES, RouteName, route
+- `shared/routes.ts` — Named routes shared by server and client — exports: PAGES, API, ROUTES, PageName, ApiName, RouteName, route
 - `shared/time.ts` — Business time — exports: BUSINESS_TZ, todayTehran, addDays, daysBetween, showDay, showInstant, JALALI_MONTHS, toJalali, fromJalali, jalaliMonthLength

@@ -1,32 +1,20 @@
 /**
- * A tiny history router: page paths, links that prefetch the page chunk on touch, and navigation.
+ * Navigation over Inertia: links and visits load the next page's props from the server; links prefetch the page's code chunk on touch.
  *
- * Rules: one table of pages; daily pages load with the app, rare pages load in the background.
+ * Rules: every page path comes from the shared route table on the server; a visit keeps the scroll unless it changes page.
  * Never: prefetches data whose opening is audited (only code chunks are prefetched).
  */
-import { useEffect, useState, type ReactNode, type MouseEvent } from 'react';
+import { Link as InertiaLink, router, usePage } from '@inertiajs/react';
+import type { ReactNode } from 'react';
 
-type Listener = () => void;
-const listeners = new Set<Listener>();
-
+/** Goes to another page (the server loads its props). */
 export function navigate(to: string, replace = false): void {
-  if (replace) history.replaceState(null, '', to);
-  else history.pushState(null, '', to);
-  window.scrollTo(0, 0);
-  listeners.forEach((l) => l());
+  router.visit(to, { replace });
 }
 
-window.addEventListener('popstate', () => listeners.forEach((l) => l()));
-
-/** The current path, re-rendering on navigation. */
+/** The current path with its query string. */
 export function usePath(): string {
-  const [path, setPath] = useState(location.pathname + location.search);
-  useEffect(() => {
-    const l = () => setPath(location.pathname + location.search);
-    listeners.add(l);
-    return () => { listeners.delete(l); };
-  }, []);
-  return path;
+  return usePage().url;
 }
 
 /** Matches a pattern like /cases/:id against a path; returns params or null. */
@@ -47,23 +35,17 @@ export function registerPrefetch(prefix: string, fn: () => void): void {
 }
 
 export function Link(props: { to: string; className?: string; children?: ReactNode; 'aria-current'?: 'page' }) {
-  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (e.metaKey || e.ctrlKey || e.button !== 0) return;
-    e.preventDefault();
-    navigate(props.to);
-  };
   const prefetch = () => {
     for (const [p, fn] of prefetchers) if (props.to.startsWith(p)) fn();
   };
   return (
-    <a href={props.to} onClick={onClick} onTouchStart={prefetch} onMouseEnter={prefetch} className={props.className} aria-current={props['aria-current']}>
+    <InertiaLink href={props.to} onTouchStart={prefetch} onMouseEnter={prefetch} className={props.className} aria-current={props['aria-current']}>
       {props.children}
-    </a>
+    </InertiaLink>
   );
 }
 
 /** Current query string value. */
 export function useQuery(key: string): string | null {
-  usePath();
-  return new URLSearchParams(location.search).get(key);
+  return new URLSearchParams(usePath().split('?')[1] ?? '').get(key);
 }

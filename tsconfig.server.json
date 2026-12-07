@@ -14,5 +14,5 @@
     "incremental": true,
     "tsBuildInfoFile": ".cache/tsc-server.tsbuildinfo"
   },
-  "include": ["server/src", "server/test", "shared"]
+  "include": ["server/src", "server/test", "shared", "scripts/**/*.ts"]
 }

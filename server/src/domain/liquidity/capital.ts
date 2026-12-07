@@ -15,100 +15,127 @@ import { platformPartyId } from '../parties/parties.ts';
 import { postJournal, balance } from '../ledger/ledger.ts';
 import { onObligationAccepted } from '../execution/obligations.ts';
 import { isValidRials, applyBp } from '../../../../shared/money.ts';
+import { mapAsync } from '../../lib/async.ts';
+import { idOf } from '../../db/db.ts';
+import { sql } from 'kysely';
 
 export const PLATFORM_PROFIT_SHARE_BP = 2000;
 export type Scope = 'total' | 'builder' | 'project' | 'supplier';
 export type PositionKind = 'buy_share' | 'guarantee' | 'full_intermediary';
 
 /** Cash the platform holds in its pool. */
-export function poolCash(deps: Deps, orgId: number): number {
-  return -Number(balance(deps, orgId, 'pool'));
+export async function poolCash(deps: Deps): Promise<number> {
+  return -Number(await balance(deps, 'pool'));
 }
 
-function investorIds(deps: Deps, orgId: number): number[] {
-  return deps.db.all<{ id: number }>("SELECT p.id FROM parties p JOIN party_roles r ON r.party_id = p.id AND r.role = 'investor' WHERE p.org_id = ? ORDER BY p.id", orgId).map((r) => r.id);
+function investorsQuery(deps: Deps) {
+  return deps.db.q.selectFrom('parties as p').innerJoin('party_roles as r', (j) => j.onRef('r.party_id', '=', 'p.id').on('r.role', '=', 'investor'));
 }
 
-function allocated(deps: Deps, investorId: number): number {
-  return deps.db.get<{ v: number }>("SELECT COALESCE(SUM(a.amount_rials), 0) v FROM position_allocations a JOIN positions p ON p.id = a.position_id WHERE a.investor_party_id = ? AND p.status = 'open'", investorId)!.v;
+async function investorIds(deps: Deps): Promise<number[]> {
+  return (await investorsQuery(deps).select('p.id').orderBy('p.id').execute()).map((r) => r.id);
+}
+
+async function allocated(deps: Deps, investorId: number): Promise<number> {
+  const r = await deps.db.q.selectFrom('position_allocations as a').innerJoin('positions as p', 'p.id', 'a.position_id')
+    .select(sql<number>`COALESCE(SUM(a.amount_rials), 0)`.as('v')).where('a.investor_party_id', '=', investorId).where('p.status', '=', 'open').executeTakeFirstOrThrow();
+  return Number(r.v);
 }
 
 /** Capital an investor has that is not tied to an open position. */
-export function freeCapital(deps: Deps, orgId: number, investorId: number): number {
-  return Number(balance(deps, orgId, `capital:${investorId}`)) - allocated(deps, investorId);
+export async function freeCapital(deps: Deps, investorId: number): Promise<number> {
+  return Number(await balance(deps, `capital:${investorId}`)) - (await allocated(deps, investorId));
 }
 
 /** Records an investor's cash contribution under its private contract. */
-export function contribute(deps: Deps, actor: Actor, investorId: number, amountRials: number, note?: string): number {
+export async function contribute(deps: Deps, actor: Actor, investorId: number, amountRials: number, note?: string): Promise<number> {
   requirePerm(actor, 'investors.write');
   ensure(isValidRials(amountRials) && amountRials > 0, 'مبلغ را درست وارد کنید.', 'amountRials');
-  if (!deps.db.get("SELECT 1 FROM parties p JOIN party_roles r ON r.party_id = p.id AND r.role = 'investor' WHERE p.id = ? AND p.org_id = ?", investorId, actor.orgId)) throw new DomainError('این طرف سرمایه‌گذار ثبت نشده است.', 'investorId');
-  const id = postJournal(deps, actor, { orgId: actor.orgId, kind: 'capital_in', memo: `آورده سرمایه‌گذار${note?.trim() ? `: ${note.trim()}` : ''}`, lines: [{ account: `capital:${investorId}`, amount: amountRials }, { account: 'pool', amount: -amountRials }] });
-  audit(deps, actor, 'capital.in', 'party', investorId, { amountRials });
+  if (!(await investorsQuery(deps).select('p.id').where('p.id', '=', investorId).executeTakeFirst())) throw new DomainError('این طرف سرمایه‌گذار ثبت نشده است.', 'investorId');
+  const id = await postJournal(deps, actor, { kind: 'capital_in', memo: `آورده سرمایه‌گذار${note?.trim() ? `: ${note.trim()}` : ''}`, lines: [{ account: `capital:${investorId}`, amount: amountRials }, { account: 'pool', amount: -amountRials }] });
+  await audit(deps, actor, 'capital.in', 'party', investorId, { amountRials });
   return id;
 }
 
 /** Sets an exposure limit (0 ref for the total). */
-export function setLimit(deps: Deps, actor: Actor, scope: Scope, refId: number, limitRials: number): void {
+export async function setLimit(deps: Deps, actor: Actor, scope: Scope, refId: number, limitRials: number): Promise<void> {
   requirePerm(actor, 'investors.write');
   ensure(['total', 'builder', 'project', 'supplier'].includes(scope), 'نوع سقف را انتخاب کنید.', 'scope');
   ensure(isValidRials(limitRials) && limitRials >= 0, 'سقف را درست وارد کنید.', 'limitRials');
   if (scope !== 'total') ensure(refId > 0, 'سازنده، پروژه یا تأمین‌کننده را انتخاب کنید.', 'refId');
-  deps.db.run('INSERT INTO exposure_limits (org_id, scope, ref_id, limit_rials) VALUES (?, ?, ?, ?) ON CONFLICT (org_id, scope, ref_id) DO UPDATE SET limit_rials = excluded.limit_rials',
-    actor.orgId, scope, scope === 'total' ? 0 : refId, limitRials);
-  audit(deps, actor, 'limit.set', scope, refId, { limitRials });
+  await deps.db.q.insertInto('exposure_limits').values({ scope, ref_id: scope === 'total' ? 0 : refId, limit_rials: limitRials })
+    .onDuplicateKeyUpdate({ limit_rials: limitRials }).execute();
+  await audit(deps, actor, 'limit.set', scope, refId, { limitRials });
 }
 
-function exposureOf(deps: Deps, orgId: number, col: string | null, ref: number): number {
-  return deps.db.get<{ v: number }>(`SELECT COALESCE(SUM(exposure_rials), 0) v FROM positions WHERE org_id = ? AND status = 'open' ${col ? `AND ${col} = ?` : ''}`, ...(col ? [orgId, ref] : [orgId]))!.v;
+const SCOPE_COLUMN = { total: null, builder: 'builder_party_id', project: 'project_id', supplier: 'supplier_party_id' } as const;
+
+async function exposureOf(deps: Deps, scope: Scope, ref: number): Promise<number> {
+  let q = deps.db.q.selectFrom('positions').select(sql<number>`COALESCE(SUM(exposure_rials), 0)`.as('v')).where('status', '=', 'open');
+  const col = SCOPE_COLUMN[scope];
+  if (col) q = q.where(col, '=', ref);
+  return Number((await q.executeTakeFirstOrThrow()).v);
+}
+
+async function limitOf(deps: Deps, scope: Scope, ref: number) {
+  return deps.db.q.selectFrom('exposure_limits').select('limit_rials').where('scope', '=', scope).where('ref_id', '=', scope === 'total' ? 0 : ref).executeTakeFirst();
 }
 
 /** Throws with a plain reason when a new exposure would break a limit. */
-export function checkExposure(deps: Deps, orgId: number, x: { builderId: number; projectId: number | null; supplierId: number | null }, add: number): void {
-  const total = deps.db.get<{ limit_rials: number }>("SELECT limit_rials FROM exposure_limits WHERE org_id = ? AND scope = 'total' AND ref_id = 0", orgId);
-  if (!total) throw new DomainError('سقف کل ریسک مجموعه تعیین نشده است؛ اول در «سرمایه و سقف ریسک» آن را ثبت کنید.', 'form');
-  const checks: [Scope, string | null, number | null, string][] = [
-    ['total', null, 0, 'سقف کل ریسک'], ['builder', 'builder_party_id', x.builderId, 'سقف این سازنده'], ['project', 'project_id', x.projectId, 'سقف این پروژه'], ['supplier', 'supplier_party_id', x.supplierId, 'سقف این تأمین‌کننده'],
+export async function checkExposure(deps: Deps, x: { builderId: number; projectId: number | null; supplierId: number | null }, add: number): Promise<void> {
+  if (!(await limitOf(deps, 'total', 0))) throw new DomainError('سقف کل ریسک مجموعه تعیین نشده است؛ اول در «سرمایه و سقف ریسک» آن را ثبت کنید.', 'form');
+  const checks: [Scope, number | null, string][] = [
+    ['total', 0, 'سقف کل ریسک'], ['builder', x.builderId, 'سقف این سازنده'], ['project', x.projectId, 'سقف این پروژه'], ['supplier', x.supplierId, 'سقف این تأمین‌کننده'],
   ];
-  for (const [scope, col, ref, label] of checks) {
+  for (const [scope, ref, label] of checks) {
     if (ref == null) continue;
-    const lim = deps.db.get<{ limit_rials: number }>('SELECT limit_rials FROM exposure_limits WHERE org_id = ? AND scope = ? AND ref_id = ?', orgId, scope, scope === 'total' ? 0 : ref);
+    const lim = await limitOf(deps, scope, ref);
     if (!lim) continue;
-    const used = exposureOf(deps, orgId, col, ref);
+    const used = await exposureOf(deps, scope, ref);
     if (used + add > lim.limit_rials) throw new DomainError(`${label} پر می‌شود: مانده ${Math.max(0, lim.limit_rials - used).toLocaleString('fa-IR')} ریال است.`, 'form');
   }
 }
 
 /** Opens a position after the limit check and allocates it to investors' free capital. Must run inside a transaction. */
-export function openPosition(deps: Deps, actor: Actor, p: { kind: PositionKind; dealId?: number | null; builderId: number; projectId: number | null; supplierId: number | null; assetShareId?: number | null; exposureRials: number; feeRials?: number }): number {
+export async function openPosition(deps: Deps, actor: Actor, p: { kind: PositionKind; dealId?: number | null; builderId: number; projectId: number | null; supplierId: number | null; assetShareId?: number | null; exposureRials: number; feeRials?: number }): Promise<number> {
   ensure(isValidRials(p.exposureRials) && p.exposureRials > 0, 'مبلغ ریسک درست نیست.', 'form');
-  checkExposure(deps, actor.orgId, p, p.exposureRials);
-  const inv = investorIds(deps, actor.orgId).map((id) => ({ id, free: freeCapital(deps, actor.orgId, id) })).filter((x) => x.free > 0);
+  await checkExposure(deps, p, p.exposureRials);
+  const inv = (await mapAsync(await investorIds(deps), async (id) => ({ id, free: await freeCapital(deps, id) }))).filter((x) => x.free > 0);
   const totalFree = inv.reduce((s, x) => s + x.free, 0);
   if (totalFree < p.exposureRials) throw new DomainError('سرمایه آزاد سرمایه‌گذاران برای این کار کافی نیست.', 'form');
-  const id = deps.db.run('INSERT INTO positions (org_id, deal_id, kind, builder_party_id, project_id, supplier_party_id, asset_share_id, exposure_rials, fee_rials, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    actor.orgId, p.dealId ?? null, p.kind, p.builderId, p.projectId, p.supplierId, p.assetShareId ?? null, p.exposureRials, p.feeRials ?? 0, nowIso(deps)).id;
+  const id = idOf(await deps.db.q.insertInto('positions').values({
+    deal_id: p.dealId ?? null, kind: p.kind, builder_party_id: p.builderId, project_id: p.projectId, supplier_party_id: p.supplierId, asset_share_id: p.assetShareId ?? null,
+    exposure_rials: p.exposureRials, fee_rials: p.feeRials ?? 0, created_at: nowIso(deps),
+  }).executeTakeFirstOrThrow());
   let left = p.exposureRials;
   inv.sort((a, b) => b.free - a.free);
+  const rows: { position_id: number; investor_party_id: number; amount_rials: number }[] = [];
   inv.forEach((x, i) => {
     const amt = i === inv.length - 1 ? left : Number((BigInt(p.exposureRials) * BigInt(x.free)) / BigInt(totalFree));
     const a = Math.min(amt, left, x.free);
-    if (a > 0) deps.db.run('INSERT INTO position_allocations (position_id, investor_party_id, amount_rials) VALUES (?, ?, ?)', id, x.id, a);
+    if (a > 0) rows.push({ position_id: id, investor_party_id: x.id, amount_rials: a });
     left -= a;
   });
+  // rounding left a few rials: put them on the investor with the most free capital
   if (left > 0) {
-    // rounding left a few rials: put them on the investor with the most free capital
-    deps.db.run('UPDATE position_allocations SET amount_rials = amount_rials + ? WHERE position_id = ? AND investor_party_id = ?', left, id, inv[0]!.id);
+    const first = rows.find((r) => r.investor_party_id === inv[0]!.id);
+    if (first) first.amount_rials += left;
+    else rows.push({ position_id: id, investor_party_id: inv[0]!.id, amount_rials: left });
   }
-  audit(deps, actor, 'position.open', 'position', id, { kind: p.kind, exposure: p.exposureRials });
+  if (rows.length) await deps.db.q.insertInto('position_allocations').values(rows).execute();
+  await audit(deps, actor, 'position.open', 'position', id, { kind: p.kind, exposure: p.exposureRials });
   return id;
 }
 
 /** Pays cash out of the pool into a position (the pool never goes below zero). */
-export function payFromPool(deps: Deps, actor: Actor | null, orgId: number, positionId: number, amount: number, memo: string, ref: string): void {
-  if (deps.db.get('SELECT 1 FROM journals WHERE org_id = ? AND ref = ?', orgId, ref)) return;
-  if (poolCash(deps, orgId) < amount) throw new DomainError('نقد صندوق مجموعه برای این پرداخت کافی نیست.', 'form');
-  postJournal(deps, actor, { orgId, kind: 'position_pay', memo, ref, lines: [{ account: 'pool', amount }, { account: `position:${positionId}`, amount: -amount }] });
+export async function payFromPool(deps: Deps, actor: Actor | null, positionId: number, amount: number, memo: string, ref: string): Promise<void> {
+  if (await deps.db.q.selectFrom('journals').select('id').where('ref', '=', ref).executeTakeFirst()) return;
+  if ((await poolCash(deps)) < amount) throw new DomainError('نقد صندوق مجموعه برای این پرداخت کافی نیست.', 'form');
+  await postJournal(deps, actor, { kind: 'position_pay', memo, ref, lines: [{ account: 'pool', amount }, { account: `position:${positionId}`, amount: -amount }] });
+}
+
+async function allocationsOf(deps: Deps, positionId: number) {
+  return deps.db.q.selectFrom('position_allocations').select(['investor_party_id', 'amount_rials']).where('position_id', '=', positionId).orderBy('investor_party_id').execute();
 }
 
 /** Shares a result (profit or loss) of a position among investors by allocation; the platform takes its share of a profit. */
@@ -131,86 +158,97 @@ function shareResult(result: number, allocations: { investor_party_id: number; a
 }
 
 /** Closes a position with the cash it brought back (or, for a defaulted guarantee, the loss paid). */
-export function closePosition(deps: Deps, actor: Actor, positionId: number, input: { outcome: 'closed' | 'defaulted'; proceedsRials?: number; lossRials?: number; note?: string }): void {
+export async function closePosition(deps: Deps, actor: Actor, positionId: number, input: { outcome: 'closed' | 'defaulted'; proceedsRials?: number; lossRials?: number; note?: string }): Promise<void> {
   requirePerm(actor, 'investors.write');
-  deps.db.tx(() => {
-    const p = deps.db.get<{ id: number; kind: PositionKind; status: string; exposure_rials: number; fee_rials: number }>('SELECT * FROM positions WHERE id = ? AND org_id = ?', positionId, actor.orgId);
+  await deps.db.tx(async () => {
+    const p = await deps.db.q.selectFrom('positions').select(['id', 'kind', 'status', 'exposure_rials', 'fee_rials']).where('id', '=', positionId).forUpdate().executeTakeFirst();
     if (!p) throw new NotFound('موقعیت پیدا نشد.');
     ensure(p.status === 'open', 'این موقعیت بسته است.', 'form');
-    const allocations = deps.db.all<{ investor_party_id: number; amount_rials: number }>('SELECT investor_party_id, amount_rials FROM position_allocations WHERE position_id = ? ORDER BY investor_party_id', p.id);
-    const invested = -Number(balance(deps, actor.orgId, `position:${p.id}`));
+    const allocations = await allocationsOf(deps, p.id);
+    const invested = -Number(await balance(deps, `position:${p.id}`));
     if (p.kind === 'guarantee') {
       if (input.outcome === 'defaulted') {
         const loss = input.lossRials ?? 0;
         ensure(isValidRials(loss) && loss > 0, 'مبلغ پرداختی بابت ضمانت را وارد کنید.', 'lossRials');
-        ensure(poolCash(deps, actor.orgId) >= loss, 'نقد صندوق برای پرداخت ضمانت کافی نیست.', 'lossRials');
-        postJournal(deps, actor, { orgId: actor.orgId, kind: 'guarantee_loss', memo: `پرداخت ضمانت موقعیت ${p.id}`, ref: `position-close:${p.id}`,
+        ensure((await poolCash(deps)) >= loss, 'نقد صندوق برای پرداخت ضمانت کافی نیست.', 'lossRials');
+        await postJournal(deps, actor, { kind: 'guarantee_loss', memo: `پرداخت ضمانت موقعیت ${p.id}`, ref: `position-close:${p.id}`,
           lines: [{ account: 'pool', amount: loss }, ...shareResult(-loss, allocations)] });
       }
     } else {
       const proceeds = input.proceedsRials ?? 0;
       ensure(isValidRials(proceeds) && proceeds >= 0, 'مبلغ برگشتی را وارد کنید.', 'proceedsRials');
       const lines = [{ account: 'pool', amount: -proceeds }, { account: `position:${p.id}`, amount: invested }, ...shareResult(proceeds - invested, allocations)];
-      postJournal(deps, actor, { orgId: actor.orgId, kind: 'position_close', memo: `بستن موقعیت ${p.id}${input.note?.trim() ? `: ${input.note.trim()}` : ''}`, ref: `position-close:${p.id}`, lines });
+      await postJournal(deps, actor, { kind: 'position_close', memo: `بستن موقعیت ${p.id}${input.note?.trim() ? `: ${input.note.trim()}` : ''}`, ref: `position-close:${p.id}`, lines });
     }
-    deps.db.run('UPDATE positions SET status = ?, closed_at = ? WHERE id = ?', input.outcome, nowIso(deps), p.id);
-    audit(deps, actor, `position.${input.outcome}`, 'position', p.id);
+    await deps.db.q.updateTable('positions').set({ status: input.outcome, closed_at: nowIso(deps) }).where('id', '=', p.id).execute();
+    await audit(deps, actor, `position.${input.outcome}`, 'position', p.id);
   });
 }
 
 /** The platform guarantees a supplier's obligations in a deal for a fee (shape 2). */
-export function platformGuarantee(deps: Deps, actor: Actor, dealId: number, input: { supplierPartyId: number; amountRials: number; feeRials: number }): number {
+export async function platformGuarantee(deps: Deps, actor: Actor, dealId: number, input: { supplierPartyId: number; amountRials: number; feeRials: number }): Promise<number> {
   requirePerm(actor, 'investors.write');
   ensure(isValidRials(input.feeRials) && input.feeRials >= 0, 'کارمزد را درست وارد کنید.', 'feeRials');
-  return deps.db.tx(() => {
-    const d = deps.db.get<{ id: number; case_id: number; status: string }>('SELECT id, case_id, status FROM deals WHERE id = ? AND org_id = ?', dealId, actor.orgId);
+  return deps.db.tx(async () => {
+    const q = deps.db.q;
+    const d = await q.selectFrom('deals').select(['id', 'case_id', 'status']).where('id', '=', dealId).executeTakeFirst();
     if (!d) throw new NotFound('معامله پیدا نشد.');
     ensure(!['settled', 'cancelled'].includes(d.status), 'این معامله بسته است.', 'form');
-    if (!deps.db.get("SELECT 1 FROM case_parties WHERE case_id = ? AND party_id = ? AND side = 'supplier'", d.case_id, input.supplierPartyId)) throw new DomainError('تأمین‌کننده این پرونده را انتخاب کنید.', 'supplierPartyId');
-    const builder = deps.db.get<{ party_id: number }>("SELECT party_id FROM case_parties WHERE case_id = ? AND side = 'builder'", d.case_id);
+    const side = (s: string) => q.selectFrom('case_parties').select('party_id').where('case_id', '=', d.case_id).where('side', '=', s);
+    if (!(await side('supplier').where('party_id', '=', input.supplierPartyId).executeTakeFirst())) throw new DomainError('تأمین‌کننده این پرونده را انتخاب کنید.', 'supplierPartyId');
+    const builder = await side('builder').executeTakeFirst();
     if (!builder) throw new DomainError('سازنده پرونده مشخص نیست.', 'form');
-    const project = deps.db.get<{ project_id: number | null }>("SELECT a.project_id FROM deal_legs l JOIN assets a ON a.id = l.asset_id WHERE l.deal_id = ? AND l.kind = 'asset_share' LIMIT 1", dealId)?.project_id ?? null;
-    const pos = openPosition(deps, actor, { kind: 'guarantee', dealId, builderId: builder.party_id, projectId: project, supplierId: input.supplierPartyId, exposureRials: input.amountRials, feeRials: input.feeRials });
-    const platform = platformPartyId(deps, actor.orgId);
-    deps.db.run("INSERT INTO guarantees (org_id, deal_id, party_id, kind, amount_rials, reference, created_at) VALUES (?, ?, ?, 'platform_guarantee', ?, ?, ?)", actor.orgId, dealId, platform, input.amountRials, `position:${pos}`, nowIso(deps));
+    const project = (await q.selectFrom('deal_legs as l').innerJoin('assets as a', 'a.id', 'l.asset_id').select('a.project_id')
+      .where('l.deal_id', '=', dealId).where('l.kind', '=', 'asset_share').limit(1).executeTakeFirst())?.project_id ?? null;
+    const pos = await openPosition(deps, actor, { kind: 'guarantee', dealId, builderId: builder.party_id, projectId: project, supplierId: input.supplierPartyId, exposureRials: input.amountRials, feeRials: input.feeRials });
+    const platform = await platformPartyId(deps);
+    await q.insertInto('guarantees').values({ deal_id: dealId, party_id: platform, kind: 'platform_guarantee', amount_rials: input.amountRials, reference: `position:${pos}`, created_at: nowIso(deps) }).execute();
     if (input.feeRials > 0) {
-      const allocations = deps.db.all<{ investor_party_id: number; amount_rials: number }>('SELECT investor_party_id, amount_rials FROM position_allocations WHERE position_id = ? ORDER BY investor_party_id', pos);
-      postJournal(deps, actor, { orgId: actor.orgId, kind: 'guarantee_fee', memo: `کارمزد ضمانت موقعیت ${pos}`, ref: `guarantee-fee:${pos}`, lines: [{ account: 'pool', amount: -input.feeRials }, ...shareResult(input.feeRials, allocations)] });
+      const allocations = await allocationsOf(deps, pos);
+      await postJournal(deps, actor, { kind: 'guarantee_fee', memo: `کارمزد ضمانت موقعیت ${pos}`, ref: `guarantee-fee:${pos}`, lines: [{ account: 'pool', amount: -input.feeRials }, ...shareResult(input.feeRials, allocations)] });
     }
     return pos;
   });
 }
 
 // When the platform's own cash leg is accepted, the cash really leaves the pool into the position of that deal.
-onObligationAccepted((deps, actor, o) => {
+onObligationAccepted(async (deps, actor, o) => {
   if (o.kind !== 'payment') return;
-  if (o.obligor_party_id !== platformPartyId(deps, o.org_id)) return;
-  const pos = deps.db.get<{ id: number }>("SELECT id FROM positions WHERE deal_id = ? AND kind IN ('full_intermediary', 'buy_share') AND status = 'open' ORDER BY id LIMIT 1", o.deal_id);
+  if (o.obligor_party_id !== (await platformPartyId(deps))) return;
+  const pos = await deps.db.q.selectFrom('positions').select('id').where('deal_id', '=', o.deal_id).where('kind', 'in', ['full_intermediary', 'buy_share']).where('status', '=', 'open')
+    .orderBy('id').limit(1).executeTakeFirst();
   if (!pos) throw new DomainError('برای پرداخت مجموعه، موقعیت باز پیدا نشد.', 'form');
-  payFromPool(deps, actor, o.org_id, pos.id, o.value_rials, `پرداخت مجموعه بابت «${o.title}»`, `pool-pay:${o.id}`);
+  await payFromPool(deps, actor, pos.id, o.value_rials, `پرداخت مجموعه بابت «${o.title}»`, `pool-pay:${o.id}`);
 });
 
 /** Investors' page: each investor's own account, the pool, the limits with usage, and the positions with allocations. */
-export function investorsOverview(deps: Deps, actor: Actor) {
+export async function investorsOverview(deps: Deps, actor: Actor) {
   requirePerm(actor, 'ledger.read');
-  const org = actor.orgId;
-  const investors = deps.db.all<{ id: number; name: string }>("SELECT p.id, p.name FROM parties p JOIN party_roles r ON r.party_id = p.id AND r.role = 'investor' WHERE p.org_id = ? ORDER BY p.name", org).map((i) => {
-    const contributed = Number(deps.db.sumBig("SELECT COALESCE(SUM(p.amount_rials), 0) FROM postings p JOIN journals j ON j.id = p.journal_id WHERE p.org_id = ? AND p.account = ? AND j.kind = 'capital_in'", org, `capital:${i.id}`));
-    const bal = Number(balance(deps, org, `capital:${i.id}`));
-    const alloc = allocated(deps, i.id);
+  const q = deps.db.q;
+  const investorRows = await investorsQuery(deps).select(['p.id', 'p.name']).orderBy('p.name').execute();
+  const investors = await mapAsync(investorRows, async (i) => {
+    const contributed = Number((await q.selectFrom('postings as p').innerJoin('journals as j', 'j.id', 'p.journal_id')
+      .select(sql<string>`CAST(COALESCE(SUM(p.amount_rials), 0) AS CHAR)`.as('s')).where('p.account', '=', `capital:${i.id}`).where('j.kind', '=', 'capital_in').executeTakeFirstOrThrow()).s);
+    const bal = Number(await balance(deps, `capital:${i.id}`));
+    const alloc = await allocated(deps, i.id);
     return { ...i, contributedRials: contributed, capitalRials: bal, resultRials: bal - contributed, allocatedRials: alloc, freeRials: bal - alloc };
   });
-  const limits = deps.db.all<{ scope: Scope; ref_id: number; limit_rials: number }>('SELECT scope, ref_id, limit_rials FROM exposure_limits WHERE org_id = ? ORDER BY scope, ref_id', org).map((l) => {
-    const col = l.scope === 'total' ? null : l.scope === 'builder' ? 'builder_party_id' : l.scope === 'project' ? 'project_id' : 'supplier_party_id';
-    const name = l.scope === 'total' ? 'کل مجموعه' : l.scope === 'project' ? deps.db.get<{ name: string }>('SELECT name FROM projects WHERE id = ?', l.ref_id)?.name : deps.db.get<{ name: string }>('SELECT name FROM parties WHERE id = ?', l.ref_id)?.name;
-    return { scope: l.scope, refId: l.ref_id, name: name ?? '—', limitRials: l.limit_rials, usedRials: exposureOf(deps, org, col, l.ref_id) };
+  const limitRows = await q.selectFrom('exposure_limits').select(['scope', 'ref_id', 'limit_rials']).orderBy('scope').orderBy('ref_id').execute();
+  const limits = await mapAsync(limitRows, async (l) => {
+    const scope = l.scope as Scope;
+    const name = scope === 'total' ? 'کل مجموعه'
+      : scope === 'project' ? (await q.selectFrom('projects').select('name').where('id', '=', l.ref_id).executeTakeFirst())?.name
+        : (await q.selectFrom('parties').select('name').where('id', '=', l.ref_id).executeTakeFirst())?.name;
+    return { scope, refId: l.ref_id, name: name ?? '—', limitRials: l.limit_rials, usedRials: await exposureOf(deps, scope, l.ref_id) };
   });
-  const positions = deps.db.all<{ id: number; kind: PositionKind; status: string; exposure_rials: number; fee_rials: number; deal_id: number | null; case_id: number | null; builder: string; supplier: string | null; created_at: string; closed_at: string | null }>(
-    `SELECT p.*, d.case_id, b.name builder, s.name supplier FROM positions p LEFT JOIN deals d ON d.id = p.deal_id JOIN parties b ON b.id = p.builder_party_id LEFT JOIN parties s ON s.id = p.supplier_party_id WHERE p.org_id = ? ORDER BY p.status = 'open' DESC, p.id DESC`, org,
-  ).map((p) => ({
-    id: p.id, kind: p.kind, status: p.status, exposureRials: p.exposure_rials, feeRials: p.fee_rials, caseId: p.case_id, builderName: p.builder, supplierName: p.supplier, createdAt: p.created_at, closedAt: p.closed_at,
-    investedRials: -Number(balance(deps, org, `position:${p.id}`)),
-    allocations: deps.db.all<{ investorName: string; amountRials: number }>('SELECT x.name investorName, a.amount_rials amountRials FROM position_allocations a JOIN parties x ON x.id = a.investor_party_id WHERE a.position_id = ?', p.id),
+  const positionRows = await q.selectFrom('positions as p').leftJoin('deals as d', 'd.id', 'p.deal_id').innerJoin('parties as b', 'b.id', 'p.builder_party_id').leftJoin('parties as s', 's.id', 'p.supplier_party_id')
+    .select(['p.id', 'p.kind', 'p.status', 'p.exposure_rials', 'p.fee_rials', 'p.created_at', 'p.closed_at', 'd.case_id', 'b.name as builder', 's.name as supplier'])
+    .orderBy(sql`p.status = 'open'`, 'desc').orderBy('p.id', 'desc').execute();
+  const positions = await mapAsync(positionRows, async (p) => ({
+    id: p.id, kind: p.kind as PositionKind, status: p.status, exposureRials: p.exposure_rials, feeRials: p.fee_rials, caseId: p.case_id, builderName: p.builder, supplierName: p.supplier, createdAt: p.created_at, closedAt: p.closed_at,
+    investedRials: -Number(await balance(deps, `position:${p.id}`)),
+    allocations: await q.selectFrom('position_allocations as a').innerJoin('parties as x', 'x.id', 'a.investor_party_id')
+      .select(['x.name as investorName', 'a.amount_rials as amountRials']).where('a.position_id', '=', p.id).orderBy('a.investor_party_id').execute(),
   }));
-  return { poolCashRials: poolCash(deps, org), feesRials: Number(balance(deps, org, 'platform:fees')), investors, limits, positions, profitShareBp: PLATFORM_PROFIT_SHARE_BP };
+  return { poolCashRials: await poolCash(deps), feesRials: Number(await balance(deps, 'platform:fees')), investors, limits, positions, profitShareBp: PLATFORM_PROFIT_SHARE_BP };
 }

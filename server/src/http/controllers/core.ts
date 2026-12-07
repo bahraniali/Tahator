@@ -4,8 +4,7 @@
  * Rules: each handler reads input, calls one domain function with ctx.actor, and shapes the answer.
  * Never: filters private data here instead of in the domain.
  */
-import { on, b, idParam, type Ctx } from '../router.ts';
-import { SESSION_COOKIE } from '../app.ts';
+import { on, b, idParam, SESSION_COOKIE, type Ctx } from '../router.ts';
 import { createPartyUser, createStaffUser, listUsers, login, logout, setRoles, type LoginResult } from '../../domain/auth/auth.ts';
 import { createParty, listParties, revealSealed, type PartyRole } from '../../domain/parties/parties.ts';
 import { createAsset, createProject, listAssets, listProjects, setProgress, type AssetKind } from '../../domain/projects/projects.ts';
@@ -27,7 +26,7 @@ function sessionCookie(token: string, maxAgeSec: number): string {
   return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secure() ? '; Secure' : ''}`;
 }
 
-function me(ctx: Ctx, csrf?: string) {
+export function me(ctx: Ctx, csrf?: string) {
   const a = ctx.actor;
   return {
     userId: a.userId, name: a.name, kind: a.kind, roles: a.roles, partyId: a.partyId, csrf,
@@ -36,10 +35,10 @@ function me(ctx: Ctx, csrf?: string) {
   };
 }
 
-on('auth.login', { kind: 'public' }, (ctx) => {
+on('auth.login', { kind: 'public' }, async (ctx) => {
   let r: LoginResult;
   try {
-    r = login(ctx.deps, b.str(ctx, 'username'), b.str(ctx, 'password'));
+    r = (await login(ctx.deps, b.str(ctx, 'username'), b.str(ctx, 'password')));
   } catch (e) {
     log('info', 'login_failed');
     throw e;
@@ -48,67 +47,66 @@ on('auth.login', { kind: 'public' }, (ctx) => {
   return { ok: true, csrf: r.csrf };
 }, { idempotent: false });
 
-on('auth.logout', { kind: 'auth' }, (ctx) => {
+on('auth.logout', { kind: 'auth' }, async (ctx) => {
   const raw = /tahator_session=([^;]+)/.exec(String(ctx.req.headers.cookie ?? ''))?.[1];
-  logout(ctx.deps, raw ? decodeURIComponent(raw) : undefined);
+  await logout(ctx.deps, raw ? decodeURIComponent(raw) : undefined);
   ctx.setCookie(sessionCookie('', 0));
   return { ok: true };
 }, { idempotent: false });
 
-on('auth.me', { kind: 'auth' }, (ctx) => {
-  const csrf = ctx.deps.db.get<{ csrf: string }>('SELECT csrf FROM sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 1', ctx.actor.userId)?.csrf;
-  return me(ctx, csrf);
+on('auth.me', { kind: 'auth' }, async (ctx) => {
+  return me(ctx, ctx.csrf);
 });
 
-on('users.list', { kind: 'staff', perm: 'users.manage' }, (ctx) => listUsers(ctx.deps, ctx.actor));
-on('users.create', { kind: 'staff', perm: 'users.manage' }, (ctx) => ({ id: createStaffUser(ctx.deps, ctx.actor, { username: b.str(ctx, 'username'), displayName: b.str(ctx, 'displayName'), password: b.str(ctx, 'password'), roles: b.arr<StaffRole>(ctx, 'roles') }) }));
-on('users.roles', { kind: 'staff', perm: 'users.manage' }, (ctx) => { setRoles(ctx.deps, ctx.actor, idParam(ctx), b.arr<StaffRole>(ctx, 'roles')); return { ok: true }; });
+on('users.list', { kind: 'staff', perm: 'users.manage' }, async (ctx) => await listUsers(ctx.deps, ctx.actor));
+on('users.create', { kind: 'staff', perm: 'users.manage' }, async (ctx) => ({ id: await createStaffUser(ctx.deps, ctx.actor, { username: b.str(ctx, 'username'), displayName: b.str(ctx, 'displayName'), password: b.str(ctx, 'password'), roles: b.arr<StaffRole>(ctx, 'roles') }) }));
+on('users.roles', { kind: 'staff', perm: 'users.manage' }, async (ctx) => { await setRoles(ctx.deps, ctx.actor, idParam(ctx), b.arr<StaffRole>(ctx, 'roles')); return { ok: true }; });
 
-on('parties.list', { kind: 'staff', perm: 'parties.read' }, (ctx) => listParties(ctx.deps, ctx.actor, { role: ctx.query.get('role') ?? undefined, q: ctx.query.get('q') ?? undefined }));
-on('parties.create', { kind: 'staff', perm: 'parties.write' }, (ctx) => ({
-  id: createParty(ctx.deps, ctx.actor, {
-    kind: b.str(ctx, 'kind') === 'person' ? 'person' : 'company', name: b.str(ctx, 'name'), nationalId: b.optStr(ctx, 'nationalId'), phone: b.optStr(ctx, 'phone'),
-    bankAccount: b.optStr(ctx, 'bankAccount'), city: b.optStr(ctx, 'city'), notes: b.optStr(ctx, 'notes'), roles: b.arr<PartyRole>(ctx, 'roles'),
-  }),
+on('parties.list', { kind: 'staff', perm: 'parties.read' }, async (ctx) => await listParties(ctx.deps, ctx.actor, { role: ctx.query.get('role') ?? undefined, q: ctx.query.get('q') ?? undefined }));
+on('parties.create', { kind: 'staff', perm: 'parties.write' }, async (ctx) => ({
+  id: await createParty(ctx.deps, ctx.actor, {
+        kind: b.str(ctx, 'kind') === 'person' ? 'person' : 'company', name: b.str(ctx, 'name'), nationalId: b.optStr(ctx, 'nationalId'), phone: b.optStr(ctx, 'phone'),
+        bankAccount: b.optStr(ctx, 'bankAccount'), city: b.optStr(ctx, 'city'), notes: b.optStr(ctx, 'notes'), roles: b.arr<PartyRole>(ctx, 'roles'),
+      }),
 }));
-on('parties.show', { kind: 'staff', perm: 'parties.read' }, (ctx) => partyProfile(ctx.deps, ctx.actor, idParam(ctx)));
-on('parties.reveal', { kind: 'staff', perm: 'sealed.read' }, (ctx) => ({ value: revealSealed(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'field') === 'bankAccount' ? 'bankAccount' : 'nationalId') }), { idempotent: false });
-on('parties.portalUser', { kind: 'staff', perm: 'parties.write' }, (ctx) => ({ id: createPartyUser(ctx.deps, ctx.actor, { partyId: idParam(ctx), username: b.str(ctx, 'username'), displayName: b.str(ctx, 'displayName'), password: b.str(ctx, 'password') }) }));
+on('parties.show', { kind: 'staff', perm: 'parties.read' }, async (ctx) => await partyProfile(ctx.deps, ctx.actor, idParam(ctx)));
+on('parties.reveal', { kind: 'staff', perm: 'sealed.read' }, async (ctx) => ({ value: await revealSealed(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'field') === 'bankAccount' ? 'bankAccount' : 'nationalId') }), { idempotent: false });
+on('parties.portalUser', { kind: 'staff', perm: 'parties.write' }, async (ctx) => ({ id: await createPartyUser(ctx.deps, ctx.actor, { partyId: idParam(ctx), username: b.str(ctx, 'username'), displayName: b.str(ctx, 'displayName'), password: b.str(ctx, 'password') }) }));
 
-on('projects.list', { kind: 'staff', perm: 'cases.read' }, (ctx) => listProjects(ctx.deps, ctx.actor));
-on('projects.create', { kind: 'staff', perm: 'projects.write' }, (ctx) => ({
-  id: createProject(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), city: b.optStr(ctx, 'city'), address: b.optStr(ctx, 'address'), permitNo: b.optStr(ctx, 'permitNo'), builderPartyId: b.num(ctx, 'builderPartyId'), landownerPartyId: b.optNum(ctx, 'landownerPartyId'), progressPct: b.optNum(ctx, 'progressPct'), supervisor: b.optStr(ctx, 'supervisor'), plannedDeliveryDay: b.optStr(ctx, 'plannedDeliveryDay') }),
+on('projects.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listProjects(ctx.deps, ctx.actor));
+on('projects.create', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({
+  id: await createProject(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), city: b.optStr(ctx, 'city'), address: b.optStr(ctx, 'address'), permitNo: b.optStr(ctx, 'permitNo'), builderPartyId: b.num(ctx, 'builderPartyId'), landownerPartyId: b.optNum(ctx, 'landownerPartyId'), progressPct: b.optNum(ctx, 'progressPct'), supervisor: b.optStr(ctx, 'supervisor'), plannedDeliveryDay: b.optStr(ctx, 'plannedDeliveryDay') }),
 }));
-on('projects.progress', { kind: 'staff', perm: 'projects.write' }, (ctx) => { setProgress(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'progressPct')); return { ok: true }; });
-on('assets.list', { kind: 'staff', perm: 'cases.read' }, (ctx) => listAssets(ctx.deps, ctx.actor, { projectId: Number(ctx.query.get('projectId')) || undefined, ownerPartyId: Number(ctx.query.get('ownerPartyId')) || undefined }));
-on('assets.create', { kind: 'staff', perm: 'projects.write' }, (ctx) => ({
-  id: createAsset(ctx.deps, ctx.actor, { projectId: b.optNum(ctx, 'projectId'), ownerPartyId: b.num(ctx, 'ownerPartyId'), kind: b.str(ctx, 'kind') as AssetKind, title: b.str(ctx, 'title'), uniqueId: b.optStr(ctx, 'uniqueId'), areaM2: b.optNum(ctx, 'areaM2'), floor: b.optNum(ctx, 'floor'), baseValueRials: b.num(ctx, 'baseValueRials') }),
-}));
-
-on('offerings.list', { kind: 'staff', perm: 'cases.read' }, (ctx) => listOfferings(ctx.deps, ctx.actor, { category: ctx.query.get('category') ?? undefined, supplierPartyId: Number(ctx.query.get('supplierPartyId')) || undefined }));
-on('offerings.create', { kind: 'staff', perm: 'catalog.write' }, (ctx) => ({
-  id: createOffering(ctx.deps, ctx.actor, { supplierPartyId: b.num(ctx, 'supplierPartyId'), category: b.str(ctx, 'category'), title: b.str(ctx, 'title'), kind: b.str(ctx, 'kind') as 'goods', unit: b.optStr(ctx, 'unit'), cashPriceRials: b.optNum(ctx, 'cashPriceRials'), barterPriceRials: b.optNum(ctx, 'barterPriceRials'), monthlyCapacity: b.optNum(ctx, 'monthlyCapacity'), region: b.optStr(ctx, 'region'), lines: b.arr<OfferingLineInput>(ctx, 'lines') }),
+on('projects.progress', { kind: 'staff', perm: 'projects.write' }, async (ctx) => { await setProgress(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'progressPct')); return { ok: true }; });
+on('assets.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listAssets(ctx.deps, ctx.actor, { projectId: Number(ctx.query.get('projectId')) || undefined, ownerPartyId: Number(ctx.query.get('ownerPartyId')) || undefined }));
+on('assets.create', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({
+  id: await createAsset(ctx.deps, ctx.actor, { projectId: b.optNum(ctx, 'projectId'), ownerPartyId: b.num(ctx, 'ownerPartyId'), kind: b.str(ctx, 'kind') as AssetKind, title: b.str(ctx, 'title'), uniqueId: b.optStr(ctx, 'uniqueId'), areaM2: b.optNum(ctx, 'areaM2'), floor: b.optNum(ctx, 'floor'), baseValueRials: b.num(ctx, 'baseValueRials') }),
 }));
 
-on('requests.list', { kind: 'staff', perm: 'cases.read' }, (ctx) => listRequests(ctx.deps, ctx.actor, (ctx.query.get('status') as 'new') ?? 'new'));
-on('requests.create', { kind: 'staff', perm: 'requests.write' }, (ctx) => ({
-  id: createRequest(ctx.deps, ctx.actor, { partyId: b.num(ctx, 'partyId'), direction: b.str(ctx, 'direction') as Direction, category: b.str(ctx, 'category'), title: b.str(ctx, 'title'), description: b.optStr(ctx, 'description'), estValueRials: b.optNum(ctx, 'estValueRials'), region: b.optStr(ctx, 'region'), urgency: (b.optStr(ctx, 'urgency') as 'normal') ?? 'normal' }),
+on('offerings.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listOfferings(ctx.deps, ctx.actor, { category: ctx.query.get('category') ?? undefined, supplierPartyId: Number(ctx.query.get('supplierPartyId')) || undefined }));
+on('offerings.create', { kind: 'staff', perm: 'catalog.write' }, async (ctx) => ({
+  id: await createOffering(ctx.deps, ctx.actor, { supplierPartyId: b.num(ctx, 'supplierPartyId'), category: b.str(ctx, 'category'), title: b.str(ctx, 'title'), kind: b.str(ctx, 'kind') as 'goods', unit: b.optStr(ctx, 'unit'), cashPriceRials: b.optNum(ctx, 'cashPriceRials'), barterPriceRials: b.optNum(ctx, 'barterPriceRials'), monthlyCapacity: b.optNum(ctx, 'monthlyCapacity'), region: b.optStr(ctx, 'region'), lines: b.arr<OfferingLineInput>(ctx, 'lines') }),
 }));
-on('requests.openCase', { kind: 'staff', perm: 'cases.write' }, (ctx) => ({ id: openCaseFromRequest(ctx.deps, ctx.actor, idParam(ctx)) }));
 
-on('board.show', { kind: 'staff', perm: 'cases.read' }, (ctx) => board(ctx.deps, ctx.actor, ctx.params.kind === 'purchase' ? 'purchase' : 'barter'));
-on('cases.create', { kind: 'staff', perm: 'cases.write' }, (ctx) => ({
-  id: openCase(ctx.deps, ctx.actor, { kind: (b.str(ctx, 'kind') || 'barter') as 'barter', title: b.str(ctx, 'title'), parties: b.arr<{ partyId: number; side: Side }>(ctx, 'parties'), barterType: b.optStr(ctx, 'barterType') as BarterType | undefined }),
+on('requests.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listRequests(ctx.deps, ctx.actor, (ctx.query.get('status') as 'new') ?? 'new'));
+on('requests.create', { kind: 'staff', perm: 'requests.write' }, async (ctx) => ({
+  id: await createRequest(ctx.deps, ctx.actor, { partyId: b.num(ctx, 'partyId'), direction: b.str(ctx, 'direction') as Direction, category: b.str(ctx, 'category'), title: b.str(ctx, 'title'), description: b.optStr(ctx, 'description'), estValueRials: b.optNum(ctx, 'estValueRials'), region: b.optStr(ctx, 'region'), urgency: (b.optStr(ctx, 'urgency') as 'normal') ?? 'normal' }),
 }));
-on('cases.show', { kind: 'staff', perm: 'cases.read' }, (ctx) => getCase(ctx.deps, ctx.actor, idParam(ctx)));
-on('cases.type', { kind: 'staff', perm: 'cases.write' }, (ctx) => { setBarterType(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'barterType') as BarterType); return { ok: true }; });
-on('cases.advance', { kind: 'staff', perm: 'cases.write' }, (ctx) => ({ stage: advanceStage(ctx.deps, ctx.actor, idParam(ctx)) }));
-on('cases.back', { kind: 'staff', perm: 'cases.write' }, (ctx) => { moveBack(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'toStage'), b.str(ctx, 'reason')); return { ok: true }; });
-on('cases.hold', { kind: 'staff', perm: 'cases.write' }, (ctx) => { setHold(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'hold'), b.optStr(ctx, 'reason'), b.optStr(ctx, 'until')); return { ok: true }; });
-on('cases.exit', { kind: 'staff', perm: 'cases.write' }, (ctx) => { exitCase(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'status') === 'cancelled' ? 'cancelled' : 'rejected', b.str(ctx, 'reason')); return { ok: true }; });
-on('cases.addParty', { kind: 'staff', perm: 'cases.write' }, (ctx) => { addCaseParty(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'partyId'), b.str(ctx, 'side') as Side); return { ok: true }; });
-on('tasks.state', { kind: 'auth' }, (ctx) => ({ state: setTaskState(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'state') as TaskState, { reason: b.optStr(ctx, 'reason'), until: b.optStr(ctx, 'until') }) }));
-on('inbox.today', { kind: 'staff' }, (ctx) => todayInbox(ctx.deps, ctx.actor));
+on('requests.openCase', { kind: 'staff', perm: 'cases.write' }, async (ctx) => ({ id: await openCaseFromRequest(ctx.deps, ctx.actor, idParam(ctx)) }));
+
+on('board.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await board(ctx.deps, ctx.actor, ctx.params.kind === 'purchase' ? 'purchase' : 'barter'));
+on('cases.create', { kind: 'staff', perm: 'cases.write' }, async (ctx) => ({
+  id: await openCase(ctx.deps, ctx.actor, { kind: (b.str(ctx, 'kind') || 'barter') as 'barter', title: b.str(ctx, 'title'), parties: b.arr<{ partyId: number; side: Side }>(ctx, 'parties'), barterType: b.optStr(ctx, 'barterType') as BarterType | undefined }),
+}));
+on('cases.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await getCase(ctx.deps, ctx.actor, idParam(ctx)));
+on('cases.type', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await setBarterType(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'barterType') as BarterType); return { ok: true }; });
+on('cases.advance', { kind: 'staff', perm: 'cases.write' }, async (ctx) => ({ stage: await advanceStage(ctx.deps, ctx.actor, idParam(ctx)) }));
+on('cases.back', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await moveBack(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'toStage'), b.str(ctx, 'reason')); return { ok: true }; });
+on('cases.hold', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await setHold(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'hold'), b.optStr(ctx, 'reason'), b.optStr(ctx, 'until')); return { ok: true }; });
+on('cases.exit', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await exitCase(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'status') === 'cancelled' ? 'cancelled' : 'rejected', b.str(ctx, 'reason')); return { ok: true }; });
+on('cases.addParty', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await addCaseParty(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'partyId'), b.str(ctx, 'side') as Side); return { ok: true }; });
+on('tasks.state', { kind: 'auth' }, async (ctx) => ({ state: await setTaskState(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'state') as TaskState, { reason: b.optStr(ctx, 'reason'), until: b.optStr(ctx, 'until') }) }));
+on('inbox.today', { kind: 'staff' }, async (ctx) => await todayInbox(ctx.deps, ctx.actor));
 
 const OWNER_TYPES: OwnerType[] = ['party', 'project', 'asset', 'case', 'obligation', 'dispute', 'contract'];
 function owner(ctx: Ctx, from: 'body' | 'query'): { type: OwnerType; id: number } {
@@ -117,26 +115,26 @@ function owner(ctx: Ctx, from: 'body' | 'query'): { type: OwnerType; id: number 
   if (!OWNER_TYPES.includes(type) || !Number.isSafeInteger(id)) throw new DomainError('محل فایل مشخص نیست.', 'file');
   return { type, id };
 }
-on('documents.upload', { kind: 'auth' }, (ctx) => {
+on('documents.upload', { kind: 'auth' }, async (ctx) => {
   const o = owner(ctx, 'body');
-  assertOwnerAccess(ctx.deps, ctx.actor, o.type, o.id);
+  await assertOwnerAccess(ctx.deps, ctx.actor, o.type, o.id);
   const data = Buffer.from(b.str(ctx, 'base64'), 'base64');
-  return { id: storeDocument(ctx.deps, ctx.actor, o, { name: b.str(ctx, 'name'), mime: b.str(ctx, 'mime'), data }) };
+  return { id: await storeDocument(ctx.deps, ctx.actor, o, { name: b.str(ctx, 'name'), mime: b.str(ctx, 'mime'), data }) };
 }, { maxBody: 21_000_000 });
-on('documents.list', { kind: 'auth' }, (ctx) => {
+on('documents.list', { kind: 'auth' }, async (ctx) => {
   const o = owner(ctx, 'query');
-  assertOwnerAccess(ctx.deps, ctx.actor, o.type, o.id);
-  return listDocuments(ctx.deps, ctx.actor.orgId, o);
+  await assertOwnerAccess(ctx.deps, ctx.actor, o.type, o.id);
+  return await listDocuments(ctx.deps, o);
 });
-on('documents.download', { kind: 'auth' }, (ctx) => {
-  const d = documentMeta(ctx.deps, ctx.actor.orgId, idParam(ctx));
-  assertOwnerAccess(ctx.deps, ctx.actor, d.owner_type, d.owner_id);
-  return { $raw: { type: d.mime, body: readDocument(ctx.deps, ctx.actor, d), filename: d.name } };
+on('documents.download', { kind: 'auth' }, async (ctx) => {
+  const d = await documentMeta(ctx.deps, idParam(ctx));
+  await assertOwnerAccess(ctx.deps, ctx.actor, d.owner_type, d.owner_id);
+  return { $raw: { type: d.mime, body: await readDocument(ctx.deps, ctx.actor, d), filename: d.name } };
 });
-on('notifications.list', { kind: 'auth' }, (ctx) => {
+on('notifications.list', { kind: 'auth' }, async (ctx) => {
   const a = ctx.actor;
-  return ctx.deps.db.all(
-    'SELECT id, title, body, link, read_at readAt, created_at createdAt FROM notifications WHERE org_id = ? AND (user_id = ? OR (party_id IS NOT NULL AND party_id = ?)) ORDER BY id DESC LIMIT 50',
-    a.orgId, a.userId, a.partyId ?? -1,
-  );
+  return await ctx.deps.db.q.selectFrom('notifications')
+    .select(['id', 'title', 'body', 'link', 'read_at as readAt', 'created_at as createdAt'])
+    .where((e) => a.partyId ? e.or([e('user_id', '=', a.userId), e('party_id', '=', a.partyId)]) : e('user_id', '=', a.userId))
+    .orderBy('id', 'desc').limit(50).execute();
 });

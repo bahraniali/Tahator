@@ -12,6 +12,9 @@ import { assertParty, getParty } from '../parties/parties.ts';
 import { autoDone, registerGate, registerSkipRule, type CaseRow } from '../board/cases.ts';
 import { addDays } from '../../../../shared/time.ts';
 import { isValidRials } from '../../../../shared/money.ts';
+import { everyAsync } from '../../lib/async.ts';
+import { idOf } from '../../db/db.ts';
+import { sql } from 'kysely';
 
 export const AXES = ['legal', 'financial', 'technical', 'history', 'project'] as const;
 export type Axis = (typeof AXES)[number];
@@ -24,25 +27,23 @@ export function tierOf(score: number): Tier {
   return score >= 80 ? 'A' : score >= 65 ? 'B' : score >= 50 ? 'C' : 'D';
 }
 
-interface ScoreRow { id: number; party_id: number; axes: string; score: number; tier: Tier; limit_rials: number; penalty: number; computed_at: string; valid_until: string }
-
 /** The newest score of a party, or null. */
-export function currentScore(deps: Deps, orgId: number, partyId: number) {
-  const r = deps.db.get<ScoreRow>('SELECT * FROM party_scores WHERE org_id = ? AND party_id = ? ORDER BY id DESC LIMIT 1', orgId, partyId);
+export async function currentScore(deps: Deps, partyId: number) {
+  const r = await deps.db.q.selectFrom('party_scores').selectAll().where('party_id', '=', partyId).orderBy('id', 'desc').limit(1).executeTakeFirst();
   if (!r) return null;
-  return { score: r.score, tier: r.tier, limitRials: r.limit_rials, penalty: r.penalty, axes: JSON.parse(r.axes) as Record<Axis, number>, computedAt: r.computed_at, validUntil: r.valid_until };
+  return { score: r.score, tier: r.tier as Tier, limitRials: r.limit_rials, penalty: r.penalty, axes: JSON.parse(r.axes) as Record<Axis, number>, computedAt: r.computed_at, validUntil: r.valid_until };
 }
 
 /** True when the party holds an unexpired score of tier A, B or C. */
-export function isQualified(deps: Deps, orgId: number, partyId: number): boolean {
-  const s = currentScore(deps, orgId, partyId);
+export async function isQualified(deps: Deps, partyId: number): Promise<boolean> {
+  const s = await currentScore(deps, partyId);
   return !!s && s.tier !== 'D' && s.validUntil >= today(deps);
 }
 
 /** Records a new score for a party from the five axes. */
-export function scoreParty(deps: Deps, actor: Actor, partyId: number, input: { axes: Partial<Record<Axis, number>>; limitRials?: number; note?: string }): number {
+export async function scoreParty(deps: Deps, actor: Actor, partyId: number, input: { axes: Partial<Record<Axis, number>>; limitRials?: number; note?: string }): Promise<number> {
   requirePerm(actor, 'qualification.write');
-  assertParty(deps, actor.orgId, partyId);
+  await assertParty(deps, partyId);
   const axes = {} as Record<Axis, number>;
   for (const a of AXES) {
     const v = Number(input.axes?.[a] ?? NaN);
@@ -50,56 +51,59 @@ export function scoreParty(deps: Deps, actor: Actor, partyId: number, input: { a
     axes[a] = v;
   }
   if (input.limitRials !== undefined) ensure(isValidRials(input.limitRials) && input.limitRials >= 0, 'سقف معامله را درست وارد کنید.', 'limitRials');
-  const prev = currentScore(deps, actor.orgId, partyId);
+  const prev = await currentScore(deps, partyId);
   const penalty = prev?.penalty ?? 0;
   const score = Math.max(0, AXES.reduce((s, a) => s + axes[a], 0) - penalty);
   const tier = tierOf(score);
   const limit = tier === 'D' ? 0 : input.limitRials ?? TIER_LIMIT_RIALS[tier];
-  return deps.db.tx(() => {
-    const id = deps.db.run(
-      'INSERT INTO party_scores (org_id, party_id, axes, score, tier, limit_rials, penalty, computed_by, computed_at, valid_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      actor.orgId, partyId, JSON.stringify(axes), score, tier, limit, penalty, actor.userId, nowIso(deps), addDays(today(deps), SCORE_VALID_DAYS),
-    ).id;
-    audit(deps, actor, 'party.score', 'party', partyId, { score, tier });
-    for (const c of deps.db.all<{ id: number }>("SELECT c.id FROM cases c JOIN case_parties cp ON cp.case_id = c.id WHERE c.org_id = ? AND cp.party_id = ? AND c.status = 'active' AND c.stage_key = 'qualification'", actor.orgId, partyId)) {
-      if (allPartiesScored(deps, actor.orgId, c.id)) autoDone(deps, actor, c.id, 'qualification', 'score');
+  return deps.db.tx(async () => {
+    const id = idOf(await deps.db.q.insertInto('party_scores').values({
+      party_id: partyId, axes: JSON.stringify(axes), score, tier, limit_rials: limit, penalty, computed_by: actor.userId, computed_at: nowIso(deps), valid_until: addDays(today(deps), SCORE_VALID_DAYS),
+    }).executeTakeFirstOrThrow());
+    await audit(deps, actor, 'party.score', 'party', partyId, { score, tier });
+    const waiting = await deps.db.q.selectFrom('cases as c').innerJoin('case_parties as cp', 'cp.case_id', 'c.id').select('c.id')
+      .where('cp.party_id', '=', partyId).where('c.status', '=', 'active').where('c.stage_key', '=', 'qualification').execute();
+    for (const c of waiting) {
+      if (await allPartiesScored(deps, c.id)) await autoDone(deps, actor, c.id, 'qualification', 'score');
     }
     return id;
   });
 }
 
 /** Lowers a party's score after a proven breach (from a dispute); writes a new score row. */
-export function penalize(deps: Deps, actor: Actor | null, orgId: number, partyId: number, points: number, reason: string): void {
-  const prev = currentScore(deps, orgId, partyId);
+export async function penalize(deps: Deps, actor: Actor | null, partyId: number, points: number, reason: string): Promise<void> {
+  const prev = await currentScore(deps, partyId);
   const raw = prev ? AXES.reduce((s, a) => s + (prev.axes[a] ?? 0), 0) : 50;
   const penalty = (prev?.penalty ?? 0) + points;
   const score = Math.max(0, raw - penalty);
   const tier = tierOf(score);
   const limit = tier === 'D' ? 0 : Math.min(prev?.limitRials ?? TIER_LIMIT_RIALS[tier], TIER_LIMIT_RIALS[tier]);
-  deps.db.run(
-    'INSERT INTO party_scores (org_id, party_id, axes, score, tier, limit_rials, penalty, computed_by, computed_at, valid_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    orgId, partyId, JSON.stringify(prev?.axes ?? { legal: 10, financial: 10, technical: 10, history: 10, project: 10 }), score, tier, limit, penalty, actor?.userId ?? null, nowIso(deps), prev?.validUntil ?? addDays(today(deps), SCORE_VALID_DAYS),
-  );
-  audit(deps, actor, 'party.penalty', 'party', partyId, { points, reason });
+  await deps.db.q.insertInto('party_scores').values({
+    party_id: partyId, axes: JSON.stringify(prev?.axes ?? { legal: 10, financial: 10, technical: 10, history: 10, project: 10 }), score, tier, limit_rials: limit, penalty,
+    computed_by: actor?.userId ?? null, computed_at: nowIso(deps), valid_until: prev?.validUntil ?? addDays(today(deps), SCORE_VALID_DAYS),
+  }).execute();
+  await audit(deps, actor, 'party.penalty', 'party', partyId, { points, reason });
 }
 
-function casePartyIds(deps: Deps, caseId: number): number[] {
-  return deps.db.all<{ party_id: number }>('SELECT DISTINCT cp.party_id FROM case_parties cp JOIN parties p ON p.id = cp.party_id WHERE cp.case_id = ? AND p.is_platform = 0', caseId).map((r) => r.party_id);
+async function casePartyIds(deps: Deps, caseId: number): Promise<number[]> {
+  const rows = await deps.db.q.selectFrom('case_parties as cp').innerJoin('parties as p', 'p.id', 'cp.party_id').select('cp.party_id').distinct()
+    .where('cp.case_id', '=', caseId).where('p.is_platform', '=', 0).execute();
+  return rows.map((r) => r.party_id);
 }
 
-function allPartiesScored(deps: Deps, orgId: number, caseId: number): boolean {
-  const ids = casePartyIds(deps, caseId);
-  return ids.length > 0 && ids.every((p) => currentScore(deps, orgId, p) !== null);
+async function allPartiesScored(deps: Deps, caseId: number): Promise<boolean> {
+  const ids = await casePartyIds(deps, caseId);
+  return ids.length > 0 && (await everyAsync(ids, async (p) => (await currentScore(deps, p)) !== null));
 }
 
 /** Why the qualification stage cannot close: parties without a valid score, or with tier D. */
-function qualificationGate(deps: Deps, c: CaseRow): string | null {
-  const ids = casePartyIds(deps, c.id);
+async function qualificationGate(deps: Deps, c: CaseRow): Promise<string | null> {
+  const ids = await casePartyIds(deps, c.id);
   if (ids.length === 0) return 'هنوز طرفی به پرونده اضافه نشده است.';
   const bad: string[] = [];
   for (const id of ids) {
-    const s = currentScore(deps, c.org_id, id);
-    const name = deps.db.get<{ name: string }>('SELECT name FROM parties WHERE id = ?', id)!.name;
+    const s = await currentScore(deps, id);
+    const name = (await deps.db.q.selectFrom('parties').select('name').where('id', '=', id).executeTakeFirstOrThrow()).name;
     if (!s) bad.push(`«${name}» هنوز امتیاز اعتبارسنجی ندارد.`);
     else if (s.validUntil < today(deps)) bad.push(`اعتبار امتیاز «${name}» تمام شده است.`);
     else if (s.tier === 'D') bad.push(`«${name}» رتبه D دارد و طبق قاعده وارد معامله نمی‌شود.`);
@@ -108,35 +112,33 @@ function qualificationGate(deps: Deps, c: CaseRow): string | null {
 }
 
 registerGate('qualification', qualificationGate);
-registerSkipRule('all_parties_qualified', (deps, c) => {
-  const ids = casePartyIds(deps, c.id);
-  return ids.length >= 2 && ids.every((p) => isQualified(deps, c.org_id, p));
+registerSkipRule('all_parties_qualified', async (deps, c) => {
+  const ids = await casePartyIds(deps, c.id);
+  return ids.length >= 2 && (await everyAsync(ids, (p) => isQualified(deps, p)));
 });
 
 /** A party's page: profile, score, cases and whether it can sign in to the portal. */
-export function partyProfile(deps: Deps, actor: Actor, id: number) {
-  const p = getParty(deps, actor, id);
+export async function partyProfile(deps: Deps, actor: Actor, id: number) {
+  const p = await getParty(deps, actor, id);
   return {
     ...p,
-    score: currentScore(deps, actor.orgId, id),
-    cases: deps.db.all<{ id: number; number: string; title: string; side: string; status: string }>(
-      'SELECT c.id, c.number, c.title, cp.side, c.status FROM case_parties cp JOIN cases c ON c.id = cp.case_id WHERE c.org_id = ? AND cp.party_id = ? ORDER BY c.id DESC', actor.orgId, id,
-    ),
-    hasPortalUser: !!deps.db.get("SELECT 1 FROM users WHERE org_id = ? AND party_id = ? AND kind = 'party'", actor.orgId, id),
+    score: await currentScore(deps, id),
+    cases: await deps.db.q.selectFrom('case_parties as cp').innerJoin('cases as c', 'c.id', 'cp.case_id')
+      .select(['c.id', 'c.number', 'c.title', 'cp.side', 'c.status']).where('cp.party_id', '=', id).orderBy('c.id', 'desc').execute(),
+    hasPortalUser: !!(await deps.db.q.selectFrom('users').select('id').where('party_id', '=', id).where('kind', '=', 'party').executeTakeFirst()),
   };
 }
 
 /** Parties whose outgoing value in a deal is above their deal limit (the committee must then write an override reason). */
-export function limitBreaches(deps: Deps, orgId: number, dealId: number): string[] {
-  const rows = deps.db.all<{ party_id: number; name: string; out: number }>(
-    `SELECT l.from_party_id party_id, p.name, SUM(l.value_rials) out FROM deal_legs l JOIN parties p ON p.id = l.from_party_id
-     WHERE l.deal_id = ? AND p.is_platform = 0 GROUP BY l.from_party_id`, dealId,
-  );
+export async function limitBreaches(deps: Deps, dealId: number): Promise<string[]> {
+  const rows = await deps.db.q.selectFrom('deal_legs as l').innerJoin('parties as p', 'p.id', 'l.from_party_id')
+    .select(['l.from_party_id as partyId', sql<string>`MAX(p.name)`.as('name'), sql<number>`SUM(l.value_rials)`.as('sent')])
+    .where('l.deal_id', '=', dealId).where('p.is_platform', '=', 0).groupBy('l.from_party_id').execute();
   const out: string[] = [];
   for (const r of rows) {
-    const s = currentScore(deps, orgId, r.party_id);
+    const s = await currentScore(deps, r.partyId);
     if (!s) continue;
-    if (r.out > s.limitRials) out.push(`تعهد «${r.name}» در این معامله از سقف اعتبارش بیشتر است.`);
+    if (Number(r.sent) > s.limitRials) out.push(`تعهد «${r.name}» در این معامله از سقف اعتبارش بیشتر است.`);
   }
   return out;
 }

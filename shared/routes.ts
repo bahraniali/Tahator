@@ -1,10 +1,33 @@
 /**
  * Named routes shared by server and client: the client builds URLs with route('cases.show', { id }), the server registers handlers by the same name.
+ * Page routes (names starting with «page.») answer with an Inertia page; the rest are JSON actions under /api.
  *
  * Rules: one table, no route string written twice; a renamed path changes in one place.
  * Never: holds handlers or permissions (those live on the server).
  */
-export const ROUTES = {
+export const PAGES = {
+  'page.login': ['GET', '/login'],
+  'page.home': ['GET', '/'],
+  'page.board': ['GET', '/board/:kind'],
+  'page.case': ['GET', '/cases/:id'],
+  'page.requests': ['GET', '/requests'],
+  'page.parties': ['GET', '/parties'],
+  'page.party': ['GET', '/parties/:id'],
+  'page.projects': ['GET', '/projects'],
+  'page.catalog': ['GET', '/catalog'],
+  'page.users': ['GET', '/users'],
+  'page.rfq': ['GET', '/rfqs/:id'],
+  'page.inspect': ['GET', '/inspect'],
+  'page.disputes': ['GET', '/disputes'],
+  'page.dispute': ['GET', '/disputes/:id'],
+  'page.liquidity': ['GET', '/liquidity'],
+  'page.investors': ['GET', '/investors'],
+  'page.reports': ['GET', '/reports'],
+  'page.portal': ['GET', '/portal'],
+  'page.portalCase': ['GET', '/portal/cases/:id'],
+} as const;
+
+export const API = {
   'auth.login': ['POST', '/api/login'],
   'auth.logout': ['POST', '/api/logout'],
   'auth.me': ['GET', '/api/me'],
@@ -98,6 +121,10 @@ export const ROUTES = {
   'positions.close': ['POST', '/api/positions/:id/close'],
 } as const;
 
+export const ROUTES = { ...PAGES, ...API } as const;
+
+export type PageName = keyof typeof PAGES;
+export type ApiName = keyof typeof API;
 export type RouteName = keyof typeof ROUTES;
 
 /** Builds a URL for a named route, filling :params; extra values become the query string. */

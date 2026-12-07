@@ -12,6 +12,7 @@ import { Link } from '../lib/router.tsx';
 import { DateField, Badge, Button, Card, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
 import { DISPUTE_OUTCOME_LABEL, DISPUTE_STEP_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
+import { usePageData, useQueryState } from '../lib/page.ts';
 
 interface Row { id: number; caseId: number; caseNumber: string; caseTitle: string; step: number; stepDueDay: string; status: string; outcome: string | null; summary: string; breachCount: number; suspendedRials: number; againstName: string; raisedByName: string | null }
 interface Dispute {
@@ -23,9 +24,9 @@ interface Dispute {
   canWrite: boolean;
 }
 
-export function Disputes() {
-  const [status, setStatus] = useState('open');
-  const q = useLoad(() => get<Row[]>('disputes.list', { status }), [status]);
+export function Disputes(props: { status: string }) {
+  const [status, setStatus] = useQueryState('status', props.status);
+  const q = usePageData<Row[]>();
   const today = new Date().toISOString().slice(0, 10);
   return (
     <div>
@@ -52,7 +53,7 @@ export function Disputes() {
 }
 
 export function DisputeShow(props: { id: number }) {
-  const q = useLoad(() => get<Dispute>('disputes.show', { id: props.id }), [props.id]);
+  const q = usePageData<Dispute>();
   const toast = useToast();
   const [mode, setMode] = useState<'escalate' | 'breach' | 'resolve' | null>(null);
   const [busy, setBusy] = useState(false);

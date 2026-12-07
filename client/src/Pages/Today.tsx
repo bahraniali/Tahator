@@ -4,17 +4,17 @@
  * Rules: every item says why it is on the list and links to the place to act.
  * Never: shows an item without a reason.
  */
-import { get } from '../lib/api.ts';
 import { Link } from '../lib/router.tsx';
-import { Badge, Empty, ErrorBox, PageHeader, Skeleton, useLoad } from '../Components/ui.tsx';
+import { Badge, Empty, ErrorBox, PageHeader, Skeleton } from '../Components/ui.tsx';
 import { showDay } from '../../../shared/time.ts';
 import { useMe } from '../main.tsx';
+import { usePageData } from '../lib/page.ts';
 
 interface Item { kind: string; title: string; because: string; link: string; dueDay: string | null; urgency: number }
 
 export function Today() {
   const me = useMe();
-  const q = useLoad(() => get<Item[]>('inbox.today'));
+  const q = usePageData<Item[]>();
   return (
     <div>
       <PageHeader title={`سلام ${me.name}`} subtitle="کارهایی که امروز منتظر شماست، فوری‌ترها بالا." />

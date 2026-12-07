@@ -9,28 +9,33 @@ import { requirePerm } from '../context.ts';
 import { NotFound } from '../../lib/errors.ts';
 import type { OwnerType } from './documents.ts';
 
-const TABLE: Record<OwnerType, string> = { party: 'parties', project: 'projects', asset: 'assets', case: 'cases', obligation: 'obligations', dispute: 'disputes', contract: 'contracts' };
+const TABLE = { party: 'parties', project: 'projects', asset: 'assets', case: 'cases', obligation: 'obligations', dispute: 'disputes', contract: 'contracts' } as const satisfies Record<OwnerType, string>;
 
 /** Throws NotFound unless the owner exists in the actor's organisation and the actor may reach it. */
-export function assertOwnerAccess(deps: Deps, actor: Actor, type: OwnerType, id: number): void {
+export async function assertOwnerAccess(deps: Deps, actor: Actor, type: OwnerType, id: number): Promise<void> {
   const table = TABLE[type];
   if (!table) throw new NotFound();
-  if (!deps.db.get(`SELECT 1 FROM ${table} WHERE id = ? AND org_id = ?`, id, actor.orgId)) throw new NotFound();
+  if (!(await deps.db.q.selectFrom(table).select('id').where('id', '=', id).executeTakeFirst())) throw new NotFound();
   if (actor.kind === 'staff') {
     requirePerm(actor, 'documents.read');
     return;
   }
   const p = actor.partyId;
-  const ok = (() => {
-    switch (type) {
-      case 'party': return id === p;
-      case 'case': return !!deps.db.get('SELECT 1 FROM case_parties WHERE case_id = ? AND party_id = ?', id, p);
-      case 'obligation': return !!deps.db.get('SELECT 1 FROM obligations WHERE id = ? AND (obligor_party_id = ? OR beneficiary_party_id = ?)', id, p, p);
-      case 'dispute': return !!deps.db.get('SELECT 1 FROM disputes d JOIN case_parties cp ON cp.case_id = d.case_id WHERE d.id = ? AND cp.party_id = ?', id, p);
-      case 'contract': return !!deps.db.get('SELECT 1 FROM contracts k JOIN deals d ON d.id = k.deal_id JOIN case_parties cp ON cp.case_id = d.case_id WHERE k.id = ? AND cp.party_id = ?', id, p);
-      case 'asset': return !!deps.db.get('SELECT 1 FROM assets WHERE id = ? AND owner_party_id = ?', id, p);
-      case 'project': return !!deps.db.get('SELECT 1 FROM projects WHERE id = ? AND builder_party_id = ?', id, p);
-    }
-  })();
+  const ok = await (async () => {
+      if (p === null) return false;
+      const q = deps.db.q;
+      switch (type) {
+        case 'party': return id === p;
+        case 'case': return !!(await q.selectFrom('case_parties').select('case_id').where('case_id', '=', id).where('party_id', '=', p).executeTakeFirst());
+        case 'obligation': return !!(await q.selectFrom('obligations').select('id').where('id', '=', id)
+          .where((eb) => eb.or([eb('obligor_party_id', '=', p), eb('beneficiary_party_id', '=', p)])).executeTakeFirst());
+        case 'dispute': return !!(await q.selectFrom('disputes as d').innerJoin('case_parties as cp', 'cp.case_id', 'd.case_id').select('d.id')
+          .where('d.id', '=', id).where('cp.party_id', '=', p).executeTakeFirst());
+        case 'contract': return !!(await q.selectFrom('contracts as k').innerJoin('deals as d', 'd.id', 'k.deal_id').innerJoin('case_parties as cp', 'cp.case_id', 'd.case_id')
+          .select('k.id').where('k.id', '=', id).where('cp.party_id', '=', p).executeTakeFirst());
+        case 'asset': return !!(await q.selectFrom('assets').select('id').where('id', '=', id).where('owner_party_id', '=', p).executeTakeFirst());
+        case 'project': return !!(await q.selectFrom('projects').select('id').where('id', '=', id).where('builder_party_id', '=', p).executeTakeFirst());
+      }
+    })();
   if (!ok) throw new NotFound();
 }

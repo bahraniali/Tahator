@@ -2,8 +2,8 @@
  * The shared context every domain function receives: dependencies, the acting person, permissions and audit.
  *
  * Rules: every surface (staff pages, party portal, inspector page) calls the same domain function with an Actor;
- * permission and organisation scope are checked here, never only in the UI.
- * Never: reads a row of another organisation; writes audit data that contains a secret.
+ * permissions and party scope are checked here, never only in the UI.
+ * Never: shows a party another party's rows; writes audit data that contains a secret.
  */
 import type { Db } from '../db/db.ts';
 import type { AppKeys } from '../lib/crypto.ts';
@@ -36,7 +36,6 @@ export const ALL_PERMISSIONS: Permission[] = [...new Set(Object.values(ROLE_PERM
 
 /** Who is acting. Party actors (builders, suppliers) only ever see their own cases. */
 export interface Actor {
-  orgId: number;
   userId: number;
   kind: 'staff' | 'party';
   roles: Role[];
@@ -84,17 +83,15 @@ export function today(deps: Deps): string {
 }
 
 /** Appends one audit row. meta must never contain secrets or sealed plaintext. */
-export function audit(deps: Deps, actor: Actor | null, action: string, entity: string, entityId: number | null, meta?: Record<string, unknown>): void {
-  deps.db.run(
-    'INSERT INTO audit_log (org_id, actor_user_id, action, entity, entity_id, meta, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    actor?.orgId ?? 0, actor?.userId ?? null, action, entity, entityId, meta ? JSON.stringify(meta) : null, nowIso(deps),
-  );
+export async function audit(deps: Deps, actor: Actor | null, action: string, entity: string, entityId: number | null, meta?: Record<string, unknown>): Promise<void> {
+  await deps.db.q.insertInto('audit_log').values({
+    actor_user_id: actor?.userId ?? null, action, entity, entity_id: entityId, meta: meta ? JSON.stringify(meta) : null, at: nowIso(deps),
+  }).execute();
 }
 
 /** Adds an in-app notification for a staff user or a party; delivery to Bale goes through the job queue. */
-export function notify(deps: Deps, orgId: number, to: { userId?: number; partyId?: number }, title: string, body: string, link?: string): void {
-  deps.db.run(
-    'INSERT INTO notifications (org_id, user_id, party_id, title, body, link, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    orgId, to.userId ?? null, to.partyId ?? null, title, body, link ?? null, nowIso(deps),
-  );
+export async function notify(deps: Deps, to: { userId?: number; partyId?: number }, title: string, body: string, link?: string): Promise<void> {
+  await deps.db.q.insertInto('notifications').values({
+    user_id: to.userId ?? null, party_id: to.partyId ?? null, title, body, link: link ?? null, created_at: nowIso(deps),
+  }).execute();
 }

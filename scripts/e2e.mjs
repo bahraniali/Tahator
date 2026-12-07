@@ -3,11 +3,12 @@
  * and walks the main jobs the way people do them, counting taps; saves a screenshot of every page; fails on a console error,
  * a sideways scroll on the phone, or a banned word on screen.
  *
- * Rules: runs on a temporary folder and a free port; the server is the same one that runs in production (built client included).
- * Never: touches a real installation.
+ * Rules: runs on a temporary folder, a free port and its own database whose name ends in «_e2e» (E2E_DB_DATABASE, default tahator_e2e);
+ * the server is the same one that runs in production, serving the built client (npm run build first).
+ * Never: touches a real installation or a database whose name does not end in «_e2e».
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +24,10 @@ const PASS = 'e2e-password-1';
 
 const freePort = () => new Promise((r) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const data = mkdtempSync(join(tmpdir(), 'tahator-e2e-'));
-const env = { ...process.env, DATA_DIR: data, E2E_SEED: '1', NO_WORKER: '1', NODE_NO_WARNINGS: '1' };
+const database = process.env.E2E_DB_DATABASE ?? 'tahator_e2e';
+if (!/_e2e$/.test(database)) throw new Error('the e2e database name must end in _e2e');
+if (!existsSync(join(root, 'dist/client/index.html'))) throw new Error('build the client first: npm run build');
+const env = { ...process.env, DATA_DIR: data, E2E_SEED: '1', NO_WORKER: '1', NODE_NO_WARNINGS: '1', DB_DATABASE: database, DB_PASSWORD: process.env.DB_PASSWORD ?? 'tahator-dev' };
 const run = (args) => new Promise((res, rej) => { const p = spawn(process.execPath, ['--import', 'tsx', ...args], { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] }); let out = ''; p.stdout.on('data', (d) => { out += d; }); p.on('exit', (c) => (c === 0 ? res(out) : rej(new Error(`${args.join(' ')} exited ${c}`)))); });
 const seed = JSON.parse((await run(['scripts/e2e-seed.ts'])).trim().split('\n').pop());
 const port = await freePort();
@@ -42,7 +46,12 @@ async function session(username, viewport = { width: 390, height: 844 }) {
   const ctx = await browser.newContext({ viewport, locale: 'fa-IR', hasTouch: viewport.width < 600, isMobile: viewport.width < 600, permissions: ['geolocation'], geolocation: { latitude: 35.7, longitude: 51.4 } });
   const page = await ctx.newPage();
   lastPage = page;
-  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('ERR_INTERNET_DISCONNECTED')) problems.push(`${username}: console error ${m.text()}`); });
+  page.on('console', (m) => {
+    if (m.type() !== 'error' || m.text().includes('ERR_INTERNET_DISCONNECTED')) return;
+    // the «not found» page answers with HTTP 404 on purpose; the browser logs that status
+    if (stepName === 'portal 404' && m.text().includes('status of 404')) return;
+    problems.push(`${username}: console error ${m.text()}`);
+  });
   page.on('pageerror', (e) => problems.push(`${username}: page error ${e.message}`));
   let taps = 0;
   const tap = async (locator) => { await locator.first().click(); taps++; };
@@ -74,6 +83,7 @@ try {
   await check(b.page, '01-broker-today');
   b.reset();
   await b.tap(b.page.getByRole('link', { name: 'تخته تهاتر' }));
+  await b.page.waitForURL(/\/board\/barter/); // an Inertia visit swaps the page when the server answers
   await b.page.getByText('آسانسور در برابر سهم واحد ۸').waitFor();
   await check(b.page, '02-board-mobile');
   await b.tap(b.page.getByRole('button', { name: 'پرونده تازه' }));
@@ -127,6 +137,7 @@ try {
   await check(s.page, '07-portal-home');
   s.reset();
   await s.tap(s.page.getByRole('link', { name: /موتورخانه برج نارون/ }).first());
+  await s.page.waitForURL(/\/portal\/cases\/\d+/);
   await s.page.getByText('تعهدها').waitFor();
   await check(s.page, '08-portal-case');
   const card = s.page.locator('li').filter({ hasText: 'چیلر و پمپ‌ها' }).filter({ has: s.page.getByRole('button', { name: 'فرستادن مدرک' }) }).first();
@@ -150,6 +161,7 @@ try {
   const i = await session('inspector');
   i.reset();
   await i.tap(i.page.getByRole('link', { name: 'بازدید و تأیید' }));
+  await i.page.waitForURL(/\/inspect/);
   await i.page.getByRole('button', { name: 'تأیید', exact: true }).first().waitFor();
   await check(i.page, '11-inspector-queue');
   await i.tap(i.page.getByRole('button', { name: 'تأیید', exact: true }));

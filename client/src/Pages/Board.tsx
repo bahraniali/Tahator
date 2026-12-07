@@ -11,6 +11,7 @@ import { Link, navigate } from '../lib/router.tsx';
 import { Badge, Button, Dialog, Empty, ErrorBox, Field, FormError, Input, PageHeader, Select, Skeleton, useForm, useLoad } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { SIDE_LABEL } from '../../../shared/glossary.ts';
+import { usePageData } from '../lib/page.ts';
 
 interface Card { id: number; number: string; title: string; stageKey: string; kind: string; barterType: string | null; progress: { done: number; total: number }; onHold: boolean; disputed: boolean; blocked: boolean; overdue: boolean; ownerName: string | null; parties: { partyId: number; name: string; side: string }[] }
 interface BoardData { stages: { key: string; name: string }[]; cards: Card[] }
@@ -18,7 +19,7 @@ interface PartyOpt { id: number; name: string; roles: string[] }
 
 export function Board(props: { kind: 'barter' | 'purchase' }) {
   const me = useMe();
-  const q = useLoad(() => get<BoardData>('board.show', { kind: props.kind }), [props.kind]);
+  const q = usePageData<BoardData>();
   const [open, setOpen] = useState(false);
   const title = props.kind === 'purchase' ? 'تخته خرید نقدی' : 'تخته تهاتر';
   return (
