@@ -5,13 +5,14 @@
  * errors appear on the field; success is a short toast, with «برگرداندن» when the action can be undone.
  * Never: a disabled button without a reason beside it; a full-screen dialog for information.
  */
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type FormEvent, type HTMLAttributes } from 'react';
+import { createContext, isValidElement, useId, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type FormEvent, type HTMLAttributes } from 'react';
 import { ApiError } from '../lib/api.ts';
 import { formatToman, parseTomanToRials } from '../../../shared/money.ts';
 import { JALALI_MONTHS, fromJalali, jalaliMonthLength, toJalali, todayTehran } from '../../../shared/time.ts';
-import { STATUS_LABEL } from '../../../shared/glossary.ts';
+import { STATUS_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { Icon, type IconName } from '../lib/icons.tsx';
 import { Link } from '../lib/router.tsx';
+import { createPortal } from 'react-dom';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -42,17 +43,24 @@ export function Button(props: { children?: ReactNode; onClick?: () => void; type
 }
 
 export function Field(props: { label: string; error?: string; hint?: string; children?: ReactNode; id?: string }) {
-  return (
-    <label className="block" htmlFor={props.id}>
-      <span className="mb-1 block text-sm font-medium text-ink">{props.label}</span>
-      {props.children}
+  // A picker holds many buttons; a wrapping <label> would name the first one after the field, so pickers get a named group instead.
+  const picker = isValidElement(props.children) && (props.children.type === Select || props.children.type === DateField);
+  const lid = useId();
+  const body = (
+    <>
+      <span id={lid} className="mb-1 block text-sm font-medium text-ink">{props.label}</span>
+      <FieldLabelCtx.Provider value={props.label}>{props.children}</FieldLabelCtx.Provider>
       {props.hint && !props.error && <span className="mt-1 block text-xs text-muted">{props.hint}</span>}
       {props.error && <span className="mt-1 block text-sm text-bad" role="alert">{props.error}</span>}
-    </label>
+    </>
   );
+  return picker
+    ? <div role="group" aria-labelledby={lid} className="block">{body}</div>
+    : <label className="block" htmlFor={props.id}>{body}</label>;
 }
 
 const inputCls = 'block min-h-11 w-full rounded-ctl border border-line bg-surface px-3 text-base text-ink placeholder:text-muted';
+const triggerCls = 'press flex min-h-11 items-center justify-between gap-2 rounded-ctl border border-line bg-surface px-3 text-start text-base text-ink';
 
 export function Input(props: { value: string; onChange: (v: string) => void; type?: string; inputMode?: HTMLAttributes<HTMLInputElement>['inputMode']; placeholder?: string; id?: string; autoComplete?: string; dir?: string; required?: boolean; name?: string }) {
   return <input id={props.id} name={props.name} className={inputCls} value={props.value} onChange={(e: { target: HTMLInputElement }) => props.onChange(e.target.value)} type={props.type ?? 'text'} inputMode={props.inputMode} placeholder={props.placeholder} autoComplete={props.autoComplete} dir={props.dir} required={props.required} />;
@@ -62,12 +70,93 @@ export function Textarea(props: { value: string; onChange: (v: string) => void; 
   return <textarea id={props.id} className={cx(inputCls, 'py-2')} rows={props.rows ?? 3} value={props.value} onChange={(e: { target: HTMLTextAreaElement }) => props.onChange(e.target.value)} />;
 }
 
-export function Select(props: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; id?: string; placeholder?: string }) {
+/** The label of the enclosing Field, so a picker sheet can title itself without the page repeating it. */
+const FieldLabelCtx = createContext<string>('');
+
+type Opt = { value: string; label: string };
+
+/**
+ * A choice without a native drop-down (decision 0020): up to four options are inline cards in one tap;
+ * more open a bottom sheet of large rows, with search from ten. Always RTL, always 44 px targets.
+ */
+export function Select(props: { value: string; onChange: (v: string) => void; options: Opt[]; id?: string; placeholder?: string; label?: string }) {
+  const label = useContext(FieldLabelCtx) || props.label || props.placeholder || 'انتخاب';
+  // «انتخاب کنید» only prompts; any other placeholder («همه نقش‌ها») is a real choice with the empty value.
+  const prompt = props.placeholder === UI_LABEL.choose;
+  const all: Opt[] = props.placeholder !== undefined && !prompt ? [{ value: '', label: props.placeholder }, ...props.options] : props.options;
+  if (all.length <= 4) {
+    return (
+      <div id={props.id} role="radiogroup" aria-label={label} data-picker="cards" className="flex flex-wrap gap-2">
+        {all.map((o) => {
+          const on = o.value === props.value;
+          return (
+            <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => props.onChange(o.value)}
+              className={cx('press min-h-11 rounded-ctl border px-3 text-start text-[15px] font-medium', on ? 'border-brand bg-brand-soft text-brand' : 'border-line bg-surface text-ink', o.value === '' && !on && 'text-muted')}>
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+  return <SheetPicker id={props.id} title={label} value={props.value} options={all} onChange={props.onChange} search={all.length >= 10} prompt={props.placeholder} />;
+}
+
+/** A field-looking button that opens a bottom sheet of options; `cols` lays short options (numbers, months) out as a grid. */
+export function SheetPicker(props: { value: string; onChange: (v: string) => void; options: Opt[]; title: string; id?: string; search?: boolean; cols?: number; className?: string; prompt?: string }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const ref = useRef<HTMLDialogElement | null>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  const cur = props.options.find((o) => o.value === props.value);
+  const norm = (t: string) => t.replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\u200c/g, ' ').toLowerCase();
+  const shown = q ? props.options.filter((o) => norm(o.label).includes(norm(q))) : props.options;
+  const pick = (v: string) => { props.onChange(v); setOpen(false); setQ(''); };
   return (
-    <select id={props.id} className={inputCls} value={props.value} onChange={(e: { target: HTMLSelectElement }) => props.onChange(e.target.value)}>
-      {props.placeholder !== undefined && <option value="">{props.placeholder}</option>}
-      {props.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
+    <>
+      <button type="button" id={props.id} data-picker="sheet" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
+        className={cx(triggerCls, props.className ?? 'w-full', !cur?.value && 'text-muted')}>
+        <span className="truncate">{cur?.label ?? props.prompt ?? UI_LABEL.choose}</span>
+        <span aria-hidden="true" className="shrink-0 text-muted">▾</span>
+      </button>
+      {createPortal(
+        <dialog ref={ref} dir="rtl" aria-label={props.title} onClose={(e) => { e.stopPropagation(); setOpen(false); setQ(''); }}
+          onClick={(e) => { e.stopPropagation(); if (e.target === ref.current) setOpen(false); }}
+          className="sheet-in mx-auto mb-0 mt-auto max-h-[85vh] w-full max-w-lg rounded-t-card border border-line bg-surface p-0 text-ink backdrop:bg-black/40 md:mb-auto md:rounded-card">
+          <div className="flex max-h-[85vh] flex-col">
+            <div className="flex items-center justify-between gap-2 border-b border-line p-3">
+              <h2 className="text-base font-bold">{props.title}</h2>
+              <button type="button" className="press grid size-11 place-items-center rounded-ctl text-muted" aria-label="بستن" onClick={() => setOpen(false)}><Icon of="close" /></button>
+            </div>
+            {props.search && (
+              <div className="p-3 pb-0">
+                <input className={inputCls} type="search" value={q} placeholder="جستجو" aria-label="جستجو" onChange={(e: { target: HTMLInputElement }) => setQ(e.target.value)} />
+              </div>
+            )}
+            <div role="listbox" aria-label={props.title} className={cx('overflow-y-auto p-3', props.cols ? 'grid gap-2' : 'flex flex-col gap-1')} style={props.cols ? { gridTemplateColumns: `repeat(${props.cols}, minmax(0, 1fr))` } : undefined}>
+              {shown.length === 0 && <p className="p-3 text-center text-sm text-muted">چیزی پیدا نشد</p>}
+              {shown.map((o) => {
+                const on = o.value === props.value;
+                return (
+                  <button key={o.value} type="button" role="option" aria-selected={on} onClick={() => pick(o.value)}
+                    className={cx('press flex min-h-12 items-center gap-2 rounded-ctl border px-3 text-[15px]', props.cols ? 'justify-center' : 'justify-between text-start',
+                      on ? 'border-brand bg-brand-soft font-bold text-brand' : 'border-transparent hover:bg-sunken', o.value === '' && 'text-muted')}>
+                    <span>{o.label}</span>
+                    {on && !props.cols && <Icon of="selected" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </dialog>,
+        document.body,
+      )}
+    </>
   );
 }
 
@@ -105,19 +194,16 @@ export function DateField(props: { value: string; onChange: (day: string) => voi
   };
   useEffect(() => { if (!props.optional && !props.value) emit(jy, jm, jd, true); }, []);
   const years = Array.from({ length: (props.yearsBack ?? 1) + (props.yearsAhead ?? 5) + 1 }, (_, i) => now.jy - (props.yearsBack ?? 1) + i);
-  const sel = 'min-h-11 rounded-ctl border border-line bg-surface px-2 text-base text-ink';
   if (!on) return <Button variant="secondary" onClick={() => { setOn(true); emit(jy, jm, jd, true); }}>انتخاب تاریخ</Button>;
+  const fa = (n: number) => n.toLocaleString('fa-IR', { useGrouping: false });
   return (
     <div className="flex flex-wrap items-center gap-2" id={props.id}>
-      <select aria-label="روز" className={sel} value={jd} onChange={(e: { target: HTMLSelectElement }) => emit(jy, jm, Number(e.target.value))}>
-        {Array.from({ length: jalaliMonthLength(jy, jm) }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d.toLocaleString('fa-IR')}</option>)}
-      </select>
-      <select aria-label="ماه" className={sel} value={jm} onChange={(e: { target: HTMLSelectElement }) => emit(jy, Number(e.target.value), jd)}>
-        {JALALI_MONTHS.map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
-      </select>
-      <select aria-label="سال" className={sel} value={jy} onChange={(e: { target: HTMLSelectElement }) => emit(Number(e.target.value), jm, jd)}>
-        {years.map((y) => <option key={y} value={y}>{y.toLocaleString('fa-IR', { useGrouping: false })}</option>)}
-      </select>
+      <SheetPicker title="روز" className="w-20" cols={5} value={String(jd)} onChange={(v) => emit(jy, jm, Number(v))}
+        options={Array.from({ length: jalaliMonthLength(jy, jm) }, (_, i) => ({ value: String(i + 1), label: fa(i + 1) }))} />
+      <SheetPicker title="ماه" className="w-32" cols={3} value={String(jm)} onChange={(v) => emit(jy, Number(v), jd)}
+        options={JALALI_MONTHS.map((name, i) => ({ value: String(i + 1), label: name }))} />
+      <SheetPicker title="سال" className="w-24" cols={3} value={String(jy)} onChange={(v) => emit(Number(v), jm, jd)}
+        options={years.map((y) => ({ value: String(y), label: fa(y) }))} />
       {props.optional && <button type="button" className="min-h-11 px-2 text-sm text-muted underline" onClick={() => { setOn(false); props.onChange(''); }}>بدون تاریخ</button>}
     </div>
   );
@@ -211,7 +297,7 @@ export function Dialog(props: { open: boolean; title: string; onClose: () => voi
     if (!props.open && d.open) d.close();
   }, [props.open]);
   return (
-    <dialog ref={ref} onClose={props.onClose} className="sheet-in m-auto w-[min(32rem,92vw)] rounded-card border border-line bg-surface p-0 text-ink">
+    <dialog ref={ref} onClose={(e) => { if (e.target === e.currentTarget) props.onClose(); }} className="sheet-in m-auto w-[min(32rem,92vw)] rounded-card border border-line bg-surface p-0 text-ink">
       <div className="p-4">
         <h2 className="mb-3 text-lg font-semibold">{props.title}</h2>
         {props.children}

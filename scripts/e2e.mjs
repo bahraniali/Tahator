@@ -77,6 +77,16 @@ function record(job, taps, note) {
   results.push({ job, taps, note });
 }
 
+/** Picks an option in a Select (decision 0020): inline cards are radios; a sheet opens and lists options. `want` is a label or an index. */
+async function choose(page, picker, want) {
+  const kind = await picker.getAttribute('data-picker');
+  const of = (scope, role) => typeof want === 'number' ? scope.getByRole(role).nth(want) : scope.getByRole(role, { name: want, exact: true });
+  if (kind === 'cards') return of(picker, 'radio').click();
+  await picker.click();
+  await of(page.locator('dialog[open]'), 'option').click();
+  await page.locator('dialog[open]').waitFor({ state: 'detached' }).catch(() => {});
+}
+
 try {
   // 1. broker: today, board, open a new case, tick a task, undo it
   const b = await session('broker');
@@ -88,7 +98,7 @@ try {
   await check(b.page, '02-board-mobile');
   await b.tap(b.page.getByRole('button', { name: 'پرونده تازه' }));
   await b.page.fill('#nc-title', 'نمای سنگی برج نارون در برابر واحد');
-  await b.page.selectOption('#nc-party', { label: 'ساختمان‌سازی نارون' });
+  await choose(b.page, b.page.locator('#nc-party'), 'ساختمان‌سازی نارون');
   await b.tap(b.page.getByRole('button', { name: 'باز کردن پرونده' }));
   await b.page.waitForURL(/\/cases\/\d+/);
   record('کارگزار: باز کردن پرونده تهاتر از تخته', b.taps(), 'پرونده‌ها → پرونده تازه → عنوان و طرف → باز کردن');
@@ -107,16 +117,17 @@ try {
   await b.tap(b.page.getByRole('button', { name: 'ساختن معامله' }));
   await b.page.getByText('افزودن قلم').first().waitFor();
   const form = b.page.locator('form').filter({ hasText: 'افزودن قلم' });
-  await form.locator('select').nth(0).selectOption({ label: 'آسانسور البرز (تأمین‌کننده)' });
-  await form.locator('select').nth(1).selectOption({ label: 'ساختمان‌سازی نارون' });
-  await form.locator('select').nth(3).selectOption({ label: 'دو دستگاه آسانسور ۸ نفره' });
+  const pickerAt = (n) => form.locator('[data-picker]').nth(n);
+  await choose(b.page, pickerAt(0), 'آسانسور البرز (تأمین‌کننده)');
+  await choose(b.page, pickerAt(1), 'ساختمان‌سازی نارون');
+  await choose(b.page, pickerAt(3), 'دو دستگاه آسانسور ۸ نفره');
   await b.tap(form.getByRole('button', { name: 'افزودن' }));
   step('deal: first leg added');
   await b.page.getByText('آسانسور البرز ← ساختمان‌سازی نارون').waitFor();
-  await form.locator('select').nth(0).selectOption({ label: 'ساختمان‌سازی نارون (سازنده)' });
-  await form.locator('select').nth(1).selectOption({ label: 'آسانسور البرز' });
-  await form.locator('select').nth(2).selectOption('asset');
-  await form.locator('select').nth(3).selectOption({ index: 2 });
+  await choose(b.page, pickerAt(0), 'ساختمان‌سازی نارون (سازنده)');
+  await choose(b.page, pickerAt(1), 'آسانسور البرز');
+  await choose(b.page, pickerAt(2), 'سهم از دارایی');
+  await choose(b.page, pickerAt(3), 1); // the second asset; «انتخاب کنید» is a prompt, not an option
   await form.locator('input[inputmode="decimal"]').first().fill('40');
   await form.locator('input[inputmode="numeric"]').first().fill('3500000000');
   await b.tap(form.getByRole('button', { name: 'افزودن' }));
@@ -237,7 +248,7 @@ try {
   await s.page.goto(`${base}/board/barter`);
   await s.page.getByText('این صفحه پیدا نشد').waitFor();
 } catch (e) {
-  problems.push(`flow failed at «${stepName}»: ${e.message.split('\n')[0]}`);
+  problems.push(`flow failed at «${stepName}»: ${e.message.split('\n')[0]}`); if (process.env.E2E_DEBUG) console.error(e.stack);
   if (lastPage) await lastPage.screenshot({ path: join(shots, 'failure.png'), fullPage: true }).catch(() => {});
 } finally {
   await browser.close();

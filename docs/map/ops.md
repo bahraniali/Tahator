@@ -46,3 +46,4 @@
 - `docs/decisions/0017-identity-and-roles.md` — 0017 Company identity (name, logo, font) and roles review
 - `docs/decisions/0018-bold-dark-look-and-motion.md` — 0018 The «تیره و پرانرژی» look and motion
 - `docs/decisions/0019-corner-ladder.md` — 0019 One corner ladder
+- `docs/decisions/0020-cards-not-dropdowns.md` — 0020 Cards and sheets instead of drop-downs
