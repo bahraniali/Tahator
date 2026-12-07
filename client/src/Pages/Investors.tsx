@@ -31,7 +31,7 @@ export function Investors() {
   const write = can(me, 'investors.write');
   return (
     <div className="space-y-4">
-      <PageHeader title="سرمایه و سقف ریسک" subtitle={`نقد صندوق و حساب جدای هر سرمایه‌گذار. سهم مجموعه از سود: ${(d.profitShareBp / 100).toLocaleString('fa-IR')}٪`} />
+      <PageHeader title="سرمایه‌گذاری" subtitle={`سهم ما از سود ${(d.profitShareBp / 100).toLocaleString('fa-IR')}٪`} />
       <div className="grid gap-3 md:grid-cols-2">
         <Card title="نقد صندوق"><p className="text-2xl font-bold"><Money rials={d.poolCashRials} /></p></Card>
         <Card title="درآمد مجموعه"><p className="text-2xl font-bold"><Money rials={d.feesRials} /></p></Card>
@@ -66,7 +66,7 @@ export function Investors() {
         {write && <LimitForm onDone={q.reload} />}
       </Card>
       <Card title="موقعیت‌های مجموعه">
-        {d.positions.length === 0 ? <Empty title="موقعیتی نیست" text="خرید سهم، ضمانت یا واسط کامل در پرونده‌ها و صف نقدشوندگی ساخته می‌شود." /> : (
+        {d.positions.length === 0 ? <Empty icon="investors" title="موقعیتی نیست" /> : (
           <ul className="space-y-2">{d.positions.map((p) => <PositionRow key={p.id} p={p} canClose={write} onDone={q.reload} />)}</ul>
         )}
       </Card>

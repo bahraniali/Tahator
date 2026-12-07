@@ -35,6 +35,12 @@ export const LIQUIDITY_STATUS_LABEL: Record<string, string> = { queued: 'در ص
 export const POSITION_KIND_LABEL: Record<string, string> = { buy_share: 'خرید سهم تأمین‌کننده', guarantee: 'ضمانت تعهدات', full_intermediary: 'واسط کامل' };
 
 /** Words that must never reach the screen (technical or replaced terms). */
+/** One word (or two) per state, shown with its icon (client/src/lib/icons.tsx, same key) in a status pill; never colour alone. */
+export const STATUS_LABEL = {
+  done: 'انجام شد', onTrack: 'طبق برنامه', nearDue: 'نزدیک مهلت', late: 'دیرکرد', waiting: 'منتظر تأیید', rejected: 'رد شد',
+  open: 'باز', disputes: 'در اختلاف', queued: 'منتظر اینترنت',
+} as const;
+
 /** Menu labels (one or two words; the icon for each is the same key in client/src/lib/icons.tsx). */
 export const NAV_LABEL = {
   today: 'امروز', dashboard: 'داشبورد', cases: 'پرونده‌ها', requests: 'درخواست‌ها', parties: 'طرف‌ها', review: 'تأیید مدرک',

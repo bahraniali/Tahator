@@ -42,3 +42,4 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 - 2026-12-07 step ب: delivery chain (0014); signing key on the owner's phone; gate and e2e green.
 - 2026-12-07 design meeting (UI, UX, writing, dashboard/icons); work 1: Tabler icons through one door, a menu per role with counts, manager home «داشبورد» (0015). Step ج paused on its branch (first-run page, setup code, first-boot script; phone setup page not built).
 - 2026-12-07 Settings → «ظاهر»: night mode per person, company main colour from eight checked colours (0016).
+- 2026-12-07 work 2: one card anatomy (status pill, icon facts), dashboard number cards, obligations bar fixed, about 30 subtitles and explanations cut.

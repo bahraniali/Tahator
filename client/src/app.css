@@ -101,3 +101,4 @@ input, select, textarea { font-size: 16px; }
 dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .num { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 @media print { body { background: #fff; color: #000; } nav, .no-print { display: none !important; } }
+.num-tab { font-variant-numeric: tabular-nums; }

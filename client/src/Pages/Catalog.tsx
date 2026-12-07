@@ -21,11 +21,11 @@ export function Catalog() {
   const [open, setOpen] = useState(false);
   return (
     <div>
-      <PageHeader title="کالا و خدمات" subtitle="آنچه تأمین‌کننده‌ها عرضه می‌کنند؛ بسته‌ها کالا و خدمت را جدا نشان می‌دهند."
+      <PageHeader title="کالا و خدمات"
         actions={can(me, 'catalog.write') ? <Button onClick={() => setOpen(true)}>ثبت کالا یا خدمت</Button> : undefined} />
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {!q.data && !q.error && <Skeleton />}
-      {q.data && (q.data.length === 0 ? <Empty title="هنوز چیزی ثبت نشده" text="کالاها، خدمات و بسته‌های تأمین‌کننده‌ها را ثبت کنید تا در جورکردن پیشنهاد شوند." /> : (
+      {q.data && (q.data.length === 0 ? <Empty icon="catalog" title="هنوز چیزی ثبت نشده" /> : (
         <ul className="grid gap-2 md:grid-cols-2">
           {q.data.map((o) => (
             <li key={o.id} className="rounded-card border border-line bg-surface p-3">

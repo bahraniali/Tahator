@@ -43,7 +43,7 @@ export function PortalHome() {
   };
   return (
     <div className="space-y-4">
-      <PageHeader title={h.party.name} subtitle={h.score ? `رتبه اعتبارسنجی ${h.score.tier} — معتبر تا ${showDay(h.score.validUntil)}` : 'هنوز اعتبارسنجی نشده‌اید.'}
+      <PageHeader title={h.party.name} subtitle={h.score ? `رتبه ${h.score.tier} · تا ${showDay(h.score.validUntil)}` : undefined}
         actions={<><Button onClick={() => setReqOpen(true)}>درخواست تازه</Button><a className="inline-flex min-h-11 items-center px-2 text-sm text-brand" href={href('portal.export')} download>دریافت همه داده‌های من</a></>} />
       {h.todo.length > 0 && (
         <Card title="کارهایی که باید انجام دهید">
@@ -176,7 +176,7 @@ export function PortalCase(props: { id: number }) {
       {c.disputes.length > 0 && <Card title="اختلاف‌ها"><ul className="space-y-1 text-sm">{c.disputes.map((d) => <li key={d.id}>{d.summary} — {d.status === 'open' ? `گام ${d.step.toLocaleString('fa-IR')}، مهلت ${showDay(d.stepDueDay)}` : 'حل شد'}</li>)}</ul></Card>}
       {c.contract && (
         <Card title={`قرارداد (نسخه ${c.contract.version.toLocaleString('fa-IR')})`}>
-          <p className="text-xs text-muted">امضا {showInstant(c.contract.signedAt)}{c.contract.registrationCode ? `، شماره ثبت ${c.contract.registrationCode}` : ''}، اثر انگشت <span className="num break-all">{c.contract.sha256.slice(0, 16)}…</span></p>
+          <p className="text-xs text-muted">امضا {showInstant(c.contract.signedAt)}{c.contract.registrationCode ? `، شماره ثبت ${c.contract.registrationCode}` : ''}</p>
           <details className="mt-2"><summary className="cursor-pointer text-sm text-brand">متن قرارداد</summary><pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-lg bg-sunken p-3 text-sm leading-7">{c.contract.body}</pre></details>
         </Card>
       )}

@@ -24,12 +24,12 @@ export function Requests(props: { status: string }) {
   const [matchFor, setMatchFor] = useState<Req | null>(null);
   return (
     <div>
-      <PageHeader title="درخواست‌ها" subtitle="درخواست‌های تهاتر و خرید که هنوز پرونده نشده‌اند؛ فوری‌ها بالا."
+      <PageHeader title="درخواست‌ها"
         actions={can(me, 'requests.write') ? <Button onClick={() => setOpen(true)}>ثبت درخواست</Button> : undefined} />
       <Tabs tabs={[{ key: 'new', label: 'تازه' }, { key: 'in_case', label: 'پرونده شده' }]} active={status} onChange={setStatus} />
       {q.loading && !q.data && <Skeleton />}
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
-      {q.data && (q.data.length === 0 ? <Empty title="درخواستی نیست" text="درخواست‌هایی که طرف‌ها از درگاه می‌فرستند یا شما ثبت می‌کنید اینجا می‌آید." /> : (
+      {q.data && (q.data.length === 0 ? <Empty icon="requests" title="درخواستی نیست" /> : (
         <ul className="space-y-2">
           {q.data.map((r) => <RequestCard key={r.id} r={r} onMatch={() => setMatchFor(r)} />)}
         </ul>

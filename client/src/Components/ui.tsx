@@ -9,6 +9,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { ApiError } from '../lib/api.ts';
 import { formatToman, parseTomanToRials } from '../../../shared/money.ts';
 import { JALALI_MONTHS, fromJalali, jalaliMonthLength, toJalali, todayTehran } from '../../../shared/time.ts';
+import { STATUS_LABEL } from '../../../shared/glossary.ts';
+import { Icon, type IconName } from '../lib/icons.tsx';
+import { Link } from '../lib/router.tsx';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -156,11 +159,13 @@ export function PageHeader(props: { title: string; subtitle?: string; actions?: 
   );
 }
 
-export function Empty(props: { title: string; text: string; action?: ReactNode }) {
+/** An empty list: a large muted icon, a short title, at most one short line, at most one action; no explaining the process. */
+export function Empty(props: { title: string; text?: string; action?: ReactNode; icon?: IconName }) {
   return (
-    <div className="rounded-card border border-dashed border-line bg-surface p-6 text-center">
+    <div className="flex flex-col items-center rounded-card border border-dashed border-line bg-surface p-6 text-center">
+      {props.icon && <span className="mb-2 text-muted"><Icon of={props.icon} size="empty" /></span>}
       <p className="font-medium">{props.title}</p>
-      <p className="mt-1 text-sm text-muted">{props.text}</p>
+      {props.text && <p className="mt-1 text-sm text-muted">{props.text}</p>}
       {props.action && <div className="mt-3">{props.action}</div>}
     </div>
   );
@@ -323,3 +328,49 @@ export function Money(props: { rials: number | null | undefined }) {
 }
 
 export { cx };
+
+const STATUS_TONE: Record<keyof typeof STATUS_LABEL, 'neutral' | 'ok' | 'warn' | 'bad' | 'brand'> = {
+  done: 'ok', onTrack: 'ok', nearDue: 'warn', late: 'bad', waiting: 'brand', rejected: 'bad', open: 'neutral', disputes: 'bad', queued: 'warn',
+};
+export type StatusKey = keyof typeof STATUS_LABEL;
+
+/** One status: icon + word in its tone. A row shows one primary status, never two that say the same. */
+export function StatusPill(props: { status: StatusKey; label?: string }) {
+  const t = STATUS_TONE[props.status];
+  const cls = { neutral: 'bg-sunken text-ink', ok: 'bg-ok-soft text-ok', warn: 'bg-warn-soft text-warn', bad: 'bg-bad-soft text-bad', brand: 'bg-brand-soft text-brand' }[t];
+  return (
+    <span className={cx('inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs font-medium', cls)}>
+      <Icon of={props.status} size="badge" />{props.label ?? STATUS_LABEL[props.status]}
+    </span>
+  );
+}
+
+/** Facts as icon + value pairs on one wrapping line, instead of a sentence. */
+export function MetaRow(props: { items: ({ icon: IconName; text: ReactNode; label?: string } | false | null | undefined)[]; className?: string }) {
+  const items = props.items.filter(Boolean) as { icon: IconName; text: ReactNode; label?: string }[];
+  return (
+    <p className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted', props.className)}>
+      {items.map((x, i) => (
+        <span key={i} className="inline-flex items-center gap-1" title={x.label}>
+          <Icon of={x.icon} size="badge" />{x.label && <span className="sr-only">{x.label}: </span>}{x.text}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** A dashboard number: icon tile, short label, big number, an optional line under it; the whole card opens the list behind it. */
+export function StatCard(props: { icon: IconName; label: string; value: ReactNode; sub?: ReactNode; to?: string; tone?: 'brand' | 'ok' | 'warn' | 'bad' }) {
+  const tile = { brand: 'bg-brand-soft text-brand', ok: 'bg-ok-soft text-ok', warn: 'bg-warn-soft text-warn', bad: 'bg-bad-soft text-bad' }[props.tone ?? 'brand'];
+  const body = (
+    <div className="flex h-full flex-col items-start gap-2 rounded-card border border-line bg-surface p-3 shadow-sm">
+      <span className={cx('flex size-9 shrink-0 items-center justify-center rounded-xl', tile)}><Icon of={props.icon} /></span>
+      <div className="min-w-0">
+        <p className="text-xs text-muted">{props.label}</p>
+        <p className="num-tab text-lg font-bold leading-snug">{props.value}</p>
+        {props.sub && <p className="text-xs text-muted">{props.sub}</p>}
+      </div>
+    </div>
+  );
+  return props.to ? <Link to={props.to} className="block h-full rounded-card hover:opacity-90">{body}</Link> : body;
+}

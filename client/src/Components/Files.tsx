@@ -40,7 +40,7 @@ export function Files(props: { ownerType: string; ownerId: number; title?: strin
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e: { target: HTMLInputElement }) => upload(e.target.files)} />
       <p className="mb-2 text-xs text-muted">عکس یا PDF، حداکثر ۱۵ مگابایت.</p>
       {err && <p className="mb-2 text-sm text-bad" role="alert">{err}</p>}
-      {q.data && (q.data.length === 0 ? <Empty title="فایلی نیست" text="مدارک این بخش را اینجا بگذارید." /> : (
+      {q.data && (q.data.length === 0 ? <Empty icon="open" title="فایلی نیست" /> : (
         <ul className="divide-y divide-line text-sm">
           {q.data.map((d) => (
             <li key={d.id} className="flex items-center justify-between gap-2 py-2">

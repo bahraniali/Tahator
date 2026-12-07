@@ -23,7 +23,7 @@ export function ContractPanel(props: { c: CaseData; onChange: () => void }) {
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={4} />;
   const d = q.data;
-  if (!d.deal) return <Empty title="هنوز معامله‌ای نیست" text="قرارداد از معامله تأییدشده ساخته می‌شود." />;
+  if (!d.deal) return <Empty icon="open" title="هنوز معامله‌ای نیست" />;
   const write = can(me, 'contracts.write') && props.c.status === 'active';
   const act = async (name: string, fn: () => Promise<unknown>, ok: string) => {
     setBusy(name);
@@ -43,7 +43,7 @@ export function ContractPanel(props: { c: CaseData; onChange: () => void }) {
       {d.contracts.map((k) => (
         <Card key={k.id} title={`نسخه ${k.version.toLocaleString('fa-IR')}`} actions={<Badge tone={STATUS[k.status]![1]}>{STATUS[k.status]![0]}</Badge>}>
           <p className="text-xs text-muted">تنظیم: {k.createdBy} — {showInstant(k.createdAt)}{k.signedBy ? `، امضا: ${k.signedBy} — ${showInstant(k.signedAt)}` : ''}{k.registrationCode ? `، شماره ثبت: ${k.registrationCode}` : ''}</p>
-          <p className="mt-1 text-xs text-muted">اثر انگشت: <span className="num break-all">{k.sha256}</span></p>
+          <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">کد امضا</summary><span className="num break-all">{k.sha256}</span></details>
           <details className="mt-2" open={k.status === 'draft'}>
             <summary className="cursor-pointer text-sm text-brand">متن قرارداد</summary>
             <pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-lg bg-sunken p-3 text-sm leading-7">{k.body}</pre>

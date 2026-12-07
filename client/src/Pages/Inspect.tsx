@@ -36,7 +36,7 @@ export function Inspect() {
   const visits = list.filter((o) => !o.canReview);
   return (
     <div className="space-y-4">
-      <PageHeader title="بازدید و تأیید" subtitle="مدارک منتظر تأیید شما، و تعهدهایی که تا یک هفته دیگر مهلتشان می‌رسد." />
+      <PageHeader title="تأیید مدرک" />
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={online ? 'ok' : 'warn'}>{online ? 'وصل' : 'بدون اینترنت'}</Badge>
         {waiting > 0 && <><Badge tone="warn">{waiting.toLocaleString('fa-IR')} مدرک روی گوشی منتظر ارسال</Badge><Button variant="secondary" onClick={send}>الان بفرست</Button></>}
@@ -47,13 +47,13 @@ export function Inspect() {
         <>
           <section>
             <h2 className="mb-2 font-semibold">منتظر تأیید ({toReview.length.toLocaleString('fa-IR')})</h2>
-            {toReview.length === 0 ? <Empty title="مدرکی منتظر شما نیست" text="وقتی طرفی مدرک بفرستد، اینجا می‌آید." /> : (
+            {toReview.length === 0 ? <Empty icon="done" title="مدرکی منتظر شما نیست" /> : (
               <ul className="space-y-2">{toReview.map((o) => <ObligationCard key={o.id} o={o} showCase myName={me.name} canSend={false} canReview canDispute={false} onChange={q.reload} />)}</ul>
             )}
           </section>
           <section>
             <h2 className="mb-2 font-semibold">بازدیدهای این هفته ({visits.length.toLocaleString('fa-IR')})</h2>
-            {visits.length === 0 ? <Empty title="بازدید نزدیکی نیست" text="تعهدهایی که تا هفت روز دیگر مهلت دارند اینجا می‌آیند." /> : (
+            {visits.length === 0 ? <Empty icon="due" title="بازدید نزدیکی نیست" /> : (
               <ul className="space-y-2">{visits.map((o) => <ObligationCard key={o.id} o={o} showCase myName={me.name} canSend={can(me, 'evidence.write')} canReview={false} canDispute={false} onChange={q.reload} />)}</ul>
             )}
           </section>

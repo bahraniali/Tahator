@@ -24,6 +24,24 @@ import IconDeviceMobile from '@tabler/icons-react/icons/IconDeviceMobile';
 import IconSun from '@tabler/icons-react/icons/IconSun';
 import IconMoon from '@tabler/icons-react/icons/IconMoon';
 import IconCheck from '@tabler/icons-react/icons/IconCheck';
+import IconCircleCheck from '@tabler/icons-react/icons/IconCircleCheck';
+import IconClockCheck from '@tabler/icons-react/icons/IconClockCheck';
+import IconClock from '@tabler/icons-react/icons/IconClock';
+import IconHourglassHigh from '@tabler/icons-react/icons/IconHourglassHigh';
+import IconCircleX from '@tabler/icons-react/icons/IconCircleX';
+import IconCircleDashed from '@tabler/icons-react/icons/IconCircleDashed';
+import IconCloudUpload from '@tabler/icons-react/icons/IconCloudUpload';
+import IconCloudOff from '@tabler/icons-react/icons/IconCloudOff';
+import IconTruck from '@tabler/icons-react/icons/IconTruck';
+import IconTool from '@tabler/icons-react/icons/IconTool';
+import IconShieldCheck from '@tabler/icons-react/icons/IconShieldCheck';
+import IconStairsUp from '@tabler/icons-react/icons/IconStairsUp';
+import IconReceipt from '@tabler/icons-react/icons/IconReceipt';
+import IconFileCertificate from '@tabler/icons-react/icons/IconFileCertificate';
+import IconAdjustments from '@tabler/icons-react/icons/IconAdjustments';
+import IconCalendarEvent from '@tabler/icons-react/icons/IconCalendarEvent';
+import IconUserCheck from '@tabler/icons-react/icons/IconUserCheck';
+import IconCamera from '@tabler/icons-react/icons/IconCamera';
 import IconPackages from '@tabler/icons-react/icons/IconPackages';
 import IconRefresh from '@tabler/icons-react/icons/IconRefresh';
 import IconScale from '@tabler/icons-react/icons/IconScale';
@@ -52,7 +70,25 @@ const ICONS = {
   logout: IconLogout,
   undo: IconArrowBackUp,
   close: IconX,
-  warning: IconAlertTriangle,
+  late: IconAlertTriangle,
+  done: IconCircleCheck,
+  onTrack: IconClockCheck,
+  nearDue: IconClock,
+  waiting: IconHourglassHigh,
+  rejected: IconCircleX,
+  open: IconCircleDashed,
+  queued: IconCloudUpload,
+  offline: IconCloudOff,
+  kindGoods: IconTruck,
+  kindService: IconTool,
+  kindWarranty: IconShieldCheck,
+  kindProgress: IconStairsUp,
+  kindPayment: IconReceipt,
+  kindTransfer: IconFileCertificate,
+  kindCorrective: IconAdjustments,
+  due: IconCalendarEvent,
+  approver: IconUserCheck,
+  camera: IconCamera,
   appearance: IconPalette,
   themeSystem: IconDeviceMobile,
   themeLight: IconSun,

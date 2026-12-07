@@ -23,8 +23,9 @@ export async function summary(deps: Deps, actor: Actor) {
     .selectAll('o').where('d.status', '<>', 'cancelled').execute() as ObligationRow[];
   const h = { green: 0, yellow: 0, red: 0, accepted: 0, total: obligations.length };
   for (const o of obligations) {
+    // accepted work is its own part of the bar; health is only for what is still owed (the four parts add up to total)
     if (o.state === 'accepted') h.accepted++;
-    h[health(o, t)]++;
+    else h[health(o, t)]++;
   }
   const disputes = (await q.selectFrom('disputes').select(['step', n]).where('status', '=', 'open').groupBy('step').execute())
     .map((d) => ({ step: d.step, n: Number(d.n), name: STEP_NAME[d.step] }));
