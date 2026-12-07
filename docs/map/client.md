@@ -6,7 +6,7 @@
   - calls: disputes.open, documents.download, obligations.review
 - `client/src/Components/Shell.tsx` — The frame around every page — exports: Brand, BrandMark, Shell
   - calls: auth.logout, nav.counts
-- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, Input, Textarea, Select, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Ring
+- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, Input, Textarea, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Ring
 - `client/src/Pages/Appearance.tsx` — Settings → «ظاهر» — exports: Appearance
   - calls: appearance.brand, identity.font, identity.fontRemove, identity.logoRemove, identity.name
 - `client/src/Pages/Board.tsx` — The board — exports: Board

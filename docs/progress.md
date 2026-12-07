@@ -3,7 +3,10 @@
 ## How to resume
 Read CLAUDE.md, then this file. `npm run gate -- --e2e` must pass before any change is called done. Open questions are at the bottom.
 
-## State on 2026-12-07 (after step ب)
+## State on 2026-12-08 (0.1.1 live, 0.2 started)
+0.1.1 runs on the owner's ParsPack server (62.3.41.30, IP only) and the owner tested it. Two product meetings are in the Claude Doc «جلسهٔ نسخهٔ بعد تهاتر»; owner decisions there (section 9): CI signing in git with a second key, quote = both directions from one menu («منوی رستوران»), party only accepts or rejects a quote, prices from finance's price list, no barter cap per project, disputes opened by both parties and staff. Plan: 0.2 + new, fixed categories, manual dispute, RTL pickers (0020), CI signing; 0.3 project wizard, photos/CAD, currencies, menu; 0.4 tasks; 0.5 dynamic contract + two-sided monitoring; 0.6 roles.
+
+## Earlier: after step ب
 Delivery chain built (0012, 0014): release build + phone signing page + append-only publish; root updater (signature, backup, blue/green with three /up checks, auto rollback, Bale); Settings → «به‌روزرسانی» with file upload and backup/drill/heartbeat status; installer, hardened systemd, Nginx, nightly backup, weekly restore drill, heartbeat. Not yet on a real server. The owner's phone signing key (fingerprint d0:1d:c6:f1:ee:c0:c5:39) is in deploy/release-keys.pem.
 
 ## Earlier: after step الف
@@ -36,6 +39,7 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 4. Hosting and backup provider; domain; Bale bot token.
 
 ## Log
+- 2026-12-08 0.2 step 1: cards and bottom sheets replace every drop-down (0020).
 - 2026-12-07 phases 0–6 built; gate and e2e green; repository packaged for the owner.
 - 2026-12-07 owner: single company, separate repo, standard stack before server, updates from settings (0011, 0012).
 - 2026-12-07 step الف: standard stack (0013), one company, party-scope tests; gate and e2e green on MariaDB.
