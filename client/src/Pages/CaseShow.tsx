@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from 'react';
 import { get, post } from '../lib/api.ts';
 import { Link, useQuery, navigate } from '../lib/router.tsx';
-import { Badge, Button, Card, Dialog, ErrorBox, Field, FormError, Input, PageHeader, Select, Skeleton, Tabs, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Card, DateField, Dialog, ErrorBox, Field, FormError, Input, PageHeader, Select, Skeleton, Tabs, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { SIDE_LABEL, STAFF_ROLE_LABEL, TASK_STATE_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
@@ -213,7 +213,7 @@ function ReasonDialog(props: { open: boolean; onClose: () => void; title: string
       <form onSubmit={f.submit(props.submit)} className="space-y-3">
         {props.choices && <Field label="انتخاب" error={f.errors.toStage ?? f.errors.status}><Select value={f.values.choice || props.choices[0]?.value || ''} onChange={(v) => f.set('choice', v)} options={props.choices} /></Field>}
         <Field label="دلیل" error={f.errors.reason}><Textarea value={f.values.reason} onChange={(v) => f.set('reason', v)} /></Field>
-        {props.withUntil && <Field label="تا چه روزی (اختیاری، به میلادی ۲۰۲۶-۱۲-۲۰)" hint="اگر روز معلومی دارد بنویسید تا یادآوری شود."><Input value={f.values.until} onChange={(v) => f.set('until', v)} dir="ltr" placeholder="2026-12-20" /></Field>}
+        {props.withUntil && <Field label="تا چه روزی (اختیاری)" hint="اگر روز معلومی دارد بگذارید تا یادآوری شود."><DateField optional value={f.values.until} onChange={(v) => f.set('until', v)} /></Field>}
         <FormError message={f.errors.form} />
         <div className="flex gap-2"><Button type="submit" busy={f.busy}>ثبت</Button><Button variant="secondary" onClick={props.onClose}>بستن</Button></div>
       </form>

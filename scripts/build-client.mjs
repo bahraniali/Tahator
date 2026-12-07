@@ -49,7 +49,16 @@ const compiler = await compile(readFileSync(join(root, 'client/src/app.css'), 'u
     return { path: file, base: dirname(file), content: readFileSync(file, 'utf8') };
   },
 });
-const cssRaw = compiler.build([...candidates]);
+// self-hosted Vazirmatn (SIL OFL): hashed copies, swap so text shows at once in the system font
+const WEIGHTS = { Regular: 400, Medium: 500, SemiBold: 600, Bold: 700 };
+let fontFaces = '';
+for (const [name, weight] of Object.entries(WEIGHTS)) {
+  const buf = readFileSync(join(root, `client/fonts/Vazirmatn-${name}.woff2`));
+  const file = `vazirmatn-${weight}-${createHash('sha256').update(buf).digest('hex').slice(0, 10)}.woff2`;
+  writeFileSync(join(assets, file), buf);
+  fontFaces += `@font-face{font-family:Vazirmatn;font-style:normal;font-weight:${weight};font-display:swap;src:url(/assets/${file}) format("woff2")}`;
+}
+const cssRaw = fontFaces + compiler.build([...candidates]);
 const { transform } = await import('esbuild');
 const css = (await transform(cssRaw, { loader: 'css', minify: true })).code;
 const cssName = `app-${createHash('sha256').update(css).digest('hex').slice(0, 10)}.css`;
@@ -76,7 +85,7 @@ writeFileSync(join(out, 'index.html'), html);
 // 4. pre-compress and measure
 const report = [];
 for (const f of walk(out)) {
-  if (/\.(br|gz)$/.test(f)) continue;
+  if (/\.(br|gz|woff2)$/.test(f)) continue;
   const body = readFileSync(f);
   const gz = gzipSync(body, { level: 9 });
   writeFileSync(`${f}.gz`, gz);

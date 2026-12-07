@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { get, post } from '../../lib/api.ts';
 import { Link } from '../../lib/router.tsx';
-import { Button, Card, Empty, ErrorBox, Field, FormError, Input, Select, Skeleton, useForm, useLoad } from '../../Components/ui.tsx';
+import { DateField, Button, Card, Empty, ErrorBox, Field, FormError, Input, Select, Skeleton, useForm, useLoad } from '../../Components/ui.tsx';
 import { can, useMe } from '../../main.tsx';
 import type { CaseData } from '../CaseShow.tsx';
 import { useDeal } from './DealPanel.tsx';
@@ -34,7 +34,7 @@ function NewRfq(props: { caseId: number; onDone: () => void }) {
     <Card title="استعلام قیمت تازه">
       <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('rfqs.create', { id: props.caseId }, { ...v, needByDay: v.needByDay || undefined }, key); props.onDone(); })}>
         <Field label="عنوان" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} /></Field>
-        <Field label="نیاز تا (میلادی، اختیاری)"><Input value={f.values.needByDay} onChange={(v) => f.set('needByDay', v)} dir="ltr" placeholder="2027-02-01" /></Field>
+        <Field label="نیاز تا"><DateField optional value={f.values.needByDay} onChange={(v) => f.set('needByDay', v)} /></Field>
         <div>
           <p className="mb-1 text-sm font-medium">اقلام</p>
           {f.errors.items && <p className="mb-1 text-sm text-bad">{f.errors.items}</p>}

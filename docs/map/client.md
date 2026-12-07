@@ -6,7 +6,7 @@
   - calls: disputes.open, documents.download, obligations.review
 - `client/src/Components/Shell.tsx` — The frame around every page — exports: Shell
   - calls: auth.logout
-- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, Input, Textarea, Select, MoneyInput, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money
+- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, Input, Textarea, Select, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money
 - `client/src/Pages/Board.tsx` — The board — exports: Board
   - calls: board.show, cases.create, parties.list
 - `client/src/Pages/CaseShow.tsx` — One case — exports: Task, CaseData, CaseShow
@@ -56,4 +56,4 @@
 - `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, BANNED_WORDS
 - `shared/money.ts` — Money rules shared by server and client — exports: MAX_RIALS, isValidRials, formatToman, parseTomanToRials, FULL_SHARE_BP, applyBp
 - `shared/routes.ts` — Named routes shared by server and client — exports: ROUTES, RouteName, route
-- `shared/time.ts` — Business time — exports: BUSINESS_TZ, todayTehran, addDays, daysBetween, showDay, showInstant
+- `shared/time.ts` — Business time — exports: BUSINESS_TZ, todayTehran, addDays, daysBetween, showDay, showInstant, JALALI_MONTHS, toJalali, fromJalali, jalaliMonthLength

@@ -8,7 +8,7 @@
  */
 import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
-import { Badge, Button, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, useForm, useLoad } from '../Components/ui.tsx';
+import { DateField, Badge, Button, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, useForm, useLoad } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { ASSET_KIND_LABEL, ASSET_STATUS_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
@@ -95,7 +95,7 @@ function NewProject(props: { open: boolean; onClose: () => void; onDone: () => v
         <Field label="شماره پروانه ساخت" error={f.errors.permitNo}><Input value={f.values.permitNo} onChange={(v) => f.set('permitNo', v)} dir="ltr" /></Field>
         <Field label="ناظر پروژه"><Input value={f.values.supervisor} onChange={(v) => f.set('supervisor', v)} /></Field>
         <Field label="پیشرفت فعلی (درصد)" error={f.errors.progressPct}><Input value={f.values.progressPct} onChange={(v) => f.set('progressPct', v)} inputMode="numeric" dir="ltr" /></Field>
-        <Field label="تاریخ تحویل برنامه‌ای (میلادی، ۲۰۲۸-۰۳-۲۰)" error={f.errors.plannedDeliveryDay}><Input value={f.values.plannedDeliveryDay} onChange={(v) => f.set('plannedDeliveryDay', v)} dir="ltr" placeholder="2028-03-20" /></Field>
+        <Field label="تاریخ تحویل برنامه‌ای" error={f.errors.plannedDeliveryDay}><DateField optional yearsAhead={8} value={f.values.plannedDeliveryDay} onChange={(v) => f.set('plannedDeliveryDay', v)} /></Field>
         <FormError message={f.errors.form} />
         <div className="flex gap-2"><Button type="submit" busy={f.busy}>ثبت</Button><Button variant="secondary" onClick={props.onClose}>بستن</Button></div>
       </form>

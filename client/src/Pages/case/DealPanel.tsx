@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { get, post } from '../../lib/api.ts';
 import { Link } from '../../lib/router.tsx';
-import { Badge, Button, Card, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, Select, Skeleton, Textarea, useForm, useLoad, useToast } from '../../Components/ui.tsx';
+import { DateField, Badge, Button, Card, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, Select, Skeleton, Textarea, useForm, useLoad, useToast } from '../../Components/ui.tsx';
 import { can, useMe } from '../../main.tsx';
 import { DEAL_STATUS_LABEL, GUARANTEE_KIND_LABEL, LEG_KIND_LABEL, SIDE_LABEL, VALUATION_LABEL } from '../../../../shared/glossary.ts';
 import { showDay } from '../../../../shared/time.ts';
@@ -179,7 +179,7 @@ function AddLeg(props: { d: DealData; onDone: () => void }) {
       )}
       <Field label={f.values.source === 'offering' ? 'ارزش (خالی = قیمت تهاتری فهرست)' : 'ارزش'} error={f.errors.valueRials}><MoneyInput rials={f.values.valueRials} onChange={(v) => f.set('valueRials', v)} /></Field>
       <div className="grid gap-2 md:grid-cols-2">
-        <Field label="سررسید (میلادی ۲۰۲۷-۰۳-۲۰)" error={f.errors.dueDay}><Input value={f.values.dueDay} onChange={(v) => f.set('dueDay', v)} dir="ltr" placeholder="2027-03-20" /></Field>
+        <Field label="سررسید" error={f.errors.dueDay}><DateField optional yearsAhead={8} value={f.values.dueDay} onChange={(v) => f.set('dueDay', v)} /></Field>
         <Field label="شرط (اختیاری)"><Input value={f.values.condition} onChange={(v) => f.set('condition', v)} placeholder="مثلاً پس از اتمام اسکلت" /></Field>
       </div>
       <FormError message={f.errors.form} />

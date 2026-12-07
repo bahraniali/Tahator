@@ -38,3 +38,39 @@ export function showInstant(iso: string | null | undefined): string {
   if (!iso) return '—';
   return faDateTime.format(new Date(iso));
 }
+
+const jParts = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { timeZone: 'UTC', year: 'numeric', month: 'numeric', day: 'numeric' });
+
+export const JALALI_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+
+/** The Persian calendar year, month and day of a YYYY-MM-DD day. */
+export function toJalali(day: string): { jy: number; jm: number; jd: number } {
+  const parts = jParts.formatToParts(new Date(`${day}T12:00:00Z`));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+  return { jy: get('year'), jm: get('month'), jd: get('day') };
+}
+
+/** The YYYY-MM-DD day of a Persian calendar date, or null when that date does not exist (e.g. 30 Esfand of a common year). */
+export function fromJalali(jy: number, jm: number, jd: number): string | null {
+  if (!Number.isInteger(jy) || !Number.isInteger(jm) || !Number.isInteger(jd) || jm < 1 || jm > 12 || jd < 1 || jd > 31) return null;
+  // estimate from 1 Farvardin ≈ 21 March, then walk to the exact day by asking the calendar itself
+  const offset = jm <= 6 ? (jm - 1) * 31 : 186 + (jm - 7) * 30;
+  let day = addDays(`${jy + 621}-03-21`, offset + jd - 1);
+  const ord = (m: number, d: number) => (m <= 6 ? (m - 1) * 31 : 186 + (m - 7) * 30) + d;
+  for (let i = 0; i < 8; i++) {
+    const j = toJalali(day);
+    if (j.jy === jy && j.jm === jm && j.jd === jd) return day;
+    let diff = (jy - j.jy) * 365 + ord(jm, jd) - ord(j.jm, j.jd);
+    if (diff === 0) diff = jy > j.jy || (jy === j.jy && ord(jm, jd) > ord(j.jm, j.jd)) ? 1 : -1;
+    day = addDays(day, diff);
+  }
+  const j = toJalali(day);
+  return j.jy === jy && j.jm === jm && j.jd === jd ? day : null;
+}
+
+/** Number of days in a Persian calendar month (Esfand has 30 in a leap year). */
+export function jalaliMonthLength(jy: number, jm: number): number {
+  if (jm <= 6) return 31;
+  if (jm <= 11) return 30;
+  return fromJalali(jy, 12, 30) ? 30 : 29;
+}

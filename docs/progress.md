@@ -23,8 +23,8 @@ Phases 0–6 built in one pass, offline (decision 0006). Gate green: server and 
 ## Next (decided 2026-12-07: 0011, 0012)
 Order for the next session (needs package installs, so network must be allowed):
 1. Clone github.com/bahraniali/tahator; read CLAUDE.md and this file.
-2. Stack migration (0011): Express 5 + Kysely/MariaDB (schema types) + Inertia + Vite + Vitest per-worker databases + @types/react; drop org_id (single company); keep every domain test green.
-3. Persian date picker; Vazirmatn self-hosted.
+2. Stack migration (0011): Express 5 + Kysely/MariaDB (schema types) + Inertia + Vite + Vitest per-worker databases + @types/react; drop org_id (single company) in the same pass, since every query is rewritten for Kysely anyway; keep every domain test green.
+3. (done 2026-12-07) Persian date picker (DateField, shared/time.ts toJalali/fromJalali, tested for every day 2024–2034); Vazirmatn self-hosted (THIRD_PARTY.md).
 4. Delivery chain (0012): publish-release script → releases branch + tag; settings «به‌روزرسانی» page; root updater with blue/green, backup, rollback, Bale report; installer + hardened systemd + Nginx; nightly backup with restore drill; heartbeat.
 5. Server setup page for the owner's phone (user-data script) — server is in Iran, GitHub reachable, no domain yet.
 

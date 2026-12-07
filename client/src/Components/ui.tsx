@@ -8,6 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react';
 import { ApiError } from '../lib/api.ts';
 import { formatToman, parseTomanToRials } from '../../../shared/money.ts';
+import { JALALI_MONTHS, fromJalali, jalaliMonthLength, toJalali, todayTehran } from '../../../shared/time.ts';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -78,6 +79,43 @@ export function MoneyInput(props: { rials: number | null; onChange: (rials: numb
         <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-sm text-muted">تومان</span>
       </div>
       {parsed != null && parsed > 0 && <span className="mt-1 block text-xs text-muted">{formatToman(parsed)}</span>}
+    </div>
+  );
+}
+
+/**
+ * A Persian-calendar date: day, month and year as three taps (no typing, no Gregorian); reports YYYY-MM-DD or '' to the form.
+ * Optional fields offer «بدون تاریخ».
+ */
+export function DateField(props: { value: string; onChange: (day: string) => void; optional?: boolean; id?: string; yearsBack?: number; yearsAhead?: number }) {
+  const now = toJalali(todayTehran());
+  const cur = props.value ? toJalali(props.value) : null;
+  const [jy, setJy] = useState(cur?.jy ?? now.jy);
+  const [jm, setJm] = useState(cur?.jm ?? now.jm);
+  const [jd, setJd] = useState(cur?.jd ?? now.jd);
+  const [on, setOn] = useState(!!props.value || !props.optional);
+  const emit = (y: number, m: number, d: number, active = on) => {
+    const len = jalaliMonthLength(y, m);
+    const dd = Math.min(d, len);
+    setJy(y); setJm(m); setJd(dd);
+    props.onChange(active ? fromJalali(y, m, dd) ?? '' : '');
+  };
+  useEffect(() => { if (!props.optional && !props.value) emit(jy, jm, jd, true); }, []);
+  const years = Array.from({ length: (props.yearsBack ?? 1) + (props.yearsAhead ?? 5) + 1 }, (_, i) => now.jy - (props.yearsBack ?? 1) + i);
+  const sel = 'min-h-11 rounded-lg border border-line bg-surface px-2 text-base text-ink';
+  if (!on) return <Button variant="secondary" onClick={() => { setOn(true); emit(jy, jm, jd, true); }}>انتخاب تاریخ</Button>;
+  return (
+    <div className="flex flex-wrap items-center gap-2" id={props.id}>
+      <select aria-label="روز" className={sel} value={jd} onChange={(e: { target: HTMLSelectElement }) => emit(jy, jm, Number(e.target.value))}>
+        {Array.from({ length: jalaliMonthLength(jy, jm) }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d.toLocaleString('fa-IR')}</option>)}
+      </select>
+      <select aria-label="ماه" className={sel} value={jm} onChange={(e: { target: HTMLSelectElement }) => emit(jy, Number(e.target.value), jd)}>
+        {JALALI_MONTHS.map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
+      </select>
+      <select aria-label="سال" className={sel} value={jy} onChange={(e: { target: HTMLSelectElement }) => emit(Number(e.target.value), jm, jd)}>
+        {years.map((y) => <option key={y} value={y}>{y.toLocaleString('fa-IR', { useGrouping: false })}</option>)}
+      </select>
+      {props.optional && <button type="button" className="min-h-11 px-2 text-sm text-muted underline" onClick={() => { setOn(false); props.onChange(''); }}>بدون تاریخ</button>}
     </div>
   );
 }

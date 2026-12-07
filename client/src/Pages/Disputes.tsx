@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { get, href, post } from '../lib/api.ts';
 import { Link } from '../lib/router.tsx';
-import { Badge, Button, Card, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
+import { DateField, Badge, Button, Card, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
 import { DISPUTE_OUTCOME_LABEL, DISPUTE_STEP_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
 
@@ -127,7 +127,7 @@ function ResolveForm(props: { d: Dispute; onDone: () => void; onCancel: () => vo
       })}>
         <Field label="نتیجه"><Select value={out} onChange={(v) => f.set('outcome', v)} options={Object.entries(DISPUTE_OUTCOME_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
         {o && <Field label="مقصر" error={f.errors.faultPartyId}><Select value={f.values.faultPartyId} onChange={(v) => f.set('faultPartyId', v)} options={[{ value: String(o.obligorPartyId), label: o.obligorName }, { value: String(o.beneficiaryPartyId), label: o.beneficiaryName }]} /></Field>}
-        {(out === 'settlement' || out === 'compensation' || out === 'replacement') && <Field label="مهلت تازه (میلادی، خالی = دو هفته)" error={f.errors.newDueDay}><Input value={f.values.newDueDay} onChange={(v) => f.set('newDueDay', v)} dir="ltr" placeholder="2027-01-10" /></Field>}
+        {(out === 'settlement' || out === 'compensation' || out === 'replacement') && <Field label="مهلت تازه (خالی = دو هفته)" error={f.errors.newDueDay}><DateField optional value={f.values.newDueDay} onChange={(v) => f.set('newDueDay', v)} /></Field>}
         {out === 'settlement' && <Field label="کار اصلاحی (اختیاری)"><Input value={f.values.correctiveTitle} onChange={(v) => f.set('correctiveTitle', v)} placeholder="مثلاً تعویض پمپ معیوب" /></Field>}
         {out === 'compensation' && <Field label="مبلغ جبران" error={f.errors.compensationRials}><MoneyInput rials={f.values.compensationRials} onChange={(v) => f.set('compensationRials', v)} /></Field>}
         {out === 'replacement' && <Field label="تأمین‌کننده جایگزین" error={f.errors.replacementPartyId}><Select value={f.values.replacementPartyId} onChange={(v) => f.set('replacementPartyId', v)} placeholder="انتخاب کنید" options={(parties.data ?? []).filter((p) => (p.roles.includes('supplier') || p.roles.includes('service_provider')) && p.id !== props.d.againstPartyId).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>}
