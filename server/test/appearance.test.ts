@@ -30,7 +30,7 @@ test('every ready colour reads at 4.5:1 by day and by night (on the surface, on 
 test('only the system manager changes the colour; the stylesheet follows; a made-up value is refused', async () => {
   const w = await world();
   const broker = await w.staff(['broker']);
-  assert.equal((await appearance(w.deps, w.admin)).brand, 'blue');
+  assert.equal((await appearance(w.deps, w.admin)).brand, 'lime');
   assert.equal((await appearance(w.deps, broker)).canEdit, false);
   assert.equal((await caught(() => setBrand(w.deps, broker, 'teal')))?.name, 'Forbidden');
   assert.match((await caught(() => setBrand(w.deps, w.admin, '#ff0000;}body{display:none')))!.message, /فهرست/);
@@ -40,7 +40,7 @@ test('only the system manager changes the colour; the stylesheet follows; a made
   assert.match(css, /--t-brand:#0a6f62/);
   assert.match(css, /\[data-theme="dark"\]\{--t-brand:#5fd3c0/);
   const a = await w.deps.db.q.selectFrom('audit_log').select('meta').where('action', '=', 'settings.brand').executeTakeFirstOrThrow();
-  assert.deepEqual(JSON.parse(String(a.meta)), { from: 'blue', to: 'teal' });
+  assert.deepEqual(JSON.parse(String(a.meta)), { from: 'lime', to: 'teal' });
 });
 
 test('the first page load carries the night choice from the cookie and the colour stylesheet', async () => {
@@ -48,11 +48,16 @@ test('the first page load carries the night choice from the cookie and the colou
   const s = await serve(w);
   try {
     const plain = await (await fetch(`${s.base}/login`)).text();
-    assert.doesNotMatch(plain, /data-theme=/);
+    assert.match(plain, /data-theme="dark"/, 'night until the person chooses');
+    const phone = await (await fetch(`${s.base}/login`, { headers: { Cookie: 'tahator_theme=system' } })).text();
+    assert.doesNotMatch(phone, /data-theme=/);
+    const day = await (await fetch(`${s.base}/login`, { headers: { Cookie: 'tahator_theme=light' } })).text();
+    assert.match(day, /data-theme="light"/);
     const night = await (await fetch(`${s.base}/login`, { headers: { Cookie: 'x=1; tahator_theme=dark' } })).text();
     assert.match(night, /<html lang="fa" dir="rtl" data-theme="dark"/);
     const bad = await (await fetch(`${s.base}/login`, { headers: { Cookie: 'tahator_theme="><script>' } })).text();
-    assert.doesNotMatch(bad, /data-theme=/);
+    assert.match(bad, /data-theme="dark"/);
+    assert.doesNotMatch(bad, /<script>"/);
     assert.match(plain, /<link rel="stylesheet" href="\/theme.css">/);
     const css = await fetch(`${s.base}/theme.css`);
     assert.equal(css.headers.get('content-type'), 'text/css; charset=utf-8');

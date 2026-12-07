@@ -3,12 +3,13 @@
  * day/night choice. The soft tint of each colour is computed, so a colour is one pair of values.
  *
  * Rules: only these presets can be chosen (a test checks every one for 4.5:1 contrast in both modes); red and green are not offered
- * because they already mean «problem» and «fine»; the default is the original blue.
+ * because they already mean «problem» and «fine»; the default is lime (decision 0018).
  * Never: accepts a free colour value from a form; changes the meaning colours (ok, warn, bad).
  */
 export interface BrandPreset { key: string; label: string; light: string; dark: string }
 
 export const BRAND_PRESETS: BrandPreset[] = [
+  { key: 'lime', label: 'لیمویی', light: '#3f6b00', dark: '#c8ff5a' },
   { key: 'blue', label: 'آبی', light: '#1f5fbf', dark: '#7eaaf0' },
   { key: 'indigo', label: 'نیلی', light: '#3b4fc4', dark: '#9aa8f5' },
   { key: 'purple', label: 'بنفش', light: '#8a2fa8', dark: '#d39be6' },
@@ -18,7 +19,7 @@ export const BRAND_PRESETS: BrandPreset[] = [
   { key: 'cyan', label: 'آبی آسمانی', light: '#0e6f8a', dark: '#6cc9e6' },
   { key: 'graphite', label: 'خاکستری', light: '#3d4550', dark: '#b7c0cc' },
 ];
-export const DEFAULT_BRAND = 'blue';
+export const DEFAULT_BRAND = 'lime';
 
 export const THEME_MODES = [
   { key: 'system', label: 'مثل گوشی' },
@@ -27,9 +28,11 @@ export const THEME_MODES = [
 ] as const;
 export type ThemeMode = (typeof THEME_MODES)[number]['key'];
 export const THEME_COOKIE = 'tahator_theme';
+/** What a person sees before choosing: night (decision 0018). */
+export const DEFAULT_MODE: ThemeMode = 'dark';
 
 /** The surfaces the brand colour sits on (must match client/src/app.css). */
-export const SURFACES = { light: { surface: '#ffffff', bg: '#f6f6f3', onBrand: '#ffffff' }, dark: { surface: '#1d1f23', bg: '#141518', onBrand: '#0f1420' } } as const;
+export const SURFACES = { light: { surface: '#ffffff', bg: '#f1f2f4', onBrand: '#ffffff' }, dark: { surface: '#1b1e23', bg: '#0f1114', onBrand: '#0f1114' } } as const;
 
 /** Mixes two #rrggbb colours: t of a, the rest of b. */
 export function mix(a: string, b: string, t: number): string {

@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
 import { Link, navigate } from '../lib/router.tsx';
-import { Badge, Button, cx, Dialog, Empty, ErrorBox, Field, FormError, Input, PageHeader, Select, Skeleton, useForm, useLoad } from '../Components/ui.tsx';
+import { Badge, Button, Dialog, Segmented, Empty, ErrorBox, Field, FormError, Input, PageHeader, Select, Skeleton, useForm, useLoad } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { BOARD_KIND_LABEL, NAV_LABEL, SIDE_LABEL } from '../../../shared/glossary.ts';
 import { usePageData } from '../lib/page.ts';
@@ -25,14 +25,7 @@ export function Board(props: { kind: 'barter' | 'purchase' }) {
     <div>
       <PageHeader title={NAV_LABEL.cases}
         actions={can(me, 'cases.write') ? <Button onClick={() => setOpen(true)}>پرونده تازه</Button> : undefined} />
-      <nav className="mb-4 flex gap-1 rounded-xl bg-sunken p-1" aria-label="نوع پرونده">
-        {(['barter', 'purchase'] as const).map((k) => (
-          <Link key={k} to={`/board/${k}`} aria-current={props.kind === k ? 'page' : undefined}
-            className={cx('flex min-h-11 flex-1 items-center justify-center rounded-lg text-sm', props.kind === k ? 'bg-surface font-semibold text-brand shadow-sm' : 'text-muted')}>
-            {BOARD_KIND_LABEL[k]}
-          </Link>
-        ))}
-      </nav>
+      <div className="mb-4"><Segmented label="نوع پرونده" active={props.kind} options={(['barter', 'purchase'] as const).map((k) => ({ key: k, label: BOARD_KIND_LABEL[k]!, to: `/board/${k}` }))} /></div>
       {q.loading && !q.data && <Skeleton lines={4} />}
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {q.data && (q.data.cards.length === 0

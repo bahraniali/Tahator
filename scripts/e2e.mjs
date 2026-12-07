@@ -204,7 +204,7 @@ try {
   await a.page.goto(`${base}/`);
   await check(a.page, '25-dashboard-night-teal');
   await a.page.goto(`${base}/settings/appearance`);
-  await a.tap(a.page.getByRole('radio', { name: 'آبی', exact: true }));
+  await a.tap(a.page.getByRole('radio', { name: 'لیمویی', exact: true }));
   await a.page.getByText('رنگ عوض شد.').waitFor();
   await a.tap(a.page.getByRole('radio', { name: 'مثل گوشی' }));
 
