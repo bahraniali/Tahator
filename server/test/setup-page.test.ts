@@ -44,6 +44,7 @@ test('the page refuses a bad token, makes a fresh pairing word each time, and it
     assert.deepEqual(requests, []);
   } finally { await browser.close(); }
 
+  assert.match(ud, /^[\t\n\x20-\x7e]+$/, 'plain ASCII only (ParsPack refuses other characters)');
   assert.ok(Buffer.byteLength(ud) < 16384, `user data fits the usual 16 KB limit (${Buffer.byteLength(ud)} bytes)`);
   assert.equal(spawnSync('bash', ['-n'], { input: ud }).status, 0);
   const r = mkdtempSync(join(tmpdir(), 'tahator-ud-'));
