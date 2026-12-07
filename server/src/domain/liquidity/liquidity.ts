@@ -156,7 +156,7 @@ export async function executeLiquidity(deps: Deps, actor: Actor, id: number, met
         const platform = await platformPartyId(deps);
         const newShare = await assignShare(deps, actor, s, platform, face);
         positionId = (await openPosition(deps, actor, { kind: 'buy_share', dealId: s.deal_id, builderId: s.owner_party_id, projectId: s.project_id, supplierId: s.party_id, assetShareId: newShare, exposureRials: offer }));
-        await payFromPool(deps, actor, actor.orgId, positionId, offer, `خرید سهم ${(s.share_bp / 100).toLocaleString('fa-IR')}٪ از «${s.asset_title}»`, `buy-share:${r.id}`);
+        await payFromPool(deps, actor, positionId, offer, `خرید سهم ${(s.share_bp / 100).toLocaleString('fa-IR')}٪ از «${s.asset_title}»`, `buy-share:${r.id}`);
       }
       await deps.db.run("UPDATE liquidity_requests SET status = 'done', done_at = ? WHERE id = ?", nowIso(deps), r.id);
       if (s.deal_id) {
