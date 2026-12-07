@@ -26,10 +26,13 @@ export const PAGES = {
   'page.portal': ['GET', '/portal'],
   'page.portalCase': ['GET', '/portal/cases/:id'],
   'page.updates': ['GET', '/settings/updates'],
+  'page.setup': ['GET', '/setup'],
 } as const;
 
 export const API = {
   'auth.login': ['POST', '/api/login'],
+  'setup.status': ['GET', '/api/setup'],
+  'setup.complete': ['POST', '/api/setup'],
   'auth.logout': ['POST', '/api/logout'],
   'auth.me': ['GET', '/api/me'],
   'users.list': ['GET', '/api/users'],

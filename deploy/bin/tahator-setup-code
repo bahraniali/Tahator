@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Makes the one-time code for the first-run page (/setup) and sends it with the server's address to the owner's Bale chat.
+# Runs at the end of the installer, and by hand to get a new code (after ten wrong tries the app destroys the old one).
+# Rules: only while the app says no company exists; the code is 8 random digits in the data folder, readable only by the app user;
+#        if Bale cannot be reached the message goes to the server console instead.
+# Never: writes the code to a log or to standard output; makes a code once the company exists.
+set -euo pipefail
+DATA_DIR="${DATA_DIR:-/var/lib/tahator/data}"
+NOTIFY="${NOTIFY:-/opt/tahator/bin/tahator-notify}"
+BASE_URL="${BASE_URL:-https://127.0.0.1}"
+CERT="${CERT:-/etc/tahator/tls/server.crt}"
+
+status=""
+for _ in $(seq 1 30); do
+  status=$(curl -sk --max-time 5 "$BASE_URL/api/setup" || true)
+  case "$status" in *'"needed"'*) break ;; esac
+  sleep 2
+done
+case "$status" in
+  *'"needed":true'*) ;;
+  *'"needed":false'*) echo "the company already exists; no code is needed"; exit 0 ;;
+  *) echo "the app does not answer at $BASE_URL" >&2; exit 1 ;;
+esac
+
+code=$(shuf -i 10000000-99999999 -n 1 --random-source=/dev/urandom)
+tmp="$DATA_DIR/.setup-code.tmp"
+(umask 077; printf '%s\n' "$code" > "$tmp")
+chown tahator:tahator "$tmp" 2>/dev/null || true
+mv "$tmp" "$DATA_DIR/setup-code"
+rm -f "$DATA_DIR/setup-code.tries"
+
+ip="${SERVER_IP:-$(hostname -I | awk '{print $1}')}"
+fp=""
+[ -f "$CERT" ] && fp=$(openssl x509 -noout -fingerprint -sha256 -in "$CERT" | cut -d= -f2 | cut -c1-11)
+msg="سرور تهاتر آماده است.
+۱. این نشانی را باز کنید: https://$ip/setup
+۲. مرورگر هشدار گواهی می‌دهد چون هنوز دامنه نداریم. «پیشرفته» و بعد «ادامه» را بزنید. اثر انگشت درست گواهی با $fp شروع می‌شود.
+۳. کد راه‌اندازی: $code"
+if [ -x "$NOTIFY" ] && "$NOTIFY" --check "$msg"; then
+  echo "the setup code was sent to Bale"
+else
+  printf '\n%s\n' "$msg" > /dev/console 2>/dev/null || true
+  echo "Bale could not be reached; the setup code is on the server console"
+fi

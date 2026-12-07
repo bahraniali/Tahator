@@ -38,6 +38,7 @@ const load = {
   reports: () => import('./Pages/Reports.tsx'),
   portal: () => import('./Pages/Portal.tsx'),
   updates: () => import('./Pages/Updates.tsx'),
+  setup: () => import('./Pages/Setup.tsx'),
 };
 
 registerPrefetch('/requests', load.requests);
@@ -79,10 +80,11 @@ const PAGES: Record<string, () => AnyPage | Promise<AnyPage>> = {
   PortalHome: () => load.portal().then((m) => m.PortalHome),
   PortalCase: () => load.portal().then((m) => m.PortalCase),
   Updates: () => load.updates().then((m) => m.Updates),
+  Setup: () => load.setup().then((m) => m.Setup),
 };
 
-function LoginPage() {
-  return <Login onDone={() => navigate('/')} />;
+function LoginPage(props: { firstRun?: boolean }) {
+  return <Login firstRun={props.firstRun} onDone={() => navigate('/')} />;
 }
 
 /** The frame around a signed-in page: who is signed in, the menu, the toast host. Sign-in has no frame. */

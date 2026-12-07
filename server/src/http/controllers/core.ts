@@ -22,7 +22,7 @@ import { log } from '../../lib/log.ts';
 
 const secure = () => process.env.COOKIE_SECURE !== '0' && process.env.NODE_ENV === 'production';
 
-function sessionCookie(token: string, maxAgeSec: number): string {
+export function sessionCookie(token: string, maxAgeSec: number): string {
   return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secure() ? '; Secure' : ''}`;
 }
 

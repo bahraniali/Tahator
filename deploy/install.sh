@@ -4,11 +4,12 @@
 #   sudo bash deploy/install.sh --release <file>     same, but take the release from an uploaded tahator-<v>.release file (GitHub cut off)
 #   sudo bash deploy/install.sh --no-install         set up only
 # Environment: REPO (default bahraniali/tahator), SERVER_IP (default: first address of the machine), NODE_MIRROR (a nodejs.org/dist mirror
-# used when NodeSource cannot be reached), NO_UFW=1 (leave the firewall alone).
+# used when NodeSource cannot be reached), NO_UFW=1 (leave the firewall alone), BALE_BOT_TOKEN and BALE_CHAT_ID (written to updater.env;
+# the first-boot script passes them).
 # Rules: every secret (database password, deploy key) is made here on the server and stays in root-only files under /etc/tahator;
 #        the web app runs as the tahator user and never as root; existing settings and keys are kept on a re-run.
 # Never: prints a password or a private key; opens the database or the app ports to the network; creates the admin account (setup page).
-set -euo pipefail
+set -Eeuo pipefail
 umask 022
 
 REPO="${REPO:-bahraniali/tahator}"
@@ -29,17 +30,23 @@ while [ $# -gt 0 ]; do
 done
 
 say() { printf '\n== %s\n' "$*"; }
+step="start"
+on_error() {
+  echo "install stopped at line $1 (step: $step)" >&2
+  [ -x "$OPT/bin/tahator-notify" ] && "$OPT/bin/tahator-notify" "نصب تهاتر در قدم «$step» متوقف شد (خط $1). اجرای دوبارهٔ نصب از همان‌جا ادامه می‌دهد." || true
+}
+trap 'on_error $LINENO' ERR
 [ "$(id -u)" = 0 ] || { echo "run with sudo" >&2; exit 1; }
 [ -f "$HERE/updater/tahator-updater.mjs" ] || { echo "run from the deploy folder of a Tahator checkout or release" >&2; exit 1; }
 . /etc/os-release
 [ "${ID:-}" = ubuntu ] || echo "warning: tested only on Ubuntu; this is ${PRETTY_NAME:-unknown}" >&2
 
-say "packages"
+step="packages"; say "packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q ca-certificates curl gnupg git openssh-client nginx mariadb-server mariadb-client openssl tar gzip xz-utils ufw
 
-say "Node.js 22"
+step="Node.js 22"; say "Node.js 22"
 node_ok() { command -v node >/dev/null && [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ]; }
 if ! node_ok; then
   if curl -fsSL --max-time 30 https://deb.nodesource.com/setup_22.x -o /tmp/nodesource_setup.sh && bash /tmp/nodesource_setup.sh && apt-get install -y -q nodejs; then
@@ -58,7 +65,7 @@ fi
 [ -x /usr/bin/node ] || ln -sf "$(command -v node)" /usr/bin/node
 node_ok || { echo "Node 22 is not installed" >&2; exit 1; }
 
-say "user and folders"
+step="user and folders"; say "user and folders"
 id tahator >/dev/null 2>&1 || useradd --system --home-dir "$VAR" --shell /usr/sbin/nologin tahator
 install -d -m 0755 -o root -g root "$OPT" "$OPT/slots" "$OPT/updater" "$OPT/bin"
 install -d -m 0750 -o root -g tahator "$ETC" "$VAR" "$VAR/updates"
@@ -66,7 +73,7 @@ install -d -m 0700 -o tahator -g tahator "$VAR/data"
 install -d -m 0750 -o tahator -g tahator "$VAR/updates/requests" "$VAR/updates/inbox"
 install -d -m 0700 -o root -g root "$STORE" "$BACKUPS" "$ETC/tls"
 
-say "database"
+step="database"; say "database"
 systemctl enable --now mariadb
 if [ ! -f "$ETC/app.env" ]; then
   pass=$(openssl rand -hex 24)
@@ -98,13 +105,13 @@ echo "PORT=8301" > "$ETC/slot-blue.env"
 echo "PORT=8302" > "$ETC/slot-green.env"
 chmod 0644 "$ETC/slot-blue.env" "$ETC/slot-green.env"
 
-say "release keys, updater and scripts"
+step="release keys, updater and scripts"; say "release keys, updater and scripts"
 install -m 0644 -o root -g root "$HERE/release-keys.pem" "$ETC/release-keys.pem"
 install -m 0644 -o root -g root "$HERE/updater/release-lib.mjs" "$HERE/updater/updater-core.mjs" "$HERE/updater/tahator-updater.mjs" "$OPT/updater/"
-install -m 0755 -o root -g root "$HERE/bin/tahator-backup" "$HERE/bin/tahator-restore-drill" "$HERE/bin/tahator-heartbeat" "$HERE/bin/tahator-notify" "$OPT/bin/"
+install -m 0755 -o root -g root "$HERE/bin/tahator-backup" "$HERE/bin/tahator-restore-drill" "$HERE/bin/tahator-heartbeat" "$HERE/bin/tahator-notify" "$HERE/bin/tahator-setup-code" "$OPT/bin/"
 has_key=0; grep -q 'BEGIN PUBLIC KEY' "$ETC/release-keys.pem" && has_key=1
 
-say "GitHub deploy key (read-only, for the releases branch)"
+step="GitHub deploy key (read-only, for the releases branch)"; say "GitHub deploy key (read-only, for the releases branch)"
 [ -f "$ETC/deploy_key" ] || ssh-keygen -q -t ed25519 -N '' -C "tahator-server-$(hostname)" -f "$ETC/deploy_key"
 chmod 0600 "$ETC/deploy_key"
 # GitHub's published SSH host key (docs.github.com, "GitHub's SSH key fingerprints"); pinned so the first connection cannot be intercepted.
@@ -129,8 +136,19 @@ ENV
   )
 fi
 chmod 0600 "$ETC/updater.env"
+set_env() { # KEY VALUE: replaces the line in updater.env (values are checked first, so sed cannot be tricked)
+  grep -q "^$1=" "$ETC/updater.env" && sed -i "s|^$1=.*|$1=$2|" "$ETC/updater.env" || echo "$1=$2" >> "$ETC/updater.env"
+}
+if [ -n "${BALE_BOT_TOKEN:-}" ]; then
+  [[ "$BALE_BOT_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] || { echo "BALE_BOT_TOKEN does not look like a bot token" >&2; exit 1; }
+  set_env BALE_BOT_TOKEN "$BALE_BOT_TOKEN"
+fi
+if [ -n "${BALE_CHAT_ID:-}" ]; then
+  [[ "$BALE_CHAT_ID" =~ ^-?[0-9]+$ ]] || { echo "BALE_CHAT_ID must be a number" >&2; exit 1; }
+  set_env BALE_CHAT_ID "$BALE_CHAT_ID"
+fi
 
-say "TLS certificate and Nginx"
+step="TLS certificate and Nginx"; say "TLS certificate and Nginx"
 ip="${SERVER_IP:-$(hostname -I | awk '{print $1}')}"
 if [ ! -f "$ETC/tls/server.crt" ]; then
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 -subj "/CN=$ip" \
@@ -145,13 +163,13 @@ nginx -t -q
 systemctl enable nginx
 systemctl reload nginx || systemctl restart nginx
 
-say "systemd"
+step="systemd"; say "systemd"
 install -m 0644 "$HERE"/systemd/*.service "$HERE"/systemd/*.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now tahator-updater.timer tahator-backup.timer tahator-restore-drill.timer tahator-heartbeat.timer
 
 if [ "${NO_UFW:-0}" != 1 ]; then
-  say "firewall"
+  step="firewall"; say "firewall"
   sshport=$(sshd -T 2>/dev/null | awk '/^port /{print $2; exit}')
   ufw allow "${sshport:-22}/tcp" >/dev/null
   ufw allow 80/tcp >/dev/null
@@ -178,12 +196,14 @@ if [ "$DO_INSTALL" = 1 ] && [ "$has_key" = 1 ] && { [ "$reach" = 1 ] || [ -n "$R
   if node -e 'process.exit(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).running ? 0 : 1)' "$VAR/updates/state.json" 2>/dev/null; then
     echo "a version is already running; new versions are installed from Settings > Updates"
   else
-    say "installing the newest signed release"
+    step="installing the newest signed release"; say "installing the newest signed release"
     systemctl stop tahator-updater.timer
     while systemctl is-active --quiet tahator-updater.service; do sleep 2; done
     node "$OPT/updater/tahator-updater.mjs" --install-latest && ok=1 || ok=0
     systemctl start tahator-updater.timer
-    [ "$ok" = 1 ] || { echo "install failed; see Settings > Updates or $VAR/updates/state.json" >&2; exit 1; }
+    [ "$ok" = 1 ] || { echo "install failed; see Settings > Updates or $VAR/updates/state.json" >&2; "$OPT/bin/tahator-notify" "نصب نسخه روی سرور انجام نشد؛ جزئیات در $VAR/updates/state.json" || true; exit 1; }
   fi
+  step="setup code"
+  SERVER_IP="$ip" "$OPT/bin/tahator-setup-code" || true
 fi
 echo "done"

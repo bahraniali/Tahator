@@ -12,7 +12,7 @@ const staff = { kind: 'staff' } as const;
 const party = { kind: 'party' } as const;
 const id = (p: Record<string, string>) => Number(p.id);
 
-page('page.login', { kind: 'public' }, (actor) => (actor ? REDIRECT_HOME : 'Login'));
+page('page.login', { kind: 'public' }, (actor) => (actor ? REDIRECT_HOME : 'Login'), async (ctx) => ({ firstRun: (await callRoute<{ needed: boolean }>('setup.status', ctx)).needed }));
 page('page.home', { kind: 'auth' }, (actor) => (actor?.kind === 'party' ? 'PortalHome' : 'Today'),
   async (ctx) => ({ data: await callRoute(ctx.actor.kind === 'party' ? 'portal.home' : 'inbox.today', ctx) }));
 page('page.board', staff, 'Board', async (ctx) => ({ kind: ctx.params.kind === 'purchase' ? 'purchase' : 'barter', data: await callRoute('board.show', ctx) }));
