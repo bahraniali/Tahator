@@ -187,6 +187,21 @@ try {
     await check(d.page, name);
   }
 
+  step('appearance');
+  // 7. appearance: night mode for this person, a company colour with undo, then back to the default
+  await a.page.goto(`${base}/settings/appearance`);
+  await a.tap(a.page.getByRole('radio', { name: 'شب' }));
+  await a.page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  await a.tap(a.page.getByRole('radio', { name: 'فیروزه‌ای' }));
+  await a.page.getByText('رنگ عوض شد.').waitFor();
+  await check(a.page, '24-appearance-night-teal');
+  await a.page.goto(`${base}/`);
+  await check(a.page, '25-dashboard-night-teal');
+  await a.page.goto(`${base}/settings/appearance`);
+  await a.tap(a.page.getByRole('radio', { name: 'آبی', exact: true }));
+  await a.page.getByText('رنگ عوض شد.').waitFor();
+  await a.tap(a.page.getByRole('radio', { name: 'مثل گوشی' }));
+
   step('portal 404');
   // 7. a portal user typing a staff address sees «not found», never staff data
   await s.page.goto(`${base}/board/barter`);

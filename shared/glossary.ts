@@ -39,9 +39,9 @@ export const POSITION_KIND_LABEL: Record<string, string> = { buy_share: 'خری�
 export const NAV_LABEL = {
   today: 'امروز', dashboard: 'داشبورد', cases: 'پرونده‌ها', requests: 'درخواست‌ها', parties: 'طرف‌ها', review: 'تأیید مدرک',
   projects: 'پروژه‌ها', catalog: 'کالا و خدمات', disputes: 'اختلاف‌ها', liquidity: 'نقدشوندگی', investors: 'سرمایه‌گذاری',
-  users: 'کاربران', updates: 'به‌روزرسانی', more: 'بیشتر', logout: 'خروج', portal: 'پرونده‌های من',
+  users: 'کاربران', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'پرونده‌های من',
 } as const;
-export const NAV_GROUP_LABEL = { daily: 'کار روزانه', people: 'طرف‌ها و دارایی‌ها', money: 'پول', admin: 'مدیریت' } as const;
+export const NAV_GROUP_LABEL = { daily: 'کار روزانه', people: 'طرف‌ها و دارایی‌ها', money: 'پول', admin: 'تنظیمات' } as const;
 export const BOARD_KIND_LABEL: Record<string, string> = { barter: 'تهاتر', purchase: 'خرید نقدی' };
 
 export const BANNED_WORDS = ['کوالیفیکیشن', 'تسک', 'بکاپ', 'دیتابیس', 'Error:', 'undefined', 'null', 'HTTP ', 'status code', 'enum'];

@@ -1,6 +1,7 @@
 /*
  * Design tokens: every colour, radius and font comes from here; a brand change edits values, not components.
- * Rules: semantic tokens in pages (surface, ink, brand, ok, warn, bad); dark mode only swaps variable values.
+ * Rules: semantic tokens in pages (surface, ink, brand, ok, warn, bad); dark mode only swaps variable values; the brand trio is overridden
+ *        by /theme.css (the company colour, shared/theme.ts); the dark values are written twice (chosen night, and phone night).
  * Never: hard-code a colour in a component.
  */
 @import "tailwindcss";
@@ -50,8 +51,28 @@
   color-scheme: light;
 }
 
+:root[data-theme="dark"] {
+  --t-bg: #141518;
+  --t-surface: #1d1f23;
+  --t-sunken: #25282d;
+  --t-ink: #eceae4;
+  --t-muted: #a9abb2;
+  --t-line: #3a3d44;
+  --t-brand: #7eaaf0;
+  --t-brand-soft: #22324d;
+  --t-on-brand: #0f1420;
+  --t-ok: #6fcf8e;
+  --t-ok-soft: #1d3326;
+  --t-warn: #e5b45a;
+  --t-warn-soft: #3a2f17;
+  --t-bad: #f08a80;
+  --t-bad-soft: #3d2120;
+  color-scheme: dark;
+}
+
+/* «مثل گوشی» (no data-theme): follow the phone's setting; a person's own choice is set on <html data-theme> (Settings → «ظاهر»). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --t-bg: #141518;
     --t-surface: #1d1f23;
     --t-sunken: #25282d;

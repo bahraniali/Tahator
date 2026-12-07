@@ -15,6 +15,13 @@ export interface AlertsSent {
   obligation_id: number;
 }
 
+export interface AppSettings {
+  k: string;
+  updated_at: string;
+  updated_by: Generated<number | null>;
+  v: string;
+}
+
 export interface Assets {
   area_m2_x100: Generated<number | null>;
   base_value_rials: Generated<number>;
@@ -547,6 +554,7 @@ export interface Valuations {
 
 export interface DB {
   alerts_sent: AlertsSent;
+  app_settings: AppSettings;
   asset_shares: AssetShares;
   assets: Assets;
   audit_log: AuditLog;

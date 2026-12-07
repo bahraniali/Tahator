@@ -27,6 +27,7 @@ export const PAGES = {
   'page.portal': ['GET', '/portal'],
   'page.portalCase': ['GET', '/portal/cases/:id'],
   'page.updates': ['GET', '/settings/updates'],
+  'page.appearance': ['GET', '/settings/appearance'],
 } as const;
 
 export const API = {
@@ -127,6 +128,8 @@ export const API = {
   'updates.rollback': ['POST', '/api/settings/updates/rollback'],
   'updates.cancel': ['POST', '/api/settings/updates/requests/:id/cancel'],
   'updates.upload': ['POST', '/api/settings/updates/upload'],
+  'appearance.show': ['GET', '/api/settings/appearance'],
+  'appearance.brand': ['POST', '/api/settings/appearance/brand'],
 } as const;
 
 export const ROUTES = { ...PAGES, ...API } as const;
