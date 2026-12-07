@@ -125,6 +125,8 @@
 - identity.logo
 - identity.logoRemove ← Pages/Appearance.tsx
 - identity.name ← Pages/Appearance.tsx
+- setup.complete ← Pages/Setup.tsx
+- setup.status
 - updates.cancel ← Pages/Updates.tsx
 - updates.install ← Pages/Updates.tsx
 - updates.rollback ← Pages/Updates.tsx
@@ -160,5 +162,6 @@
 - `server/src/domain/requests/matching.ts` ← portal.ts
 - `server/src/domain/requests/requests.ts` ← core.ts, portal.ts
 - `server/src/domain/system/appearance.ts` ← system.ts
+- `server/src/domain/system/firstRun.ts` ← system.ts
 - `server/src/domain/system/identity.ts` ← system.ts
 - `server/src/domain/system/updates.ts` ← system.ts

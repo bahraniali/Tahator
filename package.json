@@ -17,6 +17,7 @@
     "build": "node scripts/build-client.mjs",
     "e2e": "node scripts/e2e.mjs",
     "map": "node scripts/map.mjs",
+    "setup-page": "node scripts/build-setup-page.mjs",
     "gate": "node scripts/gate.mjs",
     "release": "node scripts/build-release.mjs",
     "dev:client": "vite build --watch --mode development",

@@ -37,6 +37,8 @@
 - `client/src/Pages/Rfq.tsx` — A request for quotes — exports: RfqShow
   - calls: rfqs.award, rfqs.quote
 - `client/src/Pages/Roles.tsx` — Settings → «نقش‌ها» — exports: Roles
+- `client/src/Pages/Setup.tsx` — First run on a new server (/setup) — exports: Setup
+  - calls: setup.complete
 - `client/src/Pages/Today.tsx` — «امروز» — exports: Today
 - `client/src/Pages/Updates.tsx` — Settings → «به‌روزرسانی» — exports: Updates
   - calls: updates.cancel, updates.install, updates.rollback

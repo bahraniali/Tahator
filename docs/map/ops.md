@@ -14,6 +14,7 @@
 
 - `scripts/build-client.mjs` — Builds the browser app with Vite into dist/client, pre-compresses every file (br, gz), prints a report of every chunk,
 - `scripts/build-release.mjs` — Builds a release folder from a clean checkout of main: runs the full gate, packs what the server needs (server source, migrations,
+- `scripts/build-setup-page.mjs` — Builds the phone server-setup page (deploy/setup/server-setup.html) from its template, the user-data maker, the first-boot script
 - `scripts/db-types.ts` — Regenerates server/src/db/schema.ts (the Kysely types) from the migrations: migrates a scratch database, runs kysely-codegen on it,
 - `scripts/e2e-seed.ts` — Seeds an end-to-end test installation (a temporary folder only): staff with each role, a builder, two suppliers with portal access,
 - `scripts/e2e.mjs` — Browser test on a phone-sized screen (390×844) and a desktop: seeds a temporary installation, starts the real server,

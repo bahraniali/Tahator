@@ -18,14 +18,14 @@ const WOFF2 = Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(40, 1)]);
 test('only the system manager changes the name; bad names are refused; the change is audited', async () => {
   const w = await world();
   const broker = await w.staff(['broker']);
-  assert.equal((await brandInfo(w.deps)).name, 'تهاتر ساختمانی');
+  assert.equal((await brandInfo(w.deps)).name, 'مجموعه آزمون', 'the name typed at first run');
   assert.equal((await caught(() => setCompanyName(w.deps, broker, 'نام تازه')))?.name, 'Forbidden');
   assert.match((await caught(() => setCompanyName(w.deps, w.admin, 'ا')))!.message, /۲ تا ۴۰/);
   assert.match((await caught(() => setCompanyName(w.deps, w.admin, 'نام<script>')))!.message, /نشانه/);
   await setCompanyName(w.deps, w.admin, '  گروه   ساختمانی نارون ');
   assert.equal((await brandInfo(w.deps)).name, 'گروه ساختمانی نارون');
   const a = await w.deps.db.q.selectFrom('audit_log').select('meta').where('action', '=', 'settings.company_name').executeTakeFirstOrThrow();
-  assert.deepEqual(JSON.parse(String(a.meta)), { from: 'تهاتر ساختمانی', to: 'گروه ساختمانی نارون' });
+  assert.deepEqual(JSON.parse(String(a.meta)), { from: 'مجموعه آزمون', to: 'گروه ساختمانی نارون' });
 });
 
 test('a logo is checked by its bytes (no SVG), sealed on disk, and can be taken away', async () => {
@@ -93,7 +93,7 @@ test('brand files are public with long caching, uploads need the permission, and
     assert.equal(denied.status, 403);
 
     const page = (await (await fetch(`${s.base}/login`, { headers: { 'X-Inertia': 'true' } })).json()) as { props: { brand: { name: string; logo: string } } };
-    assert.equal(page.props.brand.name, 'تهاتر ساختمانی');
+    assert.equal(page.props.brand.name, 'مجموعه آزمون');
     assert.match(page.props.brand.logo, /^\/api\/brand\/logo\?v=/);
   } finally {
     await s.close();

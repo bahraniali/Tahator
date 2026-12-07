@@ -35,6 +35,8 @@ export async function bootstrapCompany(deps: Deps, companyName: string, admin: {
       const platformPartyId = idOf(await q.insertInto('parties').values({ kind: 'company', name: companyName.trim(), is_platform: 1, created_at: nowIso(deps) }).executeTakeFirst());
       const u = await insertUser(deps, admin.username, admin.displayName, admin.password, 'staff', null);
       await q.insertInto('user_roles').values({ user_id: u, role: 'admin' }).execute();
+      // The name typed here is also the name on every page header (Settings → «ظاهر» can change it later).
+      await q.insertInto('app_settings').values({ k: 'company_name', v: companyName.trim(), updated_at: nowIso(deps), updated_by: u }).onDuplicateKeyUpdate({ v: companyName.trim() }).execute();
       await audit(deps, null, 'company.bootstrap', 'party', platformPartyId);
       return { userId: u, platformPartyId };
     });

@@ -1,15 +1,27 @@
 #!/usr/bin/env bash
-# Sends one line to the owner's Bale chat (used by backup, restore drill and heartbeat; the updater sends its own).
-# Rules: reads BALE_BOT_TOKEN and BALE_CHAT_ID from /etc/tahator/updater.env (root-only); silent when they are not set.
-# Never: prints the token or puts it in a command line visible to other users (curl reads it from a here-string config).
-set -euo pipefail
+# Sends one message to the owner's Bale chat (used by the installer, backup, restore drill, heartbeat and setup code; the updater sends its own).
+#   tahator-notify "<text>"          best effort: never fails the caller
+#   tahator-notify --check "<text>"  exits 1 when Bale did not accept the message
+# Rules: reads BALE_BOT_TOKEN and BALE_CHAT_ID from /etc/tahator/updater.env (root-only) unless already set; three tries, 5 s apart;
+#        silent (and, with --check, failing) when they are not set.
+# Never: prints the token or puts it on a command line visible to other users (curl reads the URL from its config on stdin).
+set -uo pipefail
 ENV_FILE="${TAHATOR_UPDATER_ENV:-/etc/tahator/updater.env}"
-[ -r "$ENV_FILE" ] && set -a && . "$ENV_FILE" && set +a
-[ -n "${BALE_BOT_TOKEN:-}" ] && [ -n "${BALE_CHAT_ID:-}" ] || exit 0
+[ -z "${BALE_BOT_TOKEN:-}" ] && [ -r "$ENV_FILE" ] && set -a && . "$ENV_FILE" && set +a
+check=0
+[ "${1:-}" = "--check" ] && { check=1; shift; }
+fail() { [ "$check" = 1 ] && exit 1 || exit 0; }
+[ -n "${BALE_BOT_TOKEN:-}" ] && [ -n "${BALE_CHAT_ID:-}" ] || fail
 text="${1:-}"
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
-node -e 'process.stdout.write(JSON.stringify({chat_id:process.argv[1],text:process.argv[2]}))' "$BALE_CHAT_ID" "$text" > "$tmp"
-curl -sS --max-time 15 -o /dev/null -H 'Content-Type: application/json' --data-binary @"$tmp" -K - <<CFG || true
-url = "https://tapi.bale.ai/bot${BALE_BOT_TOKEN}/sendMessage"
+node -e 'process.stdout.write(JSON.stringify({chat_id:process.argv[1],text:process.argv[2]}))' "$BALE_CHAT_ID" "$text" > "$tmp" || fail
+api="${BALE_API:-https://tapi.bale.ai}"
+for try in 1 2 3; do
+  out=$(curl -sS --max-time 15 -H 'Content-Type: application/json' --data-binary @"$tmp" -K - 2>/dev/null <<CFG
+url = "$api/bot${BALE_BOT_TOKEN}/sendMessage"
 CFG
+  ) && case "$out" in *'"ok":true'*) exit 0 ;; esac
+  [ "$try" -lt 3 ] && sleep "${NOTIFY_RETRY_SEC:-5}"
+done
+fail

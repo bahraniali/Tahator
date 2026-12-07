@@ -1,0 +1,101 @@
+<!doctype html>
+<!--
+  Tahator server setup page for the owner's phone (playbook 5.10, step ج): the owner pastes the Bale bot token, the page makes a pairing
+  word and the text for the provider's «user data» box; that text installs the first-boot script, the trusted release keys and a timer.
+  Built by scripts/build-setup-page.mjs from server-setup.template.html (do not edit server-setup.html by hand).
+  Rules: no network at all (the CSP forbids every request); the token stays in the page and in the text the owner pastes into their own
+  server panel; the pairing word is random on every press.
+  Never: loads anything from anywhere; stores the token; asks for a password or a private key.
+-->
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>راه‌اندازی سرور تهاتر</title>
+<style>
+  :root { color-scheme: light dark; --b: #3f6b00; --bad: #b42318; --ok: #157f3b; --line: #d0d0c8; }
+  body { font-family: Vazirmatn, Tahoma, system-ui, sans-serif; margin: 0; padding: 16px; line-height: 1.8; max-width: 560px; margin-inline: auto; }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  section { border: 1px solid var(--line); border-radius: 20px; padding: 14px; margin: 14px 0; }
+  h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  label { display: block; font-weight: 600; margin: 10px 0 4px; }
+  input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 12px; min-height: 44px; direction: ltr; }
+  textarea { min-height: 140px; font-family: ui-monospace, monospace; font-size: .75rem; }
+  button { font: inherit; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--b); color: #fff; font-weight: 600; margin-top: 10px; }
+  .word { direction: ltr; font-family: ui-monospace, monospace; font-size: 1.4rem; font-weight: 700; letter-spacing: .05em; text-align: center; padding: 10px; border-radius: 12px; background: rgba(127,127,127,.12); }
+  .bad { color: var(--bad); } .ok { color: var(--ok); }
+  ol { padding-inline-start: 1.2em; margin: 0; }
+  small { color: #777; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>راه‌اندازی سرور تهاتر</h1>
+<small>این صفحه به اینترنت وصل نمی‌شود و چیزی نگه نمی‌دارد.</small>
+
+<section>
+  <h2>۱. توکن بات بله</h2>
+  <label for="token">توکنی که @botfather در بله داد</label>
+  <input id="token" autocomplete="off" spellcheck="false" placeholder="123456789:AbC...">
+  <button id="make">ساختن متن</button>
+  <p id="err" class="bad" role="alert"></p>
+</section>
+
+<div id="result" hidden>
+  <section>
+    <h2>۲. متن سرور</h2>
+    <p>در پنل، سرور تازه با <b>Ubuntu 24.04</b> بسازید و این متن را در خانهٔ <b>user data</b> (یا cloud-init یا اسکریپت اولیه) بچسبانید.</p>
+    <textarea id="ud" readonly></textarea>
+    <button id="copyUd">کپی متن</button> <span id="copiedUd" class="ok" role="status"></span>
+    <p><small>این متن توکن بات را دارد؛ فقط در پنل سرور خودتان بچسبانید.</small></p>
+  </section>
+  <section>
+    <h2>۳. کلمهٔ جفت‌شدن</h2>
+    <p>وقتی سرور روشن شد، این کلمه را برای بات خودتان در بله بفرستید:</p>
+    <div class="word" id="word"></div>
+    <button id="copyWord">کپی کلمه</button> <span id="copiedWord" class="ok" role="status"></span>
+  </section>
+  <section>
+    <h2>بعد چه می‌شود</h2>
+    <ol>
+      <li>بات می‌گوید «۱ از ۵ — سرور به بله وصل شد».</li>
+      <li>یک لینک GitHub و یک متن کلید می‌فرستد؛ متن را در Key بچسبانید و Add key را بزنید.</li>
+      <li>حدود ۱۵ دقیقه بعد نشانی سرور و کد ۸ رقمی می‌رسد؛ نشانی را باز کنید و با کد، حساب مدیر را بسازید.</li>
+    </ol>
+    <p><small>اگر ۱۰ دقیقه بعد از روشن شدن سرور خبری نشد و نمودار پردازنده در پنل نزدیک صفر است، متن اجرا نشده؛ سرور را پاک کنید و با همین متن از نو بسازید («بازسازی» متن را دوباره اجرا نمی‌کند). یک عکس از کنسول پنل هم کمک می‌کند.</small></p>
+  </section>
+</div>
+
+<script>
+const FIRST_BOOT = /*FIRST_BOOT*/;
+const KEYS = /*KEYS*/;
+const REPO = /*REPO*/;
+/*USER_DATA_JS*/
+
+const $ = (id) => document.getElementById(id);
+function pairWord() {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return 'tahator-' + String(a[0] % 1000000).padStart(6, '0');
+}
+async function copy(text, out) {
+  try { await navigator.clipboard.writeText(text); out.textContent = 'کپی شد'; }
+  catch { out.textContent = 'کپی نشد؛ متن را نگه دارید و دستی کپی کنید'; }
+}
+$('make').onclick = () => {
+  $('err').textContent = '';
+  const token = $('token').value.replace(/[\s‌‏‎]/g, '');
+  if (!TOKEN_RE.test(token)) { $('err').textContent = 'این شبیه توکن بات نیست. توکن عدد است، بعد دونقطه، بعد حروف و عدد. دوباره از @botfather کپی کنید.'; $('result').hidden = true; return; }
+  const word = pairWord();
+  $('word').textContent = word;
+  $('ud').value = makeUserData({ token, pairWord: word, repo: REPO, firstBoot: FIRST_BOOT, keys: KEYS });
+  $('copiedUd').textContent = ''; $('copiedWord').textContent = '';
+  $('result').hidden = false;
+  $('ud').scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+$('copyUd').onclick = () => copy($('ud').value, $('copiedUd'));
+$('copyWord').onclick = () => copy($('word').textContent, $('copiedWord'));
+</script>
+</body>
+</html>

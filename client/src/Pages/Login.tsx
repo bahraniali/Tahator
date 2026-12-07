@@ -5,10 +5,11 @@
  * Never: says which of the two was wrong.
  */
 import { post, setCsrf } from '../lib/api.ts';
+import { Link } from '../lib/router.tsx';
 import { Button, Field, FormError, Input, useForm } from '../Components/ui.tsx';
 import { BrandMark, type Brand } from '../Components/Shell.tsx';
 
-export function Login(props: { brand: Brand | null; onDone: () => void }) {
+export function Login(props: { brand: Brand | null; onDone: () => void; firstRun?: boolean }) {
   const f = useForm({ username: '', password: '' });
   const submit = f.submit(async (v) => {
     const r = await post<{ csrf: string }>('auth.login', {}, v);
@@ -25,6 +26,9 @@ export function Login(props: { brand: Brand | null; onDone: () => void }) {
         <Field label="رمز" id="password" error={f.errors.password}>
           <Input id="password" name="password" type="password" value={f.values.password} onChange={(v) => f.set('password', v)} autoComplete="current-password" dir="ltr" required />
         </Field>
+        {props.firstRun && (
+          <p className="rounded-ctl bg-brand-soft p-3 text-sm">سامانه هنوز راه‌اندازی نشده. <Link to="/setup" className="font-medium underline">راه‌اندازی با کد بله</Link></p>
+        )}
         <FormError message={f.errors.form} />
         <Button type="submit" busy={f.busy} className="w-full">ورود</Button>
       </form>

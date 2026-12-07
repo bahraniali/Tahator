@@ -1,13 +1,15 @@
 /**
  * Routes for Settings → «به‌روزرسانی»: the updater's report, install and rollback requests, cancelling a queued request,
- * and uploading a release bundle (sent as the raw request body, with its name in X-File-Name); and Settings → «ظاهر» (the company colour,
- * name, logo and font), plus the two public brand files (the sign-in page shows the logo and font before anyone signs in).
+ * and uploading a release bundle (sent as the raw request body, with its name in X-File-Name); Settings → «ظاهر» (the company colour,
+ * name, logo and font), plus the two public brand files (the sign-in page shows the logo and font before anyone signs in); and the first-run page (/setup).
  *
  * Rules: updates are admin only (the domain checks system.update); the colour needs settings.write, the page itself is open to everyone signed in;
- *        each handler calls one domain function.
+ *        first run is public and the domain refuses it once a company exists; each handler calls one domain function.
  * Never: runs, unpacks or verifies anything here; serves anything but the stored logo and font files on the public brand routes.
  */
 import { on, page, b, callRoute } from '../router.ts';
+import { completeFirstRun, firstRunStatus } from '../../domain/system/firstRun.ts';
+import { sessionCookie } from './core.ts';
 import { appearance, setBrand } from '../../domain/system/appearance.ts';
 import { fontFile, logoFile, MAX_FONT_BYTES, MAX_LOGO_BYTES, removeCustomFont, removeLogo, setCompanyName, setFont, setFontFile, setLogo } from '../../domain/system/identity.ts';
 import { cancelRequest, MAX_RELEASE_BYTES, requestInstall, requestRollback, updatesOverview, uploadRelease } from '../../domain/system/updates.ts';
@@ -24,6 +26,16 @@ on('updates.upload', admin, async (ctx) => {
 }, { raw: true, maxBody: MAX_RELEASE_BYTES + 1 });
 
 page('page.updates', { kind: 'staff' }, 'Updates', async (ctx) => ({ data: await callRoute('updates.show', ctx) }));
+
+on('setup.status', { kind: 'public' }, async (ctx) => await firstRunStatus(ctx.deps));
+on('setup.complete', { kind: 'public' }, async (ctx) => {
+  const r = await completeFirstRun(ctx.deps, {
+    code: b.str(ctx, 'code'), companyName: b.str(ctx, 'companyName'), username: b.str(ctx, 'username'), displayName: b.str(ctx, 'displayName'), password: b.str(ctx, 'password'),
+  });
+  ctx.setCookie(sessionCookie(r.token, 14 * 86400));
+  return { ok: true, csrf: r.csrf };
+}, { idempotent: false });
+page('page.setup', { kind: 'public' }, 'Setup', async (ctx) => ({ status: await callRoute('setup.status', ctx) }));
 
 on('appearance.show', { kind: 'auth' }, async (ctx) => await appearance(ctx.deps, ctx.actor));
 on('appearance.brand', { kind: 'staff', perm: 'settings.write' }, async (ctx) => await setBrand(ctx.deps, ctx.actor, b.str(ctx, 'brand')));

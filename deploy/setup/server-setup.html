@@ -1,0 +1,168 @@
+<!doctype html>
+<!--
+  Tahator server setup page for the owner's phone (playbook 5.10, step ج): the owner pastes the Bale bot token, the page makes a pairing
+  word and the text for the provider's «user data» box; that text installs the first-boot script, the trusted release keys and a timer.
+  Built by scripts/build-setup-page.mjs from server-setup.template.html (do not edit server-setup.html by hand).
+  Rules: no network at all (the CSP forbids every request); the token stays in the page and in the text the owner pastes into their own
+  server panel; the pairing word is random on every press.
+  Never: loads anything from anywhere; stores the token; asks for a password or a private key.
+-->
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>راه‌اندازی سرور تهاتر</title>
+<style>
+  :root { color-scheme: light dark; --b: #3f6b00; --bad: #b42318; --ok: #157f3b; --line: #d0d0c8; }
+  body { font-family: Vazirmatn, Tahoma, system-ui, sans-serif; margin: 0; padding: 16px; line-height: 1.8; max-width: 560px; margin-inline: auto; }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  section { border: 1px solid var(--line); border-radius: 20px; padding: 14px; margin: 14px 0; }
+  h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  label { display: block; font-weight: 600; margin: 10px 0 4px; }
+  input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 12px; min-height: 44px; direction: ltr; }
+  textarea { min-height: 140px; font-family: ui-monospace, monospace; font-size: .75rem; }
+  button { font: inherit; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--b); color: #fff; font-weight: 600; margin-top: 10px; }
+  .word { direction: ltr; font-family: ui-monospace, monospace; font-size: 1.4rem; font-weight: 700; letter-spacing: .05em; text-align: center; padding: 10px; border-radius: 12px; background: rgba(127,127,127,.12); }
+  .bad { color: var(--bad); } .ok { color: var(--ok); }
+  ol { padding-inline-start: 1.2em; margin: 0; }
+  small { color: #777; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>راه‌اندازی سرور تهاتر</h1>
+<small>این صفحه به اینترنت وصل نمی‌شود و چیزی نگه نمی‌دارد.</small>
+
+<section>
+  <h2>۱. توکن بات بله</h2>
+  <label for="token">توکنی که @botfather در بله داد</label>
+  <input id="token" autocomplete="off" spellcheck="false" placeholder="123456789:AbC...">
+  <button id="make">ساختن متن</button>
+  <p id="err" class="bad" role="alert"></p>
+</section>
+
+<div id="result" hidden>
+  <section>
+    <h2>۲. متن سرور</h2>
+    <p>در پنل، سرور تازه با <b>Ubuntu 24.04</b> بسازید و این متن را در خانهٔ <b>user data</b> (یا cloud-init یا اسکریپت اولیه) بچسبانید.</p>
+    <textarea id="ud" readonly></textarea>
+    <button id="copyUd">کپی متن</button> <span id="copiedUd" class="ok" role="status"></span>
+    <p><small>این متن توکن بات را دارد؛ فقط در پنل سرور خودتان بچسبانید.</small></p>
+  </section>
+  <section>
+    <h2>۳. کلمهٔ جفت‌شدن</h2>
+    <p>وقتی سرور روشن شد، این کلمه را برای بات خودتان در بله بفرستید:</p>
+    <div class="word" id="word"></div>
+    <button id="copyWord">کپی کلمه</button> <span id="copiedWord" class="ok" role="status"></span>
+  </section>
+  <section>
+    <h2>بعد چه می‌شود</h2>
+    <ol>
+      <li>بات می‌گوید «۱ از ۵ — سرور به بله وصل شد».</li>
+      <li>یک لینک GitHub و یک متن کلید می‌فرستد؛ متن را در Key بچسبانید و Add key را بزنید.</li>
+      <li>حدود ۱۵ دقیقه بعد نشانی سرور و کد ۸ رقمی می‌رسد؛ نشانی را باز کنید و با کد، حساب مدیر را بسازید.</li>
+    </ol>
+    <p><small>اگر ۱۰ دقیقه بعد از روشن شدن سرور خبری نشد و نمودار پردازنده در پنل نزدیک صفر است، متن اجرا نشده؛ سرور را پاک کنید و با همین متن از نو بسازید («بازسازی» متن را دوباره اجرا نمی‌کند). یک عکس از کنسول پنل هم کمک می‌کند.</small></p>
+  </section>
+</div>
+
+<script>
+const FIRST_BOOT = "#!/bin/bash\n# Tahator first boot on a new server, run by systemd (tahator-first-boot.service) until it succeeds; written to the server by the\n# user-data text that the phone setup page makes (deploy/setup/server-setup.html). Every step is reported in Bale and on the console.\n#   1. wait for the network (up to 10 minutes per try)    2. pair with the owner's Bale chat (the owner sends the pairing word to the bot)\n#   3. make a read-only GitHub deploy key and wait until the owner adds it    4. fetch the newest release and check its signature and hashes\n#   5. run that release's deploy/install.sh, which installs, then sends the address and the one-time setup code\n#   tahator-first-boot --verify \u003crelease dir> \u003ckeys.pem>   only checks a release folder (used by the tests)\n# Rules: resumes where it stopped (the chat id and the deploy key are kept); a release is used only if its SHA256SUMS signature matches a\n#        key that came in the user data and every hash matches; each Bale message is tried three times.\n# Never: prints the bot token or a private key; runs anything from a release before it is verified; asks the owner for a password.\nset -uo pipefail\nETC=\"${ETC:-/etc/tahator}\"\n[ -r \"$ETC/bootstrap.env\" ] && . \"$ETC/bootstrap.env\"\nBALE_API=\"${BALE_API:-https://tapi.bale.ai}\"\nREPO=\"${REPO:-bahraniali/tahator}\"\nGIT_URL=\"${GIT_URL:-git@github.com:$REPO.git}\"\nKEYS=\"${KEYS:-$ETC/bootstrap-keys.pem}\"\nWORK=\"${WORK:-/var/lib/tahator-first-boot}\"\nFILES_RE='^(tahator-[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}\\.tar\\.gz|release-requires\\.json|NOTES\\.md|SHA256SUMS|SHA256SUMS\\.sig)$'\n\nlog() { printf '[first-boot %s] %s\\n' \"$(date -u +%H:%M:%S)\" \"$*\"; }\n\n# bale \u003cmethod> \u003cjson body file>: calls the Bot API with the token kept off the command line; prints the answer.\nbale() {\n  curl -sS --max-time \"${3:-20}\" -H 'Content-Type: application/json' --data-binary @\"$2\" -K - 2>/dev/null \u003c\u003cCFG\nurl = \"$BALE_API/bot${BALE_BOT_TOKEN}/$1\"\nCFG\n}\n\n# tell \u003ctext>: one message to the paired chat, three tries; also to the log and console.\ntell() {\n  log \"$1\"\n  [ -n \"${CHAT_ID:-}\" ] || return 0\n  local body; body=$(mktemp)\n  python3 -c 'import json,sys; print(json.dumps({\"chat_id\": sys.argv[1], \"text\": sys.argv[2]}))' \"$CHAT_ID\" \"$1\" > \"$body\"\n  for _ in 1 2 3; do\n    case \"$(bale sendMessage \"$body\")\" in *'\"ok\":true'*) rm -f \"$body\"; return 0 ;; esac\n    sleep \"${RETRY_SEC:-5}\"\n  done\n  rm -f \"$body\"\n  log \"Bale did not accept the message\"\n}\n\n# tell_once \u003ckey> \u003ctext>: like tell, but only the first time (the service retries every minute; the owner must not get a flood).\ntell_once() {\n  [ -f \"$WORK/told-$1\" ] && { log \"$2\"; return 0; }\n  tell \"$2\"; touch \"$WORK/told-$1\"\n}\n\n# verify_release \u003cdir> \u003ckeys.pem>: exactly the five files, a signature from a trusted key, every hash right. Prints the version.\nverify_release() {\n  local dir=\"$1\" keys=\"$2\" v=\"\" f n=0 ok=0 tmpk\n  for f in \"$dir\"/*; do\n    n=$((n + 1))\n    [[ \"$(basename \"$f\")\" =~ $FILES_RE ]] || { log \"unexpected file in release: $(basename \"$f\")\"; return 1; }\n    [[ \"$(basename \"$f\")\" =~ ^tahator-(.*)\\.tar\\.gz$ ]] && v=\"${BASH_REMATCH[1]}\"\n  done\n  [ \"$n\" = 5 ] && [ -n \"$v\" ] || { log \"release folder is incomplete\"; return 1; }\n  [ \"$(basename \"$dir\")\" = \"$v\" ] || { log \"folder name does not match the version\"; return 1; }\n  base64 -d \"$dir/SHA256SUMS.sig\" > \"$WORK/sig.bin\" 2>/dev/null || { log \"signature is not base64\"; return 1; }\n  tmpk=$(mktemp -d)\n  awk -v d=\"$tmpk\" '/BEGIN PUBLIC KEY/{n++; f=d\"/k\"n\".pem\"} f{print > f} /END PUBLIC KEY/{f=\"\"}' \"$keys\"\n  for k in \"$tmpk\"/k*.pem; do\n    [ -f \"$k\" ] || continue\n    openssl pkeyutl -verify -pubin -inkey \"$k\" -rawin -in \"$dir/SHA256SUMS\" -sigfile \"$WORK/sig.bin\" >/dev/null 2>&1 && ok=1 && break\n  done\n  rm -rf \"$tmpk\"\n  [ \"$ok\" = 1 ] || { log \"the signature does not match any trusted key\"; return 1; }\n  grep -Eqv '^[0-9a-f]{64}  [A-Za-z0-9._-]+$' \"$dir/SHA256SUMS\" && { log \"bad line in SHA256SUMS\"; return 1; }\n  for f in \"tahator-$v.tar.gz\" release-requires.json NOTES.md; do\n    grep -q \"  $f\\$\" \"$dir/SHA256SUMS\" || { log \"SHA256SUMS does not list $f\"; return 1; }\n  done\n  (cd \"$dir\" && sha256sum --quiet --strict -c SHA256SUMS) || { log \"a hash does not match\"; return 1; }\n  echo \"$v\"\n}\n\nif [ \"${1:-}\" = \"--verify\" ]; then\n  mkdir -p \"$WORK\"\n  verify_release \"$2\" \"$3\"\n  exit $?\nfi\n\n[ -n \"${BALE_BOT_TOKEN:-}\" ] && [ -n \"${PAIR_WORD:-}\" ] || { log \"bootstrap.env is missing the bot token or the pairing word\"; exit 1; }\n[ \"$(id -u)\" = 0 ] || { log \"must run as root\"; exit 1; }\nmkdir -p \"$WORK\"; chmod 700 \"$WORK\"\n[ -r \"$WORK/chat\" ] && CHAT_ID=$(cat \"$WORK/chat\")\n\n# 1. network\nlog \"waiting for the network\"\nfor i in $(seq 1 60); do\n  curl -s --max-time 8 -o /dev/null \"$BALE_API\" && curl -s --max-time 8 -o /dev/null https://github.com && break\n  [ \"$i\" = 60 ] && { log \"no network after 10 minutes; trying again in a minute\"; exit 1; }\n  sleep 10\ndone\n\n# 2. pairing: the first message whose text is exactly the pairing word gives the owner's chat id\nif [ -z \"${CHAT_ID:-}\" ]; then\n  log \"send the pairing word to your Bale bot now\"\n  offset=0\n  for _ in $(seq 1 \"${PAIR_POLLS:-120}\"); do\n    body=$(mktemp)\n    printf '{\"offset\":%s,\"timeout\":25}' \"$offset\" > \"$body\"\n    answer=$(bale getUpdates \"$body\" 40)\n    rm -f \"$body\"\n    read -r offset CHAT_ID \u003c \u003c(printf '%s' \"$answer\" | python3 -c '\nimport json, sys\nword, off, chat = sys.argv[1], int(sys.argv[2]), \"\"\ntry:\n    for u in json.load(sys.stdin).get(\"result\", []):\n        off = max(off, u[\"update_id\"] + 1)\n        m = u.get(\"message\") or {}\n        if not chat and (m.get(\"text\") or \"\").strip() == word:\n            chat = str(m[\"chat\"][\"id\"])\nexcept Exception:\n    pass\nprint(off, chat)' \"$PAIR_WORD\" \"$offset\")\n    [ -n \"${CHAT_ID:-}\" ] && break\n    sleep \"${PAIR_SLEEP:-5}\"\n  done\n  [ -n \"${CHAT_ID:-}\" ] || { log \"the pairing word did not arrive; trying again in a minute\"; exit 1; }\n  printf '%s' \"$CHAT_ID\" > \"$WORK/chat\"\n  tell \"۱ از ۵ — سرور تازهٔ تهاتر به بله وصل شد. از این به بعد هر قدم را اینجا خبر می‌دهم.\"\nfi\n\n# 3. GitHub deploy key (read-only); the owner adds it once\ncommand -v git >/dev/null || { DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q git openssh-client; }\nmkdir -p \"$ETC\"; chmod 750 \"$ETC\"\n[ -f \"$ETC/deploy_key\" ] || ssh-keygen -q -t ed25519 -N '' -C \"tahator-server\" -f \"$ETC/deploy_key\"\necho 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > \"$ETC/known_hosts\"\nexport GIT_SSH_COMMAND=\"ssh -i $ETC/deploy_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$ETC/known_hosts -o StrictHostKeyChecking=yes\"\nif ! git ls-remote \"$GIT_URL\" HEAD >/dev/null 2>&1; then\n  tell_once deploy-key \"۲ از ۵ — سرور یک کلید فقط‌خواندنی برای گرفتن نسخه‌ها از GitHub ساخت. این را باز کنید:\nhttps://github.com/$REPO/settings/keys/new\nدر Title بنویسید tahator-server، پیام بعدی را کامل در Key بچسبانید، تیک Allow write access را نزنید و Add key را بزنید.\"\n  tell_once deploy-key-text \"$(cat \"$ETC/deploy_key.pub\")\"\n  waited=0\n  until git ls-remote \"$GIT_URL\" HEAD >/dev/null 2>&1; do\n    sleep 30; waited=$((waited + 30))\n    [ $((waited % 1800)) = 0 ] && tell \"هنوز منتظر کلید GitHub هستم. دو پیام بالاتر را ببینید.\"\n  done\nfi\ntell_once access \"۳ از ۵ — دسترسی به نسخه‌ها برقرار است؛ نسخهٔ تازه را می‌گیرم و امضایش را بررسی می‌کنم.\"\n\n# 4. newest signed release\nrm -rf \"$WORK/releases\"\nnewest=\"\"\nif git clone -q --depth 1 --branch releases --single-branch \"$GIT_URL\" \"$WORK/releases\" 2>/dev/null; then\n  newest=$(ls -1 \"$WORK/releases\" | grep -E '^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$' | sort -V | tail -n 1)\nfi\n[ -n \"$newest\" ] || { tell_once no-release \"هنوز هیچ نسخه‌ای منتشر نشده. سرور هر دقیقه نگاه می‌کند و وقتی نسخه آمد خودش ادامه می‌دهد.\"; exit 1; }\nv=$(verify_release \"$WORK/releases/$newest\" \"$KEYS\") || { tell_once \"bad-$newest\" \"نسخهٔ $newest بررسی امضا را رد کرد؛ نصب نمی‌کنم. Claude را خبر کنید.\"; exit 1; }\nrm -rf \"$WORK/app\"; mkdir -p \"$WORK/app\"\ntar -xzf \"$WORK/releases/$v/tahator-$v.tar.gz\" -C \"$WORK/app\" --no-same-owner\n[ -f \"$WORK/app/deploy/install.sh\" ] || { tell \"نسخهٔ $v نصب‌کننده ندارد.\"; exit 1; }\n\n# 5. install (the installer reports its own stop, and at the end sends the address and the setup code)\ntell_once \"install-$v\" \"۴ از ۵ — نسخهٔ $v امضا و هش درست است. نصب شروع شد؛ حدود ۱۰ تا ۱۵ دقیقه طول می‌کشد.\"\nBALE_BOT_TOKEN=\"$BALE_BOT_TOKEN\" BALE_CHAT_ID=\"$CHAT_ID\" REPO=\"$REPO\" bash \"$WORK/app/deploy/install.sh\" || exit 1\ntouch \"$ETC/first-boot.done\"\nrm -f \"$ETC/bootstrap.env\"\nlog \"first boot finished\"\n";
+const KEYS = "# Trusted release-signing public keys (Ed25519). Only the owner adds a key, by pasting the TAHATOR-PUBKEY line from the phone signing page.\n# Owner's phone key, added 2026-12-07, fingerprint d0:1d:c6:f1:ee:c0:c5:39\n-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAvVR1LnIFx8zrDDkkRmtUx7fjdE4xczmfTTAB1xS8PAs=\n-----END PUBLIC KEY-----\n";
+const REPO = "bahraniali/tahator";
+// Makes the «user data» text for a new server (used by server-setup.html and its test). Plain browser JavaScript, no imports.
+// The text is a plain-ASCII bash script (ParsPack refuses any other character): it writes the bot token and pairing word (root-only), the trusted release keys, the first-boot script,
+// and a systemd service with a timer that runs first boot every minute until it succeeds. TAHATOR_ROOT prefixes every path (tests only).
+
+const TOKEN_RE = /^[0-9]{5,15}:[A-Za-z0-9_-]{20,80}$/;
+const PAIR_RE = /^tahator-[0-9]{6}$/;
+
+function makeUserData(o) {
+  if (!TOKEN_RE.test(o.token)) throw new Error('bad token');
+  if (!PAIR_RE.test(o.pairWord)) throw new Error('bad pairing word');
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(o.repo)) throw new Error('bad repo');
+  if (o.keys.split('\n').some((l) => l.trim() === 'TAHATOR_KEYS')) throw new Error('the keys contain their own end marker');
+  const nl = (s) => (s.endsWith('\n') ? s : s + '\n');
+  // UTF-8 bytes to base64, the same in the browser and in Node.
+  const b64 = (s) => { let bin = ''; for (const c of new TextEncoder().encode(nl(s))) bin += String.fromCharCode(c); return btoa(bin); };
+  const out = [
+    '#!/bin/bash',
+    '# Tahator: first boot of a new server. Made by the phone setup page. It holds the Bale bot token: paste it only into your own server panel.',
+    'set -eu',
+    'R="${TAHATOR_ROOT:-}"',
+    'mkdir -p "$R/etc/tahator" "$R/usr/local/sbin" "$R/etc/systemd/system"',
+    'chmod 750 "$R/etc/tahator"',
+    '(umask 077; cat > "$R/etc/tahator/bootstrap.env" <<\'TAHATOR_ENV\'',
+    `BALE_BOT_TOKEN='${o.token}'`,
+    `PAIR_WORD='${o.pairWord}'`,
+    `REPO='${o.repo}'`,
+    'TAHATOR_ENV',
+    ')',
+    'cat > "$R/etc/tahator/bootstrap-keys.pem" <<\'TAHATOR_KEYS\'',
+    nl(o.keys) + 'TAHATOR_KEYS',
+    '# The first-boot script, base64 so the whole text is plain ASCII (some panels refuse anything else).',
+    'base64 -d > "$R/usr/local/sbin/tahator-first-boot" <<\'TAHATOR_FB\'',
+    b64(o.firstBoot).match(/.{1,76}/g).join('\n'),
+    'TAHATOR_FB',
+    'chmod 755 "$R/usr/local/sbin/tahator-first-boot"',
+    'cat > "$R/etc/systemd/system/tahator-first-boot.service" <<\'TAHATOR_UNIT\'',
+    '[Unit]',
+    'Description=Tahator first boot (reports every step in Bale)',
+    'Wants=network-online.target',
+    'After=network-online.target',
+    'ConditionPathExists=!/etc/tahator/first-boot.done',
+    '[Service]',
+    'Type=oneshot',
+    'ExecStart=/usr/local/sbin/tahator-first-boot',
+    'TimeoutStartSec=infinity',
+    'StandardOutput=journal+console',
+    'StandardError=journal+console',
+    'TAHATOR_UNIT',
+    'cat > "$R/etc/systemd/system/tahator-first-boot.timer" <<\'TAHATOR_TIMER\'',
+    '[Unit]',
+    'Description=Retry Tahator first boot every minute until it succeeds',
+    '[Timer]',
+    'OnActiveSec=10s',
+    'OnUnitInactiveSec=60s',
+    '[Install]',
+    'WantedBy=timers.target',
+    'TAHATOR_TIMER',
+    'if [ -z "$R" ]; then',
+    '  systemctl daemon-reload',
+    '  systemctl enable --now tahator-first-boot.timer',
+    '  echo "Tahator first boot is running; follow it in Bale or with: journalctl -u tahator-first-boot -f" > /dev/console 2>/dev/null || true',
+    'fi',
+    '',
+  ].join('\n');
+  if (/[^\x09\x0a\x20-\x7e]/.test(out)) throw new Error('user data must be plain ASCII');
+  return out;
+}
+
+
+const $ = (id) => document.getElementById(id);
+function pairWord() {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return 'tahator-' + String(a[0] % 1000000).padStart(6, '0');
+}
+async function copy(text, out) {
+  try { await navigator.clipboard.writeText(text); out.textContent = 'کپی شد'; }
+  catch { out.textContent = 'کپی نشد؛ متن را نگه دارید و دستی کپی کنید'; }
+}
+$('make').onclick = () => {
+  $('err').textContent = '';
+  const token = $('token').value.replace(/[\s‌‏‎]/g, '');
+  if (!TOKEN_RE.test(token)) { $('err').textContent = 'این شبیه توکن بات نیست. توکن عدد است، بعد دونقطه، بعد حروف و عدد. دوباره از @botfather کپی کنید.'; $('result').hidden = true; return; }
+  const word = pairWord();
+  $('word').textContent = word;
+  $('ud').value = makeUserData({ token, pairWord: word, repo: REPO, firstBoot: FIRST_BOOT, keys: KEYS });
+  $('copiedUd').textContent = ''; $('copiedWord').textContent = '';
+  $('result').hidden = false;
+  $('ud').scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+$('copyUd').onclick = () => copy($('ud').value, $('copiedUd'));
+$('copyWord').onclick = () => copy($('word').textContent, $('copiedWord'));
+</script>
+</body>
+</html>

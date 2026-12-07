@@ -45,16 +45,20 @@ export interface World {
 
 let userSeq = 0;
 
-/** A fresh company with an admin, on the worker's emptied database. */
-export async function world(companyName = 'مجموعه آزمون'): Promise<World> {
+/** The worker's emptied database with no company yet (a new server before first run). */
+export async function emptyWorld(): Promise<{ deps: Deps; dir: string; clock: World['clock']; notifier: FakeNotifier }> {
   const dir = mkdtempSync(join(tmpdir(), 'tahator-test-'));
   const name = await workerDatabase();
   await resetDatabase(name);
   sharedDb ??= new Db(testConfig(name));
-  const db = sharedDb;
   const clock = { now: new Date('2026-12-07T08:00:00Z'), advanceDays(n: number) { this.now = new Date(this.now.getTime() + n * 86_400_000); } };
   const notifier = new FakeNotifier();
-  const deps: Deps = { db, keys: deriveKeys(Buffer.alloc(32, 7)), dataDir: dir, clock: () => clock.now, notifier };
+  return { deps: { db: sharedDb, keys: deriveKeys(Buffer.alloc(32, 7)), dataDir: dir, clock: () => clock.now, notifier }, dir, clock, notifier };
+}
+
+/** A fresh company with an admin, on the worker's emptied database. */
+export async function world(companyName = 'مجموعه آزمون'): Promise<World> {
+  const { deps, dir, clock, notifier } = await emptyWorld();
   const { userId, platformPartyId } = await bootstrapCompany(deps, companyName, { username: `admin${++userSeq}${process.pid}`, displayName: 'مدیر', password: 'admin-password-1' });
   await ensureDefaultTemplates(deps);
   const admin: Actor = { userId, kind: 'staff', roles: ['admin'], partyId: null, name: 'مدیر' };

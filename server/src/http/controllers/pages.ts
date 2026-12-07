@@ -13,7 +13,7 @@ const staff = { kind: 'staff' } as const;
 const party = { kind: 'party' } as const;
 const id = (p: Record<string, string>) => Number(p.id);
 
-page('page.login', { kind: 'public' }, (actor) => (actor ? REDIRECT_HOME : 'Login'));
+page('page.login', { kind: 'public' }, (actor) => (actor ? REDIRECT_HOME : 'Login'), async (ctx) => ({ firstRun: (await callRoute<{ needed: boolean }>('setup.status', ctx)).needed }));
 /** The first page differs by who signs in: a party gets the portal, the system manager the dashboard, other staff «امروز». */
 const homeOf = (actor: Actor | null) => (actor?.kind === 'party' ? 'PortalHome' : actor?.roles.includes('admin') || (actor?.roles.length === 1 && actor.roles[0] === 'viewer') ? 'Reports' : 'Today');
 page('page.home', { kind: 'auth' }, homeOf,
