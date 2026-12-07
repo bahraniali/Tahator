@@ -44,7 +44,7 @@ export function RfqShow(props: { id: number }) {
         {r.quotes.length === 0 ? <Empty icon="waiting" title="پیشنهادی نرسیده" /> : (
           <ul className="space-y-2">
             {r.quotes.map((x) => (
-              <li key={x.id} className={`rounded-lg border p-3 ${r.awardedQuoteId === x.id ? 'border-ok' : 'border-line'}`}>
+              <li key={x.id} className={`rounded-ctl border p-3 ${r.awardedQuoteId === x.id ? 'border-ok' : 'border-line'}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium">{x.supplierName}</span>
                   <span className="flex gap-1">{x.cheapest && <Badge tone="ok">ارزان‌ترین</Badge>}{x.fastest && <Badge tone="brand">سریع‌ترین</Badge>}{x.tier && <Badge><Icon of="tier" size="badge" />رتبه {x.tier}</Badge>}{r.awardedQuoteId === x.id && <Badge tone="ok">انتخاب شد</Badge>}</span>

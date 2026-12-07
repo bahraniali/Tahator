@@ -43,7 +43,7 @@ export function Board(props: { kind: 'barter' | 'purchase' }) {
                   <ul className="space-y-2">
                     {cards.map((c) => (
                       <li key={c.id}>
-                        <Link to={`/cases/${c.id}`} className="block rounded-lg border border-line bg-surface p-3 hover:border-brand">
+                        <Link to={`/cases/${c.id}`} className="block rounded-ctl border border-line bg-surface p-3 hover:border-brand">
                           <div className="flex items-center justify-between gap-2 text-xs text-muted">
                             <span className="num">{c.number}</span>
                             <span className="flex items-center gap-1" aria-label={`کار اجباری ${c.progress.done.toLocaleString('fa-IR')} از ${c.progress.total.toLocaleString('fa-IR')}`}><Icon of="required" size="badge" />{c.progress.done.toLocaleString('fa-IR')}/{c.progress.total.toLocaleString('fa-IR')}</span>

@@ -131,7 +131,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
         {groups.length > 1 && <p className="px-3 pb-1 text-xs text-muted">{NAV_GROUP_LABEL[g]}</p>}
         {shown.map((i) => (
           <Link key={i.key} to={i.to} aria-current={isActive(i) ? 'page' : undefined}
-            className={cx('press flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm', isActive(i) ? 'bg-sunken font-bold text-brand' : 'hover:bg-sunken')}>
+            className={cx('press flex min-h-11 items-center gap-3 rounded-ctl px-3 text-sm', isActive(i) ? 'bg-sunken font-bold text-brand' : 'hover:bg-sunken')}>
             <Icon of={iconOf(i)} /> <span className="flex-1">{label(i)}</span> <Badge n={i.count && counts[i.count]} />
           </Link>
         ))}
@@ -149,7 +149,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
             <p className="mt-1 text-xs text-muted">{props.me.name}، {roleText}</p>
           </div>
           <nav className="flex-1 overflow-y-auto" aria-label="منوی اصلی">{menuList()}</nav>
-          <button className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-start text-sm text-muted hover:bg-sunken" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
+          <button className="flex min-h-11 items-center gap-3 rounded-ctl px-3 text-start text-sm text-muted hover:bg-sunken" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
         </div>
       </aside>
 
@@ -158,18 +158,18 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
         <main id="main" className="mx-auto w-full max-w-6xl px-3 pb-28 pt-4 md:px-6 md:pb-8">{props.children}</main>
       </div>
 
-      <nav className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 overflow-hidden rounded-3xl border border-line bg-surface shadow-xl md:hidden" aria-label="منوی پایین">
+      <nav className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 overflow-hidden rounded-card border border-line bg-surface shadow-xl md:hidden" aria-label="منوی پایین">
         {more && (
           <div className="max-h-[60dvh] overflow-y-auto border-b border-line p-2" onClick={() => setMore(false)}>
             <div className="px-3 py-2"><BrandMark brand={props.brand} /><p className="mt-1 text-xs text-muted">{props.me.name}، {roleText}</p></div>
             {menuList(bar)}
-            <button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-muted" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
+            <button className="flex min-h-11 w-full items-center gap-3 rounded-ctl px-3 text-sm text-muted" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
           </div>
         )}
         <div className="flex p-1.5">
           {bar.map((i) => (
             <Link key={i.key} to={i.to} aria-current={isActive(i) ? 'page' : undefined}
-              className={cx('press flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-center text-[11px] font-bold', isActive(i) ? 'bg-sunken text-brand' : 'text-muted')}>
+              className={cx('press flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctl px-1 text-center text-[11px] font-bold', isActive(i) ? 'bg-sunken text-brand' : 'text-muted')}>
               <span className="relative">
                 <Icon of={iconOf(i)} size="bar" />
                 {i.count && counts[i.count] ? <span className="absolute -end-3 -top-1.5"><Badge n={counts[i.count]} /></span> : null}
@@ -177,7 +177,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
               <span>{label(i)}</span>
             </Link>
           ))}
-          <button className={cx('press flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold', more ? 'bg-sunken text-brand' : 'text-muted')} onClick={() => setMore((x) => !x)} aria-expanded={more}>
+          <button className={cx('press flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctl text-[11px] font-bold', more ? 'bg-sunken text-brand' : 'text-muted')} onClick={() => setMore((x) => !x)} aria-expanded={more}>
             <Icon of="more" size="bar" />
             <span>{NAV_LABEL.more}</span>
           </button>

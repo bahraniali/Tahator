@@ -51,7 +51,7 @@ export function PortalHome() {
         <Card title="کارهای من">
           <ul className="space-y-2">
             {h.todo.map((t) => (
-              <li key={t.id}><Link to={`/portal/cases/${t.caseId}`} className="block rounded-lg border border-line p-2 hover:bg-sunken">
+              <li key={t.id}><Link to={`/portal/cases/${t.caseId}`} className="block rounded-ctl border border-line p-2 hover:bg-sunken">
                 <div className="flex flex-wrap justify-between gap-2"><span>{t.title}</span><StatusPill status={t.paused ? 'disputes' : t.state === 'rejected' ? 'rejected' : HEALTH_STATUS[t.health]} /></div>
                 <MetaRow items={[{ icon: 'cases', text: <bdi className="num">{t.caseNumber}</bdi> }, { icon: 'due', label: 'مهلت', text: showDay(t.dueDay) }, !!t.evidenceHint && { icon: 'camera', label: 'مدرک', text: t.evidenceHint }]} />
               </Link></li>
@@ -68,7 +68,7 @@ export function PortalHome() {
         {h.cases.length === 0 ? <Empty icon="cases" title="پرونده‌ای ندارید" /> : (
           <ul className="space-y-2">
             {h.cases.map((c) => (
-              <li key={c.id}><Link to={`/portal/cases/${c.id}`} className="block rounded-lg border border-line p-3 hover:bg-sunken">
+              <li key={c.id}><Link to={`/portal/cases/${c.id}`} className="block rounded-ctl border border-line p-3 hover:bg-sunken">
                 <div className="flex flex-wrap justify-between gap-2"><span className="font-medium">{c.title}</span><span className="flex gap-1">{c.disputed && <StatusPill status="disputes" />}<Badge>{SIDE_LABEL[c.side] ?? c.side}</Badge></span></div>
                 <p className="text-sm text-muted"><bdi className="num">{c.number}</bdi> · {c.status === 'active' ? `${(c.stageIndex + 1).toLocaleString('fa-IR')}/${c.stageCount.toLocaleString('fa-IR')} ${c.stageName}` : c.status === 'closed' ? 'پایان' : 'متوقف'}</p>
                 <div className="mt-2 h-1.5 rounded-full bg-sunken"><div className="h-1.5 rounded-full bg-brand" style={{ width: `${c.status === 'closed' ? 100 : ((c.stageIndex + 1) / c.stageCount) * 100}%` }} /></div>
@@ -81,7 +81,7 @@ export function PortalHome() {
         <Card title="سهم‌های من">
           <ul className="space-y-2 text-sm">
             {h.shares.map((s) => (
-              <li key={s.id} className="rounded-lg border border-line p-2">
+              <li key={s.id} className="rounded-ctl border border-line p-2">
                 <div className="flex flex-wrap justify-between gap-2"><span>{pct(s.shareBp)} {s.assetTitle} ({ASSET_KIND_LABEL[s.assetKind]})</span><Badge tone={s.status === 'final' ? 'ok' : s.status === 'blocked' ? 'bad' : 'neutral'}>{SHARE_STATUS_LABEL[s.status === 'final' || s.status === 'blocked' ? s.status : 'provisional']}</Badge></div>
                 <div className="mt-1 h-1.5 rounded-full bg-sunken" aria-hidden="true"><div className="h-1.5 rounded-full bg-ok" style={{ width: `${(s.releasedBp / Math.max(1, s.shareBp)) * 100}%` }} /></div>
                 <p className="mt-0.5 text-xs text-muted">آزادشده: {pct(s.releasedBp)}</p>
@@ -182,7 +182,7 @@ export function PortalCase(props: { id: number }) {
       {c.contract && (
         <Card title={`قرارداد (نسخه ${c.contract.version.toLocaleString('fa-IR')})`}>
           <MetaRow items={[{ icon: 'signed', label: 'امضا', text: showInstant(c.contract.signedAt) }, !!c.contract.registrationCode && { icon: 'regNo', label: 'شماره ثبت', text: <bdi className="num">{c.contract.registrationCode}</bdi> }]} />
-          <details className="mt-2"><summary className="cursor-pointer text-sm text-brand">متن قرارداد</summary><pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-lg bg-sunken p-3 text-sm leading-7">{c.contract.body}</pre></details>
+          <details className="mt-2"><summary className="cursor-pointer text-sm text-brand">متن قرارداد</summary><pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{c.contract.body}</pre></details>
         </Card>
       )}
       <Card title="سابقه"><ul className="space-y-1 text-sm">{c.events.map((e, i) => <li key={i}><span className="text-xs text-muted">{showInstant(e.at)}</span> · {e.text}</li>)}</ul></Card>
