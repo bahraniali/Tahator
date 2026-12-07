@@ -23,8 +23,8 @@ on('deals.forCase', { kind: 'staff', perm: 'cases.read' }, async (ctx) => {
   const c = await getCaseRow(ctx.deps, id);
   return {
     ...data,
-    contracts: data.deal ? (await contractsOfDeal(ctx.deps, ctx.actor.orgId, data.deal.id)) : [],
-    rfqId: c.kind === 'purchase' ? (await rfqOfCase(ctx.deps, ctx.actor.orgId, id))?.id ?? null : null,
+    contracts: data.deal ? (await contractsOfDeal(ctx.deps, data.deal.id)) : [],
+    rfqId: c.kind === 'purchase' ? (await rfqOfCase(ctx.deps, id))?.id ?? null : null,
   };
 });
 on('deals.create', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({

@@ -11,7 +11,7 @@ import { afterAll } from 'vitest';
 import { Db } from '../src/db/db.ts';
 import { deriveKeys } from '../src/lib/crypto.ts';
 import type { Actor, Deps, Notifier, StaffRole } from '../src/domain/context.ts';
-import { bootstrapOrg, createPartyUser, createStaffUser } from '../src/domain/auth/auth.ts';
+import { bootstrapCompany, createPartyUser, createStaffUser } from '../src/domain/auth/auth.ts';
 import { ensureDefaultTemplates } from '../src/domain/board/templates.ts';
 import { createParty, type PartyRole } from '../src/domain/parties/parties.ts';
 import { closeTestAdmin, resetDatabase, testConfig, workerDatabase } from './test-db.ts';
@@ -35,7 +35,7 @@ export interface World {
   deps: Deps;
   clock: { now: Date; advanceDays(n: number): void };
   notifier: FakeNotifier;
-  orgId: number;
+  platformPartyId: number;
   admin: Actor;
   staff(roles: StaffRole[], name?: string): Promise<Actor>;
   party(roles: PartyRole[], name?: string, nationalId?: string): Promise<number>;
@@ -45,8 +45,8 @@ export interface World {
 
 let userSeq = 0;
 
-/** A fresh organisation with an admin, on its own database. */
-export async function world(orgName = 'مجموعه آزمون'): Promise<World> {
+/** A fresh company with an admin, on the worker's emptied database. */
+export async function world(companyName = 'مجموعه آزمون'): Promise<World> {
   const dir = mkdtempSync(join(tmpdir(), 'tahator-test-'));
   const name = await workerDatabase();
   await resetDatabase(name);
@@ -55,21 +55,21 @@ export async function world(orgName = 'مجموعه آزمون'): Promise<World>
   const clock = { now: new Date('2026-12-07T08:00:00Z'), advanceDays(n: number) { this.now = new Date(this.now.getTime() + n * 86_400_000); } };
   const notifier = new FakeNotifier();
   const deps: Deps = { db, keys: deriveKeys(Buffer.alloc(32, 7)), dataDir: dir, clock: () => clock.now, notifier };
-  const { orgId, userId } = await bootstrapOrg(deps, orgName, { username: `admin${++userSeq}${process.pid}`, displayName: 'مدیر', password: 'admin-password-1' });
+  const { userId, platformPartyId } = await bootstrapCompany(deps, companyName, { username: `admin${++userSeq}${process.pid}`, displayName: 'مدیر', password: 'admin-password-1' });
   await ensureDefaultTemplates(deps);
-  const admin: Actor = { orgId, userId, kind: 'staff', roles: ['admin'], partyId: null, name: 'مدیر' };
+  const admin: Actor = { userId, kind: 'staff', roles: ['admin'], partyId: null, name: 'مدیر' };
   return {
-    deps, clock, notifier, orgId, admin, dir,
+    deps, clock, notifier, platformPartyId, admin, dir,
     async staff(roles, name = roles.join('+')) {
       const id = await createStaffUser(deps, admin, { username: `u${++userSeq}x${process.pid}`, displayName: name, password: 'password-12345', roles });
-      return { orgId, userId: id, kind: 'staff', roles, partyId: null, name };
+      return { userId: id, kind: 'staff', roles, partyId: null, name };
     },
     async party(roles, name = `طرف ${++userSeq}`, nationalId) {
       return await createParty(deps, admin, { kind: 'company', name, roles, nationalId });
     },
     async portal(partyId) {
       const id = await createPartyUser(deps, admin, { partyId, username: `p${++userSeq}x${process.pid}`, displayName: 'کاربر طرف', password: 'password-12345' });
-      return { orgId, userId: id, kind: 'party', roles: ['party'], partyId, name: 'کاربر طرف' };
+      return { userId: id, kind: 'party', roles: ['party'], partyId, name: 'کاربر طرف' };
     },
   };
 }

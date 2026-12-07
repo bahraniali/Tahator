@@ -2,13 +2,12 @@
 
 ## Migrations
 
-- `server/migrations/0001_base.sql` — Base: users, sessions, audit, idempotency, jobs, leader locks, documents, notifications. One company (decision 0011): no org table, no org_id.
+- `server/migrations/0001_base.sql` — Base: users, sessions, audit, idempotency, jobs, leader locks, documents, notifications. One company (decision 0011): no tenant table or tenant column.
 - `server/migrations/0002_cases_and_board.sql` — Phase 1: parties, projects and assets, catalog, requests, versioned board and tasks.
 - `server/migrations/0003_deals_ledger_contracts.sql` — Phase 2: qualification scores, deals and legs, valuations, committee, contracts, ledger, guarantees, purchasing.
 - `server/migrations/0004_execution.sql` — Phase 3: obligations built from legs, evidence, reviews, alert de-duplication.
 - `server/migrations/0005_disputes.sql` — Phase 4: disputes with an escalation ladder.
 - `server/migrations/0006_liquidity_intermediary.sql` — Phase 6: liquidity requests, intermediary positions with investor allocations, exposure limits.
-- `server/migrations/9999_interim_org.sql` — INTERIM (deleted before the PR): org_id columns while modules move to Kysely one by one.
 
 ## Scripts
 

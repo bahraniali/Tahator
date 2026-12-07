@@ -37,14 +37,13 @@ test('sealed national id: stored encrypted, searchable by blind index, revealed 
   assert.match((await caught(async () => await createParty(w.deps, w.admin, { kind: 'person', name: 'تکراری', nationalId: '0499370899', roles: ['buyer'] })))!.message, /قبلاً ثبت/);
 });
 
-test('other organisations never see a party (404, not 403)', async () => {
-  const a = await world('الف');
-  const b = await world('ب');
-  const id = await createParty(a.deps, a.admin, { kind: 'company', name: 'آسانسور الف', roles: ['supplier'] });
-  // b lives in another database; simulate cross-org on the same database:
-  const otherOrg = { ...a.admin, orgId: a.orgId + 999 };
-  assert.equal((await caught(async () => await getParty(a.deps, otherOrg, id)))?.name, 'NotFound');
-  void b;
+test('a party sees only itself: another party answers 404, not 403', async () => {
+  const w = await world();
+  const mine = await w.party(['supplier'], 'آسانسور الف');
+  const other = await w.party(['supplier'], 'آسانسور ب');
+  const me = await w.portal(mine);
+  assert.equal((await getParty(w.deps, me, mine)).name, 'آسانسور الف');
+  assert.equal((await caught(async () => await getParty(w.deps, me, other)))?.name, 'NotFound');
 });
 
 test('projects, assets and unique ids', async () => {

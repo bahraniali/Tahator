@@ -2,8 +2,8 @@
  * The shared context every domain function receives: dependencies, the acting person, permissions and audit.
  *
  * Rules: every surface (staff pages, party portal, inspector page) calls the same domain function with an Actor;
- * permission and organisation scope are checked here, never only in the UI.
- * Never: reads a row of another organisation; writes audit data that contains a secret.
+ * permissions and party scope are checked here, never only in the UI.
+ * Never: shows a party another party's rows; writes audit data that contains a secret.
  */
 import type { Db } from '../db/db.ts';
 import type { AppKeys } from '../lib/crypto.ts';
@@ -36,7 +36,6 @@ export const ALL_PERMISSIONS: Permission[] = [...new Set(Object.values(ROLE_PERM
 
 /** Who is acting. Party actors (builders, suppliers) only ever see their own cases. */
 export interface Actor {
-  orgId: number;
   userId: number;
   kind: 'staff' | 'party';
   roles: Role[];

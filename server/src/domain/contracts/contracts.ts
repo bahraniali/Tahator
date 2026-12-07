@@ -14,6 +14,8 @@ import { autoDone, caseEvent, getCaseRow } from '../board/cases.ts';
 import { commitDealShares, getDeal, legsOf } from '../deals/deals.ts';
 import { formatToman } from '../../../../shared/money.ts';
 import { showDay } from '../../../../shared/time.ts';
+import { idOf } from '../../db/db.ts';
+import { sql } from 'kysely';
 
 const LAWYER_NOTE = 'پیش‌نویس از قالب نمونه — متن نهایی پیش از استفاده واقعی باید به تأیید وکیل مجموعه برسد.';
 
@@ -59,19 +61,20 @@ ${COMMON_CLAUSES}`,
   },
 ];
 
-/** Stores the sample templates (version 1) for an organisation if missing. */
-export async function ensureContractTemplates(deps: Deps, orgId: number): Promise<void> {
+/** Stores the sample templates (version 1) if missing. */
+export async function ensureContractTemplates(deps: Deps): Promise<void> {
   for (const t of DEFAULT_CONTRACT_TEMPLATES) {
-    if (!(await deps.db.get('SELECT 1 FROM contract_templates WHERE org_id = ? AND `key` = ?', orgId, t.key))) {
-      await deps.db.run('INSERT INTO contract_templates (org_id, `key`, version, name, body, created_at) VALUES (?, ?, 1, ?, ?, ?)', orgId, t.key, t.name, t.body, nowIso(deps));
-    }
+    await deps.db.q.insertInto('contract_templates').ignore()
+      .values({ key: t.key, version: 1, name: t.name, body: t.body, created_at: nowIso(deps) }).execute();
   }
 }
 
 export async function listTemplates(deps: Deps, actor: Actor) {
   requirePerm(actor, 'cases.read');
-  await ensureContractTemplates(deps, actor.orgId);
-  return await deps.db.all('SELECT id, `key`, version, name, body, created_at createdAt FROM contract_templates WHERE org_id = ? ORDER BY `key`, version DESC', actor.orgId);
+  await ensureContractTemplates(deps);
+  return await deps.db.q.selectFrom('contract_templates')
+    .select(['id', 'key', 'version', 'name', 'body', 'created_at as createdAt'])
+    .orderBy('key').orderBy('version', 'desc').execute();
 }
 
 const VALUATION_TEXT: Record<string, string> = { fixed: 'مبلغ ثابت به ریال', indexed: 'شاخص‌دار با بند تعدیل', area: 'متراژ ثابت' };
@@ -82,15 +85,15 @@ const GUARANTEE_TEXT: Record<string, string> = { cheque: 'چک', promissory_note
 async function render(deps: Deps, dealId: number, templateBody: string): Promise<string> {
   const d = await getDeal(deps, dealId);
   const c = await getCaseRow(deps, d.case_id);
-  const names = new Map((await deps.db.all<{ id: number; name: string }>('SELECT id, name FROM parties WHERE org_id = ?', d.org_id)).map((p) => [p.id, p.name]));
-  const parties = (await deps.db.all<{ party_id: number; side: string }>('SELECT party_id, side FROM case_parties WHERE case_id = ? ORDER BY side', c.id))
+  const names = new Map((await deps.db.q.selectFrom('parties').select(['id', 'name']).execute()).map((p) => [p.id, p.name]));
+  const parties = (await deps.db.q.selectFrom('case_parties').select(['party_id', 'side']).where('case_id', '=', c.id).orderBy('side').execute())
     .map((p) => `- ${names.get(p.party_id)} (${SIDE_TEXT[p.side] ?? p.side})`).join('\n');
   const legs = (await legsOf(deps, dealId)).map((l, i) => {
     const share = l.share_bp ? ` — ${(l.share_bp / 100).toLocaleString('fa-IR')}٪` : '';
     const ret = l.kind === 'service' ? ' — ۱۰٪ حسن انجام کار' : '';
     return `${(i + 1).toLocaleString('fa-IR')}. ${LEG_KIND_TEXT[l.kind]}: ${l.title}${share} — از ${names.get(l.from_party_id)} به ${names.get(l.to_party_id)} — ارزش ${formatToman(l.value_rials)}${l.due_day ? ` — سررسید ${showDay(l.due_day)}` : ''}${ret}${l.condition_text ? ` — شرط: ${l.condition_text}` : ''}`;
   }).join('\n');
-  const guarantees = (await deps.db.all<{ party_id: number; kind: string; amount_rials: number }>("SELECT party_id, kind, amount_rials FROM guarantees WHERE deal_id = ? AND status = 'held'", dealId))
+  const guarantees = (await deps.db.q.selectFrom('guarantees').select(['party_id', 'kind', 'amount_rials']).where('deal_id', '=', dealId).where('status', '=', 'held').execute())
     .map((g) => `- ${GUARANTEE_TEXT[g.kind]} از ${names.get(g.party_id)} به مبلغ ${formatToman(g.amount_rials)}`).join('\n') || '- (هنوز ثبت نشده)';
   const valuation = VALUATION_TEXT[d.valuation_method] + (d.index_name ? ` (${d.index_name})` : '');
   return templateBody
@@ -98,24 +101,29 @@ async function render(deps: Deps, dealId: number, templateBody: string): Promise
     .replaceAll('{{parties}}', parties).replaceAll('{{legs}}', legs).replaceAll('{{guarantees}}', guarantees).replaceAll('{{valuation}}', valuation);
 }
 
-interface ContractRow { id: number; org_id: number; deal_id: number; template_id: number; version: number; body: string; sha256: string; status: string; created_by: number; previous_id: number | null }
+interface ContractRow { id: number; deal_id: number; template_id: number; version: number; body: string; sha256: string; status: string; created_by: number; previous_id: number | null }
 
-async function getContract(deps: Deps, orgId: number, id: number): Promise<ContractRow> {
-  const r = await deps.db.get<ContractRow>('SELECT * FROM contracts WHERE id = ? AND org_id = ?', id, orgId);
+async function getContract(deps: Deps, id: number): Promise<ContractRow> {
+  const r = await deps.db.q.selectFrom('contracts')
+    .select(['id', 'deal_id', 'template_id', 'version', 'body', 'sha256', 'status', 'created_by', 'previous_id'])
+    .where('id', '=', id).executeTakeFirst();
   if (!r) throw new NotFound('قرارداد پیدا نشد.');
   return r;
 }
 
 async function newVersion(deps: Deps, actor: Actor, dealId: number, previousId: number | null): Promise<number> {
   const d = await getDeal(deps, dealId);
-  await ensureContractTemplates(deps, actor.orgId);
+  await ensureContractTemplates(deps);
   const key = d.kind === 'purchase' ? 'purchase' : 'barter';
-  const tpl = (await deps.db.get<{ id: number; body: string }>('SELECT id, body FROM contract_templates WHERE org_id = ? AND `key` = ? ORDER BY version DESC LIMIT 1', actor.orgId, key))!;
+  const tpl = await deps.db.q.selectFrom('contract_templates').select(['id', 'body'])
+    .where('key', '=', key).orderBy('version', 'desc').limit(1).executeTakeFirstOrThrow();
   const body = await render(deps, dealId, tpl.body);
-  const version = (await deps.db.get<{ v: number }>('SELECT COALESCE(MAX(version), 0) + 1 v FROM contracts WHERE deal_id = ?', dealId))!.v;
-  await deps.db.run("UPDATE contracts SET status = 'void' WHERE deal_id = ? AND status = 'draft'", dealId);
-  return (await deps.db.run('INSERT INTO contracts (org_id, deal_id, template_id, version, body, sha256, previous_id, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      actor.orgId, dealId, tpl.id, version, body, sha256(body), previousId, actor.userId, nowIso(deps))).id;
+  const { v } = await deps.db.q.selectFrom('contracts')
+    .select(sql<number>`COALESCE(MAX(version), 0) + 1`.as('v')).where('deal_id', '=', dealId).executeTakeFirstOrThrow();
+  await deps.db.q.updateTable('contracts').set({ status: 'void' }).where('deal_id', '=', dealId).where('status', '=', 'draft').execute();
+  return idOf(await deps.db.q.insertInto('contracts').values({
+    deal_id: dealId, template_id: tpl.id, version: Number(v), body, sha256: sha256(body), previous_id: previousId, created_by: actor.userId, created_at: nowIso(deps),
+  }).executeTakeFirst());
 }
 
 /** Drafts the contract of an approved deal (a fresh draft replaces an unsigned one). */
@@ -135,16 +143,16 @@ export async function draftContract(deps: Deps, actor: Actor, dealId: number): P
 export async function signContract(deps: Deps, actor: Actor, contractId: number): Promise<void> {
   requirePerm(actor, 'contracts.write');
   await deps.db.tx(async () => {
-        const k = await getContract(deps, actor.orgId, contractId);
+        const k = await getContract(deps, contractId);
         ensure(k.status === 'draft', 'فقط پیش‌نویس امضا می‌شود.', 'form');
         ensure(k.created_by !== actor.userId, 'کسی که قرارداد را تنظیم کرده نمی‌تواند امضای نهایی را ثبت کند؛ نفر دوم لازم است.', 'form');
         const d = await getDeal(deps, k.deal_id);
         ensure(['approved', 'contracted', 'executing'].includes(d.status), 'معامله در وضعیتی نیست که قرارداد امضا شود.', 'form');
         ensure(sha256(k.body) === k.sha256, 'متن قرارداد با اثر انگشت ذخیره‌شده نمی‌خواند.', 'form');
         await commitDealShares(deps, actor, d.id);
-        await deps.db.run("UPDATE contracts SET status = 'signed', signed_at = ?, signed_by = ? WHERE id = ?", nowIso(deps), actor.userId, k.id);
-        if (k.previous_id) await deps.db.run("UPDATE contracts SET status = 'void' WHERE id = ?", k.previous_id);
-        if (d.status === 'approved') await deps.db.run("UPDATE deals SET status = 'contracted' WHERE id = ?", d.id);
+        await deps.db.q.updateTable('contracts').set({ status: 'signed', signed_at: nowIso(deps), signed_by: actor.userId }).where('id', '=', k.id).execute();
+        if (k.previous_id) await deps.db.q.updateTable('contracts').set({ status: 'void' }).where('id', '=', k.previous_id).execute();
+        if (d.status === 'approved') await deps.db.q.updateTable('deals').set({ status: 'contracted' }).where('id', '=', d.id).execute();
         await autoDone(deps, actor, d.case_id, 'contract', 'sign');
         await audit(deps, actor, 'contract.sign', 'contract', k.id, { sha256: k.sha256 });
         await caseEvent(deps, actor, d.case_id, 'contract', `قرارداد نسخه ${k.version.toLocaleString('fa-IR')} امضا شد.`);
@@ -156,9 +164,9 @@ export async function registerContract(deps: Deps, actor: Actor, contractId: num
   requirePerm(actor, 'contracts.write');
   ensure(code?.trim(), 'شماره ثبت دفترخانه را بنویسید.', 'code');
   await deps.db.tx(async () => {
-        const k = await getContract(deps, actor.orgId, contractId);
+        const k = await getContract(deps, contractId);
         ensure(k.status === 'signed', 'فقط قرارداد امضاشده ثبت می‌شود.', 'form');
-        await deps.db.run("UPDATE contracts SET status = 'registered', registration_code = ? WHERE id = ?", code.trim(), k.id);
+        await deps.db.q.updateTable('contracts').set({ status: 'registered', registration_code: code.trim() }).where('id', '=', k.id).execute();
         const d = await getDeal(deps, k.deal_id);
         await autoDone(deps, actor, d.case_id, 'contract', 'register');
         await caseEvent(deps, actor, d.case_id, 'contract', 'قرارداد در دفترخانه ثبت شد.');
@@ -170,7 +178,7 @@ export async function amendContract(deps: Deps, actor: Actor, contractId: number
   requirePerm(actor, 'contracts.write');
   ensure(reason?.trim(), 'دلیل الحاقیه را بنویسید.', 'reason');
   return await deps.db.tx(async () => {
-      const k = await getContract(deps, actor.orgId, contractId);
+      const k = await getContract(deps, contractId);
       ensure(k.status === 'signed' || k.status === 'registered', 'الحاقیه فقط برای قرارداد امضاشده است.', 'form');
       const id = await newVersion(deps, actor, k.deal_id, k.id);
       const d = await getDeal(deps, k.deal_id);
@@ -180,6 +188,11 @@ export async function amendContract(deps: Deps, actor: Actor, contractId: number
 }
 
 /** Contracts of a deal, newest first. */
-export async function contractsOfDeal(deps: Deps, orgId: number, dealId: number) {
-  return await deps.db.all('SELECT c.id, c.version, c.status, c.sha256, c.body, c.signed_at signedAt, c.registration_code registrationCode, c.previous_id previousId, c.created_at createdAt, u.display_name createdBy, s.display_name signedBy FROM contracts c JOIN users u ON u.id = c.created_by LEFT JOIN users s ON s.id = c.signed_by WHERE c.org_id = ? AND c.deal_id = ? ORDER BY c.version DESC', orgId, dealId);
+export async function contractsOfDeal(deps: Deps, dealId: number) {
+  return await deps.db.q.selectFrom('contracts as c')
+    .innerJoin('users as u', 'u.id', 'c.created_by')
+    .leftJoin('users as s', 's.id', 'c.signed_by')
+    .select(['c.id', 'c.version', 'c.status', 'c.sha256', 'c.body', 'c.signed_at as signedAt', 'c.registration_code as registrationCode',
+      'c.previous_id as previousId', 'c.created_at as createdAt', 'u.display_name as createdBy', 's.display_name as signedBy'])
+    .where('c.deal_id', '=', dealId).orderBy('c.version', 'desc').execute();
 }

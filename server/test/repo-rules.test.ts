@@ -39,20 +39,15 @@ test('money columns carry their unit (_rials) and every amount column is a BIGIN
   assert.ok(![...sql.matchAll(/_rials\s+(\w+)/g)].some((m) => m[1] !== 'BIGINT'), 'every _rials column is BIGINT');
 });
 
-test('tenant scope: every SELECT/UPDATE on a tenant table in the domain names org_id or goes through an id that was checked', () => {
-  const tenant = ['parties', 'projects', 'assets', 'cases', 'deals', 'offerings', 'requests', 'disputes', 'positions', 'liquidity_requests', 'contracts', 'guarantees', 'obligations', 'documents'];
-  const offenders: string[] = [];
-  for (const f of walk(join(root, 'server/src/domain')).filter((x) => x.endsWith('.ts'))) {
-    const text = readFileSync(f, 'utf8');
-    for (const m of text.matchAll(/(['`])((?:SELECT|UPDATE)[^'`]*?)\1/g)) {
-      const q = m[2]!;
-      const touches = tenant.find((t) => new RegExp(`\\b(FROM|UPDATE|JOIN)\\s+${t}\\b`).test(q));
-      if (!touches || !/\bWHERE\b/.test(q)) continue; // fragments are completed (with their WHERE) where they are used
-      // a query by primary key on a row already loaded inside the org (WHERE id = ? / deal_id = ? / case_id = ?) is scoped by its caller
-      const scoped = /org_id/.test(q) || /WHERE\s+(\w+\.)?(id|deal_id|case_id|obligation_id|asset_id|offering_id|rfq_id|position_id|party_id|dispute_id|asset_share_id|parent_case_id)\s*(=|IN)/i.test(q);
-      if (!scoped) offenders.push(`${f.replace(root, '')}: ${q.slice(0, 90)}`);
-    }
-  }
+test('one company: no org_id or orgs table is left anywhere (decision 0013)', () => {
+  const files = [...walk(join(root, 'server/migrations')), ...walk(join(root, 'server/src'))].filter((x) => /\.(sql|ts)$/.test(x));
+  const offenders = files.filter((f) => /\borg_id\b|\borgs\b|\borgId\b/.test(readFileSync(f, 'utf8'))).map((f) => f.replace(root, ''));
+  assert.deepEqual(offenders, []);
+});
+
+test('domain queries are typed: no raw SQL strings through db.get/all/run in server/src/domain', () => {
+  const offenders = walk(join(root, 'server/src/domain')).filter((x) => x.endsWith('.ts'))
+    .filter((f) => /\bdb\.(get|all|run|sumBig)\s*[<(]/.test(readFileSync(f, 'utf8'))).map((f) => f.replace(root, ''));
   assert.deepEqual(offenders, []);
 });
 

@@ -1,4 +1,4 @@
--- Base: users, sessions, audit, idempotency, jobs, leader locks, documents, notifications. One company (decision 0011): no org table, no org_id.
+-- Base: users, sessions, audit, idempotency, jobs, leader locks, documents, notifications. One company (decision 0011): no tenant table or tenant column.
 -- Times are ISO-8601 UTC strings (VARCHAR(32)); business days are Tehran 'YYYY-MM-DD' (CHAR(10)); money is BIGINT rials.
 CREATE TABLE users (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

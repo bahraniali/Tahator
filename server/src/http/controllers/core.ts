@@ -135,8 +135,8 @@ on('documents.download', { kind: 'auth' }, async (ctx) => {
 });
 on('notifications.list', { kind: 'auth' }, async (ctx) => {
   const a = ctx.actor;
-  return await ctx.deps.db.all(
-      'SELECT id, title, body, link, read_at readAt, created_at createdAt FROM notifications WHERE org_id = ? AND (user_id = ? OR (party_id IS NOT NULL AND party_id = ?)) ORDER BY id DESC LIMIT 50',
-      a.orgId, a.userId, a.partyId ?? -1,
-    );
+  return await ctx.deps.db.q.selectFrom('notifications')
+    .select(['id', 'title', 'body', 'link', 'read_at as readAt', 'created_at as createdAt'])
+    .where((e) => a.partyId ? e.or([e('user_id', '=', a.userId), e('party_id', '=', a.partyId)]) : e('user_id', '=', a.userId))
+    .orderBy('id', 'desc').limit(50).execute();
 });

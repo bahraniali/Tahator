@@ -22,7 +22,6 @@ export interface Assets {
   floor: Generated<number | null>;
   id: Generated<number>;
   kind: string;
-  org_id: Generated<number>;
   owner_party_id: number;
   project_id: Generated<number | null>;
   status: Generated<string>;
@@ -35,7 +34,6 @@ export interface AssetShares {
   created_at: string;
   deal_id: Generated<number | null>;
   id: Generated<number>;
-  org_id: Generated<number>;
   party_id: number;
   released_bp: Generated<number>;
   share_bp: number;
@@ -50,7 +48,6 @@ export interface AuditLog {
   entity_id: Generated<number | null>;
   id: Generated<number>;
   meta: Generated<string | null>;
-  org_id: Generated<number>;
 }
 
 export interface BoardTemplates {
@@ -59,7 +56,6 @@ export interface BoardTemplates {
   id: Generated<number>;
   key: string;
   name: string;
-  org_id: Generated<number>;
   version: number;
 }
 
@@ -89,7 +85,6 @@ export interface Cases {
   on_hold: Generated<number>;
   on_hold_reason: Generated<string | null>;
   on_hold_until: Generated<string | null>;
-  org_id: Generated<number>;
   owner_user_id: Generated<number | null>;
   parent_case_id: Generated<number | null>;
   request_id: Generated<number | null>;
@@ -130,7 +125,6 @@ export interface CommitteeDecisions {
   decided_by: number;
   decision: string;
   id: Generated<number>;
-  org_id: Generated<number>;
 }
 
 export interface Contracts {
@@ -139,7 +133,6 @@ export interface Contracts {
   created_by: number;
   deal_id: number;
   id: Generated<number>;
-  org_id: Generated<number>;
   previous_id: Generated<number | null>;
   registration_code: Generated<string | null>;
   sha256: string;
@@ -156,7 +149,6 @@ export interface ContractTemplates {
   id: Generated<number>;
   key: string;
   name: string;
-  org_id: Generated<number>;
   version: number;
 }
 
@@ -172,7 +164,6 @@ export interface DealLegs {
   id: Generated<number>;
   kind: string;
   offering_id: Generated<number | null>;
-  org_id: Generated<number>;
   quantity: Generated<number | null>;
   share_bp: Generated<number | null>;
   title: string;
@@ -189,7 +180,6 @@ export interface Deals {
   index_name: Generated<string | null>;
   kind: string;
   linked_deal_id: Generated<number | null>;
-  org_id: Generated<number>;
   status: Generated<string>;
   valuation_method: Generated<string>;
 }
@@ -215,7 +205,6 @@ export interface Disputes {
   kind: string;
   leg_id: Generated<number | null>;
   obligation_id: Generated<number | null>;
-  org_id: Generated<number>;
   outcome: Generated<string | null>;
   raised_by_party_id: Generated<number | null>;
   resolved_at: Generated<string | null>;
@@ -231,7 +220,6 @@ export interface Documents {
   id: Generated<number>;
   mime: string;
   name: string;
-  org_id: Generated<number>;
   owner_id: number;
   owner_type: string;
   sha256: string;
@@ -249,14 +237,12 @@ export interface Evidence {
   lng: Generated<number | null>;
   note: Generated<string | null>;
   obligation_id: number;
-  org_id: Generated<number>;
   submitted_by: number;
   taken_at: Generated<string | null>;
 }
 
 export interface ExposureLimits {
   limit_rials: number;
-  org_id: Generated<number>;
   ref_id: Generated<number>;
   scope: string;
 }
@@ -268,7 +254,6 @@ export interface Guarantees {
   due_day: Generated<string | null>;
   id: Generated<number>;
   kind: string;
-  org_id: Generated<number>;
   party_id: number;
   reference: Generated<string | null>;
   status: Generated<string>;
@@ -277,7 +262,6 @@ export interface Guarantees {
 export interface Idempotency {
   created_at: string;
   key: string;
-  org_id: Generated<number>;
   result: string;
   user_id: number;
 }
@@ -291,7 +275,6 @@ export interface Jobs {
   last_error: Generated<string | null>;
   locked_by: Generated<string | null>;
   locked_until: Generated<string | null>;
-  org_id: Generated<number>;
   payload: string;
   run_at: string;
   status: Generated<string>;
@@ -304,7 +287,6 @@ export interface Journals {
   id: Generated<number>;
   kind: string;
   memo: string;
-  org_id: Generated<number>;
   ref: Generated<string | null>;
 }
 
@@ -325,7 +307,6 @@ export interface LiquidityRequests {
   id: Generated<number>;
   method: string;
   offer_rials: Generated<number | null>;
-  org_id: Generated<number>;
   party_id: number;
   status: Generated<string>;
 }
@@ -335,7 +316,6 @@ export interface Notifications {
   created_at: string;
   id: Generated<number>;
   link: Generated<string | null>;
-  org_id: Generated<number>;
   party_id: Generated<number | null>;
   read_at: Generated<string | null>;
   title: string;
@@ -365,7 +345,6 @@ export interface Obligations {
   kind: string;
   leg_id: Generated<number | null>;
   obligor_party_id: number;
-  org_id: Generated<number>;
   paused: Generated<number>;
   retention_bp: Generated<number>;
   state: Generated<string>;
@@ -390,17 +369,10 @@ export interface Offerings {
   id: Generated<number>;
   kind: string;
   monthly_capacity: Generated<number | null>;
-  org_id: Generated<number>;
   region: Generated<string | null>;
   supplier_party_id: number;
   title: string;
   unit: Generated<string | null>;
-}
-
-export interface Orgs {
-  created_at: string;
-  id: Generated<number>;
-  name: string;
 }
 
 export interface Parties {
@@ -414,7 +386,6 @@ export interface Parties {
   national_id_index: Generated<string | null>;
   national_id_sealed: Generated<string | null>;
   notes: Generated<string | null>;
-  org_id: Generated<number>;
   phone: Generated<string | null>;
 }
 
@@ -429,7 +400,6 @@ export interface PartyScores {
   computed_by: Generated<number | null>;
   id: Generated<number>;
   limit_rials: number;
-  org_id: Generated<number>;
   party_id: number;
   penalty: Generated<number>;
   project_id: Generated<number | null>;
@@ -454,7 +424,6 @@ export interface Positions {
   fee_rials: Generated<number>;
   id: Generated<number>;
   kind: string;
-  org_id: Generated<number>;
   project_id: Generated<number | null>;
   status: Generated<string>;
   supplier_party_id: Generated<number | null>;
@@ -465,7 +434,6 @@ export interface Postings {
   amount_rials: number;
   id: Generated<number>;
   journal_id: number;
-  org_id: Generated<number>;
 }
 
 export interface Projects {
@@ -476,7 +444,6 @@ export interface Projects {
   id: Generated<number>;
   landowner_party_id: Generated<number | null>;
   name: string;
-  org_id: Generated<number>;
   permit_no: Generated<string | null>;
   planned_delivery_day: Generated<string | null>;
   progress_pct: Generated<number>;
@@ -489,7 +456,6 @@ export interface Quotes {
   goods_rials: Generated<number>;
   id: Generated<number>;
   notes: Generated<string | null>;
-  org_id: Generated<number>;
   rfq_id: number;
   services_rials: Generated<number>;
   supplier_party_id: number;
@@ -504,7 +470,6 @@ export interface Requests {
   direction: string;
   est_value_rials: Generated<number | null>;
   id: Generated<number>;
-  org_id: Generated<number>;
   party_id: number;
   region: Generated<string | null>;
   source: Generated<string>;
@@ -534,7 +499,6 @@ export interface Rfqs {
   created_at: string;
   id: Generated<number>;
   need_by_day: Generated<string | null>;
-  org_id: Generated<number>;
   status: Generated<string>;
   title: string;
 }
@@ -545,7 +509,6 @@ export interface Sessions {
   expires_at: string;
   id_hash: string;
   last_seen_at: string;
-  org_id: Generated<number>;
   user_id: number;
 }
 
@@ -563,7 +526,6 @@ export interface Users {
   id: Generated<number>;
   kind: string;
   locked_until: Generated<string | null>;
-  org_id: Generated<number>;
   party_id: Generated<number | null>;
   password_hash: string;
   username: string;
@@ -578,7 +540,6 @@ export interface Valuations {
   index_name: Generated<string | null>;
   method: string;
   note: Generated<string | null>;
-  org_id: Generated<number>;
   subject_id: number;
   subject_type: string;
   value_rials: number;
@@ -615,7 +576,6 @@ export interface DB {
   obligations: Obligations;
   offering_lines: OfferingLines;
   offerings: Offerings;
-  orgs: Orgs;
   parties: Parties;
   party_roles: PartyRoles;
   party_scores: PartyScores;

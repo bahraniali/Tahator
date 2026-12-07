@@ -5,6 +5,7 @@
  * a request over 500 ms or 50 queries logs one line with the route name (never the URL with ids or query).
  * Never: leaks stack traces, SQL, or whether a row of another organisation exists; caches API data in a service worker.
  */
+import { sql } from 'kysely';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
@@ -123,17 +124,18 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
       const body = method === 'GET' ? {} : await readBody(req, route.maxBody);
       const setCookies: string[] = [];
       const ctx: Ctx = {
-        deps, actor: actor ?? ({ orgId: 0, userId: 0, kind: 'staff', roles: [], partyId: null, name: '' } as Actor), params: m.params, query: url.searchParams, body, req, res,
+        deps, actor: actor ?? ({ userId: 0, kind: 'staff', roles: [], partyId: null, name: '' } as Actor), params: m.params, query: url.searchParams, body, req, res,
         setCookie: (v) => setCookies.push(v),
       };
       const idemKey = String(req.headers['idempotency-key'] ?? '');
       let result: unknown;
       if (route.idempotent && idemKey && actor) {
         result = (await deps.db.tx(async () => {
-                  const prev = await deps.db.get<{ result: string; user_id: number }>('SELECT result, user_id FROM idempotency WHERE org_id = ? AND `key` = ?', actor!.orgId, idemKey);
+                  const prev = await deps.db.q.selectFrom('idempotency').select(['result', 'user_id']).where('key', '=', idemKey).executeTakeFirst();
                   if (prev && prev.user_id === actor!.userId) return JSON.parse(prev.result);
                   const r = await route.handler(ctx);
-                  await deps.db.run('REPLACE INTO idempotency (org_id, `key`, user_id, result, created_at) VALUES (?, ?, ?, ?, ?)', actor!.orgId, idemKey, actor!.userId, JSON.stringify(r ?? null), new Date().toISOString());
+                  const row = { user_id: actor!.userId, result: JSON.stringify(r ?? null), created_at: new Date().toISOString() };
+                  await deps.db.q.insertInto('idempotency').values({ key: idemKey, ...row }).onDuplicateKeyUpdate(row).execute();
                   return r;
                 }));
       } else {
@@ -174,10 +176,11 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 export async function health(deps: Deps) {
   let dbOk = false;
   try {
-    dbOk = (await deps.db.get<{ ok: number }>('SELECT 1 ok'))?.ok === 1;
+    dbOk = Number((await deps.db.get<{ ok: number }>('SELECT 1 ok'))?.ok) === 1;
   } catch { /* reported below */ }
-  const lock = await deps.db.get<{ holder: string; expires_at: string }>("SELECT holder, expires_at FROM leader_locks WHERE name = 'worker'");
+  const lock = await deps.db.q.selectFrom('leader_locks').select(['holder', 'expires_at']).where('name', '=', 'worker').executeTakeFirst();
   const workerOk = !!lock && Date.parse(lock.expires_at) > Date.now() - 60_000;
-  const failedJobs = (await deps.db.get<{ n: number }>("SELECT COUNT(*) n FROM jobs WHERE status = 'failed'"))?.n ?? 0;
+  const failed = await deps.db.q.selectFrom('jobs').select(sql<number>`COUNT(*)`.as('n')).where('status', '=', 'failed').executeTakeFirstOrThrow();
+  const failedJobs = Number(failed.n);
   return { version: APP_VERSION, database: dbOk, worker: workerOk, failedJobs };
 }

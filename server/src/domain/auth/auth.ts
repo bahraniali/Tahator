@@ -2,14 +2,16 @@
  * Sign-in, sessions, users and roles.
  *
  * Rules: sign-in never reveals whether a username exists (same work and same answer); five failures lock the account for 15 minutes;
- * session tokens are stored only as hashes; there is always at least one active admin; nobody changes their own roles.
+ * session tokens are stored only as hashes; the system serves one company, created once at install; there is always at least one active admin; nobody changes their own roles.
  * Never: stores or logs a password or a raw session token.
  */
 import type { Actor, Deps, Role, StaffRole } from '../context.ts';
 import { audit, nowIso, requirePerm } from '../context.ts';
 import { DUMMY_HASH, hashPassword, sha256, token, verifyPassword } from '../../lib/crypto.ts';
 import { DomainError, ensure, Forbidden, NotFound, Unauthenticated } from '../../lib/errors.ts';
-import { mapAsync } from "../../lib/async.ts";
+import { mapAsync } from '../../lib/async.ts';
+import { idOf } from '../../db/db.ts';
+import { sql } from 'kysely';
 
 const SESSION_DAYS = 14;
 const LOCK_AFTER = 5;
@@ -18,31 +20,40 @@ const SEEN_WRITE_MS = 5 * 60_000;
 
 export const STAFF_ROLES: StaffRole[] = ['admin', 'broker', 'risk', 'appraiser', 'committee', 'legal', 'finance', 'inspector'];
 
-interface UserRow { id: number; org_id: number; username: string; display_name: string; password_hash: string; kind: 'staff' | 'party'; party_id: number | null; active: number; failed_count: number; locked_until: string | null }
+interface UserRow { id: number; username: string; display_name: string; password_hash: string; kind: 'staff' | 'party'; party_id: number | null; active: number; failed_count: number; locked_until: string | null }
 
-/** Creates an organisation and its first admin; used once at install by the CLI. */
-export async function bootstrapOrg(deps: Deps, orgName: string, admin: { username: string; displayName: string; password: string }): Promise<{ orgId: number; userId: number }> {
+const USER_COLUMNS = ['id', 'username', 'display_name', 'password_hash', 'kind', 'party_id', 'active', 'failed_count', 'locked_until'] as const;
+
+/** Creates the company (the platform party) and its first admin; used once at install by the CLI. Refuses a second run. */
+export async function bootstrapCompany(deps: Deps, companyName: string, admin: { username: string; displayName: string; password: string }): Promise<{ userId: number; platformPartyId: number }> {
+  ensure(companyName?.trim(), 'نام مجموعه را بنویسید.', 'name');
   return await deps.db.tx(async () => {
-      const org = await deps.db.run('INSERT INTO orgs (name, created_at) VALUES (?, ?)', orgName, nowIso(deps));
-      await deps.db.run(
-              'INSERT INTO parties (org_id, kind, name, is_platform, created_at) VALUES (?, ?, ?, 1, ?)',
-              org.id, 'company', orgName, nowIso(deps),
-            );
-      const u = await insertUser(deps, org.id, admin.username, admin.displayName, admin.password, 'staff', null);
-      await deps.db.run('INSERT INTO user_roles (user_id, role) VALUES (?, ?)', u, 'admin');
-      await audit(deps, null, 'org.bootstrap', 'org', org.id);
-      return { orgId: org.id, userId: u };
+      const q = deps.db.q;
+      ensure(!(await q.selectFrom('parties').select('id').where('is_platform', '=', 1).executeTakeFirst()), 'مجموعه قبلاً راه‌اندازی شده است.', 'form');
+      const platformPartyId = idOf(await q.insertInto('parties').values({ kind: 'company', name: companyName.trim(), is_platform: 1, created_at: nowIso(deps) }).executeTakeFirst());
+      const u = await insertUser(deps, admin.username, admin.displayName, admin.password, 'staff', null);
+      await q.insertInto('user_roles').values({ user_id: u, role: 'admin' }).execute();
+      await audit(deps, null, 'company.bootstrap', 'party', platformPartyId);
+      return { userId: u, platformPartyId };
     });
 }
 
-async function insertUser(deps: Deps, orgId: number, username: string, displayName: string, password: string, kind: 'staff' | 'party', partyId: number | null): Promise<number> {
+/** True once the company has been created. */
+export async function isBootstrapped(deps: Deps): Promise<boolean> {
+  return !!(await deps.db.q.selectFrom('parties').select('id').where('is_platform', '=', 1).executeTakeFirst());
+}
+
+async function insertUser(deps: Deps, username: string, displayName: string, password: string, kind: 'staff' | 'party', partyId: number | null): Promise<number> {
   ensure(/^[a-z0-9._-]{3,40}$/.test(username), 'نام کاربری فقط حروف کوچک انگلیسی، عدد و نقطه باشد (۳ تا ۴۰ نویسه).', 'username');
   ensure(password.length >= 10, 'رمز دست‌کم ۱۰ نویسه باشد.', 'password');
-  ensure(!(await deps.db.get('SELECT 1 FROM users WHERE username = ?', username)), 'این نام کاربری گرفته شده است.', 'username');
-  return (await deps.db.run(
-      'INSERT INTO users (org_id, username, display_name, password_hash, kind, party_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      orgId, username, displayName, hashPassword(password), kind, partyId, nowIso(deps),
-    )).id;
+  ensure(!(await deps.db.q.selectFrom('users').select('id').where('username', '=', username).executeTakeFirst()), 'این نام کاربری گرفته شده است.', 'username');
+  return idOf(await deps.db.q.insertInto('users').values({
+    username, display_name: displayName, password_hash: hashPassword(password), kind, party_id: partyId, created_at: nowIso(deps),
+  }).executeTakeFirst());
+}
+
+async function addRoles(deps: Deps, userId: number, roles: Role[]): Promise<void> {
+  if (roles.length) await deps.db.q.insertInto('user_roles').values(roles.map((role) => ({ user_id: userId, role }))).execute();
 }
 
 /** Adds a staff member with roles. */
@@ -50,8 +61,8 @@ export async function createStaffUser(deps: Deps, actor: Actor, input: { usernam
   requirePerm(actor, 'users.manage');
   ensure(input.roles.length > 0 && input.roles.every((r) => STAFF_ROLES.includes(r)), 'دست‌کم یک نقش درست انتخاب کنید.', 'roles');
   return await deps.db.tx(async () => {
-      const id = await insertUser(deps, actor.orgId, input.username, input.displayName, input.password, 'staff', null);
-      for (const r of input.roles) await deps.db.run('INSERT INTO user_roles (user_id, role) VALUES (?, ?)', id, r);
+      const id = await insertUser(deps, input.username, input.displayName, input.password, 'staff', null);
+      await addRoles(deps, id, input.roles);
       await audit(deps, actor, 'user.create', 'user', id, { roles: input.roles });
       return id;
     });
@@ -60,10 +71,11 @@ export async function createStaffUser(deps: Deps, actor: Actor, input: { usernam
 /** Gives a builder or supplier a portal account bound to their party. */
 export async function createPartyUser(deps: Deps, actor: Actor, input: { partyId: number; username: string; displayName: string; password: string }): Promise<number> {
   requirePerm(actor, 'parties.write');
-  ensure(await deps.db.get('SELECT 1 FROM parties WHERE id = ? AND org_id = ? AND is_platform = 0', input.partyId, actor.orgId), 'طرف پیدا نشد.', 'partyId');
+  const p = await deps.db.q.selectFrom('parties').select('id').where('id', '=', input.partyId).where('is_platform', '=', 0).executeTakeFirst();
+  ensure(p, 'طرف پیدا نشد.', 'partyId');
   return await deps.db.tx(async () => {
-      const id = await insertUser(deps, actor.orgId, input.username, input.displayName, input.password, 'party', input.partyId);
-      await deps.db.run('INSERT INTO user_roles (user_id, role) VALUES (?, ?)', id, 'party');
+      const id = await insertUser(deps, input.username, input.displayName, input.password, 'party', input.partyId);
+      await addRoles(deps, id, ['party']);
       await audit(deps, actor, 'user.create_party', 'user', id, { partyId: input.partyId });
       return id;
     });
@@ -73,16 +85,15 @@ export async function createPartyUser(deps: Deps, actor: Actor, input: { partyId
 export async function setRoles(deps: Deps, actor: Actor, userId: number, roles: StaffRole[]): Promise<void> {
   requirePerm(actor, 'users.manage');
   if (userId === actor.userId) throw new Forbidden('نقش خودتان را نمی‌توانید عوض کنید؛ از مدیر دیگری بخواهید.');
-  const u = await deps.db.get<UserRow>('SELECT * FROM users WHERE id = ? AND org_id = ? AND kind = ?', userId, actor.orgId, 'staff');
+  const u = await deps.db.q.selectFrom('users').select('id').where('id', '=', userId).where('kind', '=', 'staff').executeTakeFirst();
   if (!u) throw new NotFound();
   ensure(roles.length > 0 && roles.every((r) => STAFF_ROLES.includes(r)), 'دست‌کم یک نقش درست انتخاب کنید.', 'roles');
   await deps.db.tx(async () => {
-        await deps.db.run('DELETE FROM user_roles WHERE user_id = ?', userId);
-        for (const r of roles) await deps.db.run('INSERT INTO user_roles (user_id, role) VALUES (?, ?)', userId, r);
-        const admins = (await deps.db.get<{ n: number }>(
-              "SELECT COUNT(*) n FROM users u JOIN user_roles r ON r.user_id = u.id WHERE u.org_id = ? AND u.active = 1 AND r.role = 'admin'", actor.orgId,
-            ))!.n;
-        if (admins < 1) throw new DomainError('همیشه باید دست‌کم یک مدیر فعال بماند.', 'roles');
+        await deps.db.q.deleteFrom('user_roles').where('user_id', '=', userId).execute();
+        await addRoles(deps, userId, roles);
+        const { n } = await deps.db.q.selectFrom('users as u').innerJoin('user_roles as r', 'r.user_id', 'u.id')
+          .select(sql<number>`COUNT(*)`.as('n')).where('u.active', '=', 1).where('r.role', '=', 'admin').executeTakeFirstOrThrow();
+        if (Number(n) < 1) throw new DomainError('همیشه باید دست‌کم یک مدیر فعال بماند.', 'roles');
         await audit(deps, actor, 'user.roles', 'user', userId, { roles });
       });
 }
@@ -92,7 +103,7 @@ export interface LoginResult { token: string; csrf: string }
 /** Checks a username and password and opens a session; the same generic error for every failure. */
 export async function login(deps: Deps, username: string, password: string): Promise<LoginResult> {
   const generic = new DomainError('نام کاربری یا رمز درست نیست.', 'password');
-  const u = await deps.db.get<UserRow>('SELECT * FROM users WHERE username = ?', username.trim().toLowerCase());
+  const u = await deps.db.q.selectFrom('users').select(USER_COLUMNS).where('username', '=', username.trim().toLowerCase()).executeTakeFirst() as UserRow | undefined;
   if (!u) {
     verifyPassword(password, DUMMY_HASH);
     throw generic;
@@ -106,19 +117,19 @@ export async function login(deps: Deps, username: string, password: string): Pro
     if (u.active) {
       const failed = u.failed_count + 1;
       const lock = failed >= LOCK_AFTER ? new Date(now.getTime() + LOCK_MINUTES * 60_000).toISOString() : null;
-      await deps.db.run('UPDATE users SET failed_count = ?, locked_until = ? WHERE id = ?', lock ? 0 : failed, lock, u.id);
+      await deps.db.q.updateTable('users').set({ failed_count: lock ? 0 : failed, locked_until: lock }).where('id', '=', u.id).execute();
     }
     throw generic;
   }
   const raw = token();
   const csrf = token(18);
   await deps.db.tx(async () => {
-        await deps.db.run('UPDATE users SET failed_count = 0, locked_until = NULL WHERE id = ?', u.id);
-        await deps.db.run(
-                'INSERT INTO sessions (id_hash, user_id, org_id, csrf, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                sha256(raw), u.id, u.org_id, csrf, now.toISOString(), now.toISOString(), new Date(now.getTime() + SESSION_DAYS * 86_400_000).toISOString(),
-              );
-        await audit(deps, { orgId: u.org_id, userId: u.id, kind: u.kind, roles: [], partyId: u.party_id, name: u.display_name }, 'auth.login', 'user', u.id);
+        await deps.db.q.updateTable('users').set({ failed_count: 0, locked_until: null }).where('id', '=', u.id).execute();
+        await deps.db.q.insertInto('sessions').values({
+          id_hash: sha256(raw), user_id: u.id, csrf, created_at: now.toISOString(), last_seen_at: now.toISOString(),
+          expires_at: new Date(now.getTime() + SESSION_DAYS * 86_400_000).toISOString(),
+        }).execute();
+        await audit(deps, { userId: u.id, kind: u.kind, roles: [], partyId: u.party_id, name: u.display_name }, 'auth.login', 'user', u.id);
       });
   return { token: raw, csrf };
 }
@@ -126,30 +137,28 @@ export async function login(deps: Deps, username: string, password: string): Pro
 /** Resolves a session token to an Actor and its CSRF token; throws Unauthenticated when missing or expired. */
 export async function actorFromSession(deps: Deps, raw: string | undefined): Promise<{ actor: Actor; csrf: string }> {
   if (!raw) throw new Unauthenticated();
-  const s = await deps.db.get<{ user_id: number; csrf: string; last_seen_at: string; expires_at: string }>(
-      'SELECT user_id, csrf, last_seen_at, expires_at FROM sessions WHERE id_hash = ?', sha256(raw),
-    );
+  const s = await deps.db.q.selectFrom('sessions').select(['user_id', 'csrf', 'last_seen_at', 'expires_at']).where('id_hash', '=', sha256(raw)).executeTakeFirst();
   const now = deps.clock();
   if (!s || Date.parse(s.expires_at) < now.getTime()) throw new Unauthenticated();
-  const u = await deps.db.get<UserRow>('SELECT * FROM users WHERE id = ? AND active = 1', s.user_id);
+  const u = await deps.db.q.selectFrom('users').select(USER_COLUMNS).where('id', '=', s.user_id).where('active', '=', 1).executeTakeFirst() as UserRow | undefined;
   if (!u) throw new Unauthenticated();
   if (now.getTime() - Date.parse(s.last_seen_at) > SEEN_WRITE_MS) {
-    await deps.db.run('UPDATE sessions SET last_seen_at = ? WHERE id_hash = ?', now.toISOString(), sha256(raw));
+    await deps.db.q.updateTable('sessions').set({ last_seen_at: now.toISOString() }).where('id_hash', '=', sha256(raw)).execute();
   }
-  const roles = (await deps.db.all<{ role: Role }>('SELECT role FROM user_roles WHERE user_id = ?', u.id)).map((r) => r.role);
-  return { actor: { orgId: u.org_id, userId: u.id, kind: u.kind, roles, partyId: u.party_id, name: u.display_name }, csrf: s.csrf };
+  const roles = (await deps.db.q.selectFrom('user_roles').select('role').where('user_id', '=', u.id).execute()).map((r) => r.role as Role);
+  return { actor: { userId: u.id, kind: u.kind, roles, partyId: u.party_id, name: u.display_name }, csrf: s.csrf };
 }
 
 /** Ends a session. */
 export async function logout(deps: Deps, raw: string | undefined): Promise<void> {
-  if (raw) await deps.db.run('DELETE FROM sessions WHERE id_hash = ?', sha256(raw));
+  if (raw) await deps.db.q.deleteFrom('sessions').where('id_hash', '=', sha256(raw)).execute();
 }
 
-/** Lists staff and portal users of the organisation (no hashes). */
+/** Lists staff and portal users (no hashes). */
 export async function listUsers(deps: Deps, actor: Actor) {
   requirePerm(actor, 'users.manage');
-  const users = await deps.db.all<{ id: number; username: string; display_name: string; kind: string; party_id: number | null; active: number }>(
-      'SELECT id, username, display_name, kind, party_id, active FROM users WHERE org_id = ? ORDER BY id', actor.orgId,
-    );
-  return (await mapAsync(users, async (u) => ({ ...u, roles: (await deps.db.all<{ role: string }>('SELECT role FROM user_roles WHERE user_id = ?', u.id)).map((r) => r.role) })));
+  const users = await deps.db.q.selectFrom('users').select(['id', 'username', 'display_name', 'kind', 'party_id', 'active']).orderBy('id').execute();
+  return (await mapAsync(users, async (u) => ({
+    ...u, roles: (await deps.db.q.selectFrom('user_roles').select('role').where('user_id', '=', u.id).execute()).map((r) => r.role),
+  })));
 }
