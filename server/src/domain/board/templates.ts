@@ -85,33 +85,33 @@ export const DEFAULT_TEMPLATES: { key: string; name: string; def: TemplateDef }[
 ];
 
 /** Stores the default templates (version 1) for an organisation if missing. */
-export function ensureDefaultTemplates(deps: Deps, orgId: number): void {
+export async function ensureDefaultTemplates(deps: Deps, orgId: number): Promise<void> {
   for (const tpl of DEFAULT_TEMPLATES) {
-    if (!deps.db.get('SELECT 1 FROM board_templates WHERE org_id = ? AND key = ?', orgId, tpl.key)) {
-      deps.db.run('INSERT INTO board_templates (org_id, key, version, name, definition, created_at) VALUES (?, ?, 1, ?, ?, ?)', orgId, tpl.key, tpl.name, JSON.stringify(tpl.def), nowIso(deps));
+    if (!(await deps.db.get('SELECT 1 FROM board_templates WHERE org_id = ? AND key = ?', orgId, tpl.key))) {
+      await deps.db.run('INSERT INTO board_templates (org_id, key, version, name, definition, created_at) VALUES (?, ?, 1, ?, ?, ?)', orgId, tpl.key, tpl.name, JSON.stringify(tpl.def), nowIso(deps));
     }
   }
 }
 
 /** Adds a new version of a template; existing cases keep their old version. */
-export function addTemplateVersion(deps: Deps, orgId: number, key: string, def: TemplateDef): number {
-  const last = deps.db.get<{ v: number; name: string }>('SELECT MAX(version) v, name FROM board_templates WHERE org_id = ? AND key = ?', orgId, key);
-  return deps.db.run('INSERT INTO board_templates (org_id, key, version, name, definition, created_at) VALUES (?, ?, ?, ?, ?, ?)', orgId, key, (last?.v ?? 0) + 1, last?.name ?? key, JSON.stringify(def), nowIso(deps)).id;
+export async function addTemplateVersion(deps: Deps, orgId: number, key: string, def: TemplateDef): Promise<number> {
+  const last = await deps.db.get<{ v: number; name: string }>('SELECT MAX(version) v, name FROM board_templates WHERE org_id = ? AND key = ?', orgId, key);
+  return (await deps.db.run('INSERT INTO board_templates (org_id, key, version, name, definition, created_at) VALUES (?, ?, ?, ?, ?, ?)', orgId, key, (last?.v ?? 0) + 1, last?.name ?? key, JSON.stringify(def), nowIso(deps))).id;
 }
 
 /** The newest version id of a template key. */
-export function latestTemplateId(deps: Deps, orgId: number, key: string): number {
-  const r = deps.db.get<{ id: number }>('SELECT id FROM board_templates WHERE org_id = ? AND key = ? ORDER BY version DESC LIMIT 1', orgId, key);
+export async function latestTemplateId(deps: Deps, orgId: number, key: string): Promise<number> {
+  const r = await deps.db.get<{ id: number }>('SELECT id FROM board_templates WHERE org_id = ? AND key = ? ORDER BY version DESC LIMIT 1', orgId, key);
   if (!r) throw new Error(`template ${key} missing`);
   return r.id;
 }
 
 const cache = new Map<number, TemplateDef>();
 /** Reads a stored template version (cached; versions never change). */
-export function templateDef(deps: Deps, templateId: number): TemplateDef {
+export async function templateDef(deps: Deps, templateId: number): Promise<TemplateDef> {
   let d = cache.get(templateId);
   if (!d) {
-    const r = deps.db.get<{ definition: string }>('SELECT definition FROM board_templates WHERE id = ?', templateId);
+    const r = await deps.db.get<{ definition: string }>('SELECT definition FROM board_templates WHERE id = ?', templateId);
     if (!r) throw new Error('template missing');
     d = JSON.parse(r.definition) as TemplateDef;
     cache.set(templateId, d);

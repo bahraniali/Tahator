@@ -20,21 +20,21 @@ test('every route in the shared table is registered, and only sign-in is public'
 });
 
 test('a portal user gets 404 on every staff route, a staff user 404 on every portal route', async () => {
-  const w = world();
-  const party = w.party(['supplier']);
-  const portalUser = w.portal(party);
-  const broker = w.staff(['broker']);
+  const w = await world();
+  const party = await w.party(['supplier']);
+  const portalUser = await w.portal(party);
+  const broker = await w.staff(['broker']);
   const s = await serve(w);
   try {
     const p = s.client();
-    await p.login(usernameOf(w, portalUser.userId), 'password-12345');
+    await p.login(await usernameOf(w, portalUser.userId), 'password-12345');
     for (const r of allRoutes().filter((x) => x.guard.kind === 'staff')) {
       const path = route(r.name, { id: 1, kind: 'barter' });
       const res = await p.call(r.method, path, r.method === 'POST' ? {} : undefined);
       assert.equal(res.status, 404, `${r.name} answered ${res.status} to a portal user`);
     }
     const st = s.client();
-    await st.login(usernameOf(w, broker.userId), 'password-12345');
+    await st.login(await usernameOf(w, broker.userId), 'password-12345');
     for (const r of allRoutes().filter((x) => x.guard.kind === 'party')) {
       const res = await st.call(r.method, route(r.name, { id: 1 }), r.method === 'POST' ? {} : undefined);
       assert.equal(res.status, 404, `${r.name} answered ${res.status} to staff`);
@@ -49,13 +49,13 @@ test('a portal user gets 404 on every staff route, a staff user 404 on every por
 });
 
 test('HTTP walk: deal page, evidence from the portal, review, portal case, export download', async () => {
-  const c = cast();
-  const { caseId } = toExecution(c);
-  const supplierUser = c.w.portal(c.supplier);
+  const c = await cast();
+  const { caseId } = await toExecution(c);
+  const supplierUser = await c.w.portal(c.supplier);
   const s = await serve(c.w);
   try {
     const staff = s.client();
-    await staff.login(usernameOf(c.w, c.broker.userId), 'password-12345');
+    await staff.login(await usernameOf(c.w, c.broker.userId), 'password-12345');
     const deal = await staff.call('GET', `/api/cases/${caseId}/deal`);
     assert.equal(deal.status, 200);
     assert.equal(deal.json.balance.balanced, true);
@@ -64,7 +64,7 @@ test('HTTP walk: deal page, evidence from the portal, review, portal case, expor
     const goods = obl.json.obligations.find((o: { kind: string }) => o.kind === 'deliver_goods');
 
     const portal = s.client();
-    await portal.login(usernameOf(c.w, supplierUser.userId), 'password-12345');
+    await portal.login(await usernameOf(c.w, supplierUser.userId), 'password-12345');
     const up = await portal.call('POST', '/api/documents', { ownerType: 'obligation', ownerId: goods.id, name: 'b.jpg', mime: 'image/jpeg', base64: Buffer.from([0xff, 0xd8, 0xff, 9]).toString('base64') });
     assert.equal(up.status, 200);
     const ev = { clientKey: 'offline-1234567890', documentId: up.json.id, note: 'بارنامه' };
@@ -73,7 +73,7 @@ test('HTTP walk: deal page, evidence from the portal, review, portal case, expor
     assert.equal(e1.json.id, e2.json.id);
 
     const insp = s.client();
-    await insp.login(usernameOf(c.w, c.inspector1.userId), 'password-12345');
+    await insp.login(await usernameOf(c.w, c.inspector1.userId), 'password-12345');
     const queue = await insp.call('GET', '/api/inspections');
     assert.equal(queue.json.filter((o: { canReview: boolean }) => o.canReview).length, 1);
     const rv = await insp.call('POST', `/api/obligations/${goods.id}/review`, { decision: 'accept' });

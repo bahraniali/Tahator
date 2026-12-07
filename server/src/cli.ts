@@ -48,27 +48,27 @@ async function hiddenPrompt(question: string): Promise<string> {
 }
 
 const [cmd, ...args] = process.argv.slice(2);
-const ran = migrate(db);
+const ran = await migrate(db);
 if (cmd === 'migrate') {
   console.log(ran.length ? `applied: ${ran.join(', ')}` : 'nothing to apply');
 } else if (cmd === 'bootstrap') {
   const [orgName, username] = args;
   if (!orgName || !username) { console.error('usage: cli bootstrap <org name> <admin username>'); process.exit(2); }
-  const existing = db.get<{ id: number }>('SELECT id FROM orgs WHERE name = ?', orgName);
+  const existing = await db.get<{ id: number }>('SELECT id FROM orgs WHERE name = ?', orgName);
   if (existing) {
-    ensureDefaultTemplates(deps, existing.id);
-    ensureContractTemplates(deps, existing.id);
+    await ensureDefaultTemplates(deps, existing.id);
+    await ensureContractTemplates(deps, existing.id);
     console.log(`organisation already exists (id ${existing.id}); templates checked`);
   } else {
     const password = await hiddenPrompt('admin password (hidden): ');
-    const { orgId } = bootstrapOrg(deps, orgName, { username, displayName: 'مدیر سامانه', password });
-    ensureDefaultTemplates(deps, orgId);
-    ensureContractTemplates(deps, orgId);
+    const { orgId } = await bootstrapOrg(deps, orgName, { username, displayName: 'مدیر سامانه', password });
+    await ensureDefaultTemplates(deps, orgId);
+    await ensureContractTemplates(deps, orgId);
     console.log(`organisation ${orgId} created with admin «${username}»`);
   }
 } else if (cmd === 'check') {
-  const total = db.sumBig('SELECT COALESCE(SUM(amount_rials), 0) FROM postings');
-  const jobs = db.all<{ status: string; n: number }>('SELECT status, COUNT(*) n FROM jobs GROUP BY status');
+  const total = await db.sumBig('SELECT COALESCE(SUM(amount_rials), 0) FROM postings');
+  const jobs = await db.all<{ status: string; n: number }>('SELECT status, COUNT(*) n FROM jobs GROUP BY status');
   console.log(JSON.stringify({ migrations: listMigrations().length, ledgerZero: total === 0n, jobs }, null, 2));
 } else {
   console.error('commands: bootstrap <org> <admin> | migrate | check');

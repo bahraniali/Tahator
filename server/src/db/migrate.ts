@@ -32,11 +32,11 @@ export function migrationsHash(dir = MIGRATIONS_DIR): string {
 }
 
 /** Applies pending migrations; throws if the database knows a migration the code does not. */
-export function migrate(db: Db, dir = MIGRATIONS_DIR): string[] {
-  db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TEXT NOT NULL)');
+export async function migrate(db: Db, dir = MIGRATIONS_DIR): Promise<string[]> {
+  await db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TEXT NOT NULL)');
   const files = listMigrations(dir);
   const known = new Map(files.map((f) => [f.id, f]));
-  const applied = db.all<{ id: string; checksum: string }>('SELECT id, checksum FROM schema_migrations ORDER BY id');
+  const applied = await db.all<{ id: string; checksum: string }>('SELECT id, checksum FROM schema_migrations ORDER BY id');
   for (const a of applied) {
     const f = known.get(a.id);
     if (!f) throw new Error(`Database has migration ${a.id} that this version does not know; refusing to run an older version.`);
@@ -46,10 +46,10 @@ export function migrate(db: Db, dir = MIGRATIONS_DIR): string[] {
   const ran: string[] = [];
   for (const f of files) {
     if (done.has(f.id)) continue;
-    db.tx(() => {
-      db.exec(f.sql);
-      db.run('INSERT INTO schema_migrations (id, checksum, applied_at) VALUES (?, ?, ?)', f.id, f.checksum, new Date().toISOString());
-    });
+    await db.tx(async () => {
+            await db.exec(f.sql);
+            await db.run('INSERT INTO schema_migrations (id, checksum, applied_at) VALUES (?, ?, ?)', f.id, f.checksum, new Date().toISOString());
+          });
     ran.push(f.id);
   }
   return ran;

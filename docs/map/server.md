@@ -41,6 +41,7 @@
 - `server/src/http/controllers/index.ts` — Loads every controller so its routes register; also loads the domain registrations
 - `server/src/http/controllers/portal.ts` — Routes for phase 5 (the party portal) and phase 6 (liquidity, investors, intermediary positions, fractional children, matching)
 - `server/src/http/router.ts` — Registers handlers against the shared route table; every route declares its guard, and the guard test checks all of them — exports: Guard, Ctx, Result, RouteDef, on, match, allRoutes, idParam, b
+- `server/src/lib/async.ts` — Small helpers for running async callbacks over arrays one after another — exports: mapAsync, filterAsync, everyAsync
 - `server/src/lib/crypto.ts` — Seals sensitive fields with AES-256-GCM, makes blind indexes for searching them, and hashes passwords — exports: AppKeys, deriveKeys, loadOrCreateAppKey, seal, unseal, sealBytes, unsealBytes, normaliseForIndex, blindIndex, toLatinDigits, hashPassword, DUMMY_HASH, verifyPassword, safeEqual, token, sha256
 - `server/src/lib/errors.ts` — Error types that the HTTP layer turns into plain-language answers for the person on the screen — exports: DomainError, NotFound, Forbidden, Unauthenticated, ensure
 - `server/src/lib/log.ts` — Structured one-line JSON logging to stdout (systemd journal collects it) — exports: Level, setQuietLogs, log

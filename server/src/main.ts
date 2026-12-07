@@ -20,7 +20,7 @@ import { APP_VERSION } from './version.ts';
 const dataDir = process.env.DATA_DIR ?? join(process.cwd(), 'data');
 const port = Number(process.env.PORT ?? 8300);
 const db = new Db(join(dataDir, process.env.DB_FILE ?? 'tahator.sqlite'));
-const ran = migrate(db);
+const ran = await migrate(db);
 if (ran.length) log('info', 'migrated', { ran });
 const deps: Deps = { db, keys: deriveKeys(loadOrCreateAppKey(join(dataDir, 'app.key'))), dataDir, clock: () => new Date(), notifier: notifierFromEnv() };
 const staticDir = process.env.STATIC_DIR ?? join(process.cwd(), 'dist', 'client');

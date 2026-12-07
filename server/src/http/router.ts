@@ -29,7 +29,7 @@ export interface RouteDef {
   method: string;
   path: string;
   guard: Guard;
-  handler: (ctx: Ctx) => Result;
+  handler: (ctx: Ctx) => Promise<Result> | Result;
   idempotent: boolean;
   maxBody: number;
   pattern: RegExp;
@@ -39,7 +39,7 @@ export interface RouteDef {
 const registry = new Map<RouteName, RouteDef>();
 
 /** Registers a handler for a named route. POST routes are idempotent by default (the client sends a key per form). */
-export function on(name: RouteName, guard: Guard, handler: (ctx: Ctx) => Result, opts: { idempotent?: boolean; maxBody?: number } = {}): void {
+export function on(name: RouteName, guard: Guard, handler: (ctx: Ctx) => Promise<Result> | Result, opts: { idempotent?: boolean; maxBody?: number } = {}): void {
   const [method, path] = ROUTES[name];
   const keys: string[] = [];
   const pattern = new RegExp('^' + path.replace(/:([a-zA-Z]+)/g, (_m, k: string) => { keys.push(k); return '([^/]+)'; }) + '$');

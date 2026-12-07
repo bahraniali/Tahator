@@ -13,61 +13,61 @@ import { awardQuote, createRfq, getRfq, rfqOfCase, submitQuote, type RfqItemInpu
 import { getCaseRow } from '../../domain/board/cases.ts';
 import { DomainError } from '../../lib/errors.ts';
 
-on('parties.score', { kind: 'staff', perm: 'qualification.write' }, (ctx) => ({
-  id: scoreParty(ctx.deps, ctx.actor, idParam(ctx), { axes: (ctx.body.axes ?? {}) as Partial<Record<Axis, number>>, limitRials: b.optNum(ctx, 'limitRials'), note: b.optStr(ctx, 'note') }),
+on('parties.score', { kind: 'staff', perm: 'qualification.write' }, async (ctx) => ({
+  id: await scoreParty(ctx.deps, ctx.actor, idParam(ctx), { axes: (ctx.body.axes ?? {}) as Partial<Record<Axis, number>>, limitRials: b.optNum(ctx, 'limitRials'), note: b.optStr(ctx, 'note') }),
 }));
 
-on('deals.forCase', { kind: 'staff', perm: 'cases.read' }, (ctx) => {
+on('deals.forCase', { kind: 'staff', perm: 'cases.read' }, async (ctx) => {
   const id = idParam(ctx);
-  const data = getDealForCase(ctx.deps, ctx.actor, id);
-  const c = getCaseRow(ctx.deps, ctx.actor.orgId, id);
+  const data = await getDealForCase(ctx.deps, ctx.actor, id);
+  const c = await getCaseRow(ctx.deps, ctx.actor.orgId, id);
   return {
     ...data,
-    contracts: data.deal ? contractsOfDeal(ctx.deps, ctx.actor.orgId, data.deal.id) : [],
-    rfqId: c.kind === 'purchase' ? rfqOfCase(ctx.deps, ctx.actor.orgId, id)?.id ?? null : null,
+    contracts: data.deal ? (await contractsOfDeal(ctx.deps, ctx.actor.orgId, data.deal.id)) : [],
+    rfqId: c.kind === 'purchase' ? (await rfqOfCase(ctx.deps, ctx.actor.orgId, id))?.id ?? null : null,
   };
 });
-on('deals.create', { kind: 'staff', perm: 'deals.write' }, (ctx) => ({
-  id: createDeal(ctx.deps, ctx.actor, idParam(ctx), { valuationMethod: b.optStr(ctx, 'valuationMethod') as ValuationMethod | undefined, indexName: b.optStr(ctx, 'indexName'), indexBase: b.optNum(ctx, 'indexBase') }),
+on('deals.create', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({
+  id: await createDeal(ctx.deps, ctx.actor, idParam(ctx), { valuationMethod: b.optStr(ctx, 'valuationMethod') as ValuationMethod | undefined, indexName: b.optStr(ctx, 'indexName'), indexBase: b.optNum(ctx, 'indexBase') }),
 }));
-on('deals.addLeg', { kind: 'staff', perm: 'deals.write' }, (ctx) => ({
-  ids: addLeg(ctx.deps, ctx.actor, idParam(ctx), {
-    fromPartyId: b.num(ctx, 'fromPartyId'), toPartyId: b.num(ctx, 'toPartyId'), kind: b.optStr(ctx, 'kind') as LegKind | undefined, title: b.optStr(ctx, 'title'),
-    offeringId: b.optNum(ctx, 'offeringId'), assetId: b.optNum(ctx, 'assetId'), shareBp: b.optNum(ctx, 'shareBp'), quantity: b.optNum(ctx, 'quantity'), unit: b.optStr(ctx, 'unit'),
-    areaM2: b.optNum(ctx, 'areaM2'), valueRials: b.optNum(ctx, 'valueRials'), dueDay: b.optStr(ctx, 'dueDay'), condition: b.optStr(ctx, 'condition'),
-  }),
+on('deals.addLeg', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({
+  ids: await addLeg(ctx.deps, ctx.actor, idParam(ctx), {
+        fromPartyId: b.num(ctx, 'fromPartyId'), toPartyId: b.num(ctx, 'toPartyId'), kind: b.optStr(ctx, 'kind') as LegKind | undefined, title: b.optStr(ctx, 'title'),
+        offeringId: b.optNum(ctx, 'offeringId'), assetId: b.optNum(ctx, 'assetId'), shareBp: b.optNum(ctx, 'shareBp'), quantity: b.optNum(ctx, 'quantity'), unit: b.optStr(ctx, 'unit'),
+        areaM2: b.optNum(ctx, 'areaM2'), valueRials: b.optNum(ctx, 'valueRials'), dueDay: b.optStr(ctx, 'dueDay'), condition: b.optStr(ctx, 'condition'),
+      }),
 }));
-on('deals.removeLeg', { kind: 'staff', perm: 'deals.write' }, (ctx) => { removeLeg(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
-on('deals.balance', { kind: 'staff', perm: 'deals.write' }, (ctx) => ({ added: balanceDeal(ctx.deps, ctx.actor, idParam(ctx)) }));
-on('deals.valuation', { kind: 'staff', perm: 'valuation.write' }, (ctx) => ({
-  id: recordValuation(ctx.deps, ctx.actor, idParam(ctx), { subjectType: b.str(ctx, 'subjectType') === 'asset' ? 'asset' : 'leg', subjectId: b.num(ctx, 'subjectId'), valueRials: b.num(ctx, 'valueRials'), note: b.optStr(ctx, 'note') }),
+on('deals.removeLeg', { kind: 'staff', perm: 'deals.write' }, async (ctx) => { await removeLeg(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('deals.balance', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({ added: await balanceDeal(ctx.deps, ctx.actor, idParam(ctx)) }));
+on('deals.valuation', { kind: 'staff', perm: 'valuation.write' }, async (ctx) => ({
+  id: await recordValuation(ctx.deps, ctx.actor, idParam(ctx), { subjectType: b.str(ctx, 'subjectType') === 'asset' ? 'asset' : 'leg', subjectId: b.num(ctx, 'subjectId'), valueRials: b.num(ctx, 'valueRials'), note: b.optStr(ctx, 'note') }),
 }));
-on('deals.committee', { kind: 'staff', perm: 'committee.decide' }, (ctx) => {
-  committeeDecide(ctx.deps, ctx.actor, idParam(ctx), { decision: b.str(ctx, 'decision') as 'approve', conditions: b.optStr(ctx, 'conditions') });
+on('deals.committee', { kind: 'staff', perm: 'committee.decide' }, async (ctx) => {
+  await committeeDecide(ctx.deps, ctx.actor, idParam(ctx), { decision: b.str(ctx, 'decision') as 'approve', conditions: b.optStr(ctx, 'conditions') });
   return { ok: true };
 });
-on('deals.lockAssets', { kind: 'staff', perm: 'deals.write' }, (ctx) => ({ locked: lockAssets(ctx.deps, ctx.actor, idParam(ctx)) }));
-on('deals.guarantee', { kind: 'staff', perm: 'guarantees.write' }, (ctx) => ({
-  id: addGuarantee(ctx.deps, ctx.actor, idParam(ctx), { partyId: b.num(ctx, 'partyId'), kind: b.str(ctx, 'kind') as GuaranteeKind, amountRials: b.num(ctx, 'amountRials'), dueDay: b.optStr(ctx, 'dueDay'), reference: b.optStr(ctx, 'reference') }),
+on('deals.lockAssets', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({ locked: await lockAssets(ctx.deps, ctx.actor, idParam(ctx)) }));
+on('deals.guarantee', { kind: 'staff', perm: 'guarantees.write' }, async (ctx) => ({
+  id: await addGuarantee(ctx.deps, ctx.actor, idParam(ctx), { partyId: b.num(ctx, 'partyId'), kind: b.str(ctx, 'kind') as GuaranteeKind, amountRials: b.num(ctx, 'amountRials'), dueDay: b.optStr(ctx, 'dueDay'), reference: b.optStr(ctx, 'reference') }),
 }));
-on('guarantees.release', { kind: 'staff', perm: 'guarantees.write' }, (ctx) => { releaseGuarantee(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('guarantees.release', { kind: 'staff', perm: 'guarantees.write' }, async (ctx) => { await releaseGuarantee(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
 
-on('contracts.templates', { kind: 'staff', perm: 'cases.read' }, (ctx) => listTemplates(ctx.deps, ctx.actor));
-on('contracts.draft', { kind: 'staff', perm: 'contracts.write' }, (ctx) => ({ id: draftContract(ctx.deps, ctx.actor, idParam(ctx)) }));
-on('contracts.sign', { kind: 'staff', perm: 'contracts.write' }, (ctx) => { signContract(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
-on('contracts.register', { kind: 'staff', perm: 'contracts.write' }, (ctx) => { registerContract(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'code')); return { ok: true }; });
-on('contracts.amend', { kind: 'staff', perm: 'contracts.write' }, (ctx) => ({ id: amendContract(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'reason')) }));
+on('contracts.templates', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listTemplates(ctx.deps, ctx.actor));
+on('contracts.draft', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => ({ id: await draftContract(ctx.deps, ctx.actor, idParam(ctx)) }));
+on('contracts.sign', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await signContract(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('contracts.register', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await registerContract(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'code')); return { ok: true }; });
+on('contracts.amend', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => ({ id: await amendContract(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'reason')) }));
 
-on('ledger.accounts', { kind: 'staff', perm: 'ledger.read' }, (ctx) => accountsSummary(ctx.deps, ctx.actor));
-on('ledger.deal', { kind: 'staff', perm: 'ledger.read' }, (ctx) => dealLedger(ctx.deps, ctx.actor, idParam(ctx)));
+on('ledger.accounts', { kind: 'staff', perm: 'ledger.read' }, async (ctx) => await accountsSummary(ctx.deps, ctx.actor));
+on('ledger.deal', { kind: 'staff', perm: 'ledger.read' }, async (ctx) => await dealLedger(ctx.deps, ctx.actor, idParam(ctx)));
 
-on('rfqs.create', { kind: 'staff', perm: 'procurement.write' }, (ctx) => ({
-  id: createRfq(ctx.deps, ctx.actor, idParam(ctx), { title: b.str(ctx, 'title'), needByDay: b.optStr(ctx, 'needByDay'), items: b.arr<RfqItemInput>(ctx, 'items'), supplierPartyIds: b.arr<number>(ctx, 'supplierPartyIds').map(Number) }),
+on('rfqs.create', { kind: 'staff', perm: 'procurement.write' }, async (ctx) => ({
+  id: await createRfq(ctx.deps, ctx.actor, idParam(ctx), { title: b.str(ctx, 'title'), needByDay: b.optStr(ctx, 'needByDay'), items: b.arr<RfqItemInput>(ctx, 'items'), supplierPartyIds: b.arr<number>(ctx, 'supplierPartyIds').map(Number) }),
 }));
-on('rfqs.show', { kind: 'auth' }, (ctx) => getRfq(ctx.deps, ctx.actor, idParam(ctx)));
-on('rfqs.quote', { kind: 'auth' }, (ctx) => {
+on('rfqs.show', { kind: 'auth' }, async (ctx) => await getRfq(ctx.deps, ctx.actor, idParam(ctx)));
+on('rfqs.quote', { kind: 'auth' }, async (ctx) => {
   const deliveryDays = b.num(ctx, 'deliveryDays');
   if (!Number.isFinite(deliveryDays)) throw new DomainError('مدت تحویل را به روز بنویسید.', 'deliveryDays');
-  return { id: submitQuote(ctx.deps, ctx.actor, idParam(ctx), { supplierPartyId: b.optNum(ctx, 'supplierPartyId'), goodsRials: b.num(ctx, 'goodsRials') || 0, servicesRials: b.num(ctx, 'servicesRials') || 0, deliveryDays, notes: b.optStr(ctx, 'notes') }) };
+  return { id: await submitQuote(ctx.deps, ctx.actor, idParam(ctx), { supplierPartyId: b.optNum(ctx, 'supplierPartyId'), goodsRials: b.num(ctx, 'goodsRials') || 0, servicesRials: b.num(ctx, 'servicesRials') || 0, deliveryDays, notes: b.optStr(ctx, 'notes') }) };
 });
-on('rfqs.award', { kind: 'staff', perm: 'procurement.write' }, (ctx) => ({ dealId: awardQuote(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'quoteId')) }));
+on('rfqs.award', { kind: 'staff', perm: 'procurement.write' }, async (ctx) => ({ dealId: await awardQuote(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'quoteId')) }));

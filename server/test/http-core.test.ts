@@ -7,13 +7,13 @@ import { world } from './helpers.ts';
 import { serve, usernameOf } from './http-helpers.ts';
 
 test('sign-in, CSRF and idempotent create', async () => {
-  const w = world();
-  const broker = w.staff(['broker']);
+  const w = await world();
+  const broker = await w.staff(['broker']);
   const s = await serve(w);
   try {
     const c = s.client();
     assert.equal((await c.call('GET', '/api/me')).status, 401);
-    await c.login(usernameOf(w, broker.userId), 'password-12345');
+    await c.login(await usernameOf(w, broker.userId), 'password-12345');
     const me = await c.call('GET', '/api/me');
     assert.equal(me.json.roles[0], 'broker');
     const bad = await fetch(`${s.base}/api/parties`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
@@ -24,7 +24,7 @@ test('sign-in, CSRF and idempotent create', async () => {
     const r2 = await c.call('POST', '/api/parties', body, { 'Idempotency-Key': key });
     assert.equal(r1.status, 200);
     assert.equal(r1.json.id, r2.json.id);
-    assert.equal(w.deps.db.get<{ n: number }>("SELECT COUNT(*) n FROM parties WHERE name = 'نمای سنگ کوه'")!.n, 1);
+    assert.equal((await w.deps.db.get<{ n: number }>("SELECT COUNT(*) n FROM parties WHERE name = 'نمای سنگ کوه'"))!.n, 1);
     const invalid = await c.call('POST', '/api/parties', { kind: 'person', name: 'ک', roles: [] });
     assert.equal(invalid.status, 422);
     assert.ok(invalid.json.errors.name);
@@ -34,11 +34,11 @@ test('sign-in, CSRF and idempotent create', async () => {
 });
 
 test('wrong CSRF token is refused', async () => {
-  const w = world();
+  const w = await world();
   const s = await serve(w);
   try {
     const c = s.client();
-    await c.login(usernameOf(w, w.admin.userId), 'admin-password-1');
+    await c.login(await usernameOf(w, w.admin.userId), 'admin-password-1');
     const r = await c.call('POST', '/api/parties', { kind: 'company', name: 'x y', roles: ['supplier'] }, { 'X-CSRF-Token': 'forged' });
     assert.equal(r.status, 403);
   } finally {
@@ -47,13 +47,13 @@ test('wrong CSRF token is refused', async () => {
 });
 
 test('portal user gets 404 on staff routes; health and up answer', async () => {
-  const w = world();
-  const pid = w.party(['supplier']);
-  const portal = w.portal(pid);
+  const w = await world();
+  const pid = await w.party(['supplier']);
+  const portal = await w.portal(pid);
   const s = await serve(w);
   try {
     const c = s.client();
-    await c.login(usernameOf(w, portal.userId), 'password-12345');
+    await c.login(await usernameOf(w, portal.userId), 'password-12345');
     assert.equal((await c.call('GET', '/api/parties')).status, 404);
     assert.equal((await c.call('GET', '/api/board/barter')).status, 404);
     const up = await fetch(`${s.base}/up`);

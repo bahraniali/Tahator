@@ -100,7 +100,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
         return;
       }
       if (url.pathname === '/health') {
-        return sendJson(res, 200, health(deps));
+        return sendJson(res, 200, await health(deps));
       }
       if (!url.pathname.startsWith('/api/')) {
         if (method === 'GET' && opts.staticDir && serveStatic(req, res, opts.staticDir, url.pathname)) return;
@@ -113,7 +113,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
       const raw = cookies(req)[SESSION_COOKIE];
       let csrf = '';
       if (route.guard.kind !== 'public') {
-        const s = actorFromSession(deps, raw);
+        const s = await actorFromSession(deps, raw);
         actor = s.actor;
         csrf = s.csrf;
         if (method !== 'GET' && !safeEqual(String(req.headers['x-csrf-token'] ?? ''), csrf)) throw new Forbidden('نشست شما کهنه شده است؛ صفحه را دوباره باز کنید.');
@@ -129,15 +129,15 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
       const idemKey = String(req.headers['idempotency-key'] ?? '');
       let result: unknown;
       if (route.idempotent && idemKey && actor) {
-        result = deps.db.tx(() => {
-          const prev = deps.db.get<{ result: string; user_id: number }>('SELECT result, user_id FROM idempotency WHERE org_id = ? AND key = ?', actor!.orgId, idemKey);
-          if (prev && prev.user_id === actor!.userId) return JSON.parse(prev.result);
-          const r = route.handler(ctx);
-          deps.db.run('INSERT OR REPLACE INTO idempotency (org_id, key, user_id, result, created_at) VALUES (?, ?, ?, ?, ?)', actor!.orgId, idemKey, actor!.userId, JSON.stringify(r ?? null), new Date().toISOString());
-          return r;
-        });
+        result = (await deps.db.tx(async () => {
+                  const prev = await deps.db.get<{ result: string; user_id: number }>('SELECT result, user_id FROM idempotency WHERE org_id = ? AND key = ?', actor!.orgId, idemKey);
+                  if (prev && prev.user_id === actor!.userId) return JSON.parse(prev.result);
+                  const r = await route.handler(ctx);
+                  await deps.db.run('INSERT OR REPLACE INTO idempotency (org_id, key, user_id, result, created_at) VALUES (?, ?, ?, ?, ?)', actor!.orgId, idemKey, actor!.userId, JSON.stringify(r ?? null), new Date().toISOString());
+                  return r;
+                }));
       } else {
-        result = route.handler(ctx);
+        result = await route.handler(ctx);
       }
       if (setCookies.length) res.setHeader('Set-Cookie', setCookies);
       if (opts.serverTiming && actor?.kind === 'staff') {
@@ -171,13 +171,13 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
 }
 
 /** Health summary for monitors: database, worker heartbeat, disk. */
-export function health(deps: Deps) {
+export async function health(deps: Deps) {
   let dbOk = false;
   try {
-    dbOk = deps.db.get<{ ok: number }>('SELECT 1 ok')?.ok === 1;
+    dbOk = (await deps.db.get<{ ok: number }>('SELECT 1 ok'))?.ok === 1;
   } catch { /* reported below */ }
-  const lock = deps.db.get<{ holder: string; expires_at: string }>("SELECT holder, expires_at FROM leader_locks WHERE name = 'worker'");
+  const lock = await deps.db.get<{ holder: string; expires_at: string }>("SELECT holder, expires_at FROM leader_locks WHERE name = 'worker'");
   const workerOk = !!lock && Date.parse(lock.expires_at) > Date.now() - 60_000;
-  const failedJobs = deps.db.get<{ n: number }>("SELECT COUNT(*) n FROM jobs WHERE status = 'failed'")?.n ?? 0;
+  const failedJobs = (await deps.db.get<{ n: number }>("SELECT COUNT(*) n FROM jobs WHERE status = 'failed'"))?.n ?? 0;
   return { version: APP_VERSION, database: dbOk, worker: workerOk, failedJobs };
 }
