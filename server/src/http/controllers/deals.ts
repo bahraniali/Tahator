@@ -20,7 +20,7 @@ on('parties.score', { kind: 'staff', perm: 'qualification.write' }, async (ctx) 
 on('deals.forCase', { kind: 'staff', perm: 'cases.read' }, async (ctx) => {
   const id = idParam(ctx);
   const data = await getDealForCase(ctx.deps, ctx.actor, id);
-  const c = await getCaseRow(ctx.deps, ctx.actor.orgId, id);
+  const c = await getCaseRow(ctx.deps, id);
   return {
     ...data,
     contracts: data.deal ? (await contractsOfDeal(ctx.deps, ctx.actor.orgId, data.deal.id)) : [],

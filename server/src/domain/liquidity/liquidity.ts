@@ -41,7 +41,7 @@ export async function shareValue(deps: Deps, s: ShareRow): Promise<number> {
 /** Suggested discount in basis points: 5 % plus 1.2 % per month to delivery plus a builder-tier add-on, between 5 % and 40 %. */
 export async function suggestedDiscountBp(deps: Deps, orgId: number, builderId: number, plannedDelivery: string | null): Promise<number> {
   const months = plannedDelivery ? Math.max(0, Math.ceil(daysBetween(today(deps), plannedDelivery) / 30)) : 12;
-  const tier = (await currentScore(deps, orgId, builderId))?.tier;
+  const tier = (await currentScore(deps, builderId))?.tier;
   const add = tier === 'A' ? 0 : tier === 'B' ? 300 : tier === 'C' ? 800 : 1500;
   return Math.min(4000, Math.max(500, 500 + months * 120 + add));
 }
@@ -60,7 +60,7 @@ export async function requestLiquidity(deps: Deps, actor: Actor, input: { shareI
       const method = input.method ?? 'buyback';
       ensure(['buyback', 'transfer', 'intermediary'].includes(method), 'روش را انتخاب کنید.', 'method');
       const id = (await deps.db.run('INSERT INTO liquidity_requests (org_id, party_id, asset_share_id, expected_rials, method, created_at) VALUES (?, ?, ?, ?, ?, ?)', actor.orgId, s.party_id, s.id, expected, method, nowIso(deps))).id;
-      await alert(deps, actor.orgId, { role: 'broker' }, 'درخواست نقدشوندگی تازه', `سهم ${(s.share_bp / 100).toLocaleString('fa-IR')}٪ از «${s.asset_title}»`, '/liquidity', `liq:${id}`);
+      await alert(deps, { role: 'broker' }, 'درخواست نقدشوندگی تازه', `سهم ${(s.share_bp / 100).toLocaleString('fa-IR')}٪ از «${s.asset_title}»`, '/liquidity', `liq:${id}`);
       await audit(deps, actor, 'liquidity.request', 'asset_share', s.id);
       return id;
     });
@@ -103,7 +103,7 @@ export async function makeOffer(deps: Deps, actor: Actor, id: number, input: { m
         if (input.method === 'transfer') ensure(input.buyerPartyId, 'خریدار را انتخاب کنید.', 'buyerPartyId');
         const discount = r.expected_rials > input.offerRials ? Math.round(((r.expected_rials - input.offerRials) * 10000) / r.expected_rials) : 0;
         await deps.db.run("UPDATE liquidity_requests SET status = 'offered', method = ?, offer_rials = ?, discount_bp = ?, buyer_party_id = ? WHERE id = ?", input.method, input.offerRials, discount, input.buyerPartyId ?? null, id);
-        await alert(deps, actor.orgId, { partyId: r.party_id }, 'پیشنهاد نقدشوندگی', `مبلغ پیشنهادی ${(input.offerRials / 10).toLocaleString('fa-IR')} تومان`, '/portal', `liq-offer:${id}:${input.offerRials}`);
+        await alert(deps, { partyId: r.party_id }, 'پیشنهاد نقدشوندگی', `مبلغ پیشنهادی ${(input.offerRials / 10).toLocaleString('fa-IR')} تومان`, '/portal', `liq-offer:${id}:${input.offerRials}`);
       });
 }
 
@@ -115,8 +115,8 @@ async function assignShare(deps: Deps, actor: Actor, s: ShareRow, to: number, va
   if (s.deal_id && s.status === 'provisional') {
     await deps.db.run("UPDATE obligations SET beneficiary_party_id = ? WHERE deal_id = ? AND beneficiary_party_id = ? AND kind = 'transfer' AND state <> 'accepted'", to, s.deal_id, s.party_id);
     const d = (await deps.db.get<{ case_id: number }>('SELECT case_id FROM deals WHERE id = ?', s.deal_id))!;
-    if (!(await deps.db.get('SELECT 1 FROM case_parties WHERE case_id = ? AND party_id = ?', d.case_id, to))) await joinCase(deps, actor, d.case_id, to, to === (await platformPartyId(deps, s.org_id)) ? 'platform' : 'buyer');
-    await postJournal(deps, actor, { orgId: s.org_id, dealId: s.deal_id, kind: 'assignment', memo: 'واگذاری طلب سهم به دارنده تازه', ref: `assign:${s.id}`,
+    if (!(await deps.db.get('SELECT 1 FROM case_parties WHERE case_id = ? AND party_id = ?', d.case_id, to))) await joinCase(deps, actor, d.case_id, to, to === (await platformPartyId(deps)) ? 'platform' : 'buyer');
+    await postJournal(deps, actor, { dealId: s.deal_id, kind: 'assignment', memo: 'واگذاری طلب سهم به دارنده تازه', ref: `assign:${s.id}`,
             lines: [{ account: `party:${s.party_id}`, amount: -value }, { account: `party:${to}`, amount: value }] });
   }
   return newId;
@@ -143,7 +143,7 @@ export async function executeLiquidity(deps: Deps, actor: Actor, id: number, met
         await deps.db.run(`UPDATE obligations SET kind = 'payment', approver_role = 'finance', evidence_hint = 'رسید واریز', title = 'بازخرید سهم توسط سازنده', value_rials = 0 WHERE id IN (${transfers.map((t) => t.id).join(',')})`);
         await deps.db.run('UPDATE obligations SET value_rials = ? WHERE id = ?', offer, transfers[0]!.id);
         if (owed > offer) {
-          await postJournal(deps, actor, { orgId: actor.orgId, dealId: s.deal_id, kind: 'discount', memo: 'تخفیف بازخرید سهم', ref: `buyback:${r.id}`,
+          await postJournal(deps, actor, { dealId: s.deal_id, kind: 'discount', memo: 'تخفیف بازخرید سهم', ref: `buyback:${r.id}`,
                       lines: [{ account: `party:${s.party_id}`, amount: -(owed - offer) }, { account: `party:${s.owner_party_id}`, amount: owed - offer }] });
         }
         await deps.db.run("UPDATE asset_shares SET status = 'cancelled' WHERE id = ?", s.id);
@@ -153,7 +153,7 @@ export async function executeLiquidity(deps: Deps, actor: Actor, id: number, met
         await deps.db.run('UPDATE liquidity_requests SET builder_consent_at = ? WHERE id = ?', nowIso(deps), r.id);
         await assignShare(deps, actor, s, r.buyer_party_id!, face);
       } else {
-        const platform = await platformPartyId(deps, actor.orgId);
+        const platform = await platformPartyId(deps);
         const newShare = await assignShare(deps, actor, s, platform, face);
         positionId = (await openPosition(deps, actor, { kind: 'buy_share', dealId: s.deal_id, builderId: s.owner_party_id, projectId: s.project_id, supplierId: s.party_id, assetShareId: newShare, exposureRials: offer }));
         await payFromPool(deps, actor, actor.orgId, positionId, offer, `خرید سهم ${(s.share_bp / 100).toLocaleString('fa-IR')}٪ از «${s.asset_title}»`, `buy-share:${r.id}`);
@@ -163,7 +163,7 @@ export async function executeLiquidity(deps: Deps, actor: Actor, id: number, met
         const d = (await deps.db.get<{ case_id: number }>('SELECT case_id FROM deals WHERE id = ?', s.deal_id))!;
         await caseEvent(deps, actor, d.case_id, 'liquidity', method === 'buyback' ? 'سازنده سهم تأمین‌کننده را بازخرید کرد.' : method === 'transfer' ? 'سهم تأمین‌کننده با رضایت سازنده به خریدار منتقل شد.' : 'مجموعه سهم تأمین‌کننده را خرید.');
       }
-      await alert(deps, actor.orgId, { partyId: r.party_id }, 'نقدشوندگی انجام شد', `سهم شما واگذار شد؛ مبلغ ${(offer / 10).toLocaleString('fa-IR')} تومان`, '/portal', `liq-done:${r.id}`);
+      await alert(deps, { partyId: r.party_id }, 'نقدشوندگی انجام شد', `سهم شما واگذار شد؛ مبلغ ${(offer / 10).toLocaleString('fa-IR')} تومان`, '/portal', `liq-done:${r.id}`);
       await audit(deps, actor, `liquidity.${method}`, 'liquidity_request', r.id, { offer });
       return positionId;
     });
@@ -176,13 +176,13 @@ export async function startFullIntermediary(deps: Deps, actor: Actor, caseId: nu
   ensure(isValidRials(input.valueRials) && input.valueRials > 0, 'ارزش را وارد کنید.', 'valueRials');
   ensure(Number.isInteger(input.shareBp) && input.shareBp > 0 && input.shareBp <= FULL_SHARE_BP, 'سهم باید بین ۰ و ۱۰۰ درصد باشد.', 'shareBp');
   return await deps.db.tx(async () => {
-      const c = await getCaseRow(deps, actor.orgId, caseId);
+      const c = await getCaseRow(deps, caseId);
       ensure(c.status === 'active' && ['intake', 'screening', 'qualification', 'structuring'].includes(c.stage_key), 'واسط کامل فقط پیش از کمیته ریسک تعریف می‌شود.', 'form');
       ensure(!(await deps.db.get("SELECT 1 FROM deals WHERE case_id = ? AND status <> 'cancelled'", caseId)), 'این پرونده معامله دارد.', 'form');
       const asset = await deps.db.get<{ owner_party_id: number; project_id: number | null }>('SELECT owner_party_id, project_id FROM assets WHERE id = ? AND org_id = ?', input.assetId, actor.orgId);
       if (!asset) throw new NotFound('دارایی پیدا نشد.');
       ensure(asset.owner_party_id === input.builderPartyId, 'این دارایی مال سازنده نیست.', 'assetId');
-      const platform = await platformPartyId(deps, actor.orgId);
+      const platform = await platformPartyId(deps);
       for (const [pid, side] of [[input.supplierPartyId, 'supplier'], [input.builderPartyId, 'builder'], [platform, 'platform']] as const) {
         if (!(await deps.db.get('SELECT 1 FROM case_parties WHERE case_id = ? AND party_id = ?', caseId, pid))) await joinCase(deps, actor, caseId, pid, side);
       }

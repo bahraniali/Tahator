@@ -17,10 +17,15 @@
 import { audit, requirePerm, nowIso, type Actor, type Deps } from '../context.ts';
 import { DomainError, NotFound } from '../../lib/errors.ts';
 import { isValidRials } from '../../../../shared/money.ts';
-import { mapAsync } from "../../lib/async.ts";
+import { idOf } from '../../db/db.ts';
+import { sql } from 'kysely';
+import { mapAsync } from '../../lib/async.ts';
 
 export interface PostingInput { account: string; amount: number }
-export interface JournalInput { orgId: number; dealId?: number | null; kind: string; memo: string; ref?: string; lines: PostingInput[] }
+export interface JournalInput { dealId?: number | null; kind: string; memo: string; ref?: string; lines: PostingInput[] }
+
+/** A ledger sum read as text and turned into bigint, so totals never lose precision. */
+const sumText = sql<string>`CAST(COALESCE(SUM(p.amount_rials), 0) AS CHAR)`;
 
 /** Writes one balanced journal; must run inside the caller's transaction when it is part of a larger change. */
 export async function postJournal(deps: Deps, actor: Actor | null, j: JournalInput): Promise<number> {
@@ -33,50 +38,54 @@ export async function postJournal(deps: Deps, actor: Actor | null, j: JournalInp
     sum += BigInt(l.amount);
   }
   if (sum !== 0n) throw new Error('journal does not balance');
-  return await deps.db.tx(async () => {
-      if (j.ref) {
-        const prev = await deps.db.get<{ id: number }>('SELECT id FROM journals WHERE org_id = ? AND ref = ?', j.orgId, j.ref);
-        if (prev) return prev.id;
-      }
-      const id = (await deps.db.run('INSERT INTO journals (org_id, deal_id, kind, memo, ref, created_by, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            j.orgId, j.dealId ?? null, j.kind, j.memo, j.ref ?? null, actor?.userId ?? null, nowIso(deps))).id;
-      for (const l of lines) await deps.db.run('INSERT INTO postings (journal_id, org_id, account, amount_rials) VALUES (?, ?, ?, ?)', id, j.orgId, l.account, l.amount);
-      return id;
-    });
+  return deps.db.tx(async () => {
+    if (j.ref) {
+      const prev = await deps.db.q.selectFrom('journals').select('id').where('ref', '=', j.ref).executeTakeFirst();
+      if (prev) return prev.id;
+    }
+    const id = idOf(await deps.db.q.insertInto('journals').values({
+      deal_id: j.dealId ?? null, kind: j.kind, memo: j.memo, ref: j.ref ?? null, created_by: actor?.userId ?? null, at: nowIso(deps),
+    }).executeTakeFirstOrThrow());
+    await deps.db.q.insertInto('postings').values(lines.map((l) => ({ journal_id: id, account: l.account, amount_rials: l.amount }))).execute();
+    return id;
+  });
 }
 
 /** Balance of an account, optionally limited to one deal's journals. */
-export async function balance(deps: Deps, orgId: number, account: string, dealId?: number): Promise<bigint> {
-  return dealId === undefined
-    ? (await deps.db.sumBig('SELECT COALESCE(SUM(amount_rials), 0) s FROM postings WHERE org_id = ? AND account = ?', orgId, account))
-    : (await deps.db.sumBig('SELECT COALESCE(SUM(p.amount_rials), 0) s FROM postings p JOIN journals j ON j.id = p.journal_id WHERE p.org_id = ? AND p.account = ? AND j.deal_id = ?', orgId, account, dealId));
+export async function balance(deps: Deps, account: string, dealId?: number): Promise<bigint> {
+  let q = deps.db.q.selectFrom('postings as p').select(sumText.as('s')).where('p.account', '=', account);
+  if (dealId !== undefined) q = q.innerJoin('journals as j', 'j.id', 'p.journal_id').where('j.deal_id', '=', dealId);
+  return BigInt((await q.executeTakeFirstOrThrow()).s);
 }
 
 /** Every non-zero account of one deal (used by the settlement gate and the deal page). */
-export async function dealBalances(deps: Deps, orgId: number, dealId: number): Promise<{ account: string; rials: number }[]> {
-  return await deps.db.all<{ account: string; rials: number }>(
-      `SELECT p.account, SUM(p.amount_rials) rials FROM postings p JOIN journals j ON j.id = p.journal_id
-     WHERE p.org_id = ? AND j.deal_id = ? GROUP BY p.account HAVING SUM(p.amount_rials) <> 0 ORDER BY p.account`, orgId, dealId,
-    );
+export async function dealBalances(deps: Deps, dealId: number): Promise<{ account: string; rials: number }[]> {
+  const rows = await deps.db.q.selectFrom('postings as p').innerJoin('journals as j', 'j.id', 'p.journal_id')
+    .select(['p.account', sql<number>`SUM(p.amount_rials)`.as('rials')])
+    .where('j.deal_id', '=', dealId).groupBy('p.account').having(sql`SUM(p.amount_rials)`, '<>', 0).orderBy('p.account').execute();
+  return rows.map((r) => ({ account: r.account, rials: Number(r.rials) }));
 }
 
 /** Journals of a deal with their postings, newest first. */
 export async function dealLedger(deps: Deps, actor: Actor, dealId: number) {
   requirePerm(actor, 'ledger.read');
-  const deal = await deps.db.get('SELECT id FROM deals WHERE id = ? AND org_id = ?', dealId, actor.orgId);
+  const deal = await deps.db.q.selectFrom('deals').select('id').where('id', '=', dealId).executeTakeFirst();
   if (!deal) throw new NotFound();
-  const journals = await deps.db.all<{ id: number; kind: string; memo: string; at: string }>('SELECT id, kind, memo, at FROM journals WHERE org_id = ? AND deal_id = ? ORDER BY id DESC', actor.orgId, dealId);
+  const journals = await deps.db.q.selectFrom('journals').select(['id', 'kind', 'memo', 'at']).where('deal_id', '=', dealId).orderBy('id', 'desc').execute();
   return {
-    journals: (await mapAsync(journals, async (j) => ({ ...j, postings: await deps.db.all<{ account: string; amount: number }>('SELECT account, amount_rials amount FROM postings WHERE journal_id = ? ORDER BY id', j.id) }))),
-    balances: await dealBalances(deps, actor.orgId, dealId),
-    accountNames: await accountNames(deps, actor.orgId),
+    journals: await mapAsync(journals, async (j) => ({
+      ...j,
+      postings: await deps.db.q.selectFrom('postings').select(['account', 'amount_rials as amount']).where('journal_id', '=', j.id).orderBy('id').execute(),
+    })),
+    balances: await dealBalances(deps, dealId),
+    accountNames: await accountNames(deps),
   };
 }
 
 /** Human names for accounts (party names instead of ids). */
-export async function accountNames(deps: Deps, orgId: number): Promise<Record<string, string>> {
+export async function accountNames(deps: Deps): Promise<Record<string, string>> {
   const out: Record<string, string> = { pool: 'صندوق نقد مجموعه', 'platform:fees': 'درآمد مجموعه' };
-  for (const p of (await deps.db.all<{ id: number; name: string }>('SELECT id, name FROM parties WHERE org_id = ?', orgId))) {
+  for (const p of await deps.db.q.selectFrom('parties').select(['id', 'name']).execute()) {
     out[`party:${p.id}`] = p.name;
     out[`retention:${p.id}`] = `حسن انجام کار ${p.name}`;
     out[`capital:${p.id}`] = `سرمایه ${p.name}`;
@@ -84,11 +93,12 @@ export async function accountNames(deps: Deps, orgId: number): Promise<Record<st
   return out;
 }
 
-/** All account balances of the organisation (finance view); the total is always zero. */
+/** All account balances of the company (finance view); the total is always zero. */
 export async function accountsSummary(deps: Deps, actor: Actor) {
   requirePerm(actor, 'ledger.read');
   await audit(deps, actor, 'ledger.view', 'ledger', null);
-  const rows = await deps.db.all<{ account: string; rials: number }>('SELECT account, SUM(amount_rials) rials FROM postings WHERE org_id = ? GROUP BY account HAVING SUM(amount_rials) <> 0 ORDER BY account', actor.orgId);
-  const total = await deps.db.sumBig('SELECT COALESCE(SUM(amount_rials), 0) FROM postings WHERE org_id = ?', actor.orgId);
-  return { accounts: rows, names: await accountNames(deps, actor.orgId), balanced: total === 0n };
+  const rows = await deps.db.q.selectFrom('postings as p').select(['p.account', sql<number>`SUM(p.amount_rials)`.as('rials')])
+    .groupBy('p.account').having(sql`SUM(p.amount_rials)`, '<>', 0).orderBy('p.account').execute();
+  const total = BigInt((await deps.db.q.selectFrom('postings as p').select(sumText.as('s')).executeTakeFirstOrThrow()).s);
+  return { accounts: rows.map((r) => ({ account: r.account, rials: Number(r.rials) })), names: await accountNames(deps), balanced: total === 0n };
 }

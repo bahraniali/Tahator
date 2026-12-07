@@ -48,7 +48,7 @@ test('liquidity queue: a supplier asks from the portal, gets a suggested discoun
   assert.equal(pay.valueRials, 85 * B);
   await submitEvidence(c.w.deps, c.finance1, pay.id, { clientKey: key(), note: 'واریز' });
   await reviewObligation(c.w.deps, c.finance2, pay.id, { decision: 'accept' });
-  const left = (await dealBalances(c.w.deps, c.w.orgId, dealId)).filter((b) => !b.account.startsWith('retention:') && b.rials !== 0);
+  const left = (await dealBalances(c.w.deps, dealId)).filter((b) => !b.account.startsWith('retention:') && b.rials !== 0);
   assert.deepEqual(left.map((b) => [b.account, b.rials]), [[`party:${c.supplier}`, -2 * B]], 'only the retention remains, released at settlement');
   assert.equal((await c.w.deps.db.get<{ status: string }>('SELECT status FROM assets WHERE id = ?', c.unit))!.status, 'free');
 });
@@ -69,7 +69,7 @@ test('transfer to a buyer needs the builder\'s consent; the claim moves in the l
   assert.equal(t.beneficiaryPartyId, buyer);
   await submitEvidence(c.w.deps, c.legal1, t.id, { clientKey: key(), note: 'سند به نام خریدار' });
   await reviewObligation(c.w.deps, c.legal2, t.id, { decision: 'accept' });
-  assert.deepEqual((await dealBalances(c.w.deps, c.w.orgId, dealId)).filter((b) => !b.account.startsWith('retention:') && b.account !== `party:${c.supplier}`), []);
+  assert.deepEqual((await dealBalances(c.w.deps, dealId)).filter((b) => !b.account.startsWith('retention:') && b.account !== `party:${c.supplier}`), []);
 });
 
 test('the platform buys a share (shape 1) only within limits and free capital; investors share the result', async () => {

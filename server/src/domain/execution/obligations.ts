@@ -68,7 +68,7 @@ export async function generateObligations(deps: Deps, actor: Actor | null, dealI
 
 onEnterStage('execution', async (deps, actor, c) => {
   if (isFractionalParent(c)) return;
-  const d = await dealOfCase(deps, c.org_id, c.id);
+  const d = await dealOfCase(deps, c.id);
   if (d) await generateObligations(deps, actor, d.id);
 });
 
@@ -106,9 +106,9 @@ export async function submitEvidence(deps: Deps, actor: Actor, obligationId: num
       const id = (await deps.db.run('INSERT INTO evidence (org_id, obligation_id, document_id, note, taken_at, lat, lng, submitted_by, client_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             actor.orgId, o.id, input.documentId ?? null, input.note?.trim() || null, input.takenAt ?? null, input.lat ?? null, input.lng ?? null, actor.userId, input.clientKey, nowIso(deps))).id;
       await deps.db.run("UPDATE obligations SET state = 'submitted' WHERE id = ?", o.id);
-      const d = await getDeal(deps, actor.orgId, o.deal_id);
+      const d = await getDeal(deps, o.deal_id);
       await caseEvent(deps, actor, d.case_id, 'evidence', `مدرک برای «${o.title}» رسید و منتظر تأیید است.`);
-      await alert(deps, actor.orgId, { role: o.approver_role }, 'مدرک تازه منتظر تأیید شماست', `«${o.title}»`, `/inspect`, `evidence:${id}`);
+      await alert(deps, { role: o.approver_role }, 'مدرک تازه منتظر تأیید شماست', `«${o.title}»`, `/inspect`, `evidence:${id}`);
       return { id, duplicate: false };
     });
 }
@@ -126,11 +126,11 @@ export async function reviewObligation(deps: Deps, actor: Actor, obligationId: n
         ensure(last.submitted_by !== actor.userId, 'کسی که مدرک را فرستاده نمی‌تواند خودش تأیید کند؛ نفر دوم لازم است.', 'form');
         if (input.decision === 'reject') ensure(input.note?.trim(), 'بنویسید چه چیزی کم است تا طرف اصلاح کند.', 'note');
         await deps.db.run('INSERT INTO obligation_reviews (obligation_id, decision, note, by_user_id, at) VALUES (?, ?, ?, ?, ?)', o.id, input.decision, input.note?.trim() || null, actor.userId, nowIso(deps));
-        const d = await getDeal(deps, actor.orgId, o.deal_id);
+        const d = await getDeal(deps, o.deal_id);
         if (input.decision === 'reject') {
           await deps.db.run("UPDATE obligations SET state = 'rejected' WHERE id = ?", o.id);
           await caseEvent(deps, actor, d.case_id, 'review', `«${o.title}» رد شد: ${input.note!.trim()}`);
-          await alert(deps, actor.orgId, { partyId: o.obligor_party_id }, 'مدرک شما تأیید نشد', `«${o.title}»: ${input.note!.trim()}`, `/portal/cases/${d.case_id}`, `reject:${o.id}:${(await deps.db.get<{ n: number }>('SELECT COUNT(*) n FROM obligation_reviews WHERE obligation_id = ?', o.id))!.n}`);
+          await alert(deps, { partyId: o.obligor_party_id }, 'مدرک شما تأیید نشد', `«${o.title}»: ${input.note!.trim()}`, `/portal/cases/${d.case_id}`, `reject:${o.id}:${(await deps.db.get<{ n: number }>('SELECT COUNT(*) n FROM obligation_reviews WHERE obligation_id = ?', o.id))!.n}`);
           return;
         }
         await deps.db.run("UPDATE obligations SET state = 'accepted', accepted_at = ?, accepted_by = ? WHERE id = ?", nowIso(deps), actor.userId, o.id);
@@ -139,7 +139,7 @@ export async function reviewObligation(deps: Deps, actor: Actor, obligationId: n
         for (const h of acceptHooks) await h(deps, actor, o);
         await audit(deps, actor, 'obligation.accept', 'obligation', o.id);
         await caseEvent(deps, actor, d.case_id, 'review', `«${o.title}» تأیید شد.`);
-        await alert(deps, actor.orgId, { partyId: o.obligor_party_id }, 'تعهد شما تأیید شد', `«${o.title}»`, `/portal/cases/${d.case_id}`, `accept:${o.id}`);
+        await alert(deps, { partyId: o.obligor_party_id }, 'تعهد شما تأیید شد', `«${o.title}»`, `/portal/cases/${d.case_id}`, `accept:${o.id}`);
       });
 }
 
@@ -159,7 +159,7 @@ export async function postDelivery(deps: Deps, actor: Actor | null, o: Obligatio
 
 /** Releases asset shares in proportion to accepted value, finalises transfers, and ticks the stage tasks. */
 export async function afterAccept(deps: Deps, actor: Actor | null, o: ObligationRow): Promise<void> {
-  const d = await getDeal(deps, o.org_id, o.deal_id);
+  const d = await getDeal(deps, o.deal_id);
   if (o.kind === 'transfer') {
     for (const a of (await deps.db.all<{ asset_id: number }>("SELECT DISTINCT asset_id FROM asset_shares WHERE deal_id = ? AND party_id = ? AND status IN ('provisional', 'blocked')", d.id, o.beneficiary_party_id))) {
       const owedStill = (await deps.db.get<{ n: number }>("SELECT COUNT(*) n FROM obligations WHERE deal_id = ? AND beneficiary_party_id = ? AND kind = 'transfer' AND state <> 'accepted'", d.id, o.beneficiary_party_id))!.n;
@@ -196,8 +196,8 @@ export async function recomputeRelease(deps: Deps, dealId: number): Promise<void
 export async function releaseRetention(deps: Deps, actor: Actor, dealId: number): Promise<number> {
   requirePerm(actor, 'ledger.write');
   return await deps.db.tx(async () => {
-      const d = await getDeal(deps, actor.orgId, dealId);
-      const c = await getCaseRow(deps, actor.orgId, d.case_id);
+      const d = await getDeal(deps, dealId);
+      const c = await getCaseRow(deps, d.case_id);
       ensure(c.stage_key === 'settlement' || c.status !== 'active', 'حسن انجام کار در مرحله تسویه آزاد می‌شود.', 'form');
       ensure(!(await deps.db.get("SELECT 1 FROM disputes WHERE deal_id = ? AND status = 'open'", dealId)), 'تا اختلاف باز است، حسن انجام کار آزاد نمی‌شود.', 'form');
       let total = 0;
@@ -205,7 +205,7 @@ export async function releaseRetention(deps: Deps, actor: Actor, dealId: number)
         const held = applyBp(o.value_rials, o.retention_bp);
         if (held <= 0) continue;
         if ((await deps.db.get('SELECT 1 FROM journals WHERE org_id = ? AND ref = ?', actor.orgId, `retention:${o.id}`))) continue;
-        await postJournal(deps, actor, { orgId: actor.orgId, dealId, kind: 'retention_release', memo: `آزادسازی حسن انجام کار «${o.title}»`, ref: `retention:${o.id}`,
+        await postJournal(deps, actor, { dealId, kind: 'retention_release', memo: `آزادسازی حسن انجام کار «${o.title}»`, ref: `retention:${o.id}`,
                     lines: [{ account: `retention:${o.obligor_party_id}`, amount: -held }, { account: `party:${o.obligor_party_id}`, amount: held }] });
         total += held;
       }
@@ -231,7 +231,7 @@ const OBLIGATION_SELECT = 'SELECT o.*, a.name obligor_name, b.name beneficiary_n
 
 /** Obligations of a case's deal(s) with health and evidence; a party sees only the ones it gives or receives. */
 export async function obligationsForCase(deps: Deps, actor: Actor, caseId: number) {
-  const c = await getCaseRow(deps, actor.orgId, caseId);
+  const c = await getCaseRow(deps, caseId);
   await assertCaseVisible(deps, actor, c);
   const ids = await dealIdsForCase(deps, c);
   if (!ids.length) return { obligations: [], summary: { total: 0, accepted: 0, red: 0, yellow: 0 } };
@@ -246,7 +246,7 @@ export async function obligationsForCase(deps: Deps, actor: Actor, caseId: numbe
 
 /** Obligations of one deal (route by deal id). */
 export async function obligationsForDeal(deps: Deps, actor: Actor, dealId: number) {
-  const d = await getDeal(deps, actor.orgId, dealId);
+  const d = await getDeal(deps, dealId);
   return await obligationsForCase(deps, actor, d.case_id);
 }
 
@@ -324,8 +324,8 @@ export async function obligationAlerts(deps: Deps): Promise<number> {
     await deps.db.run('INSERT INTO alerts_sent (obligation_id, kind, at) VALUES (?, ?, ?)', o.id, kind, nowIso(deps));
     const title = kind === 'late' ? 'تعهد از مهلت گذشت' : `${days.toLocaleString('fa-IR')} روز تا مهلت تعهد`;
     const body = `«${o.title}» — مهلت ${showDay(o.due_day)}`;
-    await alert(deps, o.org_id, { partyId: o.obligor_party_id }, title, body, `/portal/cases/${o.case_id}`, `due:${o.id}:${kind}`);
-    if (kind === 'late') await alert(deps, o.org_id, { role: 'broker' }, title, body, `/cases/${o.case_id}?tab=obligations`, `due-staff:${o.id}`);
+    await alert(deps, { partyId: o.obligor_party_id }, title, body, `/portal/cases/${o.case_id}`, `due:${o.id}:${kind}`);
+    if (kind === 'late') await alert(deps, { role: 'broker' }, title, body, `/cases/${o.case_id}?tab=obligations`, `due-staff:${o.id}`);
     n++;
   }
   return n;

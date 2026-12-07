@@ -24,7 +24,7 @@ export async function createRfq(deps: Deps, actor: Actor, caseId: number, input:
   ensure(Array.isArray(input.items) && input.items.length > 0, 'دست‌کم یک قلم کالا یا خدمت بنویسید.', 'items');
   ensure(Array.isArray(input.supplierPartyIds) && input.supplierPartyIds.length > 0, 'دست‌کم یک تأمین‌کننده را دعوت کنید.', 'supplierPartyIds');
   return await deps.db.tx(async () => {
-      const c = await getCaseRow(deps, actor.orgId, caseId);
+      const c = await getCaseRow(deps, caseId);
       ensure(c.kind === 'purchase', 'استعلام قیمت فقط در پرونده خرید نقدی است.', 'form');
       ensure(c.status === 'active', 'این پرونده بسته است.', 'form');
       ensure(!(await deps.db.get("SELECT 1 FROM rfqs WHERE case_id = ? AND status = 'open'", caseId)), 'این پرونده یک استعلام باز دارد.', 'form');
@@ -100,7 +100,7 @@ export async function getRfq(deps: Deps, actor: Actor, rfqId: number) {
     invites: actor.kind === 'party' ? [] : (await deps.db.all<{ partyId: number; name: string; quoted: number }>('SELECT p.id partyId, p.name, EXISTS (SELECT 1 FROM quotes q WHERE q.rfq_id = i.rfq_id AND q.supplier_party_id = p.id) quoted FROM rfq_invites i JOIN parties p ON p.id = i.supplier_party_id WHERE i.rfq_id = ?', rfqId))
       .map((i) => ({ ...i, quoted: !!i.quoted })),
     quotes: (await mapAsync(quotes, async (q) => {
-          const s = await currentScore(deps, actor.orgId, q.supplierPartyId);
+          const s = await currentScore(deps, q.supplierPartyId);
           return { ...q, totalRials: q.goodsRials + q.servicesRials, cheapest: q.goodsRials + q.servicesRials === minTotal, fastest: q.deliveryDays === minDays, tier: s?.tier ?? null };
         })),
   };
@@ -117,11 +117,11 @@ export async function awardQuote(deps: Deps, actor: Actor, rfqId: number, quoteI
   return await deps.db.tx(async () => {
       const r = await getRfqRow(deps, actor.orgId, rfqId);
       ensure(r.status === 'open', 'این استعلام قبلاً بسته شده است.', 'form');
-      const c = await getCaseRow(deps, actor.orgId, r.case_id);
+      const c = await getCaseRow(deps, r.case_id);
       ensure(c.status === 'active' && c.stage_key === 'award', 'انتخاب پیشنهاد در مرحله «انتخاب تأمین‌کننده» انجام می‌شود.', 'form');
       const q = await deps.db.get<{ id: number; supplier_party_id: number; goods_rials: number; services_rials: number; delivery_days: number }>('SELECT * FROM quotes WHERE id = ? AND rfq_id = ?', quoteId, rfqId);
       if (!q) throw new NotFound('پیشنهاد پیدا نشد.');
-      ensure(!(await dealOfCase(deps, actor.orgId, c.id)), 'این پرونده معامله دارد.', 'form');
+      ensure(!(await dealOfCase(deps, c.id)), 'این پرونده معامله دارد.', 'form');
       await deps.db.run("UPDATE rfqs SET status = 'awarded', awarded_quote_id = ? WHERE id = ?", q.id, rfqId);
       if (!(await deps.db.get('SELECT 1 FROM case_parties WHERE case_id = ? AND party_id = ?', c.id, q.supplier_party_id))) await joinCase(deps, actor, c.id, q.supplier_party_id, 'supplier');
       const now = nowIso(deps);
@@ -151,6 +151,6 @@ registerGate('rfq', async (deps, c) => {
 
 registerGate('award', async (deps, c) => {
   if (c.kind !== 'purchase') return null;
-  return (await dealOfCase(deps, c.org_id, c.id)) ? null : 'هنوز پیشنهادی انتخاب نشده است.';
+  return (await dealOfCase(deps, c.id)) ? null : 'هنوز پیشنهادی انتخاب نشده است.';
 });
 

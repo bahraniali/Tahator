@@ -136,10 +136,10 @@ test('a case keeps the template version it started with', async () => {
   const broker = await w.staff(['broker']);
   const s = await w.party(['supplier']);
   const id = await openCaseFromRequest(w.deps, broker, await createRequest(w.deps, broker, { partyId: s, direction: 'offer', category: 'نما', title: 'نمای سنگی' }));
-  const v1 = await latestTemplateId(w.deps, w.orgId, 'barter');
+  const v1 = await latestTemplateId(w.deps, 'barter');
   const changed = structuredClone(BARTER_V1);
   changed.stages[0]!.tasks.push({ key: 'extra', title: 'کار تازه', role: 'broker', mandatory: true });
-  const v2 = await addTemplateVersion(w.deps, w.orgId, 'barter', changed);
+  const v2 = await addTemplateVersion(w.deps, 'barter', changed);
   assert.notEqual(v1, v2);
   assert.equal((await w.deps.db.get<{ template_id: number }>('SELECT template_id FROM cases WHERE id = ?', id))!.template_id, v1);
   await assert.rejects(async () => await w.deps.db.run('UPDATE board_templates SET definition = ? WHERE id = ?', '{}', v1));

@@ -56,7 +56,7 @@ export async function world(orgName = 'مجموعه آزمون'): Promise<World>
   const notifier = new FakeNotifier();
   const deps: Deps = { db, keys: deriveKeys(Buffer.alloc(32, 7)), dataDir: dir, clock: () => clock.now, notifier };
   const { orgId, userId } = await bootstrapOrg(deps, orgName, { username: `admin${++userSeq}${process.pid}`, displayName: 'مدیر', password: 'admin-password-1' });
-  await ensureDefaultTemplates(deps, orgId);
+  await ensureDefaultTemplates(deps);
   const admin: Actor = { orgId, userId, kind: 'staff', roles: ['admin'], partyId: null, name: 'مدیر' };
   return {
     deps, clock, notifier, orgId, admin, dir,

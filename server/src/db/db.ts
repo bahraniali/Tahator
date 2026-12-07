@@ -131,3 +131,14 @@ export class Db {
     await this.kysely.destroy();
   }
 }
+
+/** The new row id of an INSERT result. */
+export function idOf(r: { insertId?: bigint | number }): number {
+  return Number(r.insertId ?? 0);
+}
+
+/** How many rows an UPDATE or DELETE matched. */
+export function changed(r: { numUpdatedRows?: bigint; numDeletedRows?: bigint } | { numUpdatedRows?: bigint; numDeletedRows?: bigint }[]): number {
+  const x = Array.isArray(r) ? r[0] : r;
+  return Number(x?.numUpdatedRows ?? x?.numDeletedRows ?? 0);
+}

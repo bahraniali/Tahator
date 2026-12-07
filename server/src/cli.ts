@@ -56,13 +56,13 @@ if (cmd === 'migrate') {
   if (!orgName || !username) { console.error('usage: cli bootstrap <org name> <admin username>'); process.exit(2); }
   const existing = await db.get<{ id: number }>('SELECT id FROM orgs WHERE name = ?', orgName);
   if (existing) {
-    await ensureDefaultTemplates(deps, existing.id);
+    await ensureDefaultTemplates(deps);
     await ensureContractTemplates(deps, existing.id);
     console.log(`organisation already exists (id ${existing.id}); templates checked`);
   } else {
     const password = await hiddenPrompt('admin password (hidden): ');
     const { orgId } = await bootstrapOrg(deps, orgName, { username, displayName: 'مدیر سامانه', password });
-    await ensureDefaultTemplates(deps, orgId);
+    await ensureDefaultTemplates(deps);
     await ensureContractTemplates(deps, orgId);
     console.log(`organisation ${orgId} created with admin «${username}»`);
   }

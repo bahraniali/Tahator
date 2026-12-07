@@ -126,10 +126,10 @@ on('documents.upload', { kind: 'auth' }, async (ctx) => {
 on('documents.list', { kind: 'auth' }, async (ctx) => {
   const o = owner(ctx, 'query');
   await assertOwnerAccess(ctx.deps, ctx.actor, o.type, o.id);
-  return await listDocuments(ctx.deps, ctx.actor.orgId, o);
+  return await listDocuments(ctx.deps, o);
 });
 on('documents.download', { kind: 'auth' }, async (ctx) => {
-  const d = await documentMeta(ctx.deps, ctx.actor.orgId, idParam(ctx));
+  const d = await documentMeta(ctx.deps, idParam(ctx));
   await assertOwnerAccess(ctx.deps, ctx.actor, d.owner_type, d.owner_id);
   return { $raw: { type: d.mime, body: await readDocument(ctx.deps, ctx.actor, d), filename: d.name } };
 });

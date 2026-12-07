@@ -49,7 +49,7 @@ export async function openDispute(deps: Deps, actor: Actor, obligationId: number
         if (o.obligor_party_id !== actor.partyId && o.beneficiary_party_id !== actor.partyId) throw new NotFound('تعهد پیدا نشد.');
       } else requirePerm(actor, 'disputes.write');
       ensure(!o.paused, 'برای این تعهد اختلاف باز است.', 'form');
-      const deal = await getDeal(deps, actor.orgId, o.deal_id);
+      const deal = await getDeal(deps, o.deal_id);
       const against = input.againstPartyId ?? (actor.kind === 'party' ? (o.obligor_party_id === actor.partyId ? o.beneficiary_party_id : o.obligor_party_id) : o.obligor_party_id);
       ensure(against === o.obligor_party_id || against === o.beneficiary_party_id, 'طرف اختلاف باید یکی از دو طرف تعهد باشد.', 'againstPartyId');
       const raisedBy = actor.kind === 'party' ? actor.partyId : (against === o.obligor_party_id ? o.beneficiary_party_id : o.obligor_party_id);
@@ -62,14 +62,14 @@ export async function openDispute(deps: Deps, actor: Actor, obligationId: number
       await deps.db.run('UPDATE cases SET disputed = 1 WHERE id = ?', deal.case_id);
       await deps.db.run("UPDATE asset_shares SET status = 'blocked' WHERE deal_id = ? AND party_id = ? AND status = 'provisional'", deal.id, against);
       if (o.state === 'accepted' && o.value_rials > 0) {
-        await postJournal(deps, actor, { orgId: actor.orgId, dealId: deal.id, kind: 'suspense', memo: `تعلیق ارزش «${o.title}» به خاطر اختلاف`, ref: `suspense:${id}`,
+        await postJournal(deps, actor, { dealId: deal.id, kind: 'suspense', memo: `تعلیق ارزش «${o.title}» به خاطر اختلاف`, ref: `suspense:${id}`,
                     lines: [{ account: `party:${o.obligor_party_id}`, amount: -o.value_rials }, { account: `suspense:${id}`, amount: o.value_rials }] });
       }
       await devent(deps, actor, id, 'open', `اختلاف ثبت شد: ${input.summary.trim()} — گام ۱ (${STEP_NAME[1]}) تا ${showDay(addDays(today(deps), STEP_DAYS[1]!))}`);
       await caseEvent(deps, actor, deal.case_id, 'dispute', `اختلاف بر سر «${o.title}» ثبت شد.`);
       await audit(deps, actor, 'dispute.open', 'dispute', id);
-      await alert(deps, actor.orgId, { partyId: against }, 'اخطار رسمی درباره تعهد شما', `«${o.title}»: ${input.summary.trim()} — مهلت پاسخ ${STEP_DAYS[1]!.toLocaleString('fa-IR')} روز`, `/portal/cases/${deal.case_id}`, `dispute:${id}:1`);
-      await alert(deps, actor.orgId, { role: 'legal' }, 'اختلاف تازه', `«${o.title}» — ${input.summary.trim()}`, `/disputes/${id}`, `dispute-staff:${id}`);
+      await alert(deps, { partyId: against }, 'اخطار رسمی درباره تعهد شما', `«${o.title}»: ${input.summary.trim()} — مهلت پاسخ ${STEP_DAYS[1]!.toLocaleString('fa-IR')} روز`, `/portal/cases/${deal.case_id}`, `dispute:${id}:1`);
+      await alert(deps, { role: 'legal' }, 'اختلاف تازه', `«${o.title}» — ${input.summary.trim()}`, `/disputes/${id}`, `dispute-staff:${id}`);
       return id;
     });
 }
@@ -85,7 +85,7 @@ export async function escalate(deps: Deps, actor: Actor, disputeId: number, note
       const step = d.step + 1;
       await deps.db.run('UPDATE disputes SET step = ?, step_due_day = ? WHERE id = ?', step, addDays(today(deps), STEP_DAYS[step]!), d.id);
       await devent(deps, actor, d.id, 'escalate', `گام ${step.toLocaleString('fa-IR')} (${STEP_NAME[step]}): ${note.trim()}`);
-      await alert(deps, actor.orgId, { partyId: d.against_party_id }, `اختلاف به گام «${STEP_NAME[step]}» رفت`, note.trim(), `/portal/cases/${d.case_id}`, `dispute:${d.id}:${step}`);
+      await alert(deps, { partyId: d.against_party_id }, `اختلاف به گام «${STEP_NAME[step]}» رفت`, note.trim(), `/portal/cases/${d.case_id}`, `dispute:${d.id}:${step}`);
       return step;
     });
 }
@@ -131,7 +131,7 @@ export async function resolveDispute(deps: Deps, actor: Actor, disputeId: number
           const x = input.compensationRials ?? 0;
           ensure(isValidRials(x) && x > 0, 'مبلغ جبران را وارد کنید.', 'compensationRials');
           await reopen(deps, o!, due);
-          await postJournal(deps, actor, { orgId: actor.orgId, dealId: d.deal_id, kind: 'adjustment', memo: `جبران خسارت به حکم اختلاف ${d.id}`, ref: `compensation:${d.id}`,
+          await postJournal(deps, actor, { dealId: d.deal_id, kind: 'adjustment', memo: `جبران خسارت به حکم اختلاف ${d.id}`, ref: `compensation:${d.id}`,
                         lines: [{ account: `party:${fault}`, amount: -x }, { account: `party:${other}`, amount: x }] });
           await addObligation(deps, o!, { obligor: fault, beneficiary: other, kind: 'payment', title: `پرداخت جبران خسارت اختلاف شماره ${d.id}`, due, value: x, approver: 'finance' });
         } else if (input.outcome === 'replacement') {
@@ -147,7 +147,7 @@ export async function resolveDispute(deps: Deps, actor: Actor, disputeId: number
             const rest = s.share_bp - s.released_bp;
             if (s.released_bp > 0) await deps.db.run("UPDATE asset_shares SET share_bp = released_bp, status = 'provisional' WHERE id = ?", s.id);
             else await deps.db.run("UPDATE asset_shares SET status = 'cancelled' WHERE id = ?", s.id);
-            if (rest > 0) await commitShare(deps, actor.orgId, { assetId: s.asset_id, partyId: rp, shareBp: rest, dealId: d.deal_id });
+            if (rest > 0) await commitShare(deps, { assetId: s.asset_id, partyId: rp, shareBp: rest, dealId: d.deal_id });
           }
           // the transfer still owed to the faulting supplier is split: what it already delivered stays its own, the rest goes to the replacement
           const delivered = (await deps.db.get<{ v: number }>("SELECT COALESCE(SUM(value_rials), 0) v FROM obligations WHERE deal_id = ? AND obligor_party_id = ? AND state = 'accepted' AND kind <> 'transfer'", d.deal_id, fault))!.v;
@@ -156,7 +156,7 @@ export async function resolveDispute(deps: Deps, actor: Actor, disputeId: number
             const k = Math.min(keep, t.value_rials);
             keep -= k;
             await deps.db.run('UPDATE obligations SET beneficiary_party_id = ?, value_rials = ? WHERE id = ?', rp, t.value_rials - k, t.id);
-            if (k > 0) await addObligation(deps, t, { obligor: t.obligor_party_id, beneficiary: fault, kind: 'transfer', title: `انتقال سهم کسب‌شده به ${(await accountNames(deps, actor.orgId))[`party:${fault}`]}`, due, value: k, approver: 'legal' });
+            if (k > 0) await addObligation(deps, t, { obligor: t.obligor_party_id, beneficiary: fault, kind: 'transfer', title: `انتقال سهم کسب‌شده به ${(await accountNames(deps))[`party:${fault}`]}`, due, value: k, approver: 'legal' });
           }
           await deps.db.run("UPDATE obligations SET beneficiary_party_id = ? WHERE deal_id = ? AND beneficiary_party_id = ? AND state <> 'accepted' AND kind <> 'transfer'", rp, d.deal_id, fault);
           await caseEvent(deps, actor, d.case_id, 'dispute', 'تأمین‌کننده جایگزین شد؛ الحاقیه قرارداد را تنظیم کنید.');
@@ -175,14 +175,14 @@ export async function resolveDispute(deps: Deps, actor: Actor, disputeId: number
 
         await deps.db.run('UPDATE disputes SET status = ?, outcome = ?, fault_party_id = ?, resolved_at = ? WHERE id = ?', 'resolved', input.outcome, fault, now, d.id);
         await devent(deps, actor, d.id, 'resolve', `نتیجه: ${OUTCOME_NAME[input.outcome]} — ${input.note.trim()}`);
-        await penalize(deps, actor, actor.orgId, fault, PENALTY[input.outcome]!, `اختلاف ${d.id}: ${OUTCOME_NAME[input.outcome]}`);
+        await penalize(deps, actor, fault, PENALTY[input.outcome]!, `اختلاف ${d.id}: ${OUTCOME_NAME[input.outcome]}`);
         if (input.outcome !== 'termination') await recomputeRelease(deps, d.deal_id);
         if (!(await deps.db.get("SELECT 1 FROM disputes WHERE case_id = ? AND status = 'open'", d.case_id))) await deps.db.run('UPDATE cases SET disputed = 0 WHERE id = ?', d.case_id);
         await audit(deps, actor, 'dispute.resolve', 'dispute', d.id, { outcome: input.outcome });
         await caseEvent(deps, actor, d.case_id, 'dispute', `اختلاف با «${OUTCOME_NAME[input.outcome]}» حل شد.`);
-        for (const p of [fault, other]) await alert(deps, actor.orgId, { partyId: p }, 'نتیجه اختلاف', `${OUTCOME_NAME[input.outcome]}: ${input.note.trim()}`, `/portal/cases/${d.case_id}`, `dispute-resolve:${d.id}:${p}`);
+        for (const p of [fault, other]) await alert(deps, { partyId: p }, 'نتیجه اختلاف', `${OUTCOME_NAME[input.outcome]}: ${input.note.trim()}`, `/portal/cases/${d.case_id}`, `dispute-resolve:${d.id}:${p}`);
         if (input.outcome === 'termination') {
-          const c = await getCaseRow(deps, actor.orgId, d.case_id);
+          const c = await getCaseRow(deps, d.case_id);
           if (c.status === 'active') await endCase(deps, actor, c.id, 'cancelled', `فسخ به حکم اختلاف: ${input.note.trim()}`);
         }
       });
@@ -191,7 +191,7 @@ export async function resolveDispute(deps: Deps, actor: Actor, disputeId: number
 async function releaseSuspense(deps: Deps, actor: Actor, d: DisputeRow, o: ObligationRow): Promise<void> {
   const held = await deps.db.sumBig("SELECT COALESCE(SUM(amount_rials), 0) FROM postings WHERE org_id = ? AND account = ?", d.org_id, `suspense:${d.id}`);
   if (held === 0n) return;
-  await postJournal(deps, actor, { orgId: d.org_id, dealId: d.deal_id, kind: 'suspense_release', memo: `پایان تعلیق اختلاف ${d.id}`, ref: `suspense-release:${d.id}`,
+  await postJournal(deps, actor, { dealId: d.deal_id, kind: 'suspense_release', memo: `پایان تعلیق اختلاف ${d.id}`, ref: `suspense-release:${d.id}`,
         lines: [{ account: `suspense:${d.id}`, amount: -Number(held) }, { account: `party:${o.obligor_party_id}`, amount: Number(held) }] });
 }
 
@@ -241,9 +241,9 @@ export async function listDisputes(deps: Deps, actor: Actor, status: 'open' | 'r
 export async function showDispute(deps: Deps, actor: Actor, disputeId: number) {
   const d = await getDispute(deps, actor.orgId, disputeId);
   visible(deps, actor, d);
-  const c = await getCaseRow(deps, actor.orgId, d.case_id);
+  const c = await getCaseRow(deps, d.case_id);
   const o = d.obligation_id ? (await deps.db.get<{ id: number; title: string; value_rials: number; due_day: string; state: string; obligor_party_id: number; beneficiary_party_id: number }>('SELECT id, title, value_rials, due_day, state, obligor_party_id, beneficiary_party_id FROM obligations WHERE id = ?', d.obligation_id)) : null;
-  const names = await accountNames(deps, actor.orgId);
+  const names = await accountNames(deps);
   return {
     id: d.id, caseId: d.case_id, caseNumber: c.number, caseTitle: c.title, dealId: d.deal_id, step: d.step, stepName: STEP_NAME[d.step], stepDueDay: d.step_due_day, status: d.status, outcome: d.outcome,
     summary: d.summary, breachCount: d.breach_count, suspendedRials: d.suspended_rials, againstPartyId: d.against_party_id, againstName: names[`party:${d.against_party_id}`], raisedByName: d.raised_by_party_id ? names[`party:${d.raised_by_party_id}`] : null,
@@ -261,9 +261,9 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': 
 export async function evidenceBundle(deps: Deps, actor: Actor, disputeId: number): Promise<string> {
   requirePerm(actor, 'disputes.write');
   const d = await getDispute(deps, actor.orgId, disputeId);
-  const c = await getCaseRow(deps, actor.orgId, d.case_id);
+  const c = await getCaseRow(deps, d.case_id);
   await assertCaseVisible(deps, actor, c);
-  const names = await accountNames(deps, actor.orgId);
+  const names = await accountNames(deps);
   const contract = await deps.db.get<{ version: number; sha256: string; status: string; signed_at: string | null; registration_code: string | null; body: string }>("SELECT version, sha256, status, signed_at, registration_code, body FROM contracts WHERE deal_id = ? AND status IN ('signed', 'registered') ORDER BY version DESC LIMIT 1", d.deal_id);
   const legs = await deps.db.all<{ title: string; kind: string; from_party_id: number; to_party_id: number; value_rials: number; due_day: string | null }>('SELECT title, kind, from_party_id, to_party_id, value_rials, due_day FROM deal_legs WHERE deal_id = ?', d.deal_id);
   const ev = d.obligation_id ? (await deps.db.all<{ note: string | null; taken_at: string | null; lat: number | null; lng: number | null; created_at: string; name: string | null; sha256: string | null; by: string }>(
@@ -282,7 +282,7 @@ export async function evidenceBundle(deps: Deps, actor: Actor, disputeId: number
 <h2>مدارک ارسالی</h2><table><tr><th>زمان ثبت</th><th>زمان عکس</th><th>موقعیت</th><th>فایل</th><th>اثر انگشت فایل</th><th>توضیح</th><th>فرستنده</th></tr>${ev.map((e) => `<tr><td>${esc(showInstant(e.created_at))}</td><td>${esc(e.taken_at ? showInstant(e.taken_at) : '—')}</td><td class="ltr">${e.lat != null ? `${e.lat.toFixed(5)}, ${e.lng!.toFixed(5)}` : '—'}</td><td>${esc(e.name ?? '—')}</td><td class="ltr">${esc(e.sha256 ?? '—')}</td><td>${esc(e.note ?? '')}</td><td>${esc(e.by)}</td></tr>`).join('')}</table>
 <h2>بررسی‌ها</h2><table><tr><th>زمان</th><th>نتیجه</th><th>توضیح</th><th>بررسی‌کننده</th></tr>${reviews.map((r) => row([showInstant(r.at), r.decision === 'accept' ? 'تأیید' : 'رد', r.note ?? '', r.by])).join('')}</table>
 <h2>مراحل اختلاف</h2><table>${events.map((e) => row([showInstant(e.at), e.text])).join('')}</table>
-<h2>مانده دفتر کل معامله</h2><table>${(await dealBalances(deps, actor.orgId, d.deal_id)).map((b) => row([names[b.account] ?? b.account, formatToman(b.rials)])).join('') || row(['همه حساب‌ها صفر است', ''])}</table>
+<h2>مانده دفتر کل معامله</h2><table>${(await dealBalances(deps, d.deal_id)).map((b) => row([names[b.account] ?? b.account, formatToman(b.rials)])).join('') || row(['همه حساب‌ها صفر است', ''])}</table>
 </body></html>`;
 }
 
@@ -296,6 +296,6 @@ registerInboxProvider(async (deps, actor) => {
 registerScheduler(async (deps) => {
   const t = today(deps);
   for (const d of (await deps.db.all<DisputeRow>("SELECT * FROM disputes WHERE status = 'open' AND step_due_day < ?", t))) {
-    await alert(deps, d.org_id, { role: 'legal' }, 'مهلت گام اختلاف گذشت', `اختلاف ${d.id} — گام «${STEP_NAME[d.step]}»`, `/disputes/${d.id}`, `dispute-late:${d.id}:${d.step}`);
+    await alert(deps, { role: 'legal' }, 'مهلت گام اختلاف گذشت', `اختلاف ${d.id} — گام «${STEP_NAME[d.step]}»`, `/disputes/${d.id}`, `dispute-late:${d.id}:${d.step}`);
   }
 });

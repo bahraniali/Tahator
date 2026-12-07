@@ -85,16 +85,14 @@ export function today(deps: Deps): string {
 
 /** Appends one audit row. meta must never contain secrets or sealed plaintext. */
 export async function audit(deps: Deps, actor: Actor | null, action: string, entity: string, entityId: number | null, meta?: Record<string, unknown>): Promise<void> {
-  await deps.db.run(
-        'INSERT INTO audit_log (org_id, actor_user_id, action, entity, entity_id, meta, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        actor?.orgId ?? 0, actor?.userId ?? null, action, entity, entityId, meta ? JSON.stringify(meta) : null, nowIso(deps),
-      );
+  await deps.db.q.insertInto('audit_log').values({
+    actor_user_id: actor?.userId ?? null, action, entity, entity_id: entityId, meta: meta ? JSON.stringify(meta) : null, at: nowIso(deps),
+  }).execute();
 }
 
 /** Adds an in-app notification for a staff user or a party; delivery to Bale goes through the job queue. */
-export async function notify(deps: Deps, orgId: number, to: { userId?: number; partyId?: number }, title: string, body: string, link?: string): Promise<void> {
-  await deps.db.run(
-        'INSERT INTO notifications (org_id, user_id, party_id, title, body, link, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        orgId, to.userId ?? null, to.partyId ?? null, title, body, link ?? null, nowIso(deps),
-      );
+export async function notify(deps: Deps, to: { userId?: number; partyId?: number }, title: string, body: string, link?: string): Promise<void> {
+  await deps.db.q.insertInto('notifications').values({
+    user_id: to.userId ?? null, party_id: to.partyId ?? null, title, body, link: link ?? null, created_at: nowIso(deps),
+  }).execute();
 }

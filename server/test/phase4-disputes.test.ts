@@ -50,10 +50,10 @@ test('opening a dispute pauses the obligation, freezes the share, marks the case
 
 test('settlement outcome: corrective obligation, new due day, penalty; the dispute closes only after the fix is accepted', async () => {
   const { c, caseId, goods } = await setup();
-  const before = (await currentScore(c.w.deps, c.w.orgId, c.supplier))!.score;
+  const before = (await currentScore(c.w.deps, c.supplier))!.score;
   const id = await openDispute(c.w.deps, c.legal1, goods.id, { summary: 'تأخیر تحویل' });
   await resolveDispute(c.w.deps, c.legal1, id, { outcome: 'settlement', note: 'تحویل تا دو هفته با تعویض پمپ', correctiveTitle: 'تعویض پمپ معیوب', newDueDay: '2026-12-21' });
-  assert.equal((await currentScore(c.w.deps, c.w.orgId, c.supplier))!.score, before - 5);
+  assert.equal((await currentScore(c.w.deps, c.supplier))!.score, before - 5);
   assert.equal((await getCase(c.w.deps, c.w.admin, caseId)).disputed, false);
   const obl = (await obligationsForCase(c.w.deps, c.broker, caseId)).obligations;
   const corrective = obl.find((o) => o.kind === 'corrective')!;
@@ -73,9 +73,9 @@ test('compensation after acceptance: value goes to suspense, comes back, an adju
     await reviewObligation(c.w.deps, r, o.id, { decision: 'accept' });
   }
   const id = await openDispute(c.w.deps, c.legal1, goods.id, { summary: 'نشتی در لوله‌کشی پس از تحویل' });
-  assert.ok((await dealBalances(c.w.deps, c.w.orgId, dealId)).some((b) => b.account === `suspense:${id}` && b.rials === 60 * B));
+  assert.ok((await dealBalances(c.w.deps, dealId)).some((b) => b.account === `suspense:${id}` && b.rials === 60 * B));
   await resolveDispute(c.w.deps, c.legal1, id, { outcome: 'compensation', note: 'کارشناس ۵٪ خسارت تعیین کرد', compensationRials: 3 * B });
-  assert.ok(!(await dealBalances(c.w.deps, c.w.orgId, dealId)).some((b) => b.account.startsWith('suspense:')));
+  assert.ok(!(await dealBalances(c.w.deps, dealId)).some((b) => b.account.startsWith('suspense:')));
   const pay = (await obligationsForCase(c.w.deps, c.broker, caseId)).obligations.find((o) => o.title.includes('جبران'))!;
   assert.equal(pay.valueRials, 3 * B);
   assert.equal(pay.obligorPartyId, c.supplier);
@@ -87,7 +87,7 @@ test('compensation after acceptance: value goes to suspense, comes back, an adju
   for (const g of (await getDealForCase(c.w.deps, c.broker, caseId)).guarantees) await releaseGuarantee(c.w.deps, c.finance1, g.id);
   await next(c, caseId); // → settlement
   await releaseRetention(c.w.deps, c.finance1, dealId);
-  assert.deepEqual(await dealBalances(c.w.deps, c.w.orgId, dealId), [], 'after compensation the deal still nets to zero');
+  assert.deepEqual(await dealBalances(c.w.deps, dealId), [], 'after compensation the deal still nets to zero');
   assert.equal(await next(c, caseId), 'closed');
 });
 
@@ -106,7 +106,7 @@ test('replacement: the faulting supplier keeps what it earned, the rest of the s
   const svc = (await obligationsForCase(c.w.deps, c.broker, caseId)).obligations.find((o) => o.id === service.id)!;
   assert.equal(svc.obligorPartyId, newcomer);
   assert.ok((await obligationsForCase(c.w.deps, c.broker, caseId)).obligations.some((o) => o.kind === 'transfer' && o.beneficiaryPartyId === c.supplier && o.valueRials === 60 * B));
-  assert.ok((await currentScore(c.w.deps, c.w.orgId, c.supplier))!.penalty >= 15);
+  assert.ok((await currentScore(c.w.deps, c.supplier))!.penalty >= 15);
 });
 
 test('termination: unearned shares return, the faulting party\'s guarantee is seized, the case is cancelled, an evidence bundle can be printed', async () => {
@@ -121,5 +121,5 @@ test('termination: unearned shares return, the faulting party\'s guarantee is se
   assert.equal((await getCase(c.w.deps, c.w.admin, caseId)).status, 'cancelled');
   assert.equal((await c.w.deps.db.get<{ status: string }>('SELECT status FROM assets WHERE id = ?', c.unit))!.status, 'free');
   assert.equal((await c.w.deps.db.get<{ status: string }>('SELECT status FROM guarantees WHERE deal_id = ?', dealId))!.status, 'seized');
-  assert.equal((await currentScore(c.w.deps, c.w.orgId, c.supplier))!.tier, 'B', '90 − 25 = 65');
+  assert.equal((await currentScore(c.w.deps, c.supplier))!.tier, 'B', '90 − 25 = 65');
 });

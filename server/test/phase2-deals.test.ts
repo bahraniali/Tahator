@@ -21,11 +21,11 @@ test('qualification: score, tier, limit, gate and skip', async () => {
   assert.equal((await next(c, id)) === 'structuring', false, 'without scores the qualification stage is not skipped');
   assert.match((await caught(async () => await next(c, id)))!.message, /امتیاز اعتبارسنجی ندارد/);
   await scoreParty(c.w.deps, c.risk, c.builder, { axes: { legal: 10, financial: 8, technical: 9, history: 10, project: 9 } });
-  assert.equal((await currentScore(c.w.deps, c.w.orgId, c.builder))!.tier, 'D');
+  assert.equal((await currentScore(c.w.deps, c.builder))!.tier, 'D');
   await qualify(c, c.supplier);
   assert.match((await caught(async () => await next(c, id)))!.message, /رتبه D/);
   await qualify(c, c.builder, 15);
-  assert.equal((await currentScore(c.w.deps, c.w.orgId, c.builder))!.tier, 'B');
+  assert.equal((await currentScore(c.w.deps, c.builder))!.tier, 'B');
   assert.equal((await getCase(c.w.deps, c.w.admin, id)).tasks.find((t) => t.key === 'score')!.state, 'done', 'the score task ticks itself when every party has a score');
   assert.equal(await next(c, id), 'structuring');
   assert.equal((await caught(async () => await scoreParty(c.w.deps, c.broker, c.builder, { axes: {} })))?.name, 'Forbidden');
@@ -146,9 +146,9 @@ test('other assets than units: ready property and land can be bartered without a
 
 test('ledger: journals must balance, are written once per ref, and can never be edited', async () => {
   const c = await cast();
-  await assert.rejects(async () => await postJournal(c.w.deps, c.w.admin, { orgId: c.w.orgId, kind: 'x', memo: 'x', lines: [{ account: 'pool', amount: 5 }, { account: `party:${c.builder}`, amount: -4 }] }), /does not balance/);
-  const a = await postJournal(c.w.deps, c.w.admin, { orgId: c.w.orgId, kind: 'x', memo: 'x', ref: 'r1', lines: [{ account: 'pool', amount: 5 }, { account: `party:${c.builder}`, amount: -5 }] });
-  const b = await postJournal(c.w.deps, c.w.admin, { orgId: c.w.orgId, kind: 'x', memo: 'x', ref: 'r1', lines: [{ account: 'pool', amount: 5 }, { account: `party:${c.builder}`, amount: -5 }] });
+  await assert.rejects(async () => await postJournal(c.w.deps, c.w.admin, { kind: 'x', memo: 'x', lines: [{ account: 'pool', amount: 5 }, { account: `party:${c.builder}`, amount: -4 }] }), /does not balance/);
+  const a = await postJournal(c.w.deps, c.w.admin, { kind: 'x', memo: 'x', ref: 'r1', lines: [{ account: 'pool', amount: 5 }, { account: `party:${c.builder}`, amount: -5 }] });
+  const b = await postJournal(c.w.deps, c.w.admin, { kind: 'x', memo: 'x', ref: 'r1', lines: [{ account: 'pool', amount: 5 }, { account: `party:${c.builder}`, amount: -5 }] });
   assert.equal(a, b);
   await assert.rejects(async () => await c.w.deps.db.run('UPDATE postings SET amount_rials = 0'), /append-only/);
   await assert.rejects(async () => await c.w.deps.db.run('DELETE FROM journals'), /append-only/);

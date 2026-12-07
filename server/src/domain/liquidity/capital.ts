@@ -44,7 +44,7 @@ export async function contribute(deps: Deps, actor: Actor, investorId: number, a
   requirePerm(actor, 'investors.write');
   ensure(isValidRials(amountRials) && amountRials > 0, 'مبلغ را درست وارد کنید.', 'amountRials');
   if (!(await deps.db.get("SELECT 1 FROM parties p JOIN party_roles r ON r.party_id = p.id AND r.role = 'investor' WHERE p.id = ? AND p.org_id = ?", investorId, actor.orgId))) throw new DomainError('این طرف سرمایه‌گذار ثبت نشده است.', 'investorId');
-  const id = await postJournal(deps, actor, { orgId: actor.orgId, kind: 'capital_in', memo: `آورده سرمایه‌گذار${note?.trim() ? `: ${note.trim()}` : ''}`, lines: [{ account: `capital:${investorId}`, amount: amountRials }, { account: 'pool', amount: -amountRials }] });
+  const id = await postJournal(deps, actor, { kind: 'capital_in', memo: `آورده سرمایه‌گذار${note?.trim() ? `: ${note.trim()}` : ''}`, lines: [{ account: `capital:${investorId}`, amount: amountRials }, { account: 'pool', amount: -amountRials }] });
   await audit(deps, actor, 'capital.in', 'party', investorId, { amountRials });
   return id;
 }
@@ -145,14 +145,14 @@ export async function closePosition(deps: Deps, actor: Actor, positionId: number
             const loss = input.lossRials ?? 0;
             ensure(isValidRials(loss) && loss > 0, 'مبلغ پرداختی بابت ضمانت را وارد کنید.', 'lossRials');
             ensure((await poolCash(deps, actor.orgId)) >= loss, 'نقد صندوق برای پرداخت ضمانت کافی نیست.', 'lossRials');
-            await postJournal(deps, actor, { orgId: actor.orgId, kind: 'guarantee_loss', memo: `پرداخت ضمانت موقعیت ${p.id}`, ref: `position-close:${p.id}`,
+            await postJournal(deps, actor, { kind: 'guarantee_loss', memo: `پرداخت ضمانت موقعیت ${p.id}`, ref: `position-close:${p.id}`,
                         lines: [{ account: 'pool', amount: loss }, ...shareResult(-loss, allocations)] });
           }
         } else {
           const proceeds = input.proceedsRials ?? 0;
           ensure(isValidRials(proceeds) && proceeds >= 0, 'مبلغ برگشتی را وارد کنید.', 'proceedsRials');
           const lines = [{ account: 'pool', amount: -proceeds }, { account: `position:${p.id}`, amount: invested }, ...shareResult(proceeds - invested, allocations)];
-          await postJournal(deps, actor, { orgId: actor.orgId, kind: 'position_close', memo: `بستن موقعیت ${p.id}${input.note?.trim() ? `: ${input.note.trim()}` : ''}`, ref: `position-close:${p.id}`, lines });
+          await postJournal(deps, actor, { kind: 'position_close', memo: `بستن موقعیت ${p.id}${input.note?.trim() ? `: ${input.note.trim()}` : ''}`, ref: `position-close:${p.id}`, lines });
         }
         await deps.db.run('UPDATE positions SET status = ?, closed_at = ? WHERE id = ?', input.outcome, nowIso(deps), p.id);
         await audit(deps, actor, `position.${input.outcome}`, 'position', p.id);
@@ -172,11 +172,11 @@ export async function platformGuarantee(deps: Deps, actor: Actor, dealId: number
       if (!builder) throw new DomainError('سازنده پرونده مشخص نیست.', 'form');
       const project = (await deps.db.get<{ project_id: number | null }>("SELECT a.project_id FROM deal_legs l JOIN assets a ON a.id = l.asset_id WHERE l.deal_id = ? AND l.kind = 'asset_share' LIMIT 1", dealId))?.project_id ?? null;
       const pos = await openPosition(deps, actor, { kind: 'guarantee', dealId, builderId: builder.party_id, projectId: project, supplierId: input.supplierPartyId, exposureRials: input.amountRials, feeRials: input.feeRials });
-      const platform = await platformPartyId(deps, actor.orgId);
+      const platform = await platformPartyId(deps);
       await deps.db.run("INSERT INTO guarantees (org_id, deal_id, party_id, kind, amount_rials, reference, created_at) VALUES (?, ?, ?, 'platform_guarantee', ?, ?, ?)", actor.orgId, dealId, platform, input.amountRials, `position:${pos}`, nowIso(deps));
       if (input.feeRials > 0) {
         const allocations = await deps.db.all<{ investor_party_id: number; amount_rials: number }>('SELECT investor_party_id, amount_rials FROM position_allocations WHERE position_id = ? ORDER BY investor_party_id', pos);
-        await postJournal(deps, actor, { orgId: actor.orgId, kind: 'guarantee_fee', memo: `کارمزد ضمانت موقعیت ${pos}`, ref: `guarantee-fee:${pos}`, lines: [{ account: 'pool', amount: -input.feeRials }, ...shareResult(input.feeRials, allocations)] });
+        await postJournal(deps, actor, { kind: 'guarantee_fee', memo: `کارمزد ضمانت موقعیت ${pos}`, ref: `guarantee-fee:${pos}`, lines: [{ account: 'pool', amount: -input.feeRials }, ...shareResult(input.feeRials, allocations)] });
       }
       return pos;
     });
@@ -185,7 +185,7 @@ export async function platformGuarantee(deps: Deps, actor: Actor, dealId: number
 // When the platform's own cash leg is accepted, the cash really leaves the pool into the position of that deal.
 onObligationAccepted(async (deps, actor, o) => {
   if (o.kind !== 'payment') return;
-  if (o.obligor_party_id !== (await platformPartyId(deps, o.org_id))) return;
+  if (o.obligor_party_id !== (await platformPartyId(deps))) return;
   const pos = await deps.db.get<{ id: number }>("SELECT id FROM positions WHERE deal_id = ? AND kind IN ('full_intermediary', 'buy_share') AND status = 'open' ORDER BY id LIMIT 1", o.deal_id);
   if (!pos) throw new DomainError('برای پرداخت مجموعه، موقعیت باز پیدا نشد.', 'form');
   await payFromPool(deps, actor, o.org_id, pos.id, o.value_rials, `پرداخت مجموعه بابت «${o.title}»`, `pool-pay:${o.id}`);

@@ -11,6 +11,7 @@ import type { Actor, Deps } from '../context.ts';
 import { audit, nowIso } from '../context.ts';
 import { sealBytes, sha256, token, unsealBytes } from '../../lib/crypto.ts';
 import { ensure, NotFound } from '../../lib/errors.ts';
+import { idOf } from '../../db/db.ts';
 
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'text/plain'];
@@ -23,37 +24,36 @@ export async function storeDocument(deps: Deps, actor: Actor, owner: { type: Own
   ensure(file.data.length <= MAX_FILE_BYTES, 'حجم فایل بیشتر از ۱۵ مگابایت است.', 'file');
   ensure(ALLOWED_MIME.includes(file.mime), 'فقط عکس، PDF یا متن ساده پذیرفته می‌شود.', 'file');
   const key = token(18);
-  const dir = join(deps.dataDir, 'files', String(actor.orgId));
+  const dir = join(deps.dataDir, 'files');
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${key}.bin`), sealBytes(deps.keys, file.data), { mode: 0o600 });
   const name = file.name.replace(/[\\/\0]/g, '_').slice(0, 120) || 'file';
-  const id = (await deps.db.run(
-      'INSERT INTO documents (org_id, owner_type, owner_id, name, mime, size, sha256, storage_key, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      actor.orgId, owner.type, owner.id, name, file.mime, file.data.length, sha256(file.data), key, actor.userId, nowIso(deps),
-    )).id;
+  const id = idOf(await deps.db.q.insertInto('documents').values({
+    owner_type: owner.type, owner_id: owner.id, name, mime: file.mime, size: file.data.length, sha256: sha256(file.data), storage_key: key, uploaded_by: actor.userId, created_at: nowIso(deps),
+  }).executeTakeFirstOrThrow());
   await audit(deps, actor, 'document.store', 'document', id, { owner: owner.type });
   return id;
 }
 
-export interface DocumentRow { id: number; org_id: number; owner_type: OwnerType; owner_id: number; name: string; mime: string; size: number; sha256: string; storage_key: string; created_at: string }
+export interface DocumentRow { id: number; owner_type: OwnerType; owner_id: number; name: string; mime: string; size: number; sha256: string; storage_key: string; created_at: string }
 
 /** Metadata of one document in the actor's organisation. */
-export async function documentMeta(deps: Deps, orgId: number, id: number): Promise<DocumentRow> {
-  const d = await deps.db.get<DocumentRow>('SELECT * FROM documents WHERE id = ? AND org_id = ?', id, orgId);
+export async function documentMeta(deps: Deps, id: number): Promise<DocumentRow> {
+  const d = (await deps.db.q.selectFrom('documents').select(['id', 'owner_type', 'owner_id', 'name', 'mime', 'size', 'sha256', 'storage_key', 'created_at'])
+    .where('id', '=', id).executeTakeFirst()) as DocumentRow | undefined;
   if (!d) throw new NotFound();
   return d;
 }
 
 /** Decrypts a document for a caller that has already checked access, and audits the read. */
 export async function readDocument(deps: Deps, actor: Actor, d: DocumentRow): Promise<Buffer> {
-  const data = unsealBytes(deps.keys, readFileSync(join(deps.dataDir, 'files', String(d.org_id), `${d.storage_key}.bin`)));
+  const data = unsealBytes(deps.keys, readFileSync(join(deps.dataDir, 'files', `${d.storage_key}.bin`)));
   await audit(deps, actor, 'document.read', 'document', d.id);
   return data;
 }
 
 /** Lists documents of one owner. */
-export async function listDocuments(deps: Deps, orgId: number, owner: { type: OwnerType; id: number }) {
-  return await deps.db.all<{ id: number; name: string; mime: string; size: number; sha256: string; createdAt: string }>(
-      'SELECT id, name, mime, size, sha256, created_at createdAt FROM documents WHERE org_id = ? AND owner_type = ? AND owner_id = ? ORDER BY id', orgId, owner.type, owner.id,
-    );
+export async function listDocuments(deps: Deps, owner: { type: OwnerType; id: number }) {
+  return deps.db.q.selectFrom('documents').select(['id', 'name', 'mime', 'size', 'sha256', 'created_at as createdAt'])
+    .where('owner_type', '=', owner.type).where('owner_id', '=', owner.id).orderBy('id').execute();
 }

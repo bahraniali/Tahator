@@ -13,8 +13,8 @@ import { dealOfCase } from '../../domain/deals/deals.ts';
 
 on('obligations.forDeal', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await obligationsForDeal(ctx.deps, ctx.actor, idParam(ctx)));
 on('obligations.forCase', { kind: 'staff', perm: 'cases.read' }, async (ctx) => {
-  const c = await getCaseRow(ctx.deps, ctx.actor.orgId, idParam(ctx));
-  const d = await dealOfCase(ctx.deps, ctx.actor.orgId, c.id);
+  const c = await getCaseRow(ctx.deps, idParam(ctx));
+  const d = await dealOfCase(ctx.deps, c.id);
   return { ...(await obligationsForCase(ctx.deps, ctx.actor, c.id)), dealId: d?.id ?? null, dealStatus: d?.status ?? null, stageKey: c.stage_key };
 });
 on('obligations.mine', { kind: 'staff', perm: 'obligations.review' }, async (ctx) => await myInspections(ctx.deps, ctx.actor));

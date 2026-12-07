@@ -70,9 +70,9 @@ test('a barter from execution to closing: obligations, staged release, retention
   for (const g of (await getDealForCase(c.w.deps, c.broker, caseId)).guarantees) await releaseGuarantee(c.w.deps, c.finance1, g.id);
   assert.equal(await next(c, caseId), 'settlement');
   assert.match((await caught(async () => await next(c, caseId)))!.message, /دفتر کل/);
-  assert.deepEqual((await dealBalances(c.w.deps, c.w.orgId, dealId)).map((b) => b.account), [`retention:${c.supplier}`, `party:${c.supplier}`].sort());
+  assert.deepEqual((await dealBalances(c.w.deps, dealId)).map((b) => b.account), [`retention:${c.supplier}`, `party:${c.supplier}`].sort());
   assert.equal(await releaseRetention(c.w.deps, c.finance1, dealId), 2 * B);
-  assert.deepEqual(await dealBalances(c.w.deps, c.w.orgId, dealId), []);
+  assert.deepEqual(await dealBalances(c.w.deps, dealId), []);
   assert.equal(await next(c, caseId), 'closed');
   assert.equal((await c.w.deps.db.get<{ status: string }>('SELECT status FROM deals WHERE id = ?', dealId))!.status, 'settled');
   assert.equal((await accountsSummary(c.w.deps, c.finance1)).balanced, true);

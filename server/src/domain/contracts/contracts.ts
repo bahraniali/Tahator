@@ -80,8 +80,8 @@ const SIDE_TEXT: Record<string, string> = { builder: 'سازنده', supplier: '
 const GUARANTEE_TEXT: Record<string, string> = { cheque: 'چک', promissory_note: 'سفته', bank_guarantee: 'ضمانت‌نامه بانکی', power_of_attorney: 'وکالت', platform_guarantee: 'ضمانت مجموعه' };
 
 async function render(deps: Deps, dealId: number, templateBody: string): Promise<string> {
-  const d = await getDeal(deps, (await deps.db.get<{ org_id: number }>('SELECT org_id FROM deals WHERE id = ?', dealId))!.org_id, dealId);
-  const c = await getCaseRow(deps, d.org_id, d.case_id);
+  const d = await getDeal(deps, dealId);
+  const c = await getCaseRow(deps, d.case_id);
   const names = new Map((await deps.db.all<{ id: number; name: string }>('SELECT id, name FROM parties WHERE org_id = ?', d.org_id)).map((p) => [p.id, p.name]));
   const parties = (await deps.db.all<{ party_id: number; side: string }>('SELECT party_id, side FROM case_parties WHERE case_id = ? ORDER BY side', c.id))
     .map((p) => `- ${names.get(p.party_id)} (${SIDE_TEXT[p.side] ?? p.side})`).join('\n');
@@ -107,7 +107,7 @@ async function getContract(deps: Deps, orgId: number, id: number): Promise<Contr
 }
 
 async function newVersion(deps: Deps, actor: Actor, dealId: number, previousId: number | null): Promise<number> {
-  const d = await getDeal(deps, actor.orgId, dealId);
+  const d = await getDeal(deps, dealId);
   await ensureContractTemplates(deps, actor.orgId);
   const key = d.kind === 'purchase' ? 'purchase' : 'barter';
   const tpl = (await deps.db.get<{ id: number; body: string }>('SELECT id, body FROM contract_templates WHERE org_id = ? AND `key` = ? ORDER BY version DESC LIMIT 1', actor.orgId, key))!;
@@ -122,7 +122,7 @@ async function newVersion(deps: Deps, actor: Actor, dealId: number, previousId: 
 export async function draftContract(deps: Deps, actor: Actor, dealId: number): Promise<number> {
   requirePerm(actor, 'contracts.write');
   return await deps.db.tx(async () => {
-      const d = await getDeal(deps, actor.orgId, dealId);
+      const d = await getDeal(deps, dealId);
       ensure(d.status === 'approved', d.status === 'draft' ? 'قرارداد فقط برای معامله تأییدشده تنظیم می‌شود.' : 'این معامله قرارداد امضاشده دارد؛ برای تغییر، الحاقیه بزنید.', 'form');
       const id = await newVersion(deps, actor, dealId, null);
       await autoDone(deps, actor, d.case_id, 'contract', 'draft');
@@ -138,7 +138,7 @@ export async function signContract(deps: Deps, actor: Actor, contractId: number)
         const k = await getContract(deps, actor.orgId, contractId);
         ensure(k.status === 'draft', 'فقط پیش‌نویس امضا می‌شود.', 'form');
         ensure(k.created_by !== actor.userId, 'کسی که قرارداد را تنظیم کرده نمی‌تواند امضای نهایی را ثبت کند؛ نفر دوم لازم است.', 'form');
-        const d = await getDeal(deps, actor.orgId, k.deal_id);
+        const d = await getDeal(deps, k.deal_id);
         ensure(['approved', 'contracted', 'executing'].includes(d.status), 'معامله در وضعیتی نیست که قرارداد امضا شود.', 'form');
         ensure(sha256(k.body) === k.sha256, 'متن قرارداد با اثر انگشت ذخیره‌شده نمی‌خواند.', 'form');
         await commitDealShares(deps, actor, d.id);
@@ -159,7 +159,7 @@ export async function registerContract(deps: Deps, actor: Actor, contractId: num
         const k = await getContract(deps, actor.orgId, contractId);
         ensure(k.status === 'signed', 'فقط قرارداد امضاشده ثبت می‌شود.', 'form');
         await deps.db.run("UPDATE contracts SET status = 'registered', registration_code = ? WHERE id = ?", code.trim(), k.id);
-        const d = await getDeal(deps, actor.orgId, k.deal_id);
+        const d = await getDeal(deps, k.deal_id);
         await autoDone(deps, actor, d.case_id, 'contract', 'register');
         await caseEvent(deps, actor, d.case_id, 'contract', 'قرارداد در دفترخانه ثبت شد.');
       });
@@ -173,7 +173,7 @@ export async function amendContract(deps: Deps, actor: Actor, contractId: number
       const k = await getContract(deps, actor.orgId, contractId);
       ensure(k.status === 'signed' || k.status === 'registered', 'الحاقیه فقط برای قرارداد امضاشده است.', 'form');
       const id = await newVersion(deps, actor, k.deal_id, k.id);
-      const d = await getDeal(deps, actor.orgId, k.deal_id);
+      const d = await getDeal(deps, k.deal_id);
       await caseEvent(deps, actor, d.case_id, 'contract', `الحاقیه شروع شد: ${reason.trim()}`);
       return id;
     });

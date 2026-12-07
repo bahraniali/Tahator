@@ -35,7 +35,7 @@ export async function portalHome(deps: Deps, actor: Actor) {
     );
   return {
     party: await getParty(deps, actor, pid),
-    score: await (async () => { const s = await currentScore(deps, actor.orgId, pid); return s ? { tier: s.tier, validUntil: s.validUntil } : null; })(),
+    score: await (async () => { const s = await currentScore(deps, pid); return s ? { tier: s.tier, validUntil: s.validUntil } : null; })(),
     cases: (await mapAsync(cases, async (c) => {
           const stages = (await templateDef(deps, c.template_id)).stages;
           const i = stages.findIndex((s) => s.key === c.stage_key);
@@ -59,10 +59,10 @@ export async function portalHome(deps: Deps, actor: Actor) {
 /** One case as the party sees it. */
 export async function portalCase(deps: Deps, actor: Actor, caseId: number) {
   const pid = requireParty(actor);
-  const c = await getCaseRow(deps, actor.orgId, caseId);
+  const c = await getCaseRow(deps, caseId);
   await assertCaseVisible(deps, actor, c);
   const stages = (await templateDef(deps, c.template_id)).stages;
-  const d = await dealOfCase(deps, actor.orgId, c.id);
+  const d = await dealOfCase(deps, c.id);
   const legs = d ? (await deps.db.all(
       `SELECT l.id, l.kind, l.title, l.value_rials valueRials, l.due_day dueDay, l.share_bp shareBp, f.name fromName, t.name toName, l.from_party_id = ? gives
      FROM deal_legs l JOIN parties f ON f.id = l.from_party_id JOIN parties t ON t.id = l.to_party_id WHERE l.deal_id = ? AND (l.from_party_id = ? OR l.to_party_id = ?) ORDER BY l.id`, pid, d.id, pid, pid,

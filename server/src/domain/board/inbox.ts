@@ -8,6 +8,7 @@
 import type { Actor, Deps } from '../context.ts';
 import { requireStaff, today } from '../context.ts';
 import { daysBetween } from '../../../../shared/time.ts';
+import { sql } from 'kysely';
 
 export interface InboxItem { kind: string; title: string; because: string; link: string; dueDay: string | null; urgency: number }
 export type InboxProvider = (deps: Deps, actor: Actor) => Promise<InboxItem[]>;
@@ -30,14 +31,12 @@ export async function todayInbox(deps: Deps, actor: Actor): Promise<InboxItem[]>
   const t = today(deps);
   const admin = actor.roles.includes('admin');
   const roles = actor.roles.filter((r) => r !== 'party');
-  const tasks = await deps.db.all<{ id: number; title: string; state: string; due_day: string | null; blocked_reason: string | null; case_id: number; number: string; case_title: string; doer_user_id: number | null; role: string }>(
-      `SELECT t.id, t.title, t.state, t.due_day, t.blocked_reason, t.case_id, c.number, c.title case_title, t.doer_user_id, t.role
-     FROM case_tasks t JOIN cases c ON c.id = t.case_id AND c.stage_key = t.stage_key
-     WHERE c.org_id = ? AND c.status = 'active' AND c.on_hold = 0 AND t.state NOT IN ('done', 'skipped')
-       AND (? = 1 OR t.role IN (${roles.map(() => '?').join(',') || "''"}) OR t.assignee_user_id = ?)
-     ORDER BY t.due_day IS NULL, t.due_day, t.id LIMIT 200`,
-      actor.orgId, admin ? 1 : 0, ...roles, actor.userId,
-    );
+  let q = deps.db.q.selectFrom('case_tasks as t')
+    .innerJoin('cases as c', (j) => j.onRef('c.id', '=', 't.case_id').onRef('c.stage_key', '=', 't.stage_key'))
+    .select(['t.id', 't.title', 't.state', 't.due_day', 't.blocked_reason', 't.case_id', 'c.number', 'c.title as case_title', 't.doer_user_id', 't.role'])
+    .where('c.status', '=', 'active').where('c.on_hold', '=', 0).where('t.state', 'not in', ['done', 'skipped']);
+  if (!admin) q = q.where((eb) => eb.or([...(roles.length ? [eb('t.role', 'in', roles)] : []), eb('t.assignee_user_id', '=', actor.userId)]));
+  const tasks = await q.orderBy(sql`t.due_day IS NULL`).orderBy('t.due_day').orderBy('t.id').limit(200).execute();
   const items: InboxItem[] = tasks
     .filter((x) => !(x.state === 'review' && x.doer_user_id === actor.userId))
     .map((x) => ({

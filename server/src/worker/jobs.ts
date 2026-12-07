@@ -16,52 +16,55 @@ export function registerJob(kind: string, handler: JobHandler): void {
 }
 
 /** Queues a job; returns false when a job with the same dedupe key already exists. */
-export async function enqueue(deps: Deps, orgId: number, kind: string, payload: Record<string, unknown>, opts: { dedupeKey?: string; runAt?: string } = {}): Promise<boolean> {
-  const r = await deps.db.run(
-      'INSERT IGNORE INTO jobs (org_id, kind, payload, dedupe_key, run_at, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-      orgId, kind, JSON.stringify(payload), opts.dedupeKey ?? null, opts.runAt ?? nowIso(deps), nowIso(deps),
-    );
-  return r.changes > 0;
+export async function enqueue(deps: Deps, kind: string, payload: Record<string, unknown>, opts: { dedupeKey?: string; runAt?: string } = {}): Promise<boolean> {
+  const r = await deps.db.q.insertInto('jobs').ignore().values({
+    kind, payload: JSON.stringify(payload), dedupe_key: opts.dedupeKey ?? null, run_at: opts.runAt ?? nowIso(deps), created_at: nowIso(deps),
+  }).executeTakeFirst();
+  return Number(r.numInsertedOrUpdatedRows ?? 0) > 0;
 }
 
-/** Takes or renews the named leader lock; true when this holder owns it for the next ttl. */
+/** Takes or renews the named leader lease; true when this holder owns it for the next ttl. A lease row (not GET_LOCK) survives pooled connections. */
 export async function acquireLeader(deps: Deps, name: string, holder: string, ttlMs = 60_000): Promise<boolean> {
   const now = deps.clock();
   const exp = new Date(now.getTime() + ttlMs).toISOString();
-  return await deps.db.tx(async () => {
-      const cur = await deps.db.get<{ holder: string; expires_at: string }>('SELECT holder, expires_at FROM leader_locks WHERE name = ?', name);
-      if (cur && cur.holder !== holder && Date.parse(cur.expires_at) > now.getTime()) return false;
-      await deps.db.run('INSERT INTO leader_locks (name, holder, expires_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE holder = VALUES(holder), expires_at = VALUES(expires_at)', name, holder, exp);
-      return true;
-    });
+  return deps.db.tx(async () => {
+    const cur = await deps.db.q.selectFrom('leader_locks').select(['holder', 'expires_at']).where('name', '=', name).forUpdate().executeTakeFirst();
+    if (cur && cur.holder !== holder && Date.parse(cur.expires_at) > now.getTime()) return false;
+    await deps.db.q.insertInto('leader_locks').values({ name, holder, expires_at: exp })
+      .onDuplicateKeyUpdate({ holder, expires_at: exp }).execute();
+    return true;
+  });
 }
 
 /** Releases the leader lock if held. */
 export async function releaseLeader(deps: Deps, name: string, holder: string): Promise<void> {
-  await deps.db.run('DELETE FROM leader_locks WHERE name = ? AND holder = ?', name, holder);
+  await deps.db.q.deleteFrom('leader_locks').where('name', '=', name).where('holder', '=', holder).execute();
 }
 
 /** Claims and runs due jobs; returns how many ran. */
 export async function runDueJobs(deps: Deps, holder: string, limit = 20): Promise<number> {
   const now = nowIso(deps);
   const due = await deps.db.tx(async () => {
-      const rows = await deps.db.all<{ id: number; kind: string; payload: string; attempts: number }>(
-            "SELECT id, kind, payload, attempts FROM jobs WHERE status = 'queued' AND run_at <= ? ORDER BY run_at, id LIMIT ?", now, limit,
-          );
-      for (const r of rows) await deps.db.run("UPDATE jobs SET status = 'running', locked_by = ?, locked_until = ? WHERE id = ?", holder, new Date(Date.parse(now) + 120_000).toISOString(), r.id);
-      return rows;
-    });
+    const rows = await deps.db.q.selectFrom('jobs').select(['id', 'kind', 'payload', 'attempts'])
+      .where('status', '=', 'queued').where('run_at', '<=', now).orderBy('run_at').orderBy('id').limit(limit).forUpdate().execute();
+    if (rows.length) {
+      await deps.db.q.updateTable('jobs').set({ status: 'running', locked_by: holder, locked_until: new Date(Date.parse(now) + 120_000).toISOString() })
+        .where('id', 'in', rows.map((r) => r.id)).execute();
+    }
+    return rows;
+  });
   for (const j of due) {
     const h = handlers.get(j.kind);
     try {
       if (!h) throw new Error(`no handler for ${j.kind}`);
       await h(deps, JSON.parse(j.payload));
-      await deps.db.run("UPDATE jobs SET status = 'done', attempts = attempts + 1, locked_by = NULL WHERE id = ?", j.id);
+      await deps.db.q.updateTable('jobs').set((eb) => ({ status: 'done', attempts: eb('attempts', '+', 1), locked_by: null })).where('id', '=', j.id).execute();
     } catch (e) {
       const attempts = j.attempts + 1;
       const failed = attempts >= 5;
       const retryAt = new Date(deps.clock().getTime() + 2 ** attempts * 30_000).toISOString();
-      await deps.db.run('UPDATE jobs SET status = ?, attempts = ?, last_error = ?, run_at = ?, locked_by = NULL WHERE id = ?', failed ? 'failed' : 'queued', attempts, String((e as Error).message).slice(0, 300), retryAt, j.id);
+      await deps.db.q.updateTable('jobs').set({ status: failed ? 'failed' : 'queued', attempts, last_error: String((e as Error).message).slice(0, 300), run_at: retryAt, locked_by: null })
+        .where('id', '=', j.id).execute();
     }
   }
   return due.length;
@@ -69,5 +72,5 @@ export async function runDueJobs(deps: Deps, holder: string, limit = 20): Promis
 
 /** Returns jobs this holder was running to the queue (graceful stop). */
 export async function requeueMine(deps: Deps, holder: string): Promise<void> {
-  await deps.db.run("UPDATE jobs SET status = 'queued', locked_by = NULL WHERE status = 'running' AND locked_by = ?", holder);
+  await deps.db.q.updateTable('jobs').set({ status: 'queued', locked_by: null }).where('status', '=', 'running').where('locked_by', '=', holder).execute();
 }
