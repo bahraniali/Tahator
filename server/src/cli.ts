@@ -10,7 +10,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { Db } from './db/db.ts';
+import { Db, dbConfigFromEnv } from './db/db.ts';
 import { migrate, listMigrations } from './db/migrate.ts';
 import { deriveKeys, loadOrCreateAppKey } from './lib/crypto.ts';
 import { bootstrapOrg } from './domain/auth/auth.ts';
@@ -22,7 +22,7 @@ import './domain/register.ts';
 
 const dataDir = process.env.DATA_DIR ?? join(process.cwd(), 'data');
 mkdirSync(dataDir, { recursive: true });
-const db = new Db(join(dataDir, process.env.DB_FILE ?? 'tahator.sqlite'));
+const db = new Db(dbConfigFromEnv());
 const deps: Deps = { db, keys: deriveKeys(loadOrCreateAppKey(join(dataDir, 'app.key'))), dataDir, clock: () => new Date(), notifier: new NoNotifier() };
 
 async function hiddenPrompt(question: string): Promise<string> {
@@ -48,7 +48,7 @@ async function hiddenPrompt(question: string): Promise<string> {
 }
 
 const [cmd, ...args] = process.argv.slice(2);
-const ran = await migrate(db);
+const ran = await migrate(db.config);
 if (cmd === 'migrate') {
   console.log(ran.length ? `applied: ${ran.join(', ')}` : 'nothing to apply');
 } else if (cmd === 'bootstrap') {
@@ -74,4 +74,4 @@ if (cmd === 'migrate') {
   console.error('commands: bootstrap <org> <admin> | migrate | check');
   process.exit(2);
 }
-db.close();
+await db.close();

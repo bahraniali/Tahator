@@ -7,7 +7,7 @@
  */
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { Db } from './db/db.ts';
+import { Db, dbConfigFromEnv } from './db/db.ts';
 import { migrate } from './db/migrate.ts';
 import { deriveKeys, loadOrCreateAppKey } from './lib/crypto.ts';
 import { createApp } from './http/app.ts';
@@ -19,8 +19,8 @@ import { APP_VERSION } from './version.ts';
 
 const dataDir = process.env.DATA_DIR ?? join(process.cwd(), 'data');
 const port = Number(process.env.PORT ?? 8300);
-const db = new Db(join(dataDir, process.env.DB_FILE ?? 'tahator.sqlite'));
-const ran = await migrate(db);
+const db = new Db(dbConfigFromEnv());
+const ran = await migrate(db.config);
 if (ran.length) log('info', 'migrated', { ran });
 const deps: Deps = { db, keys: deriveKeys(loadOrCreateAppKey(join(dataDir, 'app.key'))), dataDir, clock: () => new Date(), notifier: notifierFromEnv() };
 const staticDir = process.env.STATIC_DIR ?? join(process.cwd(), 'dist', 'client');
@@ -31,8 +31,8 @@ server.listen(port, '127.0.0.1', () => log('info', 'listening', { port, version:
 function shutdown() {
   log('info', 'shutting_down');
   server.close();
-  worker?.stop().then(() => { db.close(); process.exit(0); });
-  if (!worker) { db.close(); process.exit(0); }
+  worker?.stop().then(() => { void db.close().then(() => process.exit(0)); });
+  if (!worker) void db.close().then(() => process.exit(0));
 }
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);

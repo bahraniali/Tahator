@@ -1,7 +1,7 @@
 /**
  * Release signing: a signed SHA256SUMS verifies with the public key, and a changed file or a foreign key is refused.
  */
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';

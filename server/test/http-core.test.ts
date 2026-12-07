@@ -1,7 +1,7 @@
 /**
  * HTTP: sign-in, CSRF, idempotency keys, error shapes, health, and that portal users never reach staff routes.
  */
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { world } from './helpers.ts';
 import { serve, usernameOf } from './http-helpers.ts';

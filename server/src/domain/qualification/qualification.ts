@@ -129,15 +129,15 @@ export async function partyProfile(deps: Deps, actor: Actor, id: number) {
 
 /** Parties whose outgoing value in a deal is above their deal limit (the committee must then write an override reason). */
 export async function limitBreaches(deps: Deps, orgId: number, dealId: number): Promise<string[]> {
-  const rows = await deps.db.all<{ party_id: number; name: string; out: number }>(
-      `SELECT l.from_party_id party_id, p.name, SUM(l.value_rials) out FROM deal_legs l JOIN parties p ON p.id = l.from_party_id
+  const rows = await deps.db.all<{ party_id: number; name: string; sent: number }>(
+      `SELECT l.from_party_id party_id, p.name, SUM(l.value_rials) sent FROM deal_legs l JOIN parties p ON p.id = l.from_party_id
      WHERE l.deal_id = ? AND p.is_platform = 0 GROUP BY l.from_party_id`, dealId,
     );
   const out: string[] = [];
   for (const r of rows) {
     const s = await currentScore(deps, orgId, r.party_id);
     if (!s) continue;
-    if (r.out > s.limitRials) out.push(`تعهد «${r.name}» در این معامله از سقف اعتبارش بیشتر است.`);
+    if (r.sent > s.limitRials) out.push(`تعهد «${r.name}» در این معامله از سقف اعتبارش بیشتر است.`);
   }
   return out;
 }

@@ -2,7 +2,7 @@
  * Phase 3: obligations from legs, evidence with offline de-duplication, four-eyes review, staged release of the share,
  * retention, the handover and settlement gates, a zero ledger at the end, health colours and deadline alerts through Bale.
  */
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
 import { B, cast, next, toExecution } from './scenario.ts';

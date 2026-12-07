@@ -55,7 +55,7 @@ export async function setLimit(deps: Deps, actor: Actor, scope: Scope, refId: nu
   ensure(['total', 'builder', 'project', 'supplier'].includes(scope), 'نوع سقف را انتخاب کنید.', 'scope');
   ensure(isValidRials(limitRials) && limitRials >= 0, 'سقف را درست وارد کنید.', 'limitRials');
   if (scope !== 'total') ensure(refId > 0, 'سازنده، پروژه یا تأمین‌کننده را انتخاب کنید.', 'refId');
-  await deps.db.run('INSERT INTO exposure_limits (org_id, scope, ref_id, limit_rials) VALUES (?, ?, ?, ?) ON CONFLICT (org_id, scope, ref_id) DO UPDATE SET limit_rials = excluded.limit_rials',
+  await deps.db.run('INSERT INTO exposure_limits (org_id, scope, ref_id, limit_rials) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE limit_rials = VALUES(limit_rials)',
         actor.orgId, scope, scope === 'total' ? 0 : refId, limitRials);
   await audit(deps, actor, 'limit.set', scope, refId, { limitRials });
 }

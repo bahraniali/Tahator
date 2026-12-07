@@ -130,10 +130,10 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
       let result: unknown;
       if (route.idempotent && idemKey && actor) {
         result = (await deps.db.tx(async () => {
-                  const prev = await deps.db.get<{ result: string; user_id: number }>('SELECT result, user_id FROM idempotency WHERE org_id = ? AND key = ?', actor!.orgId, idemKey);
+                  const prev = await deps.db.get<{ result: string; user_id: number }>('SELECT result, user_id FROM idempotency WHERE org_id = ? AND `key` = ?', actor!.orgId, idemKey);
                   if (prev && prev.user_id === actor!.userId) return JSON.parse(prev.result);
                   const r = await route.handler(ctx);
-                  await deps.db.run('INSERT OR REPLACE INTO idempotency (org_id, key, user_id, result, created_at) VALUES (?, ?, ?, ?, ?)', actor!.orgId, idemKey, actor!.userId, JSON.stringify(r ?? null), new Date().toISOString());
+                  await deps.db.run('REPLACE INTO idempotency (org_id, `key`, user_id, result, created_at) VALUES (?, ?, ?, ?, ?)', actor!.orgId, idemKey, actor!.userId, JSON.stringify(r ?? null), new Date().toISOString());
                   return r;
                 }));
       } else {

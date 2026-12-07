@@ -2,7 +2,7 @@
  * Phase 6: liquidity requests and their three exits, investors' capital and exposure limits, the three intermediary shapes,
  * fractional mother and child cases, and matching.
  */
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
 import { B, barterCase, cast, next, qualify, toExecution } from './scenario.ts';

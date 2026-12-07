@@ -2,7 +2,7 @@
  * Phase 4: the dispute ladder, pause and freeze, repeat breach, the four outcomes with their ledger effects, the score penalty,
  * the evidence bundle and the owner's summary.
  */
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
 import { B, cast, next, toExecution } from './scenario.ts';

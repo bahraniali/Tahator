@@ -1,7 +1,7 @@
 /**
  * Phase 1: parties with sealed fields, projects and assets, requests, the board and task rules.
  */
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught, world } from './helpers.ts';
 import { createParty, findByNationalId, getParty, listParties, revealSealed, validNationalId } from '../src/domain/parties/parties.ts';

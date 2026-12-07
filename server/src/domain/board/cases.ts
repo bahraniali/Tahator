@@ -84,13 +84,13 @@ async function instantiateTasks(deps: Deps, c: CaseRow, stage: StageDef, reopen 
   const due = stage.slaDays ? addDays(today(deps), stage.slaDays) : null;
   for (const td of stage.tasks) {
     if (td.onlyFor && (!c.barter_type || !td.onlyFor.includes(c.barter_type))) continue;
-    const existing = await deps.db.get<{ id: number }>('SELECT id FROM case_tasks WHERE case_id = ? AND stage_key = ? AND key = ?', c.id, stage.key, td.key);
+    const existing = await deps.db.get<{ id: number }>('SELECT id FROM case_tasks WHERE case_id = ? AND stage_key = ? AND `key` = ?', c.id, stage.key, td.key);
     if (existing) {
       if (!reopen) continue;
       await deps.db.run("UPDATE case_tasks SET state = 'todo', due_day = ?, done_by = NULL, done_at = NULL, doer_user_id = NULL, skip_reason = NULL, blocked_reason = NULL, blocked_until = NULL WHERE id = ?", due, existing.id);
     } else {
       await deps.db.run(
-                'INSERT INTO case_tasks (case_id, stage_key, key, title, role, mandatory, needs_review, due_day, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                'INSERT INTO case_tasks (case_id, stage_key, `key`, title, role, mandatory, needs_review, due_day, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 c.id, stage.key, td.key, td.title, td.role, td.mandatory ? 1 : 0, td.review ? 1 : 0, due, nowIso(deps),
               );
     }
@@ -120,7 +120,7 @@ export async function openCase(deps: Deps, actor: Actor, input: OpenCaseInput): 
             'INSERT INTO cases (org_id, number, kind, barter_type, title, template_id, stage_key, stage_entered_at, owner_user_id, parent_case_id, request_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             actor.orgId, await nextNumber(deps, actor.orgId, input.kind), input.kind, input.barterType ?? null, input.title.trim(), templateId, first.key, nowIso(deps), actor.userId, input.parentCaseId ?? null, input.requestId ?? null, nowIso(deps),
           )).id;
-      for (const p of input.parties) await deps.db.run('INSERT OR IGNORE INTO case_parties (case_id, party_id, side) VALUES (?, ?, ?)', id, p.partyId, p.side);
+      for (const p of input.parties) await deps.db.run('INSERT IGNORE INTO case_parties (case_id, party_id, side) VALUES (?, ?, ?)', id, p.partyId, p.side);
       const c = await getCaseRow(deps, actor.orgId, id);
       await instantiateTasks(deps, c, first);
       await autoDone(deps, actor, id, first.key, 'register');
@@ -141,7 +141,7 @@ export async function addCaseParty(deps: Deps, actor: Actor, caseId: number, par
 export async function joinCase(deps: Deps, actor: Actor, caseId: number, partyId: number, side: Side): Promise<void> {
   const c = await getCaseRow(deps, actor.orgId, caseId);
   await assertParty(deps, actor.orgId, partyId);
-  await deps.db.run('INSERT OR REPLACE INTO case_parties (case_id, party_id, side) VALUES (?, ?, ?)', c.id, partyId, side);
+  await deps.db.run('REPLACE INTO case_parties (case_id, party_id, side) VALUES (?, ?, ?)', c.id, partyId, side);
   await event(deps, actor, c.id, 'party', 'یک طرف به پرونده اضافه شد.');
 }
 
@@ -219,7 +219,7 @@ export const TASK_STATE_LABEL: Record<TaskState, string> = {
 /** Marks a task done on behalf of the system when the matching record exists (for example the committee decision). */
 export async function autoDone(deps: Deps, actor: Actor | null, caseId: number, stageKey: string, taskKey: string): Promise<void> {
   const r = await deps.db.run(
-      "UPDATE case_tasks SET state = 'done', done_by = ?, done_at = ?, doer_user_id = COALESCE(doer_user_id, ?) WHERE case_id = ? AND stage_key = ? AND key = ? AND state NOT IN ('done', 'skipped')",
+      "UPDATE case_tasks SET state = 'done', done_by = ?, done_at = ?, doer_user_id = COALESCE(doer_user_id, ?) WHERE case_id = ? AND stage_key = ? AND `key` = ? AND state NOT IN ('done', 'skipped')",
       actor?.userId ?? null, nowIso(deps), actor?.userId ?? null, caseId, stageKey, taskKey,
     );
   if (r.changes) await event(deps, actor, caseId, 'task', `کار «${taskKey}» با ثبت رکورد مربوط خودکار انجام شد.`);

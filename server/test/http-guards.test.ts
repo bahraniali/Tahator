@@ -2,7 +2,7 @@
  * Route guards: every named route is registered with a guard; a party user gets 404 on every staff route, a staff user gets 404 on
  * every portal route; a staff role without the permission gets 403; one full HTTP walk through a deal, evidence and the portal.
  */
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { world } from './helpers.ts';
 import { serve, usernameOf } from './http-helpers.ts';

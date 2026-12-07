@@ -2,7 +2,7 @@
  * Phase 2: qualification, deal structure and balance, packages split into goods and services, valuation, the committee,
  * contracts (four eyes, frozen text, amendments), guarantees, asset locking that never double-commits, the ledger, and cash purchasing.
  */
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
 import { B, barterCase, cast, next, qualify, toExecution } from './scenario.ts';

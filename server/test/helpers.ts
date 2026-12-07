@@ -1,33 +1,28 @@
 /**
- * Test helpers: a fresh database per test copied from a template migrated once per migration set, a movable clock and a fake notifier.
+ * Test helpers: the worker's real database emptied for each world, a movable clock and a fake notifier.
  *
- * Rules: every test gets its own database file in its own temp folder (no fixed paths), so parallel files never share state.
+ * Rules: each worker has its own database (test-db.ts); world() empties it, so tests in a file never see each other's rows.
  * Never: talks to a real messenger or a real server.
  */
-import { copyFileSync, existsSync, mkdtempSync, renameSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { afterAll } from 'vitest';
 import { Db } from '../src/db/db.ts';
-import { migrate, migrationsHash } from '../src/db/migrate.ts';
 import { deriveKeys } from '../src/lib/crypto.ts';
 import type { Actor, Deps, Notifier, StaffRole } from '../src/domain/context.ts';
 import { bootstrapOrg, createPartyUser, createStaffUser } from '../src/domain/auth/auth.ts';
 import { ensureDefaultTemplates } from '../src/domain/board/templates.ts';
 import { createParty, type PartyRole } from '../src/domain/parties/parties.ts';
+import { closeTestAdmin, resetDatabase, testConfig, workerDatabase } from './test-db.ts';
 import '../src/domain/register.ts';
 
-async function templateFile(): Promise<string> {
-  const file = join(tmpdir(), `tahator-template-${migrationsHash()}.sqlite`);
-  if (!existsSync(file)) {
-    const tmp = `${file}.${process.pid}.${Date.now()}`;
-    const db = new Db(tmp);
-    await migrate(db);
-    await db.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;');
-    db.close();
-    renameSync(tmp, file);
-  }
-  return file;
-}
+let sharedDb: Db | null = null;
+afterAll(async () => {
+  await sharedDb?.close();
+  sharedDb = null;
+  await closeTestAdmin();
+});
 
 export class FakeNotifier implements Notifier {
   sent: { chatId: string; text: string }[] = [];
@@ -53,10 +48,10 @@ let userSeq = 0;
 /** A fresh organisation with an admin, on its own database. */
 export async function world(orgName = 'مجموعه آزمون'): Promise<World> {
   const dir = mkdtempSync(join(tmpdir(), 'tahator-test-'));
-  const dbFile = join(dir, 'test.sqlite');
-  copyFileSync(await templateFile(), dbFile);
-  const db = new Db(dbFile);
-  await migrate(db);
+  const name = await workerDatabase();
+  await resetDatabase(name);
+  sharedDb ??= new Db(testConfig(name));
+  const db = sharedDb;
   const clock = { now: new Date('2026-12-07T08:00:00Z'), advanceDays(n: number) { this.now = new Date(this.now.getTime() + n * 86_400_000); } };
   const notifier = new FakeNotifier();
   const deps: Deps = { db, keys: deriveKeys(Buffer.alloc(32, 7)), dataDir: dir, clock: () => clock.now, notifier };

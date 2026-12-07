@@ -2,7 +2,7 @@
  * Phase 5: the party portal sees only the party's own records (404 for anything else), sends evidence and requests,
  * shows the signed contract, and exports all of the party's data.
  */
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
 import { cast, toExecution } from './scenario.ts';

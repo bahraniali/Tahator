@@ -18,7 +18,7 @@ export function registerJob(kind: string, handler: JobHandler): void {
 /** Queues a job; returns false when a job with the same dedupe key already exists. */
 export async function enqueue(deps: Deps, orgId: number, kind: string, payload: Record<string, unknown>, opts: { dedupeKey?: string; runAt?: string } = {}): Promise<boolean> {
   const r = await deps.db.run(
-      'INSERT OR IGNORE INTO jobs (org_id, kind, payload, dedupe_key, run_at, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT IGNORE INTO jobs (org_id, kind, payload, dedupe_key, run_at, created_at) VALUES (?, ?, ?, ?, ?, ?)',
       orgId, kind, JSON.stringify(payload), opts.dedupeKey ?? null, opts.runAt ?? nowIso(deps), nowIso(deps),
     );
   return r.changes > 0;
@@ -31,7 +31,7 @@ export async function acquireLeader(deps: Deps, name: string, holder: string, tt
   return await deps.db.tx(async () => {
       const cur = await deps.db.get<{ holder: string; expires_at: string }>('SELECT holder, expires_at FROM leader_locks WHERE name = ?', name);
       if (cur && cur.holder !== holder && Date.parse(cur.expires_at) > now.getTime()) return false;
-      await deps.db.run('INSERT INTO leader_locks (name, holder, expires_at) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET holder = excluded.holder, expires_at = excluded.expires_at', name, holder, exp);
+      await deps.db.run('INSERT INTO leader_locks (name, holder, expires_at) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE holder = VALUES(holder), expires_at = VALUES(expires_at)', name, holder, exp);
       return true;
     });
 }

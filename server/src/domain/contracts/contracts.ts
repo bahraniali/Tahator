@@ -62,8 +62,8 @@ ${COMMON_CLAUSES}`,
 /** Stores the sample templates (version 1) for an organisation if missing. */
 export async function ensureContractTemplates(deps: Deps, orgId: number): Promise<void> {
   for (const t of DEFAULT_CONTRACT_TEMPLATES) {
-    if (!(await deps.db.get('SELECT 1 FROM contract_templates WHERE org_id = ? AND key = ?', orgId, t.key))) {
-      await deps.db.run('INSERT INTO contract_templates (org_id, key, version, name, body, created_at) VALUES (?, ?, 1, ?, ?, ?)', orgId, t.key, t.name, t.body, nowIso(deps));
+    if (!(await deps.db.get('SELECT 1 FROM contract_templates WHERE org_id = ? AND `key` = ?', orgId, t.key))) {
+      await deps.db.run('INSERT INTO contract_templates (org_id, `key`, version, name, body, created_at) VALUES (?, ?, 1, ?, ?, ?)', orgId, t.key, t.name, t.body, nowIso(deps));
     }
   }
 }
@@ -71,7 +71,7 @@ export async function ensureContractTemplates(deps: Deps, orgId: number): Promis
 export async function listTemplates(deps: Deps, actor: Actor) {
   requirePerm(actor, 'cases.read');
   await ensureContractTemplates(deps, actor.orgId);
-  return await deps.db.all('SELECT id, key, version, name, body, created_at createdAt FROM contract_templates WHERE org_id = ? ORDER BY key, version DESC', actor.orgId);
+  return await deps.db.all('SELECT id, `key`, version, name, body, created_at createdAt FROM contract_templates WHERE org_id = ? ORDER BY `key`, version DESC', actor.orgId);
 }
 
 const VALUATION_TEXT: Record<string, string> = { fixed: 'مبلغ ثابت به ریال', indexed: 'شاخص‌دار با بند تعدیل', area: 'متراژ ثابت' };
@@ -110,7 +110,7 @@ async function newVersion(deps: Deps, actor: Actor, dealId: number, previousId: 
   const d = await getDeal(deps, actor.orgId, dealId);
   await ensureContractTemplates(deps, actor.orgId);
   const key = d.kind === 'purchase' ? 'purchase' : 'barter';
-  const tpl = (await deps.db.get<{ id: number; body: string }>('SELECT id, body FROM contract_templates WHERE org_id = ? AND key = ? ORDER BY version DESC LIMIT 1', actor.orgId, key))!;
+  const tpl = (await deps.db.get<{ id: number; body: string }>('SELECT id, body FROM contract_templates WHERE org_id = ? AND `key` = ? ORDER BY version DESC LIMIT 1', actor.orgId, key))!;
   const body = await render(deps, dealId, tpl.body);
   const version = (await deps.db.get<{ v: number }>('SELECT COALESCE(MAX(version), 0) + 1 v FROM contracts WHERE deal_id = ?', dealId))!.v;
   await deps.db.run("UPDATE contracts SET status = 'void' WHERE deal_id = ? AND status = 'draft'", dealId);
