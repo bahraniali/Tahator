@@ -19,7 +19,7 @@ function RolePicker(props: { value: string[]; onChange: (v: string[]) => void })
   return (
     <div className="flex flex-wrap gap-2">
       {STAFF.map((r) => (
-        <label key={r} className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm">
+        <label key={r} className="flex min-h-11 items-center gap-2 rounded-ctl border border-line px-3 text-sm">
           <input type="checkbox" checked={props.value.includes(r)} onChange={() => props.onChange(props.value.includes(r) ? props.value.filter((x) => x !== r) : [...props.value, r])} />
           {STAFF_ROLE_LABEL[r]}
         </label>

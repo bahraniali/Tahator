@@ -52,7 +52,7 @@ export function ContractPanel(props: { c: CaseData; onChange: () => void }) {
           <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">کد امضا</summary><span className="num break-all">{k.sha256}</span></details>
           <details className="mt-2" open={k.status === 'draft'}>
             <summary className="cursor-pointer text-sm text-brand">متن قرارداد</summary>
-            <pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-lg bg-sunken p-3 text-sm leading-7">{k.body}</pre>
+            <pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{k.body}</pre>
           </details>
           {write && k.status === 'draft' && <Button className="mt-3" busy={busy === `sign${k.id}`} onClick={() => act(`sign${k.id}`, () => post('contracts.sign', { id: k.id }, {}), 'امضا شد؛ سهم‌ها قفل شد.')}><Icon of="signed" />امضا (نفر دوم)</Button>}
           {write && k.status === 'signed' && <RegisterForm id={k.id} onDone={() => { q.reload(); props.onChange(); }} />}

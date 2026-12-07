@@ -64,7 +64,7 @@ function NewParty(props: { open: boolean; onClose: () => void; onDone: (id: numb
           <legend className="mb-1 text-sm font-medium">{NAV_LABEL.roles}</legend>
           <div className="flex flex-wrap gap-2">
             {Object.entries(PARTY_ROLE_LABEL).map(([r, label]) => (
-              <label key={r} className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm">
+              <label key={r} className="flex min-h-11 items-center gap-2 rounded-ctl border border-line px-3 text-sm">
                 <input type="checkbox" checked={f.values.roles.includes(r)} onChange={() => toggle(r)} />{label}
               </label>
             ))}

@@ -27,7 +27,7 @@ export function Button(props: { children?: ReactNode; onClick?: () => void; type
     <button
       type={props.type ?? 'button'} onClick={props.onClick} disabled={props.disabled || props.busy} aria-busy={props.busy ? 'true' : undefined} title={props.title}
       className={cx(
-        'press inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-4 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-60',
+        'press inline-flex min-h-11 items-center justify-center gap-2 rounded-ctl px-4 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-60',
         v === 'primary' && 'bg-brand text-on-brand hover:opacity-90',
         v === 'secondary' && 'border border-line bg-surface text-ink hover:bg-sunken',
         v === 'danger' && 'bg-bad text-on-brand hover:opacity-90',
@@ -52,7 +52,7 @@ export function Field(props: { label: string; error?: string; hint?: string; chi
   );
 }
 
-const inputCls = 'block min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-base text-ink placeholder:text-muted';
+const inputCls = 'block min-h-11 w-full rounded-ctl border border-line bg-surface px-3 text-base text-ink placeholder:text-muted';
 
 export function Input(props: { value: string; onChange: (v: string) => void; type?: string; inputMode?: HTMLAttributes<HTMLInputElement>['inputMode']; placeholder?: string; id?: string; autoComplete?: string; dir?: string; required?: boolean; name?: string }) {
   return <input id={props.id} name={props.name} className={inputCls} value={props.value} onChange={(e: { target: HTMLInputElement }) => props.onChange(e.target.value)} type={props.type ?? 'text'} inputMode={props.inputMode} placeholder={props.placeholder} autoComplete={props.autoComplete} dir={props.dir} required={props.required} />;
@@ -105,7 +105,7 @@ export function DateField(props: { value: string; onChange: (day: string) => voi
   };
   useEffect(() => { if (!props.optional && !props.value) emit(jy, jm, jd, true); }, []);
   const years = Array.from({ length: (props.yearsBack ?? 1) + (props.yearsAhead ?? 5) + 1 }, (_, i) => now.jy - (props.yearsBack ?? 1) + i);
-  const sel = 'min-h-11 rounded-lg border border-line bg-surface px-2 text-base text-ink';
+  const sel = 'min-h-11 rounded-ctl border border-line bg-surface px-2 text-base text-ink';
   if (!on) return <Button variant="secondary" onClick={() => { setOn(true); emit(jy, jm, jd, true); }}>انتخاب تاریخ</Button>;
   return (
     <div className="flex flex-wrap items-center gap-2" id={props.id}>
@@ -183,7 +183,7 @@ export function ErrorBox(props: { message: string; retry?: () => void }) {
 export function Skeleton(props: { lines?: number }) {
   return (
     <div className="space-y-2" aria-hidden="true">
-      {Array.from({ length: props.lines ?? 3 }, (_, i) => <div key={i} className="h-11 animate-pulse rounded-lg bg-sunken" />)}
+      {Array.from({ length: props.lines ?? 3 }, (_, i) => <div key={i} className="h-11 animate-pulse rounded-ctl bg-sunken" />)}
     </div>
   );
 }
@@ -236,7 +236,7 @@ export function ToastHost(props: { children?: ReactNode }) {
       {props.children}
       <div className="fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-3 md:bottom-6" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={cx('toast-in flex min-h-12 w-full max-w-md items-center justify-between gap-3 rounded-2xl px-4 py-2 shadow-lg', t.tone === 'ok' ? 'bg-ink text-bg' : 'bg-bad text-on-brand')}>
+          <div key={t.id} className={cx('toast-in flex min-h-12 w-full max-w-md items-center justify-between gap-3 rounded-ctl px-4 py-2 shadow-lg', t.tone === 'ok' ? 'bg-ink text-bg' : 'bg-bad text-on-brand')}>
             <span>{t.text}</span>
             {t.undo && <button className="font-semibold underline" onClick={() => { t.undo!(); setToasts((xs) => xs.filter((x) => x.id !== t.id)); }}>برگرداندن</button>}
           </div>
@@ -287,7 +287,7 @@ export function useForm<V extends Record<string, unknown>>(initial: V) {
 }
 
 export function FormError(props: { message?: string }) {
-  return props.message ? <p className="rounded-lg bg-bad-soft p-3 text-sm text-bad" role="alert">{props.message}</p> : null;
+  return props.message ? <p className="rounded-ctl bg-bad-soft p-3 text-sm text-bad" role="alert">{props.message}</p> : null;
 }
 
 /** A list that is a table on desktop and cards on a phone. */
@@ -364,7 +364,7 @@ export function StatCard(props: { icon: IconName; label: string; value: ReactNod
   const tile = { brand: 'bg-brand-soft text-brand', ok: 'bg-ok-soft text-ok', warn: 'bg-warn-soft text-warn', bad: 'bg-bad-soft text-bad' }[props.tone ?? 'brand'];
   const body = (
     <div className="flex h-full min-h-32 flex-col justify-between gap-3 rounded-card border border-line bg-surface p-4">
-      <span className={cx('flex size-10 shrink-0 items-center justify-center rounded-xl', tile)}><Icon of={props.icon} /></span>
+      <span className={cx('flex size-10 shrink-0 items-center justify-center rounded-ctl', tile)}><Icon of={props.icon} /></span>
       <div className="min-w-0">
         <div className="flex items-end justify-between gap-2">
           <p className="text-sm text-muted">{props.label}</p>

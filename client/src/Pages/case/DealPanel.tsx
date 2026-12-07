@@ -156,7 +156,7 @@ function AddLeg(props: { d: DealData; onDone: () => void }) {
     props.onDone();
   });
   return (
-    <form onSubmit={submit} className="mt-4 space-y-3 rounded-lg bg-sunken p-3">
+    <form onSubmit={submit} className="mt-4 space-y-3 rounded-ctl bg-sunken p-3">
       <p className="text-sm font-semibold">افزودن قلم</p>
       <div className="grid gap-2 md:grid-cols-2">
         <Field label="دهنده" error={f.errors.fromPartyId}><Select value={f.values.fromPartyId} onChange={(v) => f.set('fromPartyId', v)} placeholder={UI_LABEL.choose} options={d.parties.map((p) => ({ value: String(p.partyId), label: `${p.name} (${SIDE_LABEL[p.side] ?? p.side})` }))} /></Field>
@@ -209,7 +209,7 @@ function BalanceCard(props: { d: DealData; canBalance: boolean; onChange: () => 
           </li>
         ))}
       </ul>
-      {props.d.limitWarnings.map((w, i) => <p key={i} className="mt-2 rounded-lg bg-warn-soft p-2 text-sm text-warn">{w}</p>)}
+      {props.d.limitWarnings.map((w, i) => <p key={i} className="mt-2 rounded-ctl bg-warn-soft p-2 text-sm text-warn">{w}</p>)}
       {err && <p className="mt-2 text-sm text-bad">{err}</p>}
       {props.canBalance && !b.balanced && b.parties.length >= 2 && <Button className="mt-3" busy={busy} onClick={run}>تراز با مابه‌التفاوت نقدی</Button>}
     </Card>

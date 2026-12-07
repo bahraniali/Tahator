@@ -1,5 +1,6 @@
 /**
- * The owner's summary: where cases stand, obligation health, disputes by step, money exposure and the liquidity queue.
+ * The owner's summary: where cases stand (with the active cases for the pipeline), what waits on this person, obligation health,
+ * disputes by step, money exposure and the liquidity queue.
  *
  * Rules: every number is computed from records at the moment of the request; nothing is estimated or typed by hand.
  * Never: shows a sealed value; mixes in a cancelled deal's numbers.
@@ -9,6 +10,7 @@ import { health, type ObligationRow } from '../execution/obligations.ts';
 import { STEP_NAME } from '../disputes/disputes.ts';
 import { poolCash } from '../liquidity/capital.ts';
 import { sql } from 'kysely';
+import { navCounts } from '../board/navCounts.ts';
 
 export async function summary(deps: Deps, actor: Actor) {
   requirePerm(actor, 'reports.read');
@@ -36,8 +38,16 @@ export async function summary(deps: Deps, actor: Actor) {
   const liquidity = await q.selectFrom('liquidity_requests').select([total('expected_rials'), n]).where('status', 'in', ['queued', 'offered']).executeTakeFirstOrThrow();
   const purchases = await q.selectFrom('deals as d').innerJoin('deal_legs as l', (j) => j.onRef('l.deal_id', '=', 'd.id').on('l.kind', '=', 'cash'))
     .select([total('l.value_rials'), n]).where('d.kind', '=', 'purchase').where('d.status', '<>', 'cancelled').executeTakeFirstOrThrow();
+  // the cases on the dashboard's pipeline: active ones, newest first, each with what waits on it (proof to check, open dispute)
+  const active = await q.selectFrom('cases as c')
+    .select(['c.id', 'c.number', 'c.title', 'c.kind', 'c.stage_key as stage', 'c.disputed',
+      (eb) => eb.selectFrom('obligations as o').innerJoin('deals as d', 'd.id', 'o.deal_id').select(sql<number>`COUNT(*)`.as('w'))
+        .whereRef('d.case_id', '=', 'c.id').where('o.state', '=', 'submitted').as('proofs')])
+    .where('c.status', '=', 'active').orderBy('c.id', 'desc').limit(24).execute();
   return {
     today: t,
+    waiting: await navCounts(deps, actor),
+    activeCases: active.map((c) => ({ id: c.id, number: c.number, title: c.title, kind: c.kind, stage: c.stage, disputed: !!c.disputed, proofs: Number(c.proofs ?? 0) })),
     casesByStage: byStage,
     casesClosed: closed,
     obligations: h,

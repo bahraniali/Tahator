@@ -118,7 +118,7 @@ function TasksTab(props: { c: CaseData; onChange: () => void }) {
       {active && c.canWrite && (
         <Card>
           {c.gate.length > 0 ? (
-            <div className="mb-3 rounded-lg bg-warn-soft p-3 text-sm text-warn">
+            <div className="mb-3 rounded-ctl bg-warn-soft p-3 text-sm text-warn">
               <ul className="list-inside list-disc">{c.gate.map((g, i) => <li key={i}>{g}</li>)}</ul>
             </div>
           ) : <p className="mb-3"><StatusPill status="done" label="آماده مرحله بعد" /></p>}
@@ -201,7 +201,7 @@ function TaskRow(props: { t: Task; active: boolean; onChange: () => void }) {
 function InlineReason(props: { label: string; busy: boolean; onCancel: () => void; onSubmit: (reason: string) => void }) {
   const [v, setV] = useState('');
   return (
-    <div className="mt-2 space-y-2 rounded-lg bg-sunken p-2">
+    <div className="mt-2 space-y-2 rounded-ctl bg-sunken p-2">
       <Field label={props.label}><Input value={v} onChange={setV} /></Field>
       <div className="flex gap-2">
         <Button busy={props.busy} onClick={() => props.onSubmit(v)}>{UI_LABEL.save}</Button>

@@ -28,11 +28,11 @@ export const THEME_MODES = [
 ] as const;
 export type ThemeMode = (typeof THEME_MODES)[number]['key'];
 export const THEME_COOKIE = 'tahator_theme';
-/** What a person sees before choosing: night (decision 0018). */
-export const DEFAULT_MODE: ThemeMode = 'dark';
+/** What a person sees before choosing: like the phone (decision 0019: pastel by day, graphite by night). */
+export const DEFAULT_MODE: ThemeMode = 'system';
 
 /** The surfaces the brand colour sits on (must match client/src/app.css). */
-export const SURFACES = { light: { surface: '#ffffff', bg: '#f1f2f4', onBrand: '#ffffff' }, dark: { surface: '#1b1e23', bg: '#0f1114', onBrand: '#0f1114' } } as const;
+export const SURFACES = { light: { surface: '#ffffff', bg: '#ffffff', onBrand: '#ffffff' }, dark: { surface: '#1b1e23', bg: '#0f1114', onBrand: '#0f1114' } } as const;
 
 /** Mixes two #rrggbb colours: t of a, the rest of b. */
 export function mix(a: string, b: string, t: number): string {

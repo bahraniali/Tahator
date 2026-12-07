@@ -144,7 +144,7 @@ export function Updates() {
 
       <Card title="فایل نسخه">
         <p className="mb-3 text-sm text-muted">فایل .release، وقتی گیت‌هاب در دسترس نیست</p>
-        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-line px-4 text-sm font-medium">
+        <label className="inline-flex min-h-11 cursor-pointer items-center rounded-ctl border border-line px-4 text-sm font-medium">
           {busy === 'upload' ? 'در حال فرستادن…' : 'انتخاب فایل'}
           <input ref={fileRef} type="file" accept=".release" className="sr-only" onChange={(e) => upload(e.target.files?.[0])} />
         </label>

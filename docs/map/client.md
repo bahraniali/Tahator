@@ -31,7 +31,7 @@
   - calls: liquidity.request, portal.export, portal.request, rfqs.quote, rfqs.show
 - `client/src/Pages/Projects.tsx` — Projects and assets — exports: Projects
   - calls: assets.create, parties.list, projects.create, projects.progress
-- `client/src/Pages/Reports.tsx` — The owner's one-screen summary — exports: Reports
+- `client/src/Pages/Reports.tsx` — The owner's one-screen dashboard (decision 0019) — exports: Reports
 - `client/src/Pages/Requests.tsx` — New requests (from staff or the portal) — exports: Requests
   - calls: parties.list, requests.create, requests.matches, requests.openCase
 - `client/src/Pages/Rfq.tsx` — A request for quotes — exports: RfqShow

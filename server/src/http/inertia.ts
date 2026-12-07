@@ -59,7 +59,7 @@ export class InertiaShell {
     const brand = props.brand as { logo?: string | null } | null | undefined;
     // Only our own route with a hex content hash reaches the HTML.
     const logo = brand?.logo && /^\/api\/brand\/logo\?v=[a-f0-9]+$/.test(brand.logo) ? brand.logo : null;
-    // no choice yet → night (decision 0018); «مثل گوشی» (system) leaves the attribute off so the phone decides
+    // no choice yet → DEFAULT_MODE (like the phone, decision 0019); «مثل گوشی» (system) leaves the attribute off so the phone decides
     const chosen = new RegExp(`(?:^|;\\s*)${THEME_COOKIE}=(light|dark|system)(?:;|$)`).exec(String(req.headers.cookie ?? ''))?.[1] ?? DEFAULT_MODE;
     const mode = chosen === 'system' ? null : chosen;
     const body = this.html!

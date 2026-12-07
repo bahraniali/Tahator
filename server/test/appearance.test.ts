@@ -48,7 +48,7 @@ test('the first page load carries the night choice from the cookie and the colou
   const s = await serve(w);
   try {
     const plain = await (await fetch(`${s.base}/login`)).text();
-    assert.match(plain, /data-theme="dark"/, 'night until the person chooses');
+    assert.doesNotMatch(plain, /data-theme=/, 'like the phone until the person chooses');
     const phone = await (await fetch(`${s.base}/login`, { headers: { Cookie: 'tahator_theme=system' } })).text();
     assert.doesNotMatch(phone, /data-theme=/);
     const day = await (await fetch(`${s.base}/login`, { headers: { Cookie: 'tahator_theme=light' } })).text();
@@ -56,7 +56,7 @@ test('the first page load carries the night choice from the cookie and the colou
     const night = await (await fetch(`${s.base}/login`, { headers: { Cookie: 'x=1; tahator_theme=dark' } })).text();
     assert.match(night, /<html lang="fa" dir="rtl" data-theme="dark"/);
     const bad = await (await fetch(`${s.base}/login`, { headers: { Cookie: 'tahator_theme="><script>' } })).text();
-    assert.match(bad, /data-theme="dark"/);
+    assert.doesNotMatch(bad, /data-theme=/);
     assert.doesNotMatch(bad, /<script>"/);
     assert.match(plain, /<link rel="stylesheet" href="\/theme.css">/);
     const css = await fetch(`${s.base}/theme.css`);

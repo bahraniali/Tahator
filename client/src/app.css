@@ -31,16 +31,30 @@
   --color-warn-soft: var(--t-warn-soft);
   --color-bad: var(--t-bad);
   --color-bad-soft: var(--t-bad-soft);
-  --radius-card: 1.375rem;
+  --color-sky: var(--t-sky);
+  --color-lav: var(--t-lav);
+  --color-mint: var(--t-mint);
+  --color-accent: var(--t-accent);
+  --color-side: var(--t-side);
+  --color-on-side: var(--t-on-side);
+  /* Corner ladder (decision 0019): cards 20, controls and rows 12, only status pills and switches fully round. */
+  --radius-card: 1.25rem;
+  --radius-ctl: 0.75rem;
 }
 
 :root {
-  --t-bg: #f1f2f4;
+  --t-bg: #ffffff;
   --t-surface: #ffffff;
-  --t-sunken: #e8eaee;
+  --t-sunken: #f2f3f5;
   --t-ink: #15171a;
   --t-muted: #575c66;
-  --t-line: #dfe2e7;
+  --t-line: #e6e7eb;
+  --t-sky: #d7ecfb;
+  --t-lav: #f1e6fd;
+  --t-mint: #cdf1ea;
+  --t-accent: #c9a2f5;
+  --t-side: #101114;
+  --t-on-side: #e9eaee;
   --t-brand: #3f6b00;
   --t-brand-soft: #e7f2d4;
   --t-on-brand: #ffffff;
@@ -60,6 +74,12 @@
   --t-ink: #f1f2f4;
   --t-muted: #a9aeb8;
   --t-line: #2f333b;
+  --t-sky: #17293a;
+  --t-lav: #261f38;
+  --t-mint: #143029;
+  --t-accent: #9b7ad6;
+  --t-side: #1b1e23;
+  --t-on-side: #e9eaee;
   --t-brand: #c8ff5a;
   --t-brand-soft: #2c3a16;
   --t-on-brand: #0f1114;
@@ -81,6 +101,12 @@
     --t-ink: #f1f2f4;
     --t-muted: #a9aeb8;
     --t-line: #2f333b;
+    --t-sky: #17293a;
+    --t-lav: #261f38;
+    --t-mint: #143029;
+    --t-accent: #9b7ad6;
+    --t-side: #1b1e23;
+    --t-on-side: #e9eaee;
     --t-brand: #c8ff5a;
     --t-brand-soft: #2c3a16;
     --t-on-brand: #0f1114;
@@ -122,3 +148,7 @@ dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .press { transition: transform .15s ease, background-color .2s ease, color .2s ease, opacity .2s ease; }
 .press:active:not(:disabled) { transform: scale(.97); }
 .slide { transition: transform .35s cubic-bezier(.3, 1.3, .5, 1); }
+@keyframes t-grow { from { transform: scaleY(0); } }
+@keyframes t-drop { from { opacity: 0; transform: translateY(-24px) rotate(0deg); } }
+.bar-grow { transform-origin: bottom; animation: t-grow .7s cubic-bezier(.2, 1, .3, 1) both; }
+.drop { animation: t-drop .6s cubic-bezier(.3, 1.5, .5, 1) both; }

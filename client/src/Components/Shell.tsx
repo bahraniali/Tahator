@@ -128,10 +128,10 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
     if (!shown.length) return null;
     return (
       <div key={g} className="mb-3">
-        {groups.length > 1 && <p className="px-3 pb-1 text-xs text-muted">{NAV_GROUP_LABEL[g]}</p>}
+        {groups.length > 1 && <p className="px-3 pb-1 text-xs opacity-60">{NAV_GROUP_LABEL[g]}</p>}
         {shown.map((i) => (
           <Link key={i.key} to={i.to} aria-current={isActive(i) ? 'page' : undefined}
-            className={cx('press flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm', isActive(i) ? 'bg-sunken font-bold text-brand' : 'hover:bg-sunken')}>
+            className={cx('press flex min-h-11 items-center gap-3 rounded-ctl px-3 text-sm', isActive(i) ? 'bg-on-side font-bold text-side' : 'hover:bg-on-side/10')}>
             <Icon of={iconOf(i)} /> <span className="flex-1">{label(i)}</span> <Badge n={i.count && counts[i.count]} />
           </Link>
         ))}
@@ -142,14 +142,14 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
   return (
     <div className="min-h-dvh md:flex">
       <a href="#main" className="sr-only focus:not-sr-only">رفتن به محتوا</a>
-      <aside className="hidden w-60 shrink-0 border-e border-line bg-surface md:block">
+      <aside className="hidden w-60 shrink-0 bg-side text-on-side md:block">
         <div className="sticky top-0 flex h-dvh flex-col p-3">
           <div className="mb-4 px-2">
             <BrandMark brand={props.brand} />
-            <p className="mt-1 text-xs text-muted">{props.me.name}، {roleText}</p>
+            <p className="mt-1 text-xs opacity-60">{props.me.name}، {roleText}</p>
           </div>
           <nav className="flex-1 overflow-y-auto" aria-label="منوی اصلی">{menuList()}</nav>
-          <button className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-start text-sm text-muted hover:bg-sunken" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
+          <button className="flex min-h-11 items-center gap-3 rounded-ctl px-3 text-start text-sm opacity-70 hover:bg-on-side/10" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
         </div>
       </aside>
 
@@ -158,18 +158,18 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
         <main id="main" className="mx-auto w-full max-w-6xl px-3 pb-28 pt-4 md:px-6 md:pb-8">{props.children}</main>
       </div>
 
-      <nav className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 overflow-hidden rounded-3xl border border-line bg-surface shadow-xl md:hidden" aria-label="منوی پایین">
+      <nav className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 overflow-hidden rounded-card bg-side text-on-side shadow-xl md:hidden" aria-label="منوی پایین">
         {more && (
-          <div className="max-h-[60dvh] overflow-y-auto border-b border-line p-2" onClick={() => setMore(false)}>
-            <div className="px-3 py-2"><BrandMark brand={props.brand} /><p className="mt-1 text-xs text-muted">{props.me.name}، {roleText}</p></div>
+          <div className="max-h-[60dvh] overflow-y-auto border-b border-on-side/15 p-2" onClick={() => setMore(false)}>
+            <div className="px-3 py-2"><BrandMark brand={props.brand} /><p className="mt-1 text-xs opacity-60">{props.me.name}، {roleText}</p></div>
             {menuList(bar)}
-            <button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-muted" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
+            <button className="flex min-h-11 w-full items-center gap-3 rounded-ctl px-3 text-sm opacity-70" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
           </div>
         )}
         <div className="flex p-1.5">
           {bar.map((i) => (
             <Link key={i.key} to={i.to} aria-current={isActive(i) ? 'page' : undefined}
-              className={cx('press flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-center text-[11px] font-bold', isActive(i) ? 'bg-sunken text-brand' : 'text-muted')}>
+              className={cx('press flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctl px-1 text-center text-[11px] font-bold', isActive(i) ? 'bg-on-side text-side' : 'opacity-70')}>
               <span className="relative">
                 <Icon of={iconOf(i)} size="bar" />
                 {i.count && counts[i.count] ? <span className="absolute -end-3 -top-1.5"><Badge n={counts[i.count]} /></span> : null}
@@ -177,7 +177,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
               <span>{label(i)}</span>
             </Link>
           ))}
-          <button className={cx('press flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-bold', more ? 'bg-sunken text-brand' : 'text-muted')} onClick={() => setMore((x) => !x)} aria-expanded={more}>
+          <button className={cx('press flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctl text-[11px] font-bold', more ? 'bg-on-side text-side' : 'opacity-70')} onClick={() => setMore((x) => !x)} aria-expanded={more}>
             <Icon of="more" size="bar" />
             <span>{NAV_LABEL.more}</span>
           </button>

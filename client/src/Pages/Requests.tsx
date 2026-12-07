@@ -87,7 +87,7 @@ function MatchesDialog(props: { r: Req | null; onClose: () => void }) {
       {q.data && (q.data.length === 0 ? <Empty icon="parties" title="موردی پیدا نشد" /> : (
         <ul className="max-h-[50dvh] space-y-2 overflow-y-auto">
           {q.data.map((m, i) => (
-            <li key={i} className="rounded-lg border border-line p-2 text-sm">
+            <li key={i} className="rounded-ctl border border-line p-2 text-sm">
               <div className="flex justify-between gap-2"><span className="font-medium">{m.partyName}</span><Badge tone="brand">امتیاز {m.score.toLocaleString('fa-IR')}</Badge></div>
               <p>{m.title}</p>
               <p className="text-xs text-muted">{m.why.join('، ')}</p>
