@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
-import { Link, navigate } from '../lib/router.tsx';
+import { Link, navigate, useQuery } from '../lib/router.tsx';
 import { Badge, Button, Dialog, Segmented, Empty, ErrorBox, Field, FormError, Input, MetaRow, PageHeader, Select, Skeleton, StatusPill, useForm, useLoad } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { BOARD_KIND_LABEL, NAV_LABEL, SIDE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
@@ -21,7 +21,7 @@ interface PartyOpt { id: number; name: string; roles: string[] }
 export function Board(props: { kind: 'barter' | 'purchase' }) {
   const me = useMe();
   const q = usePageData<BoardData>();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useQuery('new') === '1');
   return (
     <div>
       <PageHeader title={NAV_LABEL.cases}

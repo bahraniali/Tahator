@@ -4,6 +4,7 @@
   - calls: categories.list
 - `client/src/Components/Files.tsx` — Files of one record — exports: fileToBase64, Files
   - calls: documents.download, documents.list, documents.upload
+- `client/src/Components/NewMenu.tsx` — «+ جدید» — exports: newItemsFor, NewMenu
 - `client/src/Components/Obligation.tsx` — One obligation as a card, used on the case page, the inspector's page and the portal — exports: Obligation, ObligationCard
   - calls: disputes.open, documents.download, obligations.review
 - `client/src/Components/Shell.tsx` — The frame around every page — exports: Brand, BrandMark, Shell

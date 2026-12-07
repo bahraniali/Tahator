@@ -7,6 +7,7 @@
  * the page shows (nav.counts) and are simply left out when they cannot be loaded.
  * Never: shows a menu item whose page the server would refuse; shows an icon without its word.
  */
+import { NewMenu } from './NewMenu.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, navigate } from '../lib/router.tsx';
 import { get, post } from '../lib/api.ts';
@@ -149,6 +150,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
             <BrandMark brand={props.brand} />
             <p className="mt-1 text-xs text-muted">{props.me.name}، {roleText}</p>
           </div>
+          <NewMenu me={props.me} variant="side" />
           <nav className="flex-1 overflow-y-auto" aria-label="منوی اصلی">{menuList()}</nav>
           <button className="flex min-h-11 items-center gap-3 rounded-ctl px-3 text-start text-sm text-muted hover:bg-sunken" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
         </div>
@@ -159,6 +161,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
         <main id="main" className="mx-auto w-full max-w-6xl px-3 pb-28 pt-4 md:px-6 md:pb-8">{props.children}</main>
       </div>
 
+      <NewMenu me={props.me} variant="fab" />
       <nav className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 overflow-hidden rounded-card border border-line bg-surface shadow-xl md:hidden" aria-label="منوی پایین">
         {more && (
           <div className="max-h-[60dvh] overflow-y-auto border-b border-line p-2" onClick={() => setMore(false)}>

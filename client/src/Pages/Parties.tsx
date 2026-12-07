@@ -8,7 +8,7 @@
  */
 import { useState } from 'react';
 import { post } from '../lib/api.ts';
-import { Link, navigate } from '../lib/router.tsx';
+import { Link, navigate, useQuery } from '../lib/router.tsx';
 import { Badge, Button, Card, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Textarea, useForm, useToast } from '../Components/ui.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { can, useMe } from '../main.tsx';
@@ -26,7 +26,7 @@ export function Parties(props: { role: string; q: string }) {
   const [role, setRole] = useQueryState('role', props.role);
   const [text, setText] = useQueryState('q', props.q);
   const q = usePageData<Party[]>();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useQuery('new') === '1');
   return (
     <div>
       <PageHeader title={NAV_LABEL.parties}

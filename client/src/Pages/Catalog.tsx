@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
 import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useLoad } from '../Components/ui.tsx';
+import { useQuery } from '../lib/router.tsx';
 import { CategoryPicker } from '../Components/CategoryPicker.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { can, useMe } from '../main.tsx';
@@ -20,7 +21,7 @@ interface Offering { id: number; supplierPartyId: number; supplierName: string; 
 export function Catalog() {
   const me = useMe();
   const q = usePageData<Offering[]>();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useQuery('new') === '1');
   return (
     <div>
       <PageHeader title={NAV_LABEL.catalog}

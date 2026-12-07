@@ -198,6 +198,14 @@ try {
     await a.page.goto(base + path);
     await check(a.page, name);
   }
+  // «+ جدید» on the dashboard: one tap opens the cards, a second opens the request form on its own page
+  await a.page.goto(base + '/');
+  await a.page.getByRole('button', { name: 'جدید' }).first().click();
+  await a.page.locator('dialog[open]').getByText('چه چیزی شروع کنیم؟').waitFor();
+  await check(a.page, '13d-new-menu');
+  await a.page.locator('dialog[open]').getByRole('button', { name: /^درخواست/ }).click();
+  await a.page.waitForURL(/\/requests/);
+  await a.page.locator('dialog[open]').getByText('درخواست تازه').waitFor();
   const d = await session('admin2', { width: 1366, height: 900 });
   for (const [path, name] of [['/board/barter', '30-desktop-board'], [`/cases/${seed.live}?tab=deal`, '31-desktop-deal'], ['/reports', '32-desktop-reports'], [`/cases/${seed.live}?tab=obligations`, '33-desktop-obligations']]) {
     await d.page.goto(base + path);

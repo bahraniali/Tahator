@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
-import { navigate } from '../lib/router.tsx';
+import { navigate, useQuery } from '../lib/router.tsx';
 import { Badge, Button, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, Textarea, useForm, useLoad } from '../Components/ui.tsx';
 import { CategoryPicker } from '../Components/CategoryPicker.tsx';
 import { can, useMe } from '../main.tsx';
@@ -21,7 +21,7 @@ export function Requests(props: { status: string }) {
   const me = useMe();
   const [status, setStatus] = useQueryState('status', props.status);
   const q = usePageData<Req[]>();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(useQuery('new') === '1');
   const [matchFor, setMatchFor] = useState<Req | null>(null);
   return (
     <div>
