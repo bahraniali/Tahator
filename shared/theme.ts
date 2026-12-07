@@ -47,3 +47,26 @@ export function brandVars(p: BrandPreset) {
 export function presetOf(key: string | null | undefined): BrandPreset {
   return BRAND_PRESETS.find((p) => p.key === key) ?? BRAND_PRESETS.find((p) => p.key === DEFAULT_BRAND)!;
 }
+
+/** The four weights the app uses (Tailwind normal, medium, semibold, bold); a custom font needs at least the normal one. */
+export const FONT_WEIGHTS = [
+  { w: 400, label: 'معمولی' },
+  { w: 500, label: 'متوسط' },
+  { w: 600, label: 'نیمه‌پررنگ' },
+  { w: 700, label: 'پررنگ' },
+] as const;
+export type FontWeight = (typeof FONT_WEIGHTS)[number]['w'];
+
+/** Ready Persian fonts with all four weights (SIL OFL). Vazirmatn is in the app's own stylesheet; the others are in /fonts/fonts.css. */
+export interface FontPreset { key: string; label: string; family: string }
+export const FONT_PRESETS: FontPreset[] = [
+  { key: 'vazirmatn', label: 'وزیرمتن', family: 'Vazirmatn' },
+  { key: 'estedad', label: 'استعداد', family: 'T Estedad' },
+  { key: 'plex', label: 'آی‌بی‌ام پلکس', family: 'T IBM Plex Sans Arabic' },
+  { key: 'noto', label: 'نوتو', family: 'T Noto Sans Arabic' },
+];
+export const DEFAULT_FONT = 'vazirmatn';
+/** The family name of a font the system manager uploads. */
+export const CUSTOM_FONT_FAMILY = 'T Custom';
+/** What is shown when a font is missing a letter, and while it loads. */
+export const FONT_FALLBACK = 'Tahoma, "Segoe UI", system-ui, sans-serif';

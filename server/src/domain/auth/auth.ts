@@ -2,11 +2,13 @@
  * Sign-in, sessions, users and roles.
  *
  * Rules: sign-in never reveals whether a username exists (same work and same answer); five failures lock the account for 15 minutes;
- * session tokens are stored only as hashes; the system serves one company, created once at install; there is always at least one active admin; nobody changes their own roles.
+ * session tokens are stored only as hashes; the system serves one company, created once at install; there is always at least one active admin;
+ * nobody changes their own roles, turns themselves off or sets their own password here; turning someone off or giving them a new password
+ * ends all their sessions at once.
  * Never: stores or logs a password or a raw session token.
  */
-import type { Actor, Deps, Role, StaffRole } from '../context.ts';
-import { audit, nowIso, requirePerm } from '../context.ts';
+import type { Actor, Deps, Permission, Role, StaffRole } from '../context.ts';
+import { ALL_PERMISSIONS, audit, nowIso, requirePerm, ROLE_PERMISSIONS } from '../context.ts';
 import { DUMMY_HASH, hashPassword, sha256, token, verifyPassword } from '../../lib/crypto.ts';
 import { DomainError, ensure, Forbidden, NotFound, Unauthenticated } from '../../lib/errors.ts';
 import { mapAsync } from '../../lib/async.ts';
@@ -18,7 +20,7 @@ const LOCK_AFTER = 5;
 const LOCK_MINUTES = 15;
 const SEEN_WRITE_MS = 5 * 60_000;
 
-export const STAFF_ROLES: StaffRole[] = ['admin', 'broker', 'risk', 'appraiser', 'committee', 'legal', 'finance', 'inspector'];
+export const STAFF_ROLES: StaffRole[] = ['admin', 'broker', 'risk', 'appraiser', 'committee', 'legal', 'finance', 'inspector', 'viewer'];
 
 interface UserRow { id: number; username: string; display_name: string; password_hash: string; kind: 'staff' | 'party'; party_id: number | null; active: number; failed_count: number; locked_until: string | null }
 
@@ -91,11 +93,64 @@ export async function setRoles(deps: Deps, actor: Actor, userId: number, roles: 
   await deps.db.tx(async () => {
         await deps.db.q.deleteFrom('user_roles').where('user_id', '=', userId).execute();
         await addRoles(deps, userId, roles);
-        const { n } = await deps.db.q.selectFrom('users as u').innerJoin('user_roles as r', 'r.user_id', 'u.id')
-          .select(sql<number>`COUNT(*)`.as('n')).where('u.active', '=', 1).where('r.role', '=', 'admin').executeTakeFirstOrThrow();
-        if (Number(n) < 1) throw new DomainError('همیشه باید دست‌کم یک مدیر فعال بماند.', 'roles');
+        if ((await activeAdmins(deps)) < 1) throw new DomainError('همیشه باید دست‌کم یک مدیر فعال بماند.', 'roles');
         await audit(deps, actor, 'user.roles', 'user', userId, { roles });
       });
+}
+
+async function activeAdmins(deps: Deps): Promise<number> {
+  const { n } = await deps.db.q.selectFrom('users as u').innerJoin('user_roles as r', 'r.user_id', 'u.id')
+    .select(sql<number>`COUNT(*)`.as('n')).where('u.active', '=', 1).where('r.role', '=', 'admin').executeTakeFirstOrThrow();
+  return Number(n);
+}
+
+async function otherUser(deps: Deps, actor: Actor, userId: number, own: string): Promise<{ id: number; kind: string }> {
+  requirePerm(actor, 'users.manage');
+  if (userId === actor.userId) throw new Forbidden(own);
+  const u = await deps.db.q.selectFrom('users').select(['id', 'kind']).where('id', '=', userId).executeTakeFirst();
+  if (!u) throw new NotFound();
+  return u;
+}
+
+/** Turns a person's account off (they are signed out everywhere at once) or on again; never your own, never the last active admin. */
+export async function setUserActive(deps: Deps, actor: Actor, userId: number, active: boolean): Promise<void> {
+  await otherUser(deps, actor, userId, 'حساب خودتان را نمی‌توانید خاموش کنید؛ از مدیر دیگری بخواهید.');
+  await deps.db.tx(async () => {
+    await deps.db.q.updateTable('users').set({ active: active ? 1 : 0, failed_count: 0, locked_until: null }).where('id', '=', userId).execute();
+    if (!active) {
+      await deps.db.q.deleteFrom('sessions').where('user_id', '=', userId).execute();
+      if ((await activeAdmins(deps)) < 1) throw new DomainError('همیشه باید دست‌کم یک مدیر فعال بماند.', 'form');
+    }
+    await audit(deps, actor, active ? 'user.activate' : 'user.deactivate', 'user', userId);
+  });
+}
+
+/** Gives someone a new password they will use from now on (they are signed out everywhere); never your own here. */
+export async function setUserPassword(deps: Deps, actor: Actor, userId: number, password: string): Promise<void> {
+  await otherUser(deps, actor, userId, 'رمز خودتان را از این‌جا نمی‌توانید عوض کنید.');
+  ensure(password.length >= 10, 'رمز دست‌کم ۱۰ نویسه باشد.', 'password');
+  await deps.db.tx(async () => {
+    await deps.db.q.updateTable('users').set({ password_hash: hashPassword(password), failed_count: 0, locked_until: null }).where('id', '=', userId).execute();
+    await deps.db.q.deleteFrom('sessions').where('user_id', '=', userId).execute();
+    await audit(deps, actor, 'user.password', 'user', userId);
+  });
+}
+
+/** Settings → «نقش‌ها»: every staff role, what it may do, and how many active people hold it; plus the portal. */
+export async function rolesOverview(deps: Deps, actor: Actor) {
+  requirePerm(actor, 'users.manage');
+  const counts = await deps.db.q.selectFrom('user_roles as r').innerJoin('users as u', 'u.id', 'r.user_id')
+    .select(['r.role', sql<number>`COUNT(*)`.as('n')]).where('u.active', '=', 1).groupBy('r.role').execute();
+  const count = (role: string) => Number(counts.find((c) => c.role === role)?.n ?? 0);
+  return {
+    roles: STAFF_ROLES.map((role) => ({
+      role,
+      people: count(role),
+      permissions: (role === 'admin' ? ALL_PERMISSIONS : ROLE_PERMISSIONS[role]) as Permission[],
+    })),
+    portal: { people: count('party') },
+    all: ALL_PERMISSIONS,
+  };
 }
 
 export interface LoginResult { token: string; csrf: string }

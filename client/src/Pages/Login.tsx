@@ -6,8 +6,9 @@
  */
 import { post, setCsrf } from '../lib/api.ts';
 import { Button, Field, FormError, Input, useForm } from '../Components/ui.tsx';
+import { BrandMark, type Brand } from '../Components/Shell.tsx';
 
-export function Login(props: { onDone: () => void }) {
+export function Login(props: { brand: Brand | null; onDone: () => void }) {
   const f = useForm({ username: '', password: '' });
   const submit = f.submit(async (v) => {
     const r = await post<{ csrf: string }>('auth.login', {}, v);
@@ -17,10 +18,7 @@ export function Login(props: { onDone: () => void }) {
   return (
     <div className="flex min-h-dvh items-center justify-center p-4">
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-card border border-line bg-surface p-6">
-        <div>
-          <h1 className="text-xl font-bold">ورود به سامانه تهاتر</h1>
-          <p className="mt-1 text-sm text-muted">نام کاربری و رمزی را که مجموعه به شما داده وارد کنید.</p>
-        </div>
+        <h1 className="flex justify-center pb-2 text-center"><BrandMark brand={props.brand} size="lg" /></h1>
         <Field label="نام کاربری" id="username" error={f.errors.username}>
           <Input id="username" name="username" value={f.values.username} onChange={(v) => f.set('username', v)} autoComplete="username" dir="ltr" required />
         </Field>

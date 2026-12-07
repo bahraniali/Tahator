@@ -81,7 +81,8 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, dir: string, pat
   const safe = normalize(path).replace(/^(\.\.[/\\])+/, '');
   const file = join(dir, safe);
   if (!file.startsWith(dir) || !existsSync(file) || statSync(file).isDirectory()) return false;
-  const isAsset = safe.startsWith('/assets/');
+  // /fonts/ holds fixed font files (a new font version gets a new folder) and fonts.css, which theme.css asks for with ?v=<app version>.
+  const isAsset = safe.startsWith('/assets/') || safe.startsWith('/fonts/');
   const accept = String(req.headers['accept-encoding'] ?? '');
   let body = file;
   let enc: string | undefined;
@@ -123,7 +124,7 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
   app.get('/health', async (_req, res) => { sendJson(res, 200, await health(deps)); });
   app.get('/theme.css', async (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache' });
-    res.end(await themeCss(deps));
+    res.end(await themeCss(deps, APP_VERSION));
   });
 
   if (opts.staticDir) {
