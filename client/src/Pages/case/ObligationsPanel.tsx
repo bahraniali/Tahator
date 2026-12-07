@@ -22,7 +22,7 @@ export function ObligationsPanel(props: { c: CaseData; onChange: () => void }) {
   if (!q.data) return <Skeleton lines={4} />;
   const d = q.data;
   const reload = () => { q.reload(); props.onChange(); };
-  if (!d.obligations.length) return <Empty title="هنوز تعهدی نیست" text="وقتی پرونده به «اجرا و پایش» برسد، هر قلم قرارداد یک تعهد با مهلت و مسئول تأیید می‌شود." />;
+  if (!d.obligations.length) return <Empty icon="open" title="تعهدها بعد از قرارداد می‌آیند" />;
   const rank = { red: 0, yellow: 1, green: 2 } as const;
   const list = [...d.obligations].sort((a, b) => (a.state === 'accepted' ? 1 : 0) - (b.state === 'accepted' ? 1 : 0) || rank[a.health] - rank[b.health] || a.dueDay.localeCompare(b.dueDay));
   const reviewer = (o: Obligation) => me.roles.includes('admin') || me.roles.includes(o.approverRole);

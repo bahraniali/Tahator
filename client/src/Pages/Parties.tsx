@@ -28,7 +28,7 @@ export function Parties(props: { role: string; q: string }) {
   const [open, setOpen] = useState(false);
   return (
     <div>
-      <PageHeader title="طرف‌ها" subtitle="سازنده‌ها، تأمین‌کننده‌ها، پیمانکاران خدمات، مالکان، سرمایه‌گذاران و خریداران."
+      <PageHeader title="طرف‌ها"
         actions={can(me, 'parties.write') ? <Button onClick={() => setOpen(true)}>طرف تازه</Button> : undefined} />
       <div className="mb-3 grid gap-2 md:grid-cols-2">
         <Input value={text} onChange={setText} placeholder="جستجوی نام" />
@@ -38,7 +38,7 @@ export function Parties(props: { role: string; q: string }) {
       {q.loading && !q.data && <Skeleton />}
       {q.data && (
         <DataList rows={q.data.filter((p) => !p.isPlatform)} rowKey={(p) => p.id} onRow={(p) => navigate(`/parties/${p.id}`)}
-          empty={<Empty title="هنوز طرفی ثبت نشده" text="اولین سازنده یا تأمین‌کننده را با «طرف تازه» ثبت کنید." />}
+          empty={<Empty icon="parties" title="هنوز طرفی ثبت نشده" />}
           columns={[
             { label: 'نام', primary: true, cell: (p) => p.name },
             { label: 'نقش', cell: (p) => p.roles.map((r) => PARTY_ROLE_LABEL[r] ?? r).join('، ') },

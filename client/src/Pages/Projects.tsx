@@ -29,7 +29,7 @@ export function Projects() {
   const [newAsset, setNewAsset] = useState(false);
   return (
     <div>
-      <PageHeader title="پروژه‌ها و دارایی‌ها" subtitle="هر دارایی سازنده که می‌تواند در تهاتر بیاید: واحد در حال ساخت، ملک آماده، زمین، سهم مشارکت و…"
+      <PageHeader title="پروژه‌ها"
         actions={can(me, 'projects.write') ? <>
           <Button variant="secondary" onClick={() => setNewProject(true)}>پروژه تازه</Button>
           <Button onClick={() => setNewAsset(true)}>دارایی تازه</Button>
@@ -37,7 +37,7 @@ export function Projects() {
       <Tabs tabs={[{ key: 'projects', label: 'پروژه‌ها', count: projects.data?.length }, { key: 'assets', label: 'دارایی‌ها', count: assets.data?.length }]} active={tab} onChange={setTab} />
       {tab === 'projects' && (projects.error ? <ErrorBox message={projects.error} retry={projects.reload} /> : !projects.data ? <Skeleton /> : (
         <DataList rows={projects.data} rowKey={(p) => p.id}
-          empty={<Empty title="پروژه‌ای ثبت نشده" text="پروژه‌های سازنده‌ها را ثبت کنید تا واحدهایشان قابل تهاتر شود." />}
+          empty={<Empty icon="projects" title="پروژه‌ای ثبت نشده" />}
           columns={[
             { label: 'پروژه', primary: true, cell: (p) => p.name },
             { label: 'سازنده', cell: (p) => p.builderName },
@@ -48,7 +48,7 @@ export function Projects() {
       ))}
       {tab === 'assets' && (assets.error ? <ErrorBox message={assets.error} retry={assets.reload} /> : !assets.data ? <Skeleton /> : (
         <DataList rows={assets.data} rowKey={(a) => a.id}
-          empty={<Empty title="دارایی‌ای ثبت نشده" text="واحدها، املاک و زمین‌های سازنده را ثبت کنید." />}
+          empty={<Empty icon="projects" title="دارایی‌ای ثبت نشده" />}
           columns={[
             { label: 'دارایی', primary: true, cell: (a) => a.title },
             { label: 'نوع', cell: (a) => ASSET_KIND_LABEL[a.kind] },

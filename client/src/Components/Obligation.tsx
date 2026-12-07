@@ -9,8 +9,9 @@
 import { useRef, useState } from 'react';
 import { href, post } from '../lib/api.ts';
 import { recordEvidence, locate } from '../lib/offline.ts';
-import { Badge, Button, Field, Input, Money, Textarea, useToast } from './ui.tsx';
-import { HEALTH_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, STAFF_ROLE_LABEL } from '../../../shared/glossary.ts';
+import { Button, Field, Input, MetaRow, Money, StatusPill, Textarea, useToast, type StatusKey } from './ui.tsx';
+import { Icon, type IconName } from '../lib/icons.tsx';
+import { OBLIGATION_KIND_LABEL, STAFF_ROLE_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
 
 export interface Obligation {
@@ -21,7 +22,18 @@ export interface Obligation {
   caseId?: number; caseNumber?: string; caseTitle?: string;
 }
 
-const TONE = { green: 'ok', yellow: 'warn', red: 'bad' } as const;
+const KIND_ICON: Record<string, IconName> = {
+  deliver_goods: 'kindGoods', perform_service: 'kindService', warranty: 'kindWarranty', progress: 'kindProgress', payment: 'kindPayment', transfer: 'kindTransfer', corrective: 'kindCorrective',
+};
+
+/** The one status a card shows: dispute first, then the state, and for work still open its health. */
+function statusOf(o: Obligation): StatusKey {
+  if (o.paused) return 'disputes';
+  if (o.state === 'accepted') return 'done';
+  if (o.state === 'submitted') return 'waiting';
+  if (o.state === 'rejected') return 'rejected';
+  return o.health === 'red' ? 'late' : o.health === 'yellow' ? 'nearDue' : 'onTrack';
+}
 
 export function ObligationCard(props: { o: Obligation; canSend: boolean; canReview: boolean; myName?: string; canDispute: boolean; onChange: () => void; showCase?: boolean }) {
   const { o } = props;
@@ -42,14 +54,14 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
       if (photo && photo.size > 15 * 1024 * 1024) throw new Error('حجم عکس بیشتر از ۱۵ مگابایت است.');
       const where = await locate();
       const now = await recordEvidence({ clientKey: crypto.randomUUID(), obligationId: o.id, note: note.trim() || undefined, lat: where?.lat, lng: where?.lng, takenAt: new Date(photo?.lastModified ?? Date.now()).toISOString(), file: photo ?? undefined, fileName: photo?.name, mime: photo?.type });
-      toast({ tone: 'ok', text: now ? 'مدرک فرستاده شد و منتظر تأیید است.' : 'اینترنت نیست؛ مدرک روی گوشی ماند و با وصل شدن خودکار فرستاده می‌شود.' });
+      toast({ tone: 'ok', text: now ? 'مدرک فرستاده شد.' : 'منتظر اینترنت؛ خودکار فرستاده می‌شود.' });
       setMode(null); setNote(''); setPhoto(null);
       props.onChange();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const review = async (decision: 'accept' | 'reject') => {
     setBusy(true); setErr(null);
-    try { await post('obligations.review', { id: o.id }, { decision, note: note.trim() || undefined }); toast({ tone: 'ok', text: decision === 'accept' ? 'تأیید شد.' : 'رد شد و به طرف خبر داده شد.' }); setMode(null); setNote(''); props.onChange(); }
+    try { await post('obligations.review', { id: o.id }, { decision, note: note.trim() || undefined }); toast({ tone: 'ok', text: decision === 'accept' ? 'تأیید شد.' : 'رد شد؛ به طرف خبر رسید.' }); setMode(null); setNote(''); props.onChange(); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const dispute = async () => {
@@ -59,19 +71,23 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
   };
 
   return (
-    <li className="rounded-card border border-line bg-surface p-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          {props.showCase && o.caseNumber && <p className="text-xs text-muted">{o.caseNumber} — {o.caseTitle}</p>}
+    <li className="rounded-card border border-line bg-surface p-3 shadow-sm">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          {props.showCase && o.caseNumber && <p className="truncate text-xs text-muted"><bdi>{o.caseNumber}</bdi> · {o.caseTitle}</p>}
           <p className="font-medium">{o.title}</p>
-          <p className="text-xs text-muted">{OBLIGATION_KIND_LABEL[o.kind]}، {o.obligorName} ← به {o.beneficiaryName}، مهلت {showDay(o.dueDay)}، تأیید با {STAFF_ROLE_LABEL[o.approverRole]}</p>
-          {o.valueRials > 0 && <p className="text-sm"><Money rials={o.valueRials} />{o.retentionBp > 0 && <span className="text-xs text-muted">، {(o.retentionBp / 100).toLocaleString('fa-IR')}٪ حسن انجام کار</span>}</p>}
         </div>
-        <div className="flex flex-wrap gap-1">
-          {o.paused ? <Badge tone="bad">در اختلاف</Badge> : <Badge tone={TONE[o.health]}>{done ? 'انجام شد' : HEALTH_LABEL[o.health]}</Badge>}
-          <Badge>{OBLIGATION_STATE_LABEL[o.state]}</Badge>
-        </div>
+        <StatusPill status={statusOf(o)} />
       </div>
+      <MetaRow className="mt-1" items={[
+        { icon: KIND_ICON[o.kind] ?? 'open', text: OBLIGATION_KIND_LABEL[o.kind] },
+        { icon: 'parties', label: 'از ← به', text: <>{o.obligorName} ← {o.beneficiaryName}</> },
+        { icon: 'due', label: 'مهلت', text: showDay(o.dueDay) },
+        { icon: 'approver', label: 'تأیید با', text: STAFF_ROLE_LABEL[o.approverRole] },
+      ]} />
+      {o.valueRials > 0 && (
+        <p className="num-tab mt-1 text-end text-sm font-semibold"><Money rials={o.valueRials} />{o.retentionBp > 0 && <span className="ms-1 text-xs font-normal text-muted">· {(o.retentionBp / 100).toLocaleString('fa-IR')}٪ حسن انجام کار</span>}</p>
+      )}
       {o.evidenceHint && !done && <p className="mt-1 text-xs text-muted">مدرک لازم: {o.evidenceHint}</p>}
       {o.reviews[0]?.decision === 'reject' && o.state === 'rejected' && <p className="mt-2 rounded-lg bg-bad-soft p-2 text-sm text-bad">دلیل رد: {o.reviews[0].note}</p>}
       {o.evidence.length > 0 && (
@@ -90,12 +106,12 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
       )}
       {!o.paused && !done && (
         <div className="mt-2 flex flex-wrap gap-2">
-          {props.canSend && <Button variant={o.state === 'submitted' ? 'secondary' : 'primary'} onClick={() => setMode(mode === 'send' ? null : 'send')}>{o.state === 'rejected' ? 'فرستادن دوباره' : 'فرستادن مدرک'}</Button>}
+          {props.canSend && <Button variant={o.state === 'submitted' ? 'secondary' : 'primary'} onClick={() => setMode(mode === 'send' ? null : 'send')}><Icon of="camera" /> {o.state === 'rejected' ? 'فرستادن دوباره' : 'فرستادن مدرک'}</Button>}
           {props.canReview && o.state === 'submitted' && lastSender !== props.myName && <>
             <Button busy={busy} onClick={() => review('accept')}>تأیید</Button>
             <Button variant="secondary" onClick={() => setMode('reject')}>رد با دلیل</Button>
           </>}
-          {props.canDispute && <Button variant="ghost" onClick={() => setMode('dispute')}>اعتراض و ثبت اختلاف</Button>}
+          {props.canDispute && <Button variant="ghost" onClick={() => setMode('dispute')}>ثبت اختلاف</Button>}
         </div>
       )}
       {mode === 'send' && (

@@ -146,7 +146,7 @@ try {
   await card.locator('input[type=file]').setInputFiles({ name: 'chiller.jpg', mimeType: 'image/jpeg', buffer: jpeg });
   await s.ctx.setOffline(true);
   await s.tap(card.getByRole('button', { name: 'فرستادن', exact: true }));
-  await s.page.getByText('اینترنت نیست').waitFor();
+  await s.page.getByText('منتظر اینترنت').first().waitFor();
   record('تأمین‌کننده: فرستادن عکس تحویل از درگاه (بدون اینترنت)', s.taps(), 'پرونده → فرستادن مدرک → (گرفتن عکس با دوربین) → فرستادن');
   await check(s.page, '09-portal-offline-queued');
   await s.ctx.setOffline(false);

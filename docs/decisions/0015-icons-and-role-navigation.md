@@ -9,3 +9,4 @@
 - The system manager's / is the dashboard (Reports); «امروز» moves to /today for them.
 ## Consequences
 First load grows about 3 KB (130.7 of 220 KB). Next from the meeting: one card anatomy with status pills and the dashboard cards (2), network states and the proof loop (3).
+- Work 2 (same meeting): status as one pill (icon + word, STATUS_LABEL), facts as an icon row (MetaRow), dashboard number cards (StatCard) with what needs action first, the obligations bar in four parts that add up (accepted work is no longer also counted as on time), page subtitles and process explanations removed, empty states with an icon and a short title.

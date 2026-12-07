@@ -22,10 +22,10 @@ export function Liquidity() {
   const q = usePageData<Row[]>();
   return (
     <div>
-      <PageHeader title="نقدشوندگی" subtitle="تأمین‌کنندگانی که سهم ملک دارند و نقد لازم دارند؛ به ترتیب رسیدن." />
+      <PageHeader title="نقدشوندگی" />
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {!q.data && !q.error && <Skeleton />}
-      {q.data && (q.data.length === 0 ? <Empty title="درخواستی در صف نیست" text="تأمین‌کننده از درگاه یا کارگزار برای او درخواست می‌دهد." /> : (
+      {q.data && (q.data.length === 0 ? <Empty icon="liquidity" title="درخواستی نیست" /> : (
         <ul className="space-y-2">{q.data.map((r) => <LiqCard key={r.id} r={r} onChange={q.reload} />)}</ul>
       ))}
     </div>

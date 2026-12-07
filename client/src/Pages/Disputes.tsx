@@ -30,11 +30,11 @@ export function Disputes(props: { status: string }) {
   const today = new Date().toISOString().slice(0, 10);
   return (
     <div>
-      <PageHeader title="اختلاف‌ها" subtitle="نزدیک‌ترین مهلت بالا؛ هر اختلاف پنج گام دارد: اخطار، میانجی‌گری، کارشناسی، داوری، اجرا." />
+      <PageHeader title="اختلاف‌ها" />
       <Tabs tabs={[{ key: 'open', label: 'باز' }, { key: 'resolved', label: 'حل‌شده' }, { key: 'closed', label: 'بسته' }]} active={status} onChange={setStatus} />
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {!q.data && !q.error && <Skeleton />}
-      {q.data && (q.data.length === 0 ? <Empty title="اختلافی نیست" text="اختلاف از روی یک تعهد در پرونده یا از درگاه طرف‌ها ثبت می‌شود." /> : (
+      {q.data && (q.data.length === 0 ? <Empty icon="disputes" title="اختلافی باز نیست" /> : (
         <ul className="space-y-2">
           {q.data.map((d) => (
             <li key={d.id}>

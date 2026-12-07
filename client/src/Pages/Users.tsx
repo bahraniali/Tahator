@@ -34,11 +34,11 @@ export function Users() {
   const [edit, setEdit] = useState<U | null>(null);
   return (
     <div>
-      <PageHeader title="کاربران" subtitle="کارکنان و نقش‌هایشان. طرف‌ها دسترسی درگاه را از صفحه خودشان می‌گیرند." actions={<Button onClick={() => setOpen(true)}>کاربر تازه</Button>} />
+      <PageHeader title="کاربران" actions={<Button onClick={() => setOpen(true)}>کاربر تازه</Button>} />
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {!q.data && !q.error && <Skeleton />}
       {q.data && (
-        <DataList rows={q.data} rowKey={(u) => u.id} onRow={(u) => u.kind === 'staff' && u.id !== me.userId && setEdit(u)} empty={<Empty title="کاربری نیست" text="" />}
+        <DataList rows={q.data} rowKey={(u) => u.id} onRow={(u) => u.kind === 'staff' && u.id !== me.userId && setEdit(u)} empty={<Empty icon="users" title="کاربری نیست" />}
           columns={[
             { label: 'نام', primary: true, cell: (u) => u.display_name },
             { label: 'نام کاربری', cell: (u) => <span className="num">{u.username}</span> },

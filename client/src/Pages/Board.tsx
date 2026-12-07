@@ -36,7 +36,7 @@ export function Board(props: { kind: 'barter' | 'purchase' }) {
       {q.loading && !q.data && <Skeleton lines={4} />}
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {q.data && (q.data.cards.length === 0
-        ? <Empty title="هنوز پرونده فعالی نیست" text={props.kind === 'purchase' ? 'با «پرونده تازه» یک خرید نقدی را شروع کنید.' : 'از «درخواست‌های تازه» یا «پرونده تازه» شروع کنید.'} />
+        ? <Empty icon="cases" title="هنوز پرونده فعالی نیست" />
         : (
           <div className="-mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-3 md:mx-0 md:px-0">
             {q.data.stages.map((s) => {
