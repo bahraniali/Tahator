@@ -13,7 +13,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Request, Response } from 'express';
 import { APP_VERSION } from '../version.ts';
-import { THEME_COOKIE } from '../../../shared/theme.ts';
+import { DEFAULT_MODE, THEME_COOKIE } from '../../../shared/theme.ts';
 
 export interface PageObject { component: string; props: Record<string, unknown>; url: string; version: string }
 
@@ -59,7 +59,9 @@ export class InertiaShell {
     const brand = props.brand as { logo?: string | null } | null | undefined;
     // Only our own route with a hex content hash reaches the HTML.
     const logo = brand?.logo && /^\/api\/brand\/logo\?v=[a-f0-9]+$/.test(brand.logo) ? brand.logo : null;
-    const mode = new RegExp(`(?:^|;\\s*)${THEME_COOKIE}=(light|dark)(?:;|$)`).exec(String(req.headers.cookie ?? ''))?.[1];
+    // no choice yet → night (decision 0018); «مثل گوشی» (system) leaves the attribute off so the phone decides
+    const chosen = new RegExp(`(?:^|;\\s*)${THEME_COOKIE}=(light|dark|system)(?:;|$)`).exec(String(req.headers.cookie ?? ''))?.[1] ?? DEFAULT_MODE;
+    const mode = chosen === 'system' ? null : chosen;
     const body = this.html!
       .replace('<html lang="fa" dir="rtl"', `<html lang="fa" dir="rtl"${mode ? ` data-theme="${mode}"` : ''}`)
       .replace('</head>', '<link rel="stylesheet" href="/theme.css"></head>')

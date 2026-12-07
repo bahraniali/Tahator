@@ -15,7 +15,7 @@ import { usePageData } from '../lib/page.ts';
 import { Icon, type IconName } from '../lib/icons.tsx';
 import { Button, Card, cx, ErrorBox, Field, FormError, Input, PageHeader, Skeleton, useToast } from '../Components/ui.tsx';
 import { NAV_LABEL } from '../../../shared/glossary.ts';
-import { CUSTOM_FONT_FAMILY, FONT_FALLBACK, FONT_WEIGHTS, SURFACES, THEME_COOKIE, THEME_MODES, type ThemeMode } from '../../../shared/theme.ts';
+import { DEFAULT_MODE, CUSTOM_FONT_FAMILY, FONT_FALLBACK, FONT_WEIGHTS, SURFACES, THEME_COOKIE, THEME_MODES, type ThemeMode } from '../../../shared/theme.ts';
 
 interface Identity {
   name: string; logo: string | null; font: string; canEdit: boolean;
@@ -29,14 +29,14 @@ const SAMPLE = 'قرارداد ۱۲۴ · ۲٬۵۰۰٬۰۰۰ تومان';
 const MODE_ICON: Record<ThemeMode, IconName> = { system: 'themeSystem', light: 'themeLight', dark: 'themeDark' };
 
 function readMode(): ThemeMode {
-  const m = new RegExp(`(?:^|;\\s*)${THEME_COOKIE}=(light|dark)`).exec(document.cookie)?.[1];
-  return (m as ThemeMode | undefined) ?? 'system';
+  const m = new RegExp(`(?:^|;\\s*)${THEME_COOKIE}=(light|dark|system)`).exec(document.cookie)?.[1];
+  return (m as ThemeMode | undefined) ?? DEFAULT_MODE;
 }
 
 function applyMode(mode: ThemeMode): void {
   const secure = location.protocol === 'https:' ? '; Secure' : '';
   if (mode === 'system') {
-    document.cookie = `${THEME_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+    document.cookie = `${THEME_COOKIE}=system; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
     delete document.documentElement.dataset.theme;
   } else {
     document.cookie = `${THEME_COOKIE}=${mode}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;

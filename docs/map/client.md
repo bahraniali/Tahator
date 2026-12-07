@@ -6,7 +6,7 @@
   - calls: disputes.open, documents.download, obligations.review
 - `client/src/Components/Shell.tsx` — The frame around every page — exports: Brand, BrandMark, Shell
   - calls: auth.logout, nav.counts
-- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, Input, Textarea, Select, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard
+- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, Input, Textarea, Select, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Ring
 - `client/src/Pages/Appearance.tsx` — Settings → «ظاهر» — exports: Appearance
   - calls: appearance.brand, identity.font, identity.fontRemove, identity.logoRemove, identity.name
 - `client/src/Pages/Board.tsx` — The board — exports: Board
@@ -52,6 +52,7 @@
   - calls: parties.list, rfqs.create
 - `client/src/lib/api.ts` — Calls the server — exports: setCsrf, ApiError, OFFLINE, get, post, postFile, href
 - `client/src/lib/icons.tsx` — The only door to icons (Tabler Icons, MIT) — exports: IconName, Icon
+- `client/src/lib/motion.ts` — Motion helpers (decision 0018) — exports: useCountUp
 - `client/src/lib/network.ts` — Whether the app can reach the server right now, for the thin strip at the top of every page — exports: markOffline, markOnline, useNetwork
 - `client/src/lib/offline.ts` — The inspector's offline queue — exports: QueuedEvidence, queue, onQueueChange, flush, recordEvidence, useQueuedEvidence, locate
   - calls: documents.upload, obligations.evidence
@@ -59,7 +60,7 @@
 - `client/src/lib/router.tsx` — Navigation over Inertia — exports: navigate, usePath, matchPath, registerPrefetch, Link, useQuery
 - `client/src/main.tsx` — The app entry — exports: Me, useMe, can
 - `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, BOARD_KIND_LABEL, BANNED_WORDS
-- `shared/money.ts` — Money rules shared by server and client — exports: MAX_RIALS, isValidRials, formatToman, compactToman, parseTomanToRials, FULL_SHARE_BP, applyBp
+- `shared/money.ts` — Money rules shared by server and client — exports: MAX_RIALS, isValidRials, formatToman, compactToman, compactParts, parseTomanToRials, FULL_SHARE_BP, applyBp
 - `shared/routes.ts` — Named routes shared by server and client — exports: PAGES, API, ROUTES, PageName, ApiName, RouteName, route
-- `shared/theme.ts` — Appearance — exports: BrandPreset, BRAND_PRESETS, DEFAULT_BRAND, THEME_MODES, ThemeMode, THEME_COOKIE, SURFACES, mix, brandVars, presetOf, FONT_WEIGHTS, FontWeight, FontPreset, FONT_PRESETS, DEFAULT_FONT, CUSTOM_FONT_FAMILY, FONT_FALLBACK
+- `shared/theme.ts` — Appearance — exports: BrandPreset, BRAND_PRESETS, DEFAULT_BRAND, THEME_MODES, ThemeMode, THEME_COOKIE, DEFAULT_MODE, SURFACES, mix, brandVars, presetOf, FONT_WEIGHTS, FontWeight, FontPreset, FONT_PRESETS, DEFAULT_FONT, CUSTOM_FONT_FAMILY, FONT_FALLBACK
 - `shared/time.ts` — Business time — exports: BUSINESS_TZ, todayTehran, addDays, daysBetween, showDay, showInstant, JALALI_MONTHS, toJalali, fromJalali, jalaliMonthLength

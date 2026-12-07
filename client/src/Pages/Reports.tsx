@@ -2,14 +2,17 @@
  * The owner's one-screen summary: active cases by stage, obligation health, disputes by step, money in play,
  * the platform's exposure and the liquidity queue — all computed now from records.
  *
- * Rules: numbers only from the server; the first row is what needs action (late work, disputes, our risk, cash-out requests);
+ * Rules: numbers only from the server; a «تهاتر | خرید نقدی» switch picks the big number and the stage list; the ring is obligations done;
+ *        the bento row is what needs action (late work, disputes, our risk, cash-out requests);
  *        a tile links to the page where the person can act, when there is one; money is short on the card and exact on long press.
  * Never: shows a made-up trend or a placeholder number.
  */
 import { Link } from '../lib/router.tsx';
-import { Card, Empty, ErrorBox, PageHeader, Skeleton, StatCard, StatusPill } from '../Components/ui.tsx';
-import { compactToman, formatToman } from '../../../shared/money.ts';
-import { NAV_LABEL, STATUS_LABEL } from '../../../shared/glossary.ts';
+import { useState } from 'react';
+import { Card, Empty, ErrorBox, Ring, Segmented, Skeleton, StatCard, StatusPill } from '../Components/ui.tsx';
+import { useCountUp } from '../lib/motion.ts';
+import { compactParts, compactToman, formatToman } from '../../../shared/money.ts';
+import { BOARD_KIND_LABEL, NAV_LABEL, STATUS_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
 import { usePageData } from '../lib/page.ts';
 
@@ -50,8 +53,21 @@ function StageList(props: { rows: { stage: string; n: number }[]; to: string }) 
   );
 }
 
+/** The big number at the top: counts up once, with its unit beside it; the exact amount for screen readers and on long press. */
+function HeroMoney(props: { rials: number }) {
+  const p = compactParts(props.rials);
+  const v = useCountUp(p.value);
+  return (
+    <span title={formatToman(props.rials)} aria-label={formatToman(props.rials)} className="flex flex-col">
+      <span className="num-tab text-5xl font-black leading-none text-brand" aria-hidden="true">{new Intl.NumberFormat('fa-IR', { maximumFractionDigits: p.digits, minimumFractionDigits: 0 }).format(Number(v.toFixed(p.digits)))}</span>
+      <span className="mt-2 text-sm text-muted" aria-hidden="true">{p.unit}</span>
+    </span>
+  );
+}
+
 export function Reports() {
   const q = usePageData<Summary>();
+  const [kind, setKind] = useState<'barter' | 'purchase'>('barter');
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={6} />;
   const s = q.data;
@@ -65,19 +81,30 @@ export function Reports() {
     { key: 'nearDue' as const, n: o.yellow, bar: 'bg-warn' },
     { key: 'late' as const, n: o.red, bar: 'bg-bad' },
   ];
+  const isBarter = kind === 'barter';
   return (
-    <div className="space-y-4">
-      <PageHeader title={NAV_LABEL.dashboard} subtitle={showDay(s.today)} />
+    <div className="stagger space-y-3">
+      <header className="pop flex items-center justify-between">
+        <h1 className="text-2xl font-black">{NAV_LABEL.dashboard}</h1>
+        <span className="flex items-center gap-2 text-xs text-muted"><span className="live-dot size-2 rounded-full bg-ok" aria-hidden="true" />{showDay(s.today)}</span>
+      </header>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <Segmented label="نوع پرونده" active={kind} onChange={(k) => setKind(k as 'barter' | 'purchase')}
+        options={[{ key: 'barter', label: BOARD_KIND_LABEL.barter! }, { key: 'purchase', label: BOARD_KIND_LABEL.purchase! }]} />
+
+      <Link to={isBarter ? '/board/barter' : '/board/purchase'} className="pop press flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-5">
+        <span className="flex flex-col gap-2">
+          <span className="text-sm text-muted">{isBarter ? 'معاملات جاری' : 'خرید نقدی'}</span>
+          <HeroMoney key={kind} rials={isBarter ? s.activeDealValueRials : s.purchases.valueRials} />
+        </span>
+        <Ring done={o.accepted} total={o.total} label={STATUS_LABEL.done} />
+      </Link>
+
+      <div className="stagger grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard icon="late" tone={o.red ? 'bad' : 'ok'} label={STATUS_LABEL.late} value={n(o.red)} sub={`${n(o.yellow)} ${STATUS_LABEL.nearDue}`} />
         <StatCard icon="disputes" tone={openDisputes ? 'warn' : 'ok'} label="اختلاف باز" value={n(openDisputes)} to="/disputes" />
-        <StatCard icon="investors" label="ریسک ما" value={<ShortMoney rials={s.platform.exposureRials} />} sub={<>نقد صندوق <ShortMoney rials={s.platform.poolCashRials} /></>} to="/investors" />
+        <StatCard icon="investors" label="ریسک ما" small value={<ShortMoney rials={s.platform.exposureRials} />} sub={<>نقد صندوق <ShortMoney rials={s.platform.poolCashRials} /></>} to="/investors" />
         <StatCard icon="liquidity" label={NAV_LABEL.liquidity} value={n(s.liquidityQueue.count)} sub={<ShortMoney rials={s.liquidityQueue.expectedRials} />} to="/liquidity" />
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <StatCard icon="cases" label="معاملات جاری" value={<ShortMoney rials={s.activeDealValueRials} />} to="/board/barter" />
-        <StatCard icon="kindPayment" label="خرید نقدی" value={n(s.purchases.count)} sub={<ShortMoney rials={s.purchases.valueRials} />} to="/board/purchase" />
       </div>
 
       <Card title="تعهدها">
@@ -88,17 +115,14 @@ export function Reports() {
             </div>
             <ul className="mt-3 grid grid-cols-2 gap-2 text-sm">
               {parts.map((p) => (
-                <li key={p.key} className="flex items-center justify-between gap-2"><StatusPill status={p.key} /><span className="num-tab font-medium">{n(p.n)}</span></li>
+                <li key={p.key} className="flex items-center justify-between gap-2"><StatusPill status={p.key} /><span className="num-tab font-bold">{n(p.n)}</span></li>
               ))}
             </ul>
           </>
         )}
       </Card>
 
-      <div className="grid gap-3 md:grid-cols-2">
-        <Card title="پرونده‌های تهاتر"><StageList rows={barter} to="/board/barter" /></Card>
-        <Card title="پرونده‌های خرید"><StageList rows={purchase} to="/board/purchase" /></Card>
-      </div>
+      <Card title={isBarter ? 'پرونده‌های تهاتر' : 'پرونده‌های خرید'}><StageList rows={isBarter ? barter : purchase} to={isBarter ? '/board/barter' : '/board/purchase'} /></Card>
       {openDisputes > 0 && (
         <Card title={NAV_LABEL.disputes}>
           <Link to="/disputes" className="block space-y-1 text-sm">

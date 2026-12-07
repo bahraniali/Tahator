@@ -43,3 +43,4 @@
 - `docs/decisions/0015-icons-and-role-navigation.md` — 0015 Tabler icons through one door; a menu for each role; the manager's first page is «داشبورد»
 - `docs/decisions/0016-appearance-settings.md` — 0016 Appearance: night mode per person, main colour per company
 - `docs/decisions/0017-identity-and-roles.md` — 0017 Company identity (name, logo, font) and roles review
+- `docs/decisions/0018-bold-dark-look-and-motion.md` — 0018 The «تیره و پرانرژی» look and motion

@@ -29,6 +29,15 @@ export function compactToman(rials: number): string {
   return formatToman(rials);
 }
 
+/** The short form split in two, so a number can be shown large (and counted up) with its unit beside it. */
+export function compactParts(rials: number): { value: number; unit: string; digits: number } {
+  const toman = Math.trunc(rials / 10);
+  const abs = Math.abs(toman);
+  if (abs >= 1e9) return { value: toman / 1e9, unit: 'میلیارد تومان', digits: abs < 1e10 ? 1 : 0 };
+  if (abs >= 1e6) return { value: toman / 1e6, unit: 'میلیون تومان', digits: abs < 1e7 ? 1 : 0 };
+  return { value: toman, unit: 'تومان', digits: 0 };
+}
+
 /** Parses a toman amount typed by a person (Persian or Latin digits, separators allowed) into rials. */
 export function parseTomanToRials(input: string): number | null {
   const latin = input.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
