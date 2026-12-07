@@ -1,0 +1,118 @@
+/**
+ * New requests (from staff or the portal): who wants what, how urgent, and one tap to open a case; matching suggestions per request.
+ *
+ * Rules: urgent first; each request shows its source; opening a case moves it off this list.
+ * Never: opens two cases for one request (the server refuses; the button turns busy at once).
+ */
+import { useState } from 'react';
+import { get, post } from '../lib/api.ts';
+import { navigate } from '../lib/router.tsx';
+import { Badge, Button, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, Textarea, useForm, useLoad } from '../Components/ui.tsx';
+import { can, useMe } from '../main.tsx';
+import { DIRECTION_LABEL, URGENCY_LABEL } from '../../../shared/glossary.ts';
+import { showInstant } from '../../../shared/time.ts';
+
+interface Req { id: number; partyId: number; partyName: string; direction: string; category: string; title: string; description: string | null; estValueRials: number | null; region: string | null; urgency: string; source: string; caseId: number | null; createdAt: string }
+interface Match { requestId: number | null; offeringId: number | null; partyId: number; partyName: string; title: string; score: number; why: string[] }
+
+export function Requests() {
+  const me = useMe();
+  const [status, setStatus] = useState('new');
+  const q = useLoad(() => get<Req[]>('requests.list', { status }), [status]);
+  const [open, setOpen] = useState(false);
+  const [matchFor, setMatchFor] = useState<Req | null>(null);
+  return (
+    <div>
+      <PageHeader title="درخواست‌ها" subtitle="درخواست‌های تهاتر و خرید که هنوز پرونده نشده‌اند؛ فوری‌ها بالا."
+        actions={can(me, 'requests.write') ? <Button onClick={() => setOpen(true)}>ثبت درخواست</Button> : undefined} />
+      <Tabs tabs={[{ key: 'new', label: 'تازه' }, { key: 'in_case', label: 'پرونده شده' }]} active={status} onChange={setStatus} />
+      {q.loading && !q.data && <Skeleton />}
+      {q.error && <ErrorBox message={q.error} retry={q.reload} />}
+      {q.data && (q.data.length === 0 ? <Empty title="درخواستی نیست" text="درخواست‌هایی که طرف‌ها از درگاه می‌فرستند یا شما ثبت می‌کنید اینجا می‌آید." /> : (
+        <ul className="space-y-2">
+          {q.data.map((r) => <RequestCard key={r.id} r={r} onMatch={() => setMatchFor(r)} />)}
+        </ul>
+      ))}
+      <NewRequest open={open} onClose={() => setOpen(false)} onDone={() => { setOpen(false); q.reload(); }} />
+      <MatchesDialog r={matchFor} onClose={() => setMatchFor(null)} />
+    </div>
+  );
+}
+
+function RequestCard(props: { r: Req; onMatch: () => void }) {
+  const { r } = props;
+  const me = useMe();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const openCase = async () => {
+    setBusy(true); setErr(null);
+    try { const x = await post<{ id: number }>('requests.openCase', { id: r.id }, {}); navigate(`/cases/${x.id}`); } catch (e) { setErr((e as Error).message); setBusy(false); }
+  };
+  return (
+    <li className="rounded-card border border-line bg-surface p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="font-medium">{r.title}</p>
+          <p className="text-sm text-muted">{r.partyName} · {DIRECTION_LABEL[r.direction]} · {r.category}{r.region ? ` · ${r.region}` : ''}</p>
+        </div>
+        <div className="flex gap-1">
+          {r.urgency !== 'normal' && <Badge tone={r.urgency === 'urgent' ? 'bad' : 'warn'}>{URGENCY_LABEL[r.urgency]}</Badge>}
+          <Badge>{r.source === 'portal' ? 'از درگاه' : 'ثبت کارشناس'}</Badge>
+        </div>
+      </div>
+      {r.description && <p className="mt-2 text-sm">{r.description}</p>}
+      <p className="mt-1 text-sm">ارزش تقریبی: <Money rials={r.estValueRials} /> · <span className="text-xs text-muted">{showInstant(r.createdAt)}</span></p>
+      {err && <p className="mt-2 text-sm text-bad">{err}</p>}
+      <div className="mt-2 flex flex-wrap gap-2">
+        {r.caseId ? <Button variant="secondary" onClick={() => navigate(`/cases/${r.caseId}`)}>رفتن به پرونده</Button>
+          : can(me, 'cases.write') && <Button busy={busy} onClick={openCase}>باز کردن پرونده</Button>}
+        {r.direction !== 'purchase' && <Button variant="ghost" onClick={props.onMatch}>طرف‌های مناسب</Button>}
+      </div>
+    </li>
+  );
+}
+
+function MatchesDialog(props: { r: Req | null; onClose: () => void }) {
+  const q = useLoad(() => (props.r ? get<Match[]>('requests.matches', { id: props.r.id }) : Promise.resolve([] as Match[])), [props.r?.id]);
+  return (
+    <Dialog open={!!props.r} onClose={props.onClose} title="طرف‌های مناسب برای این درخواست">
+      <p className="mb-2 text-sm text-muted">پیشنهاد سامانه بر اساس دسته، منطقه، ارزش و رتبه اعتبارسنجی؛ تصمیم با کارگزار است.</p>
+      {q.loading && <Skeleton lines={2} />}
+      {q.error && <ErrorBox message={q.error} />}
+      {q.data && (q.data.length === 0 ? <Empty title="موردی پیدا نشد" text="هنوز پیشنهاد یا نیاز مشابهی در سامانه نیست." /> : (
+        <ul className="max-h-[50dvh] space-y-2 overflow-y-auto">
+          {q.data.map((m, i) => (
+            <li key={i} className="rounded-lg border border-line p-2 text-sm">
+              <div className="flex justify-between gap-2"><span className="font-medium">{m.partyName}</span><Badge tone="brand">امتیاز {m.score.toLocaleString('fa-IR')}</Badge></div>
+              <p>{m.title}</p>
+              <p className="text-xs text-muted">{m.why.join('، ')}</p>
+            </li>
+          ))}
+        </ul>
+      ))}
+      <Button variant="secondary" className="mt-3" onClick={props.onClose}>بستن</Button>
+    </Dialog>
+  );
+}
+
+function NewRequest(props: { open: boolean; onClose: () => void; onDone: () => void }) {
+  const parties = useLoad(() => (props.open ? get<{ id: number; name: string; isPlatform: boolean }[]>('parties.list') : Promise.resolve([])), [props.open]);
+  const f = useForm({ partyId: '', direction: 'offer', category: '', title: '', description: '', estValueRials: null as number | null, region: '', urgency: 'normal' });
+  return (
+    <Dialog open={props.open} onClose={props.onClose} title="ثبت درخواست">
+      <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('requests.create', {}, { ...v, partyId: Number(v.partyId), estValueRials: v.estValueRials ?? undefined }, key); f.reset(); props.onDone(); })}>
+        <Field label="از طرف" error={f.errors.partyId}><Select value={f.values.partyId} onChange={(v) => f.set('partyId', v)} placeholder="انتخاب کنید" options={(parties.data ?? []).filter((p) => !p.isPlatform).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
+        <Field label="نوع درخواست" error={f.errors.direction}><Select value={f.values.direction} onChange={(v) => f.set('direction', v)} options={Object.entries(DIRECTION_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
+        <Field label="دسته" error={f.errors.category} hint="مثلاً آسانسور، تأسیسات، میلگرد، کاشی"><Input value={f.values.category} onChange={(v) => f.set('category', v)} /></Field>
+        <Field label="عنوان" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} /></Field>
+        <Field label="توضیح"><Textarea value={f.values.description} onChange={(v) => f.set('description', v)} /></Field>
+        <Field label="ارزش تقریبی" error={f.errors.estValueRials}><MoneyInput rials={f.values.estValueRials} onChange={(v) => f.set('estValueRials', v)} /></Field>
+        <Field label="شهر یا منطقه"><Input value={f.values.region} onChange={(v) => f.set('region', v)} /></Field>
+        <Field label="فوریت"><Select value={f.values.urgency} onChange={(v) => f.set('urgency', v)} options={Object.entries(URGENCY_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
+        <FormError message={f.errors.form} />
+        <div className="flex gap-2"><Button type="submit" busy={f.busy}>ثبت</Button><Button variant="secondary" onClick={props.onClose}>بستن</Button></div>
+      </form>
+    </Dialog>
+  );
+}
+

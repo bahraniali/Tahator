@@ -1,0 +1,34 @@
+/**
+ * Fractional barter: one asset is worth more than any single supplier's goods, so a mother case splits it among several suppliers,
+ * each in its own child case (its own qualification, deal, contract and obligations).
+ *
+ * Rules: only a mother case of type «چندطرفه» opens children, before its committee stage; each child joins the mother's builder and one supplier;
+ * the asset's shares are committed by the children's deals, so the 100 % cap holds across all of them;
+ * the mother's gates look at all children (see deals.ts: dealIdsForCase) and it cannot leave structuring until every child has passed qualification.
+ * Never: lets one supplier see another supplier's child case in the portal.
+ */
+import { requirePerm, type Actor, type Deps } from '../context.ts';
+import { DomainError, ensure } from '../../lib/errors.ts';
+import { caseEvent, getCaseRow, joinCase, openCase } from './cases.ts';
+
+export function createChildCase(deps: Deps, actor: Actor, parentId: number, input: { supplierPartyId: number; title?: string }): number {
+  requirePerm(actor, 'cases.write');
+  return deps.db.tx(() => {
+    const p = getCaseRow(deps, actor.orgId, parentId);
+    ensure(p.status === 'active', 'این پرونده بسته است.', 'form');
+    ensure(p.barter_type === 'fractional' && p.parent_case_id == null, 'زیرپرونده فقط برای تهاتر چندطرفه ساخته می‌شود؛ اول نوع تهاتر را «چندطرفه» کنید.', 'form');
+    ensure(['intake', 'screening', 'qualification', 'structuring'].includes(p.stage_key), 'پس از کمیته ریسک زیرپرونده تازه اضافه نمی‌شود.', 'form');
+    const builder = deps.db.get<{ party_id: number }>("SELECT party_id FROM case_parties WHERE case_id = ? AND side = 'builder'", p.id);
+    if (!builder) throw new DomainError('اول سازنده را به پرونده مادر اضافه کنید.', 'form');
+    ensure(!deps.db.get("SELECT 1 FROM cases c JOIN case_parties cp ON cp.case_id = c.id WHERE c.parent_case_id = ? AND cp.party_id = ? AND cp.side = 'supplier' AND c.status = 'active'", p.id, input.supplierPartyId), 'این تأمین‌کننده زیرپرونده دارد.', 'supplierPartyId');
+    const supplierName = deps.db.get<{ name: string }>('SELECT name FROM parties WHERE id = ? AND org_id = ?', input.supplierPartyId, actor.orgId)?.name;
+    if (!supplierName) throw new DomainError('تأمین‌کننده را انتخاب کنید.', 'supplierPartyId');
+    const id = openCase(deps, actor, {
+      kind: 'barter', barterType: 'simple', parentCaseId: p.id, title: input.title?.trim() || `${p.title} — سهم ${supplierName}`,
+      parties: [{ partyId: builder.party_id, side: 'builder' }, { partyId: input.supplierPartyId, side: 'supplier' }],
+    });
+    joinCase(deps, actor, p.id, input.supplierPartyId, 'supplier');
+    caseEvent(deps, actor, p.id, 'child', `زیرپرونده برای «${supplierName}» باز شد.`);
+    return id;
+  });
+}

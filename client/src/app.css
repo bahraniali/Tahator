@@ -1,0 +1,76 @@
+/*
+ * Design tokens: every colour, radius and font comes from here; a brand change edits values, not components.
+ * Rules: semantic tokens in pages (surface, ink, brand, ok, warn, bad); dark mode only swaps variable values.
+ * Never: hard-code a colour in a component.
+ */
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Vazirmatn", "Vazir", Tahoma, "Segoe UI", system-ui, sans-serif;
+  --color-bg: var(--t-bg);
+  --color-surface: var(--t-surface);
+  --color-sunken: var(--t-sunken);
+  --color-ink: var(--t-ink);
+  --color-muted: var(--t-muted);
+  --color-line: var(--t-line);
+  --color-brand: var(--t-brand);
+  --color-brand-soft: var(--t-brand-soft);
+  --color-on-brand: var(--t-on-brand);
+  --color-ok: var(--t-ok);
+  --color-ok-soft: var(--t-ok-soft);
+  --color-warn: var(--t-warn);
+  --color-warn-soft: var(--t-warn-soft);
+  --color-bad: var(--t-bad);
+  --color-bad-soft: var(--t-bad-soft);
+  --radius-card: 0.75rem;
+}
+
+:root {
+  --t-bg: #f6f6f3;
+  --t-surface: #ffffff;
+  --t-sunken: #efeee9;
+  --t-ink: #1c1d1f;
+  --t-muted: #5b5d63;
+  --t-line: #d9d8d2;
+  --t-brand: #1f5fbf;
+  --t-brand-soft: #e6eefb;
+  --t-on-brand: #ffffff;
+  --t-ok: #1f7a3f;
+  --t-ok-soft: #e3f3e8;
+  --t-warn: #8a5a00;
+  --t-warn-soft: #fbf0d9;
+  --t-bad: #b42318;
+  --t-bad-soft: #fbe8e6;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --t-bg: #141518;
+    --t-surface: #1d1f23;
+    --t-sunken: #25282d;
+    --t-ink: #eceae4;
+    --t-muted: #a9abb2;
+    --t-line: #3a3d44;
+    --t-brand: #7eaaf0;
+    --t-brand-soft: #22324d;
+    --t-on-brand: #0f1420;
+    --t-ok: #6fcf8e;
+    --t-ok-soft: #1d3326;
+    --t-warn: #e5b45a;
+    --t-warn-soft: #3a2f17;
+    --t-bad: #f08a80;
+    --t-bad-soft: #3d2120;
+    color-scheme: dark;
+  }
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); }
+button, a, input, select, textarea { touch-action: manipulation; }
+input, select, textarea { font-size: 16px; }
+:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.num { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+@media print { body { background: #fff; color: #000; } nav, .no-print { display: none !important; } }

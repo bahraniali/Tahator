@@ -1,0 +1,33 @@
+{
+  "name": "tahator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Construction barter and purchasing platform",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "dev": "node --import tsx server/src/main.ts",
+    "start": "node --import tsx server/src/main.ts",
+    "cli": "node --import tsx server/src/cli.ts",
+    "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.client.json",
+    "test": "node --import tsx --test --test-concurrency=4 \"server/test/**/*.test.ts\"",
+    "test:changed": "node scripts/test-changed.mjs",
+    "build": "node scripts/build-client.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "map": "node scripts/map.mjs",
+    "gate": "node scripts/gate.mjs",
+    "release": "node scripts/build-release.mjs"
+  },
+  "dependencies": {
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@types/node": "*",
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0",
+    "tailwindcss": "4.3.3",
+    "tsx": "4.23.12",
+    "typescript": "6.0.3"
+  }
+}

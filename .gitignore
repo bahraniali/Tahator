@@ -1,0 +1,10 @@
+node_modules
+dist/
+data/
+.cache/
+release-out/
+test-results/
+graphify-out/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

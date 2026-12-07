@@ -1,0 +1,38 @@
+/**
+ * The glossary: one name for each thing across the whole product, in the words a builder or supplier uses.
+ *
+ * Rules: every label on screen comes from here or from the server's Persian messages; the wording test fails
+ * if a word from BANNED_WORDS reaches the client code.
+ * Never: renames a stored code (route, column, enum value) to change a label; only labels change.
+ * Open (decision 0004): «قلم» for leg, «اعتبارسنجی» for qualification and «تأمین‌کننده» for barter supplier are provisional until owner interviews.
+ */
+export const PARTY_ROLE_LABEL: Record<string, string> = {
+  builder: 'سازنده', supplier: 'تأمین‌کننده', service_provider: 'پیمانکار خدمات', landowner: 'مالک زمین', investor: 'سرمایه‌گذار', buyer: 'خریدار',
+};
+export const STAFF_ROLE_LABEL: Record<string, string> = {
+  admin: 'مدیر سامانه', broker: 'کارگزار', risk: 'کارشناس اعتبارسنجی', appraiser: 'ارزیاب', committee: 'کمیته ریسک', legal: 'حقوقی', finance: 'مالی', inspector: 'ناظر', party: 'طرف معامله',
+};
+export const SIDE_LABEL: Record<string, string> = { builder: 'سازنده', supplier: 'تأمین‌کننده', buyer: 'خریدار', investor: 'سرمایه‌گذار', platform: 'مجموعه ما', landowner: 'مالک زمین' };
+export const ASSET_KIND_LABEL: Record<string, string> = {
+  unit_under_construction: 'واحد در حال ساخت', ready_property: 'ملک آماده', land: 'زمین', participation_share: 'سهم مشارکت در ساخت', other: 'دارایی دیگر',
+};
+export const ASSET_STATUS_LABEL: Record<string, string> = { free: 'آزاد', reserved: 'رزرو', locked: 'در معامله', transferred: 'منتقل‌شده' };
+export const TASK_STATE_LABEL: Record<string, string> = { todo: 'برای انجام', doing: 'در حال انجام', review: 'در بازبینی', done: 'انجام‌شده', blocked: 'مسدود', skipped: 'نامرتبط' };
+export const OFFERING_KIND_LABEL: Record<string, string> = { goods: 'کالا', service: 'خدمت', package: 'بسته کالا و خدمت' };
+export const DIRECTION_LABEL: Record<string, string> = { offer: 'تأمین‌کننده کالا یا خدمت می‌دهد', need: 'سازنده کالا یا خدمت لازم دارد', purchase: 'خرید نقدی' };
+export const URGENCY_LABEL: Record<string, string> = { normal: 'عادی', soon: 'زود', urgent: 'فوری' };
+export const LEG_KIND_LABEL: Record<string, string> = { goods: 'کالا', service: 'خدمت', cash: 'پول نقد', asset_share: 'سهم از دارایی', credit: 'اعتبار' };
+export const VALUATION_LABEL: Record<string, string> = { fixed: 'مبلغ ثابت به ریال', indexed: 'شاخص‌دار با بند تعدیل', area: 'متراژ ثابت' };
+export const DEAL_STATUS_LABEL: Record<string, string> = { draft: 'در حال ساختن', approved: 'تأییدشده', contracted: 'قرارداد بسته شد', executing: 'در اجرا', delivered: 'تحویل شد', settled: 'تسویه شد', cancelled: 'لغو شد' };
+export const OBLIGATION_KIND_LABEL: Record<string, string> = { deliver_goods: 'تحویل کالا', perform_service: 'انجام خدمت', warranty: 'گارانتی', progress: 'پیشرفت ساخت', payment: 'پرداخت', transfer: 'انتقال سند یا سهم', corrective: 'تعهد اصلاحی' };
+export const OBLIGATION_STATE_LABEL: Record<string, string> = { open: 'باز', submitted: 'منتظر تأیید', accepted: 'تأییدشده', rejected: 'رد شد؛ دوباره بفرستید' };
+export const HEALTH_LABEL: Record<string, string> = { green: 'طبق برنامه', yellow: 'نزدیک مهلت', red: 'دیرکرد یا رد' };
+export const GUARANTEE_KIND_LABEL: Record<string, string> = { cheque: 'چک', promissory_note: 'سفته', bank_guarantee: 'ضمانت‌نامه بانکی', power_of_attorney: 'وکالت', platform_guarantee: 'ضمانت مجموعه' };
+export const DISPUTE_STEP_LABEL: Record<number, string> = { 1: 'اخطار رسمی', 2: 'مذاکره با میانجی‌گری', 3: 'کارشناسی مستقل', 4: 'داوری', 5: 'اجرا' };
+export const DISPUTE_OUTCOME_LABEL: Record<string, string> = { settlement: 'توافق اصلاحی', compensation: 'جبران یا تعدیل ارزش', replacement: 'جایگزینی تأمین‌کننده یا دارایی', termination: 'فسخ و استرداد' };
+export const LIQUIDITY_METHOD_LABEL: Record<string, string> = { buyback: 'بازخرید توسط سازنده', transfer: 'انتقال به خریدار', intermediary: 'خرید توسط مجموعه' };
+export const LIQUIDITY_STATUS_LABEL: Record<string, string> = { queued: 'در صف', offered: 'پیشنهاد داده شد', done: 'انجام شد', cancelled: 'لغو شد' };
+export const POSITION_KIND_LABEL: Record<string, string> = { buy_share: 'خرید سهم تأمین‌کننده', guarantee: 'ضمانت تعهدات', full_intermediary: 'واسط کامل' };
+
+/** Words that must never reach the screen (technical or replaced terms). */
+export const BANNED_WORDS = ['کوالیفیکیشن', 'تسک', 'بکاپ', 'دیتابیس', 'Error:', 'undefined', 'null', 'HTTP ', 'status code', 'enum'];

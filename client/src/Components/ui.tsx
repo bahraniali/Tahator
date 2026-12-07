@@ -1,0 +1,287 @@
+/**
+ * Shared UI primitives: buttons, fields, cards, badges, states (loading, empty, error), tabs, dialog, toasts with undo, and data hooks.
+ *
+ * Rules: every colour from tokens; touch targets ≥ 44px; labels always visible; every submit shows «busy» at once and blocks a second tap;
+ * errors appear on the field; success is a short toast, with «برگرداندن» when the action can be undone.
+ * Never: a disabled button without a reason beside it; a full-screen dialog for information.
+ */
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type FormEvent } from 'react';
+import { ApiError } from '../lib/api.ts';
+import { formatToman, parseTomanToRials } from '../../../shared/money.ts';
+
+const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+
+export function Button(props: { children?: ReactNode; onClick?: () => void; type?: 'button' | 'submit'; variant?: 'primary' | 'secondary' | 'danger' | 'ghost'; busy?: boolean; disabled?: boolean; className?: string; title?: string }) {
+  const v = props.variant ?? 'primary';
+  const [showSpin, setShowSpin] = useState(false);
+  useEffect(() => {
+    if (!props.busy) { setShowSpin(false); return; }
+    const t = setTimeout(() => setShowSpin(true), 150);
+    return () => clearTimeout(t);
+  }, [props.busy]);
+  return (
+    <button
+      type={props.type ?? 'button'} onClick={props.onClick} disabled={props.disabled || props.busy} aria-busy={props.busy ? 'true' : undefined} title={props.title}
+      className={cx(
+        'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-[15px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+        v === 'primary' && 'bg-brand text-on-brand hover:opacity-90',
+        v === 'secondary' && 'border border-line bg-surface text-ink hover:bg-sunken',
+        v === 'danger' && 'bg-bad text-on-brand hover:opacity-90',
+        v === 'ghost' && 'text-brand hover:bg-brand-soft',
+        props.className,
+      )}
+    >
+      {showSpin && <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}
+      {props.children}
+    </button>
+  );
+}
+
+export function Field(props: { label: string; error?: string; hint?: string; children?: ReactNode; id?: string }) {
+  return (
+    <label className="block" htmlFor={props.id}>
+      <span className="mb-1 block text-sm font-medium text-ink">{props.label}</span>
+      {props.children}
+      {props.hint && !props.error && <span className="mt-1 block text-xs text-muted">{props.hint}</span>}
+      {props.error && <span className="mt-1 block text-sm text-bad" role="alert">{props.error}</span>}
+    </label>
+  );
+}
+
+const inputCls = 'block min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink placeholder:text-muted';
+
+export function Input(props: { value: string; onChange: (v: string) => void; type?: string; inputMode?: string; placeholder?: string; id?: string; autoComplete?: string; dir?: string; required?: boolean; name?: string }) {
+  return <input id={props.id} name={props.name} className={inputCls} value={props.value} onChange={(e: { target: HTMLInputElement }) => props.onChange(e.target.value)} type={props.type ?? 'text'} inputMode={props.inputMode} placeholder={props.placeholder} autoComplete={props.autoComplete} dir={props.dir} required={props.required} />;
+}
+
+export function Textarea(props: { value: string; onChange: (v: string) => void; rows?: number; id?: string }) {
+  return <textarea id={props.id} className={cx(inputCls, 'py-2')} rows={props.rows ?? 3} value={props.value} onChange={(e: { target: HTMLTextAreaElement }) => props.onChange(e.target.value)} />;
+}
+
+export function Select(props: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; id?: string; placeholder?: string }) {
+  return (
+    <select id={props.id} className={inputCls} value={props.value} onChange={(e: { target: HTMLSelectElement }) => props.onChange(e.target.value)}>
+      {props.placeholder !== undefined && <option value="">{props.placeholder}</option>}
+      {props.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
+  );
+}
+
+/** Toman input: accepts Persian or Latin digits and separators, reports rials to the form. */
+export function MoneyInput(props: { rials: number | null; onChange: (rials: number | null) => void; id?: string }) {
+  const [text, setText] = useState(props.rials != null ? String(props.rials / 10) : '');
+  const parsed = parseTomanToRials(text);
+  return (
+    <div>
+      <div className="relative">
+        <input id={props.id} className={cx(inputCls, 'pe-16')} inputMode="numeric" value={text} onChange={(e: { target: HTMLInputElement }) => { setText(e.target.value); props.onChange(parseTomanToRials(e.target.value)); }} />
+        <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-sm text-muted">تومان</span>
+      </div>
+      {parsed != null && parsed > 0 && <span className="mt-1 block text-xs text-muted">{formatToman(parsed)}</span>}
+    </div>
+  );
+}
+
+export function Card(props: { children?: ReactNode; className?: string; title?: string; actions?: ReactNode }) {
+  return (
+    <section className={cx('rounded-card border border-line bg-surface p-4', props.className)}>
+      {(props.title || props.actions) && (
+        <div className="mb-3 flex items-center justify-between gap-2">
+          {props.title && <h2 className="text-base font-semibold">{props.title}</h2>}
+          {props.actions}
+        </div>
+      )}
+      {props.children}
+    </section>
+  );
+}
+
+export function Badge(props: { children?: ReactNode; tone?: 'neutral' | 'ok' | 'warn' | 'bad' | 'brand' }) {
+  const t = props.tone ?? 'neutral';
+  return (
+    <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
+      t === 'neutral' && 'bg-sunken text-muted', t === 'ok' && 'bg-ok-soft text-ok', t === 'warn' && 'bg-warn-soft text-warn', t === 'bad' && 'bg-bad-soft text-bad', t === 'brand' && 'bg-brand-soft text-brand')}>
+      {props.children}
+    </span>
+  );
+}
+
+export function PageHeader(props: { title: string; subtitle?: string; actions?: ReactNode }) {
+  return (
+    <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 className="text-xl font-bold">{props.title}</h1>
+        {props.subtitle && <p className="mt-1 text-sm text-muted">{props.subtitle}</p>}
+      </div>
+      {props.actions && <div className="flex flex-wrap gap-2">{props.actions}</div>}
+    </header>
+  );
+}
+
+export function Empty(props: { title: string; text: string; action?: ReactNode }) {
+  return (
+    <div className="rounded-card border border-dashed border-line bg-surface p-6 text-center">
+      <p className="font-medium">{props.title}</p>
+      <p className="mt-1 text-sm text-muted">{props.text}</p>
+      {props.action && <div className="mt-3">{props.action}</div>}
+    </div>
+  );
+}
+
+export function ErrorBox(props: { message: string; retry?: () => void }) {
+  return (
+    <div className="rounded-card border border-bad bg-bad-soft p-4 text-bad" role="alert">
+      <p className="font-medium">{props.message}</p>
+      {props.retry && <Button variant="secondary" className="mt-2" onClick={props.retry}>دوباره</Button>}
+    </div>
+  );
+}
+
+export function Skeleton(props: { lines?: number }) {
+  return (
+    <div className="space-y-2" aria-hidden="true">
+      {Array.from({ length: props.lines ?? 3 }, (_, i) => <div key={i} className="h-11 animate-pulse rounded-lg bg-sunken" />)}
+    </div>
+  );
+}
+
+export function Tabs(props: { tabs: { key: string; label: string; count?: number }[]; active: string; onChange: (k: string) => void }) {
+  return (
+    <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto border-b border-line">
+      {props.tabs.map((t) => (
+        <button key={t.key} role="tab" aria-selected={t.key === props.active} onClick={() => props.onChange(t.key)}
+          className={cx('min-h-11 whitespace-nowrap border-b-2 px-3 text-sm', t.key === props.active ? 'border-brand font-semibold text-brand' : 'border-transparent text-muted hover:text-ink')}>
+          {t.label}{t.count != null && t.count > 0 && <span className="ms-1 text-xs">({t.count.toLocaleString('fa-IR')})</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A decision dialog (native <dialog>); used only when the person must decide something. */
+export function Dialog(props: { open: boolean; title: string; onClose: () => void; children?: ReactNode }) {
+  const ref = useRef<HTMLDialogElement | null>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (props.open && !d.open) d.showModal();
+    if (!props.open && d.open) d.close();
+  }, [props.open]);
+  return (
+    <dialog ref={ref} onClose={props.onClose} className="m-auto w-[min(32rem,92vw)] rounded-card border border-line bg-surface p-0 text-ink">
+      <div className="p-4">
+        <h2 className="mb-3 text-lg font-semibold">{props.title}</h2>
+        {props.children}
+      </div>
+    </dialog>
+  );
+}
+
+interface Toast { id: number; text: string; undo?: () => void; tone: 'ok' | 'bad' }
+const ToastCtx = createContext<(t: Omit<Toast, 'id'>) => void>(() => {});
+export const useToast = () => useContext(ToastCtx);
+
+export function ToastHost(props: { children?: ReactNode }) {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const push = useCallback((t: Omit<Toast, 'id'>) => {
+    const id = Date.now() + Math.random();
+    setToasts((xs) => [...xs, { ...t, id }]);
+    setTimeout(() => setToasts((xs) => xs.filter((x) => x.id !== id)), t.undo ? 10_000 : 4_000);
+  }, []);
+  return (
+    <ToastCtx.Provider value={push}>
+      {props.children}
+      <div className="fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-3 md:bottom-6" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className={cx('flex min-h-11 w-full max-w-md items-center justify-between gap-3 rounded-lg px-4 py-2 shadow-lg', t.tone === 'ok' ? 'bg-ink text-bg' : 'bg-bad text-on-brand')}>
+            <span>{t.text}</span>
+            {t.undo && <button className="font-semibold underline" onClick={() => { t.undo!(); setToasts((xs) => xs.filter((x) => x.id !== t.id)); }}>برگرداندن</button>}
+          </div>
+        ))}
+      </div>
+    </ToastCtx.Provider>
+  );
+}
+
+/** Loads data for a page with loading, error and reload. */
+export function useLoad<T>(fn: () => Promise<T>, deps: readonly unknown[] = []) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    fn().then((d) => { if (alive) { setData(d); setError(null); } }).catch((e: Error) => { if (alive) setError(e.message); }).finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [...deps, n]);
+  return { data, error, loading, reload: () => setN((x) => x + 1) };
+}
+
+/** Form state with one idempotency key per opened form, field errors, and a busy flag. */
+export function useForm<V extends Record<string, unknown>>(initial: V) {
+  const [values, setValues] = useState<V>(initial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const key = useRef(crypto.randomUUID());
+  const set = <K extends keyof V>(k: K, v: V[K]) => setValues((x) => ({ ...x, [k]: v }));
+  const submit = (fn: (values: V, idemKey: string) => Promise<void>) => async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setErrors({});
+    try {
+      await fn(values, key.current);
+      key.current = crypto.randomUUID();
+    } catch (err) {
+      if (err instanceof ApiError) setErrors({ ...err.errors, form: Object.keys(err.errors).length ? '' : err.message });
+      else setErrors({ form: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { values, set, setValues, errors, busy, submit, reset: () => { setValues(initial); setErrors({}); } };
+}
+
+export function FormError(props: { message?: string }) {
+  return props.message ? <p className="rounded-lg bg-bad-soft p-3 text-sm text-bad" role="alert">{props.message}</p> : null;
+}
+
+/** A list that is a table on desktop and cards on a phone. */
+export function DataList<T>(props: { rows: T[]; columns: { label: string; cell: (r: T) => ReactNode; primary?: boolean }[]; rowKey: (r: T) => string | number; onRow?: (r: T) => void; empty: ReactNode }) {
+  if (!props.rows.length) return <>{props.empty}</>;
+  return (
+    <>
+      <div className="hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
+        <table className="w-full text-sm">
+          <thead className="bg-sunken text-muted"><tr>{props.columns.map((c) => <th key={c.label} className="px-3 py-2 text-start font-medium">{c.label}</th>)}</tr></thead>
+          <tbody>
+            {props.rows.map((r) => (
+              <tr key={props.rowKey(r)} className={cx('border-t border-line', props.onRow && 'cursor-pointer hover:bg-sunken')} onClick={props.onRow ? () => props.onRow!(r) : undefined}>
+                {props.columns.map((c) => <td key={c.label} className="px-3 py-2 align-top">{c.cell(r)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="space-y-2 md:hidden">
+        {props.rows.map((r) => (
+          <li key={props.rowKey(r)} className={cx('rounded-card border border-line bg-surface p-3', props.onRow && 'cursor-pointer')} onClick={props.onRow ? () => props.onRow!(r) : undefined}>
+            {props.columns.map((c) => (
+              <div key={c.label} className={cx('flex justify-between gap-3 py-0.5 text-sm', c.primary && 'text-base font-semibold')}>
+                {!c.primary && <span className="text-muted">{c.label}</span>}
+                <span className={c.primary ? '' : 'text-end'}>{c.cell(r)}</span>
+              </div>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export function Money(props: { rials: number | null | undefined }) {
+  return <span>{props.rials == null ? '—' : formatToman(props.rials)}</span>;
+}
+
+export { cx };

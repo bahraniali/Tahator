@@ -1,0 +1,100 @@
+/**
+ * The shared context every domain function receives: dependencies, the acting person, permissions and audit.
+ *
+ * Rules: every surface (staff pages, party portal, inspector page) calls the same domain function with an Actor;
+ * permission and organisation scope are checked here, never only in the UI.
+ * Never: reads a row of another organisation; writes audit data that contains a secret.
+ */
+import type { Db } from '../db/db.ts';
+import type { AppKeys } from '../lib/crypto.ts';
+import { Forbidden } from '../lib/errors.ts';
+import { todayTehran } from '../../../shared/time.ts';
+
+export type StaffRole = 'admin' | 'broker' | 'risk' | 'appraiser' | 'committee' | 'legal' | 'finance' | 'inspector';
+export type Role = StaffRole | 'party';
+
+export type Permission =
+  | 'users.manage' | 'parties.read' | 'parties.write' | 'sealed.read' | 'projects.write' | 'catalog.write'
+  | 'requests.write' | 'cases.read' | 'cases.write' | 'tasks.write' | 'deals.write' | 'valuation.write'
+  | 'qualification.write' | 'committee.decide' | 'contracts.write' | 'ledger.read' | 'ledger.write'
+  | 'guarantees.write' | 'obligations.review' | 'evidence.write' | 'disputes.write' | 'procurement.write'
+  | 'liquidity.write' | 'investors.write' | 'reports.read' | 'documents.read';
+
+/** Which permissions each staff role carries. Admin carries all of them. */
+export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
+  admin: [],
+  broker: ['parties.read', 'parties.write', 'projects.write', 'catalog.write', 'requests.write', 'cases.read', 'cases.write', 'tasks.write', 'deals.write', 'procurement.write', 'liquidity.write', 'documents.read', 'reports.read'],
+  risk: ['parties.read', 'sealed.read', 'qualification.write', 'cases.read', 'tasks.write', 'documents.read'],
+  appraiser: ['parties.read', 'valuation.write', 'cases.read', 'tasks.write', 'documents.read'],
+  committee: ['parties.read', 'committee.decide', 'cases.read', 'tasks.write', 'ledger.read', 'reports.read', 'documents.read'],
+  legal: ['parties.read', 'sealed.read', 'contracts.write', 'evidence.write', 'obligations.review', 'disputes.write', 'cases.read', 'cases.write', 'tasks.write', 'guarantees.write', 'documents.read'],
+  finance: ['parties.read', 'sealed.read', 'ledger.read', 'ledger.write', 'guarantees.write', 'obligations.review', 'evidence.write', 'investors.write', 'liquidity.write', 'cases.read', 'tasks.write', 'reports.read', 'documents.read'],
+  inspector: ['cases.read', 'obligations.review', 'evidence.write', 'tasks.write', 'documents.read'],
+};
+
+export const ALL_PERMISSIONS: Permission[] = [...new Set(Object.values(ROLE_PERMISSIONS).flat()), 'users.manage'];
+
+/** Who is acting. Party actors (builders, suppliers) only ever see their own cases. */
+export interface Actor {
+  orgId: number;
+  userId: number;
+  kind: 'staff' | 'party';
+  roles: Role[];
+  partyId: number | null;
+  name: string;
+}
+
+/** A notification channel (the owner reads Bale); tests use a fake. */
+export interface Notifier {
+  send(msg: { chatId: string; text: string }): Promise<void>;
+}
+
+/** Everything a domain function needs besides its arguments. */
+export interface Deps {
+  db: Db;
+  keys: AppKeys;
+  dataDir: string;
+  clock: () => Date;
+  notifier: Notifier;
+}
+
+/** True when the actor holds the permission. */
+export function can(actor: Actor, perm: Permission): boolean {
+  if (actor.kind !== 'staff') return false;
+  if (actor.roles.includes('admin')) return true;
+  return actor.roles.some((r) => r !== 'party' && ROLE_PERMISSIONS[r as StaffRole].includes(perm));
+}
+
+/** Throws Forbidden unless the actor holds the permission. */
+export function requirePerm(actor: Actor, perm: Permission): void {
+  if (!can(actor, perm)) throw new Forbidden();
+}
+
+/** Throws Forbidden unless the actor is a staff member. */
+export function requireStaff(actor: Actor): void {
+  if (actor.kind !== 'staff') throw new Forbidden();
+}
+
+export function nowIso(deps: Deps): string {
+  return deps.clock().toISOString();
+}
+
+export function today(deps: Deps): string {
+  return todayTehran(deps.clock());
+}
+
+/** Appends one audit row. meta must never contain secrets or sealed plaintext. */
+export function audit(deps: Deps, actor: Actor | null, action: string, entity: string, entityId: number | null, meta?: Record<string, unknown>): void {
+  deps.db.run(
+    'INSERT INTO audit_log (org_id, actor_user_id, action, entity, entity_id, meta, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    actor?.orgId ?? 0, actor?.userId ?? null, action, entity, entityId, meta ? JSON.stringify(meta) : null, nowIso(deps),
+  );
+}
+
+/** Adds an in-app notification for a staff user or a party; delivery to Bale goes through the job queue. */
+export function notify(deps: Deps, orgId: number, to: { userId?: number; partyId?: number }, title: string, body: string, link?: string): void {
+  deps.db.run(
+    'INSERT INTO notifications (org_id, user_id, party_id, title, body, link, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    orgId, to.userId ?? null, to.partyId ?? null, title, body, link ?? null, nowIso(deps),
+  );
+}

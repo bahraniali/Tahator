@@ -1,0 +1,73 @@
+/**
+ * Routes for phase 2: qualification scores, deals and legs, valuations, the committee, guarantees, contracts, the ledger and purchasing.
+ *
+ * Rules: each handler reads input, calls one domain function with ctx.actor, and shapes the answer.
+ * Never: decides a rule here.
+ */
+import { on, b, idParam } from '../router.ts';
+import { scoreParty, type Axis } from '../../domain/qualification/qualification.ts';
+import { addGuarantee, addLeg, balanceDeal, committeeDecide, createDeal, getDealForCase, lockAssets, recordValuation, releaseGuarantee, removeLeg, type GuaranteeKind, type LegKind, type ValuationMethod } from '../../domain/deals/deals.ts';
+import { amendContract, contractsOfDeal, draftContract, listTemplates, registerContract, signContract } from '../../domain/contracts/contracts.ts';
+import { accountsSummary, dealLedger } from '../../domain/ledger/ledger.ts';
+import { awardQuote, createRfq, getRfq, rfqOfCase, submitQuote, type RfqItemInput } from '../../domain/procurement/procurement.ts';
+import { getCaseRow } from '../../domain/board/cases.ts';
+import { DomainError } from '../../lib/errors.ts';
+
+on('parties.score', { kind: 'staff', perm: 'qualification.write' }, (ctx) => ({
+  id: scoreParty(ctx.deps, ctx.actor, idParam(ctx), { axes: (ctx.body.axes ?? {}) as Partial<Record<Axis, number>>, limitRials: b.optNum(ctx, 'limitRials'), note: b.optStr(ctx, 'note') }),
+}));
+
+on('deals.forCase', { kind: 'staff', perm: 'cases.read' }, (ctx) => {
+  const id = idParam(ctx);
+  const data = getDealForCase(ctx.deps, ctx.actor, id);
+  const c = getCaseRow(ctx.deps, ctx.actor.orgId, id);
+  return {
+    ...data,
+    contracts: data.deal ? contractsOfDeal(ctx.deps, ctx.actor.orgId, data.deal.id) : [],
+    rfqId: c.kind === 'purchase' ? rfqOfCase(ctx.deps, ctx.actor.orgId, id)?.id ?? null : null,
+  };
+});
+on('deals.create', { kind: 'staff', perm: 'deals.write' }, (ctx) => ({
+  id: createDeal(ctx.deps, ctx.actor, idParam(ctx), { valuationMethod: b.optStr(ctx, 'valuationMethod') as ValuationMethod | undefined, indexName: b.optStr(ctx, 'indexName'), indexBase: b.optNum(ctx, 'indexBase') }),
+}));
+on('deals.addLeg', { kind: 'staff', perm: 'deals.write' }, (ctx) => ({
+  ids: addLeg(ctx.deps, ctx.actor, idParam(ctx), {
+    fromPartyId: b.num(ctx, 'fromPartyId'), toPartyId: b.num(ctx, 'toPartyId'), kind: b.optStr(ctx, 'kind') as LegKind | undefined, title: b.optStr(ctx, 'title'),
+    offeringId: b.optNum(ctx, 'offeringId'), assetId: b.optNum(ctx, 'assetId'), shareBp: b.optNum(ctx, 'shareBp'), quantity: b.optNum(ctx, 'quantity'), unit: b.optStr(ctx, 'unit'),
+    areaM2: b.optNum(ctx, 'areaM2'), valueRials: b.optNum(ctx, 'valueRials'), dueDay: b.optStr(ctx, 'dueDay'), condition: b.optStr(ctx, 'condition'),
+  }),
+}));
+on('deals.removeLeg', { kind: 'staff', perm: 'deals.write' }, (ctx) => { removeLeg(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('deals.balance', { kind: 'staff', perm: 'deals.write' }, (ctx) => ({ added: balanceDeal(ctx.deps, ctx.actor, idParam(ctx)) }));
+on('deals.valuation', { kind: 'staff', perm: 'valuation.write' }, (ctx) => ({
+  id: recordValuation(ctx.deps, ctx.actor, idParam(ctx), { subjectType: b.str(ctx, 'subjectType') === 'asset' ? 'asset' : 'leg', subjectId: b.num(ctx, 'subjectId'), valueRials: b.num(ctx, 'valueRials'), note: b.optStr(ctx, 'note') }),
+}));
+on('deals.committee', { kind: 'staff', perm: 'committee.decide' }, (ctx) => {
+  committeeDecide(ctx.deps, ctx.actor, idParam(ctx), { decision: b.str(ctx, 'decision') as 'approve', conditions: b.optStr(ctx, 'conditions') });
+  return { ok: true };
+});
+on('deals.lockAssets', { kind: 'staff', perm: 'deals.write' }, (ctx) => ({ locked: lockAssets(ctx.deps, ctx.actor, idParam(ctx)) }));
+on('deals.guarantee', { kind: 'staff', perm: 'guarantees.write' }, (ctx) => ({
+  id: addGuarantee(ctx.deps, ctx.actor, idParam(ctx), { partyId: b.num(ctx, 'partyId'), kind: b.str(ctx, 'kind') as GuaranteeKind, amountRials: b.num(ctx, 'amountRials'), dueDay: b.optStr(ctx, 'dueDay'), reference: b.optStr(ctx, 'reference') }),
+}));
+on('guarantees.release', { kind: 'staff', perm: 'guarantees.write' }, (ctx) => { releaseGuarantee(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+
+on('contracts.templates', { kind: 'staff', perm: 'cases.read' }, (ctx) => listTemplates(ctx.deps, ctx.actor));
+on('contracts.draft', { kind: 'staff', perm: 'contracts.write' }, (ctx) => ({ id: draftContract(ctx.deps, ctx.actor, idParam(ctx)) }));
+on('contracts.sign', { kind: 'staff', perm: 'contracts.write' }, (ctx) => { signContract(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('contracts.register', { kind: 'staff', perm: 'contracts.write' }, (ctx) => { registerContract(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'code')); return { ok: true }; });
+on('contracts.amend', { kind: 'staff', perm: 'contracts.write' }, (ctx) => ({ id: amendContract(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'reason')) }));
+
+on('ledger.accounts', { kind: 'staff', perm: 'ledger.read' }, (ctx) => accountsSummary(ctx.deps, ctx.actor));
+on('ledger.deal', { kind: 'staff', perm: 'ledger.read' }, (ctx) => dealLedger(ctx.deps, ctx.actor, idParam(ctx)));
+
+on('rfqs.create', { kind: 'staff', perm: 'procurement.write' }, (ctx) => ({
+  id: createRfq(ctx.deps, ctx.actor, idParam(ctx), { title: b.str(ctx, 'title'), needByDay: b.optStr(ctx, 'needByDay'), items: b.arr<RfqItemInput>(ctx, 'items'), supplierPartyIds: b.arr<number>(ctx, 'supplierPartyIds').map(Number) }),
+}));
+on('rfqs.show', { kind: 'auth' }, (ctx) => getRfq(ctx.deps, ctx.actor, idParam(ctx)));
+on('rfqs.quote', { kind: 'auth' }, (ctx) => {
+  const deliveryDays = b.num(ctx, 'deliveryDays');
+  if (!Number.isFinite(deliveryDays)) throw new DomainError('مدت تحویل را به روز بنویسید.', 'deliveryDays');
+  return { id: submitQuote(ctx.deps, ctx.actor, idParam(ctx), { supplierPartyId: b.optNum(ctx, 'supplierPartyId'), goodsRials: b.num(ctx, 'goodsRials') || 0, servicesRials: b.num(ctx, 'servicesRials') || 0, deliveryDays, notes: b.optStr(ctx, 'notes') }) };
+});
+on('rfqs.award', { kind: 'staff', perm: 'procurement.write' }, (ctx) => ({ dealId: awardQuote(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'quoteId')) }));

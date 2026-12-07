@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "types": [],
+    "typeRoots": ["client/src/types"],
+    "incremental": true,
+    "tsBuildInfoFile": ".cache/tsc-client.tsbuildinfo"
+  },
+  "include": ["client/src", "shared"]
+}
