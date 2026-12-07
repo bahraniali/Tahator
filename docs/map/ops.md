@@ -33,3 +33,5 @@
 - `docs/decisions/0008-contract-templates-need-lawyer.md` — 0008 Contract templates are samples until the lawyer approves them
 - `docs/decisions/0009-business-numbers.md` — 0009 Business numbers left as placeholders
 - `docs/decisions/0010-ledger-and-staged-release.md` — 0010 Ledger accounts and staged release of shares
+- `docs/decisions/0011-single-company-separate-repo.md` — 0011 One company, one separate repository; standard stack before the server
+- `docs/decisions/0012-updates-from-settings.md` — 0012 Software updates from the app's own settings page

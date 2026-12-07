@@ -20,6 +20,14 @@ Phases 0–6 built in one pass, offline (decision 0006). Gate green: server and 
 - Tested only with fakes: Bale messages (fake notifier), the server (local process), the browser (headless Chromium). No real server, no real Bale bot, no real phone yet.
 - Not built: Android/iOS shell (Capacitor), Bale chat-id linking page, a staff notifications page, notary/registry integrations, bank payment links, reports export to Excel.
 
+## Next (decided 2026-12-07: 0011, 0012)
+Order for the next session (needs package installs, so network must be allowed):
+1. Clone github.com/bahraniali/tahator; read CLAUDE.md and this file.
+2. Stack migration (0011): Express 5 + Kysely/MariaDB (schema types) + Inertia + Vite + Vitest per-worker databases + @types/react; drop org_id (single company); keep every domain test green.
+3. Persian date picker; Vazirmatn self-hosted.
+4. Delivery chain (0012): publish-release script → releases branch + tag; settings «به‌روزرسانی» page; root updater with blue/green, backup, rollback, Bale report; installer + hardened systemd + Nginx; nightly backup with restore drill; heartbeat.
+5. Server setup page for the owner's phone (user-data script) — server is in Iran, GitHub reachable, no domain yet.
+
 ## Open (owner)
 1. Lawyer: replace the sample contract texts (0008) and review the investor contracts and licensing (0005).
 2. Business numbers: tier limits, penalties (0007), profit share, discount curve, retention, dispute step days (0009).
@@ -29,3 +37,4 @@ Phases 0–6 built in one pass, offline (decision 0006). Gate green: server and 
 
 ## Log
 - 2026-12-07 phases 0–6 built; gate and e2e green; repository packaged for the owner.
+- 2026-12-07 owner: single company, separate repo, standard stack before server, updates from settings (0011, 0012).
