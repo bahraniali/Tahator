@@ -6,7 +6,7 @@
  */
 import { on, b, idParam } from '../router.ts';
 import { myInspections, obligationsForCase, obligationsForDeal, reviewObligation, submitEvidence, releaseRetention } from '../../domain/execution/obligations.ts';
-import { closeDispute, escalate, evidenceBundle, listDisputes, openDispute, recordBreach, resolveDispute, showDispute, type ResolveInput } from '../../domain/disputes/disputes.ts';
+import { closeDispute, disputeCandidates, escalate, evidenceBundle, listDisputes, openDispute, recordBreach, resolveDispute, showDispute, type ResolveInput } from '../../domain/disputes/disputes.ts';
 import { summary } from '../../domain/reports/reports.ts';
 import { getCaseRow } from '../../domain/board/cases.ts';
 import { dealOfCase } from '../../domain/deals/deals.ts';
@@ -27,7 +27,8 @@ on('obligations.review', { kind: 'staff', perm: 'obligations.review' }, async (c
   return { ok: true };
 });
 
-on('disputes.open', { kind: 'auth' }, async (ctx) => ({ id: await openDispute(ctx.deps, ctx.actor, idParam(ctx), { summary: b.str(ctx, 'summary'), againstPartyId: b.optNum(ctx, 'againstPartyId') }) }));
+on('disputes.open', { kind: 'auth' }, async (ctx) => ({ id: await openDispute(ctx.deps, ctx.actor, idParam(ctx), { summary: b.str(ctx, 'summary'), againstPartyId: b.optNum(ctx, 'againstPartyId'), channel: b.optStr(ctx, 'channel') }) }));
+on('disputes.candidates', { kind: 'staff', perm: 'disputes.write' }, async (ctx) => await disputeCandidates(ctx.deps, ctx.actor));
 on('disputes.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listDisputes(ctx.deps, ctx.actor, (ctx.query.get('status') as 'open') ?? 'open'));
 on('disputes.show', { kind: 'auth' }, async (ctx) => await showDispute(ctx.deps, ctx.actor, idParam(ctx)));
 on('disputes.escalate', { kind: 'staff', perm: 'disputes.write' }, async (ctx) => ({ step: await escalate(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'note')) }));

@@ -8,10 +8,11 @@
  */
 import { useState } from 'react';
 import { get, href, post } from '../lib/api.ts';
-import { Link } from '../lib/router.tsx';
-import { DateField, Badge, Button, Card, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Tabs, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
+import { Link, navigate, useQuery } from '../lib/router.tsx';
+import { can, useMe } from '../main.tsx';
+import { DateField, Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Tabs, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
 import { Icon } from '../lib/icons.tsx';
-import { DISPUTE_OUTCOME_LABEL, DISPUTE_STEP_LABEL, NAV_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
+import { DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, DISPUTE_STEP_LABEL, NAV_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
 import { usePageData, useQueryState } from '../lib/page.ts';
 
@@ -29,9 +30,12 @@ export function Disputes(props: { status: string }) {
   const [status, setStatus] = useQueryState('status', props.status);
   const q = usePageData<Row[]>();
   const today = new Date().toISOString().slice(0, 10);
+  const me = useMe();
+  const [open, setOpen] = useState(useQuery('new') === '1');
   return (
     <div>
-      <PageHeader title={NAV_LABEL.disputes} />
+      <PageHeader title={NAV_LABEL.disputes} actions={can(me, 'disputes.write') ? <Button onClick={() => setOpen(true)}>ثبت اختلاف</Button> : undefined} />
+      <NewDispute open={open} onClose={() => setOpen(false)} />
       <Tabs tabs={[{ key: 'open', label: 'باز' }, { key: 'resolved', label: 'حل‌شده' }, { key: 'closed', label: 'بسته' }]} active={status} onChange={setStatus} />
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {!q.data && !q.error && <Skeleton />}
@@ -54,6 +58,78 @@ export function Disputes(props: { status: string }) {
         </ul>
       ))}
     </div>
+  );
+}
+
+interface Candidate { id: number; title: string; kind: string; state: string; dueDay: string; valueRials: number; caseId: number; caseNumber: string; caseTitle: string; obligorPartyId: number; obligorName: string; beneficiaryPartyId: number; beneficiaryName: string }
+
+const WIZARD = ['پرونده', 'تعهد', 'علیه', 'شرح'];
+
+/**
+ * «ثبت اختلاف» by staff in four short steps (a call, a site visit, a letter): case → obligation → against whom → how it came and what happened.
+ * The server checks disputes.write and that the obligation is open to a dispute; the new dispute opens on its own page.
+ */
+function NewDispute(props: { open: boolean; onClose: () => void }) {
+  const list = useLoad(() => (props.open ? get<Candidate[]>('disputes.candidates') : Promise.resolve([] as Candidate[])), [props.open]);
+  const [step, setStep] = useState(0);
+  const f = useForm({ caseId: '', obligationId: '', againstPartyId: '', channel: 'phone', summary: '' });
+  const rows = list.data ?? [];
+  const cases = [...new Map(rows.map((r) => [r.caseId, r])).values()];
+  const obls = rows.filter((r) => String(r.caseId) === f.values.caseId);
+  const o = rows.find((r) => String(r.id) === f.values.obligationId);
+  const ready = [!!f.values.caseId, !!o, !!f.values.againstPartyId, f.values.summary.trim().length >= 5];
+  const close = () => { setStep(0); f.reset(); props.onClose(); };
+  const card = (on: boolean) => `press block w-full rounded-ctl border p-3 text-start ${on ? 'border-brand bg-brand-soft' : 'border-line bg-surface'}`;
+  return (
+    <Dialog open={props.open} onClose={close} title="ثبت اختلاف">
+      <ol className="mb-3 flex gap-1" aria-label="گام‌ها">
+        {WIZARD.map((w, i) => <li key={w} aria-current={i === step ? 'step' : undefined} className={`flex-1 rounded-full py-1 text-center text-xs font-bold ${i === step ? 'bg-brand text-on-brand' : i < step ? 'bg-brand-soft text-brand' : 'bg-sunken text-muted'}`}>{w}</li>)}
+      </ol>
+      {list.error && <ErrorBox message={list.error} retry={list.reload} />}
+      {!list.data && !list.error && <Skeleton />}
+      {list.data && rows.length === 0 && <Empty icon="disputes" title="تعهد بازی نیست" text="اختلاف روی تعهدِ یک پرونده جاری ثبت می‌شود." />}
+      {list.data && rows.length > 0 && (
+        <form className="space-y-3" onSubmit={f.submit(async (v, key) => {
+          const r = await post<{ id: number }>('disputes.open', { id: Number(v.obligationId) }, { summary: v.summary, againstPartyId: Number(v.againstPartyId), channel: v.channel }, key);
+          close(); navigate(`/disputes/${r.id}`);
+        })}>
+          {step === 0 && <Field label="پرونده"><Select value={f.values.caseId} placeholder={UI_LABEL.choose} onChange={(v) => { f.set('caseId', v); f.set('obligationId', ''); f.set('againstPartyId', ''); }}
+            options={cases.map((c) => ({ value: String(c.caseId), label: `${c.caseNumber} · ${c.caseTitle}` }))} /></Field>}
+          {step === 1 && (
+            <div role="radiogroup" aria-label="تعهد" className="max-h-[50vh] space-y-2 overflow-y-auto">
+              {obls.map((x) => (
+                <button key={x.id} type="button" role="radio" aria-checked={String(x.id) === f.values.obligationId} className={card(String(x.id) === f.values.obligationId)}
+                  onClick={() => { f.set('obligationId', String(x.id)); f.set('againstPartyId', String(x.obligorPartyId)); }}>
+                  <span className="block font-medium">{x.title}</span>
+                  <span className="block text-xs text-muted">{x.obligorName} ← {x.beneficiaryName} · مهلت {showDay(x.dueDay)}</span>
+                  {x.valueRials > 0 && <span className="block text-sm"><Money rials={x.valueRials} /></span>}
+                </button>
+              ))}
+            </div>
+          )}
+          {step === 2 && o && (
+            <div role="radiogroup" aria-label="علیه" className="grid grid-cols-2 gap-2">
+              {[{ id: o.obligorPartyId, name: o.obligorName, note: 'متعهد' }, { id: o.beneficiaryPartyId, name: o.beneficiaryName, note: 'گیرنده' }].map((p) => (
+                <button key={p.id} type="button" role="radio" aria-checked={String(p.id) === f.values.againstPartyId} className={card(String(p.id) === f.values.againstPartyId)} onClick={() => f.set('againstPartyId', String(p.id))}>
+                  <span className="block font-medium">{p.name}</span><span className="block text-xs text-muted">{p.note}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {step === 3 && <>
+            <Field label="خبر از چه راهی رسید"><Select value={f.values.channel} onChange={(v) => f.set('channel', v)} options={Object.entries(DISPUTE_CHANNEL_LABEL).filter(([k]) => k !== 'portal').map(([value, label]) => ({ value, label }))} /></Field>
+            <Field label="چه شده" error={f.errors.summary}><Textarea value={f.values.summary} onChange={(v) => f.set('summary', v)} rows={4} /></Field>
+            <p className="text-xs text-muted">با ثبت، تعهد متوقف می‌شود و اخطار رسمی برای طرف می‌رود.</p>
+          </>}
+          <FormError message={f.errors.form ?? f.errors.againstPartyId ?? f.errors.channel} />
+          <div className="flex gap-2">
+            {step < 3 ? <Button onClick={() => setStep(step + 1)} disabled={!ready[step]}>بعدی</Button> : <Button type="submit" busy={f.busy} disabled={!ready[3]}>ثبت و فرستادن اخطار</Button>}
+            {step > 0 ? <Button variant="secondary" onClick={() => setStep(step - 1)}>{UI_LABEL.back}</Button> : <Button variant="secondary" onClick={close}>{UI_LABEL.close}</Button>}
+          </div>
+          {!ready[step] && <p className="text-xs text-muted">{['پرونده را انتخاب کنید.', 'تعهد را انتخاب کنید.', 'یک طرف را انتخاب کنید.', 'شرح را دست‌کم در یک جمله بنویسید.'][step]}</p>}
+        </form>
+      )}
+    </Dialog>
   );
 }
 

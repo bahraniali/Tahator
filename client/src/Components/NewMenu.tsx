@@ -1,6 +1,6 @@
 /**
  * «+ جدید»: one button on every page (a round button above the bottom bar on a phone, at the top of the side menu on desktop)
- * that opens a sheet of cards for everything the person may start: a case, a purchase, a request, a party, a project, an offering.
+ * that opens a sheet of cards for everything the person may start: a case, a purchase, a request, a party, a project, an offering, a dispute.
  *
  * Rules: a card shows only when the person has the permission the server checks for that action; a card opens the page that owns
  *        the form with ?new=1, and that page opens its form (one form per thing, never a copy here).
@@ -22,6 +22,7 @@ const ITEMS: NewItem[] = [
   { key: 'party', label: 'طرف', text: 'سازنده، تأمین‌کننده، مالک زمین…', icon: 'parties', to: '/parties?new=1', perm: 'parties.write' },
   { key: 'project', label: 'پروژه', text: 'پروژه با واحدها و دارایی‌ها', icon: 'projects', to: '/projects?new=1', perm: 'projects.write' },
   { key: 'offering', label: 'کالا یا خدمت', text: 'به فهرست تأمین‌کننده', icon: 'catalog', to: '/catalog?new=1', perm: 'catalog.write' },
+  { key: 'dispute', label: 'اختلاف', text: 'ثبت دستی از تماس، بازدید یا نامه', icon: 'disputes', to: '/disputes?new=1', perm: 'disputes.write' },
   { key: 'myRequest', label: 'درخواست تازه', text: 'پیشنهاد یا نیاز خودتان', icon: 'requests', to: '/?new=1', party: true },
 ];
 

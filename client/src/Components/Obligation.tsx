@@ -12,6 +12,7 @@ import { href, post } from '../lib/api.ts';
 import { recordEvidence, locate, useQueuedEvidence } from '../lib/offline.ts';
 import { Button, Field, Input, MetaRow, Money, StatusPill, Textarea, useToast, type StatusKey } from './ui.tsx';
 import { Icon, type IconName } from '../lib/icons.tsx';
+import { useMe } from '../main.tsx';
 import { OBLIGATION_KIND_LABEL, STAFF_ROLE_LABEL, STATUS_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
 
@@ -43,6 +44,7 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
   const { o } = props;
   const toast = useToast();
   const [mode, setMode] = useState<'send' | 'reject' | 'dispute' | null>(null);
+  const party = useMe().kind === 'party'; // a party objects («اعتراض دارم»); staff record a dispute
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -84,7 +86,7 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
   };
   const dispute = async () => {
     setBusy(true); setErr(null);
-    try { await post('disputes.open', { id: o.id }, { summary: note }); toast({ tone: 'ok', text: 'اختلاف ثبت شد؛ اخطار رفت.' }); setMode(null); setNote(''); props.onChange(); }
+    try { await post('disputes.open', { id: o.id }, { summary: note }); toast({ tone: 'ok', text: party ? 'اعتراض شما ثبت شد؛ کارشناس پیگیری می‌کند.' : 'اختلاف ثبت شد؛ اخطار رفت.' }); setMode(null); setNote(''); props.onChange(); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
 
@@ -133,7 +135,7 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
             <Button busy={busy} disabled={pendingAccept} onClick={accept}>تأیید</Button>
             <Button variant="secondary" onClick={() => setMode('reject')}>رد</Button>
           </>}
-          {props.canDispute && <Button variant="ghost" onClick={() => setMode('dispute')}>ثبت اختلاف</Button>}
+          {props.canDispute && <Button variant="ghost" onClick={() => setMode('dispute')}>{party ? 'اعتراض دارم' : 'ثبت اختلاف'}</Button>}
         </div>
       )}
       {props.canSend && <input ref={fileRef} type="file" accept="image/*,application/pdf" capture="environment" className="hidden"
@@ -147,8 +149,8 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
       )}
       {(mode === 'reject' || mode === 'dispute') && (
         <div className="mt-2 space-y-2 rounded-ctl bg-sunken p-2">
-          <Field label={mode === 'reject' ? 'چه کم است؟' : 'شرح اختلاف'}><Textarea value={note} onChange={setNote} /></Field>
-          <div className="flex gap-2"><Button busy={busy} variant={mode === 'dispute' ? 'danger' : 'primary'} onClick={() => (mode === 'reject' ? review('reject') : dispute())}>{mode === 'reject' ? 'ثبت رد' : 'ثبت اختلاف'}</Button><Button variant="secondary" onClick={() => setMode(null)}>{UI_LABEL.close}</Button></div>
+          <Field label={mode === 'reject' ? 'چه کم است؟' : party ? 'اعتراض شما چیست؟' : 'شرح اختلاف'}><Textarea value={note} onChange={setNote} /></Field>
+          <div className="flex gap-2"><Button busy={busy} variant={mode === 'dispute' ? 'danger' : 'primary'} onClick={() => (mode === 'reject' ? review('reject') : dispute())}>{mode === 'reject' ? 'ثبت رد' : party ? 'فرستادن اعتراض' : 'ثبت اختلاف'}</Button><Button variant="secondary" onClick={() => setMode(null)}>{UI_LABEL.close}</Button></div>
         </div>
       )}
       {err && <p className="mt-2 text-sm text-bad" role="alert">{err}</p>}

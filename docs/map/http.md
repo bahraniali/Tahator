@@ -76,10 +76,11 @@
 - deals.retention ← Pages/case/ObligationsPanel.tsx
 - disputes.breach
 - disputes.bundle ← Pages/Disputes.tsx
+- disputes.candidates ← Pages/Disputes.tsx
 - disputes.close ← Pages/Disputes.tsx
 - disputes.escalate
 - disputes.list
-- disputes.open ← Components/Obligation.tsx
+- disputes.open ← Components/Obligation.tsx, Pages/Disputes.tsx
 - disputes.resolve ← Pages/Disputes.tsx
 - disputes.show
 - obligations.evidence ← lib/offline.ts

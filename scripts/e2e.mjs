@@ -260,6 +260,23 @@ try {
   await check(a.page, '29-category-picker');
   await a.page.locator('dialog[open]').getByRole('option', { name: 'میلگرد', exact: true }).click();
   await a.page.locator('[data-picker="category"]', { hasText: 'آهن‌آلات › میلگرد' }).waitFor();
+  // manual dispute from a phone call: «+ جدید» → «اختلاف» → case → obligation → against → channel and text → its own page
+  await a.page.goto(`${base}/`);
+  await a.page.getByRole('button', { name: 'جدید' }).first().click();
+  await a.page.locator('dialog[open]').getByRole('button', { name: /^اختلاف/ }).click();
+  await a.page.waitForURL(/\/disputes/);
+  const wiz = a.page.locator('dialog[open]');
+  await wiz.getByText('پرونده', { exact: true }).first().waitFor();
+  await choose(a.page, wiz.locator('[data-picker]').first(), 0);
+  await wiz.getByRole('button', { name: 'بعدی' }).click();
+  await wiz.getByRole('radio').first().click();
+  await wiz.getByRole('button', { name: 'بعدی' }).click();
+  await wiz.getByRole('button', { name: 'بعدی' }).click();
+  await wiz.locator('textarea').fill('سازنده تلفنی خبر داد که تحویل عقب افتاده است');
+  await check(a.page, '30-manual-dispute');
+  await wiz.getByRole('button', { name: 'ثبت و فرستادن اخطار' }).click();
+  await a.page.waitForURL(/\/disputes\/\d+/);
+  await a.page.getByText(/ثبت دستی \(از راه تماس تلفنی\)/).first().waitFor();
   await d.page.goto(`${base}/`);
   await check(d.page, '34-desktop-dashboard-identity');
   await a.page.goto(`${base}/settings/appearance`);

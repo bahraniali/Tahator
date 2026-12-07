@@ -111,6 +111,7 @@ export const API = {
   'obligations.review': ['POST', '/api/obligations/:id/review'],
   'disputes.open': ['POST', '/api/obligations/:id/dispute'],
   'disputes.list': ['GET', '/api/disputes'],
+  'disputes.candidates': ['GET', '/api/dispute-candidates'],
   'disputes.show': ['GET', '/api/disputes/:id'],
   'disputes.escalate': ['POST', '/api/disputes/:id/escalate'],
   'disputes.resolve': ['POST', '/api/disputes/:id/resolve'],
