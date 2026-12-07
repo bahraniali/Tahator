@@ -8,11 +8,13 @@
 - `server/migrations/0004_execution.sql` — Phase 3: obligations built from legs, evidence, reviews, alert de-duplication.
 - `server/migrations/0005_disputes.sql` — Phase 4: disputes with an escalation ladder.
 - `server/migrations/0006_liquidity_intermediary.sql` — Phase 6: liquidity requests, intermediary positions with investor allocations, exposure limits.
+- `server/migrations/0007_app_settings.sql` — Company-wide settings that the system manager changes from the settings pages (first: the main colour).
 
 ## Scripts
 
 - `scripts/build-client.mjs` — Builds the browser app with Vite into dist/client, pre-compresses every file (br, gz), prints a report of every chunk,
 - `scripts/build-release.mjs` — Builds a release folder from a clean checkout of main: runs the full gate, packs what the server needs (server source, migrations,
+- `scripts/build-setup-page.mjs` — Builds the phone server-setup page (deploy/setup/server-setup.html) from its template, the user-data maker, the first-boot script
 - `scripts/db-types.ts` — Regenerates server/src/db/schema.ts (the Kysely types) from the migrations: migrates a scratch database, runs kysely-codegen on it,
 - `scripts/e2e-seed.ts` — Seeds an end-to-end test installation (a temporary folder only): staff with each role, a builder, two suppliers with portal access,
 - `scripts/e2e.mjs` — Browser test on a phone-sized screen (390×844) and a desktop: seeds a temporary installation, starts the real server,
@@ -39,3 +41,8 @@
 - `docs/decisions/0012-updates-from-settings.md` — 0012 Software updates from the app's own settings page
 - `docs/decisions/0013-standard-stack.md` — 0013 Standard stack on MariaDB, one company
 - `docs/decisions/0014-release-signing-and-server-ops.md` — 0014 Release signing on the owner's phone, release format, updater spool, server operations
+- `docs/decisions/0015-icons-and-role-navigation.md` — 0015 Tabler icons through one door; a menu for each role; the manager's first page is «داشبورد»
+- `docs/decisions/0016-appearance-settings.md` — 0016 Appearance: night mode per person, main colour per company
+- `docs/decisions/0017-identity-and-roles.md` — 0017 Company identity (name, logo, font) and roles review
+- `docs/decisions/0018-bold-dark-look-and-motion.md` — 0018 The «تیره و پرانرژی» look and motion
+- `docs/decisions/0019-corner-ladder.md` — 0019 One corner ladder

@@ -41,7 +41,7 @@ export async function todayInbox(deps: Deps, actor: Actor): Promise<InboxItem[]>
     .filter((x) => !(x.state === 'review' && x.doer_user_id === actor.userId))
     .map((x) => ({
       kind: 'task', title: `${x.title} — ${x.number}`, link: `/cases/${x.case_id}`, dueDay: x.due_day,
-      because: x.state === 'blocked' ? `منتظر: ${x.blocked_reason}` : x.state === 'review' ? 'کسی آن را انجام داده و بازبینی شما لازم است' : x.due_day && x.due_day < t ? 'مهلتش گذشته است' : `کار مرحله فعلی پرونده «${x.case_title}» است`,
+      because: x.state === 'blocked' ? `منتظر: ${x.blocked_reason}` : x.state === 'review' ? 'بازبینی شما لازم است' : x.case_title,
       urgency: x.state === 'review' ? 1 : urgencyOf(x.due_day, t),
     }));
   for (const p of providers) items.push(...(await p(deps, actor)));

@@ -1,14 +1,17 @@
 /**
  * Routes for Settings → «به‌روزرسانی»: the updater's report, install and rollback requests, cancelling a queued request,
- * and uploading a release bundle (sent as the raw request body, with its name in X-File-Name); and the first-run page (/setup).
+ * and uploading a release bundle (sent as the raw request body, with its name in X-File-Name); Settings → «ظاهر» (the company colour,
+ * name, logo and font), plus the two public brand files (the sign-in page shows the logo and font before anyone signs in); and the first-run page (/setup).
  *
- * Rules: updates are admin only (the domain checks system.update); first run is public and the domain refuses it once a company exists;
- * each handler calls one domain function.
- * Never: runs, unpacks or verifies anything here.
+ * Rules: updates are admin only (the domain checks system.update); the colour needs settings.write, the page itself is open to everyone signed in;
+ *        first run is public and the domain refuses it once a company exists; each handler calls one domain function.
+ * Never: runs, unpacks or verifies anything here; serves anything but the stored logo and font files on the public brand routes.
  */
 import { on, page, b, callRoute } from '../router.ts';
 import { completeFirstRun, firstRunStatus } from '../../domain/system/firstRun.ts';
 import { sessionCookie } from './core.ts';
+import { appearance, setBrand } from '../../domain/system/appearance.ts';
+import { fontFile, logoFile, MAX_FONT_BYTES, MAX_LOGO_BYTES, removeCustomFont, removeLogo, setCompanyName, setFont, setFontFile, setLogo } from '../../domain/system/identity.ts';
 import { cancelRequest, MAX_RELEASE_BYTES, requestInstall, requestRollback, updatesOverview, uploadRelease } from '../../domain/system/updates.ts';
 
 const admin = { kind: 'staff', perm: 'system.update' } as const;
@@ -33,3 +36,18 @@ on('setup.complete', { kind: 'public' }, async (ctx) => {
   return { ok: true, csrf: r.csrf };
 }, { idempotent: false });
 page('page.setup', { kind: 'public' }, 'Setup', async (ctx) => ({ status: await callRoute('setup.status', ctx) }));
+
+on('appearance.show', { kind: 'auth' }, async (ctx) => await appearance(ctx.deps, ctx.actor));
+on('appearance.brand', { kind: 'staff', perm: 'settings.write' }, async (ctx) => await setBrand(ctx.deps, ctx.actor, b.str(ctx, 'brand')));
+page('page.appearance', { kind: 'auth' }, 'Appearance', async (ctx) => ({ data: await callRoute('appearance.show', ctx) }));
+
+const settingsWrite = { kind: 'staff', perm: 'settings.write' } as const;
+const IMMUTABLE = 'public, max-age=31536000, immutable';
+on('identity.name', settingsWrite, async (ctx) => await setCompanyName(ctx.deps, ctx.actor, b.str(ctx, 'name')));
+on('identity.logo', settingsWrite, async (ctx) => await setLogo(ctx.deps, ctx.actor, ctx.raw), { raw: true, maxBody: MAX_LOGO_BYTES + 1 });
+on('identity.logoRemove', settingsWrite, async (ctx) => await removeLogo(ctx.deps, ctx.actor));
+on('identity.font', settingsWrite, async (ctx) => await setFont(ctx.deps, ctx.actor, b.str(ctx, 'font')));
+on('identity.fontFile', settingsWrite, async (ctx) => await setFontFile(ctx.deps, ctx.actor, ctx.params.weight ?? '', ctx.raw), { raw: true, maxBody: MAX_FONT_BYTES + 1 });
+on('identity.fontRemove', settingsWrite, async (ctx) => await removeCustomFont(ctx.deps, ctx.actor));
+on('brand.logo', { kind: 'public' }, async (ctx) => { const f = await logoFile(ctx.deps); return { $raw: { type: f.mime, body: f.data, cache: IMMUTABLE } }; });
+on('brand.font', { kind: 'public' }, async (ctx) => { const f = await fontFile(ctx.deps, ctx.params.weight ?? ''); return { $raw: { type: f.mime, body: f.data, cache: IMMUTABLE } }; });

@@ -58,3 +58,13 @@ test('the release script runs the whole gate and has no skip switch', () => {
   for (const step of ['typecheck', 'test', 'build']) assert.match(gate, new RegExp(step));
   assert.doesNotMatch(release + gate, /--skip|SKIP_|skipTests|--no-verify|process\.env\.\w*SKIP/);
 });
+
+test('icons come through one door (client/src/lib/icons.tsx) and each icon has one meaning', () => {
+  const others = walk(join(root, 'client/src')).filter((f) => /\.tsx?$/.test(f) && !f.endsWith(join('lib', 'icons.tsx')));
+  for (const f of others) assert.doesNotMatch(readFileSync(f, 'utf8'), /@tabler\//, `${f} imports @tabler directly`);
+  const door = readFileSync(join(root, 'client/src/lib/icons.tsx'), 'utf8');
+  const used = [...door.matchAll(/^\s+\w+: (Icon\w+),$/gm)].map((m) => m[1]);
+  assert.ok(used.length > 10);
+  assert.equal(new Set(used).size, used.length, 'an icon is used for two meanings');
+  assert.doesNotMatch(door, /from '@tabler\/icons-react'/, 'deep imports only (the barrel pulls 5,000 icons into dev)');
+});

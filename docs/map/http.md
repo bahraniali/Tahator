@@ -20,6 +20,7 @@
 - documents.list ← Components/Files.tsx
 - documents.upload ← Components/Files.tsx, lib/offline.ts
 - inbox.today
+- nav.counts ← Components/Shell.tsx
 - notifications.list
 - offerings.create ← Pages/Catalog.tsx
 - offerings.list
@@ -34,9 +35,12 @@
 - requests.create ← Pages/Requests.tsx
 - requests.list
 - requests.openCase ← Pages/Requests.tsx
+- roles.show
 - tasks.state ← Pages/CaseShow.tsx
+- users.active ← Pages/Users.tsx
 - users.create ← Pages/Users.tsx
 - users.list
+- users.password ← Pages/Users.tsx
 - users.roles ← Pages/Users.tsx
 
 ## `server/src/http/controllers/deals.ts`
@@ -111,6 +115,18 @@
 
 ## `server/src/http/controllers/system.ts`
 
+- appearance.brand ← Pages/Appearance.tsx
+- appearance.show
+- brand.font
+- brand.logo
+- identity.font ← Pages/Appearance.tsx
+- identity.fontFile
+- identity.fontRemove ← Pages/Appearance.tsx
+- identity.logo
+- identity.logoRemove ← Pages/Appearance.tsx
+- identity.name ← Pages/Appearance.tsx
+- setup.complete ← Pages/Setup.tsx
+- setup.status
 - updates.cancel ← Pages/Updates.tsx
 - updates.install ← Pages/Updates.tsx
 - updates.rollback ← Pages/Updates.tsx
@@ -123,9 +139,10 @@
 - `server/src/domain/board/cases.ts` ← core.ts, deals.ts, execution.ts
 - `server/src/domain/board/fractional.ts` ← portal.ts
 - `server/src/domain/board/inbox.ts` ← core.ts
+- `server/src/domain/board/navCounts.ts` ← core.ts
 - `server/src/domain/board/templates.ts` ← core.ts
 - `server/src/domain/catalog/catalog.ts` ← core.ts
-- `server/src/domain/context.ts` ← core.ts
+- `server/src/domain/context.ts` ← core.ts, pages.ts
 - `server/src/domain/contracts/contracts.ts` ← deals.ts
 - `server/src/domain/deals/deals.ts` ← deals.ts, execution.ts
 - `server/src/domain/disputes/disputes.ts` ← execution.ts
@@ -144,4 +161,7 @@
 - `server/src/domain/reports/reports.ts` ← execution.ts
 - `server/src/domain/requests/matching.ts` ← portal.ts
 - `server/src/domain/requests/requests.ts` ← core.ts, portal.ts
+- `server/src/domain/system/appearance.ts` ← system.ts
+- `server/src/domain/system/firstRun.ts` ← system.ts
+- `server/src/domain/system/identity.ts` ← system.ts
 - `server/src/domain/system/updates.ts` ← system.ts

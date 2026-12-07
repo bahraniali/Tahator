@@ -3,7 +3,9 @@
  *
  * Rules: the page object goes into <script data-page="app" type="application/json"> (not executed, so the CSP stays script-src 'self');
  * «<», «>», «&» and line separators are escaped inside it; the asset version is the hash of the built index.html,
- * and a visit from an older build gets 409 with X-Inertia-Location so the browser loads the new build.
+ * and a visit from an older build gets 409 with X-Inertia-Location so the browser loads the new build; the first visit also carries
+ * the company colour stylesheet (/theme.css), the company logo as the tab icon, and the person's day/night choice from their cookie,
+ * so the page never flashes.
  * Never: puts a secret or a sealed value in page props; renders HTML from props on the server.
  */
 import { createHash } from 'node:crypto';
@@ -11,6 +13,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Request, Response } from 'express';
 import { APP_VERSION } from '../version.ts';
+import { DEFAULT_MODE, THEME_COOKIE } from '../../../shared/theme.ts';
 
 export interface PageObject { component: string; props: Record<string, unknown>; url: string; version: string }
 
@@ -53,7 +56,17 @@ export class InertiaShell {
       return;
     }
     const json = JSON.stringify(page).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-    const body = this.html!.replace('<div id="app"></div>', `<script data-page="app" type="application/json">${json}</script><div id="app"></div>`);
+    const brand = props.brand as { logo?: string | null } | null | undefined;
+    // Only our own route with a hex content hash reaches the HTML.
+    const logo = brand?.logo && /^\/api\/brand\/logo\?v=[a-f0-9]+$/.test(brand.logo) ? brand.logo : null;
+    // no choice yet → night (decision 0018); «مثل گوشی» (system) leaves the attribute off so the phone decides
+    const chosen = new RegExp(`(?:^|;\\s*)${THEME_COOKIE}=(light|dark|system)(?:;|$)`).exec(String(req.headers.cookie ?? ''))?.[1] ?? DEFAULT_MODE;
+    const mode = chosen === 'system' ? null : chosen;
+    const body = this.html!
+      .replace('<html lang="fa" dir="rtl"', `<html lang="fa" dir="rtl"${mode ? ` data-theme="${mode}"` : ''}`)
+      .replace('</head>', '<link rel="stylesheet" href="/theme.css"></head>')
+      .replace('<link rel="icon" href="/favicon.svg" type="image/svg+xml">', logo ? `<link rel="icon" href="${logo}">` : '<link rel="icon" href="/favicon.svg" type="image/svg+xml">')
+      .replace('<div id="app"></div>', `<script data-page="app" type="application/json">${json}</script><div id="app"></div>`);
     res.status(status).type('html').send(body);
   }
 

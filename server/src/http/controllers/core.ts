@@ -5,7 +5,7 @@
  * Never: filters private data here instead of in the domain.
  */
 import { on, b, idParam, SESSION_COOKIE, type Ctx } from '../router.ts';
-import { createPartyUser, createStaffUser, listUsers, login, logout, setRoles, type LoginResult } from '../../domain/auth/auth.ts';
+import { createPartyUser, createStaffUser, listUsers, login, logout, rolesOverview, setRoles, setUserActive, setUserPassword, type LoginResult } from '../../domain/auth/auth.ts';
 import { createParty, listParties, revealSealed, type PartyRole } from '../../domain/parties/parties.ts';
 import { createAsset, createProject, listAssets, listProjects, setProgress, type AssetKind } from '../../domain/projects/projects.ts';
 import { createOffering, listOfferings, type OfferingLineInput } from '../../domain/catalog/catalog.ts';
@@ -19,6 +19,7 @@ import { partyProfile } from '../../domain/qualification/qualification.ts';
 import { ALL_PERMISSIONS, can, type StaffRole } from '../../domain/context.ts';
 import { DomainError } from '../../lib/errors.ts';
 import { log } from '../../lib/log.ts';
+import { navCounts } from '../../domain/board/navCounts.ts';
 
 const secure = () => process.env.COOKIE_SECURE !== '0' && process.env.NODE_ENV === 'production';
 
@@ -61,6 +62,9 @@ on('auth.me', { kind: 'auth' }, async (ctx) => {
 on('users.list', { kind: 'staff', perm: 'users.manage' }, async (ctx) => await listUsers(ctx.deps, ctx.actor));
 on('users.create', { kind: 'staff', perm: 'users.manage' }, async (ctx) => ({ id: await createStaffUser(ctx.deps, ctx.actor, { username: b.str(ctx, 'username'), displayName: b.str(ctx, 'displayName'), password: b.str(ctx, 'password'), roles: b.arr<StaffRole>(ctx, 'roles') }) }));
 on('users.roles', { kind: 'staff', perm: 'users.manage' }, async (ctx) => { await setRoles(ctx.deps, ctx.actor, idParam(ctx), b.arr<StaffRole>(ctx, 'roles')); return { ok: true }; });
+on('users.active', { kind: 'staff', perm: 'users.manage' }, async (ctx) => { await setUserActive(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'active')); return { ok: true }; });
+on('users.password', { kind: 'staff', perm: 'users.manage' }, async (ctx) => { await setUserPassword(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'password')); return { ok: true }; });
+on('roles.show', { kind: 'staff', perm: 'users.manage' }, async (ctx) => await rolesOverview(ctx.deps, ctx.actor));
 
 on('parties.list', { kind: 'staff', perm: 'parties.read' }, async (ctx) => await listParties(ctx.deps, ctx.actor, { role: ctx.query.get('role') ?? undefined, q: ctx.query.get('q') ?? undefined }));
 on('parties.create', { kind: 'staff', perm: 'parties.write' }, async (ctx) => ({
@@ -107,6 +111,7 @@ on('cases.exit', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await 
 on('cases.addParty', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await addCaseParty(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'partyId'), b.str(ctx, 'side') as Side); return { ok: true }; });
 on('tasks.state', { kind: 'auth' }, async (ctx) => ({ state: await setTaskState(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'state') as TaskState, { reason: b.optStr(ctx, 'reason'), until: b.optStr(ctx, 'until') }) }));
 on('inbox.today', { kind: 'staff' }, async (ctx) => await todayInbox(ctx.deps, ctx.actor));
+on('nav.counts', { kind: 'auth' }, async (ctx) => await navCounts(ctx.deps, ctx.actor));
 
 const OWNER_TYPES: OwnerType[] = ['party', 'project', 'asset', 'case', 'obligation', 'dispute', 'contract'];
 function owner(ctx: Ctx, from: 'body' | 'query'): { type: OwnerType; id: number } {

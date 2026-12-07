@@ -9,6 +9,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { ApiError } from '../lib/api.ts';
 import { formatToman, parseTomanToRials } from '../../../shared/money.ts';
 import { JALALI_MONTHS, fromJalali, jalaliMonthLength, toJalali, todayTehran } from '../../../shared/time.ts';
+import { STATUS_LABEL } from '../../../shared/glossary.ts';
+import { Icon, type IconName } from '../lib/icons.tsx';
+import { Link } from '../lib/router.tsx';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -24,7 +27,7 @@ export function Button(props: { children?: ReactNode; onClick?: () => void; type
     <button
       type={props.type ?? 'button'} onClick={props.onClick} disabled={props.disabled || props.busy} aria-busy={props.busy ? 'true' : undefined} title={props.title}
       className={cx(
-        'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-[15px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+        'press inline-flex min-h-11 items-center justify-center gap-2 rounded-ctl px-4 text-[15px] font-semibold disabled:cursor-not-allowed disabled:opacity-60',
         v === 'primary' && 'bg-brand text-on-brand hover:opacity-90',
         v === 'secondary' && 'border border-line bg-surface text-ink hover:bg-sunken',
         v === 'danger' && 'bg-bad text-on-brand hover:opacity-90',
@@ -49,7 +52,7 @@ export function Field(props: { label: string; error?: string; hint?: string; chi
   );
 }
 
-const inputCls = 'block min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base text-ink placeholder:text-muted';
+const inputCls = 'block min-h-11 w-full rounded-ctl border border-line bg-surface px-3 text-base text-ink placeholder:text-muted';
 
 export function Input(props: { value: string; onChange: (v: string) => void; type?: string; inputMode?: HTMLAttributes<HTMLInputElement>['inputMode']; placeholder?: string; id?: string; autoComplete?: string; dir?: string; required?: boolean; name?: string }) {
   return <input id={props.id} name={props.name} className={inputCls} value={props.value} onChange={(e: { target: HTMLInputElement }) => props.onChange(e.target.value)} type={props.type ?? 'text'} inputMode={props.inputMode} placeholder={props.placeholder} autoComplete={props.autoComplete} dir={props.dir} required={props.required} />;
@@ -102,7 +105,7 @@ export function DateField(props: { value: string; onChange: (day: string) => voi
   };
   useEffect(() => { if (!props.optional && !props.value) emit(jy, jm, jd, true); }, []);
   const years = Array.from({ length: (props.yearsBack ?? 1) + (props.yearsAhead ?? 5) + 1 }, (_, i) => now.jy - (props.yearsBack ?? 1) + i);
-  const sel = 'min-h-11 rounded-lg border border-line bg-surface px-2 text-base text-ink';
+  const sel = 'min-h-11 rounded-ctl border border-line bg-surface px-2 text-base text-ink';
   if (!on) return <Button variant="secondary" onClick={() => { setOn(true); emit(jy, jm, jd, true); }}>انتخاب تاریخ</Button>;
   return (
     <div className="flex flex-wrap items-center gap-2" id={props.id}>
@@ -122,10 +125,10 @@ export function DateField(props: { value: string; onChange: (day: string) => voi
 
 export function Card(props: { children?: ReactNode; className?: string; title?: string; actions?: ReactNode }) {
   return (
-    <section className={cx('rounded-card border border-line bg-surface p-4', props.className)}>
+    <section className={cx('pop rounded-card border border-line bg-surface p-4', props.className)}>
       {(props.title || props.actions) && (
         <div className="mb-3 flex items-center justify-between gap-2">
-          {props.title && <h2 className="text-base font-semibold">{props.title}</h2>}
+          {props.title && <h2 className="text-base font-bold">{props.title}</h2>}
           {props.actions}
         </div>
       )}
@@ -148,7 +151,7 @@ export function PageHeader(props: { title: string; subtitle?: string; actions?: 
   return (
     <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 className="text-xl font-bold">{props.title}</h1>
+        <h1 className="text-2xl font-black">{props.title}</h1>
         {props.subtitle && <p className="mt-1 text-sm text-muted">{props.subtitle}</p>}
       </div>
       {props.actions && <div className="flex flex-wrap gap-2">{props.actions}</div>}
@@ -156,11 +159,13 @@ export function PageHeader(props: { title: string; subtitle?: string; actions?: 
   );
 }
 
-export function Empty(props: { title: string; text: string; action?: ReactNode }) {
+/** An empty list: a large muted icon, a short title, at most one short line, at most one action; no explaining the process. */
+export function Empty(props: { title: string; text?: string; action?: ReactNode; icon?: IconName }) {
   return (
-    <div className="rounded-card border border-dashed border-line bg-surface p-6 text-center">
+    <div className="flex flex-col items-center rounded-card border border-dashed border-line bg-surface p-6 text-center">
+      {props.icon && <span className="mb-2 text-muted"><Icon of={props.icon} size="empty" /></span>}
       <p className="font-medium">{props.title}</p>
-      <p className="mt-1 text-sm text-muted">{props.text}</p>
+      {props.text && <p className="mt-1 text-sm text-muted">{props.text}</p>}
       {props.action && <div className="mt-3">{props.action}</div>}
     </div>
   );
@@ -178,7 +183,7 @@ export function ErrorBox(props: { message: string; retry?: () => void }) {
 export function Skeleton(props: { lines?: number }) {
   return (
     <div className="space-y-2" aria-hidden="true">
-      {Array.from({ length: props.lines ?? 3 }, (_, i) => <div key={i} className="h-11 animate-pulse rounded-lg bg-sunken" />)}
+      {Array.from({ length: props.lines ?? 3 }, (_, i) => <div key={i} className="h-11 animate-pulse rounded-ctl bg-sunken" />)}
     </div>
   );
 }
@@ -206,7 +211,7 @@ export function Dialog(props: { open: boolean; title: string; onClose: () => voi
     if (!props.open && d.open) d.close();
   }, [props.open]);
   return (
-    <dialog ref={ref} onClose={props.onClose} className="m-auto w-[min(32rem,92vw)] rounded-card border border-line bg-surface p-0 text-ink">
+    <dialog ref={ref} onClose={props.onClose} className="sheet-in m-auto w-[min(32rem,92vw)] rounded-card border border-line bg-surface p-0 text-ink">
       <div className="p-4">
         <h2 className="mb-3 text-lg font-semibold">{props.title}</h2>
         {props.children}
@@ -229,9 +234,9 @@ export function ToastHost(props: { children?: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {props.children}
-      <div className="fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-3 md:bottom-6" aria-live="polite">
+      <div className="fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-3 md:bottom-6" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={cx('flex min-h-11 w-full max-w-md items-center justify-between gap-3 rounded-lg px-4 py-2 shadow-lg', t.tone === 'ok' ? 'bg-ink text-bg' : 'bg-bad text-on-brand')}>
+          <div key={t.id} className={cx('toast-in flex min-h-12 w-full max-w-md items-center justify-between gap-3 rounded-ctl px-4 py-2 shadow-lg', t.tone === 'ok' ? 'bg-ink text-bg' : 'bg-bad text-on-brand')}>
             <span>{t.text}</span>
             {t.undo && <button className="font-semibold underline" onClick={() => { t.undo!(); setToasts((xs) => xs.filter((x) => x.id !== t.id)); }}>برگرداندن</button>}
           </div>
@@ -282,7 +287,7 @@ export function useForm<V extends Record<string, unknown>>(initial: V) {
 }
 
 export function FormError(props: { message?: string }) {
-  return props.message ? <p className="rounded-lg bg-bad-soft p-3 text-sm text-bad" role="alert">{props.message}</p> : null;
+  return props.message ? <p className="rounded-ctl bg-bad-soft p-3 text-sm text-bad" role="alert">{props.message}</p> : null;
 }
 
 /** A list that is a table on desktop and cards on a phone. */
@@ -323,3 +328,87 @@ export function Money(props: { rials: number | null | undefined }) {
 }
 
 export { cx };
+
+const STATUS_TONE: Record<keyof typeof STATUS_LABEL, 'neutral' | 'ok' | 'warn' | 'bad' | 'brand'> = {
+  done: 'ok', onTrack: 'ok', nearDue: 'warn', late: 'bad', waiting: 'brand', rejected: 'bad', open: 'neutral', disputes: 'bad', queued: 'warn', onHold: 'warn', blocked: 'warn',
+};
+export type StatusKey = keyof typeof STATUS_LABEL;
+
+/** One status: icon + word in its tone. A row shows one primary status, never two that say the same. */
+export function StatusPill(props: { status: StatusKey; label?: string }) {
+  const t = STATUS_TONE[props.status];
+  const cls = { neutral: 'bg-sunken text-ink', ok: 'bg-ok-soft text-ok', warn: 'bg-warn-soft text-warn', bad: 'bg-bad-soft text-bad', brand: 'bg-brand-soft text-brand' }[t];
+  return (
+    <span className={cx('inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs font-medium', cls)}>
+      <Icon of={props.status} size="badge" />{props.label ?? STATUS_LABEL[props.status]}
+    </span>
+  );
+}
+
+/** Facts as icon + value pairs on one wrapping line, instead of a sentence. */
+export function MetaRow(props: { items: ({ icon: IconName; text: ReactNode; label?: string } | false | null | undefined)[]; className?: string }) {
+  const items = props.items.filter(Boolean) as { icon: IconName; text: ReactNode; label?: string }[];
+  return (
+    <p className={cx('relative flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted', props.className)}>
+      {items.map((x, i) => (
+        <span key={i} className="inline-flex min-w-0 max-w-full items-center gap-1" title={x.label}>
+          <Icon of={x.icon} size="badge" />{x.label && <span className="sr-only">{x.label}: </span>}<span className="min-w-0 break-words">{x.text}</span>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** A dashboard number, bento style: an icon tile, the label, and the number large at the end; the whole card opens the list behind it. */
+export function StatCard(props: { icon: IconName; label: string; value: ReactNode; sub?: ReactNode; to?: string; tone?: 'brand' | 'ok' | 'warn' | 'bad'; small?: boolean }) {
+  const tile = { brand: 'bg-brand-soft text-brand', ok: 'bg-ok-soft text-ok', warn: 'bg-warn-soft text-warn', bad: 'bg-bad-soft text-bad' }[props.tone ?? 'brand'];
+  const body = (
+    <div className="flex h-full min-h-32 flex-col justify-between gap-3 rounded-card border border-line bg-surface p-4">
+      <span className={cx('flex size-10 shrink-0 items-center justify-center rounded-ctl', tile)}><Icon of={props.icon} /></span>
+      <div className="min-w-0">
+        <div className="flex items-end justify-between gap-2">
+          <p className="text-sm text-muted">{props.label}</p>
+          <p className={cx('num-tab font-black leading-none', props.small ? 'text-lg' : 'text-3xl')}>{props.value}</p>
+        </div>
+        {props.sub && <p className="mt-1 text-xs text-muted">{props.sub}</p>}
+      </div>
+    </div>
+  );
+  return props.to ? <Link to={props.to} className="pop press block h-full rounded-card">{body}</Link> : <div className="pop h-full">{body}</div>;
+}
+
+/** A two-or-three-way switch with a sliding pill; each option is a button, or a link when it has `to`. */
+export function Segmented(props: { options: { key: string; label: string; to?: string }[]; active: string; onChange?: (k: string) => void; label: string }) {
+  const i = Math.max(0, props.options.findIndex((o) => o.key === props.active));
+  const w = 100 / props.options.length;
+  return (
+    <div className="pop relative grid rounded-full bg-sunken p-1 md:max-w-sm" style={{ gridTemplateColumns: `repeat(${props.options.length}, minmax(0, 1fr))` }} role="tablist" aria-label={props.label}>
+      <span aria-hidden="true" className="slide absolute inset-y-1 start-1 rounded-full bg-brand" style={{ width: `calc(${w}% - 0.5rem / ${props.options.length})`, transform: `translateX(${-i * 100}%)` }} />
+      {props.options.map((o) => {
+        const on = o.key === props.active;
+        const cls = cx('relative z-10 flex min-h-10 items-center justify-center rounded-full text-sm font-bold transition-colors', on ? 'text-on-brand' : 'text-muted');
+        return o.to
+          ? <Link key={o.key} to={o.to} className={cls} aria-current={on ? 'page' : undefined}>{o.label}</Link>
+          : <button key={o.key} role="tab" aria-selected={on} className={cls} onClick={() => props.onChange?.(o.key)}>{o.label}</button>;
+      })}
+    </div>
+  );
+}
+
+/** A progress ring that draws itself once: done out of total, with the count in the middle. */
+export function Ring(props: { done: number; total: number; label: string; size?: number }) {
+  const size = props.size ?? 112;
+  const r = size / 2 - 8;
+  const len = 2 * Math.PI * r;
+  const k = props.total ? props.done / props.total : 0;
+  const n = (x: number) => x.toLocaleString('fa-IR');
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${props.label}: ${n(props.done)} از ${n(props.total)}`} className="shrink-0">
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-sunken)" strokeWidth="11" />
+      <circle className="ring-draw" cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-brand)" strokeWidth="11" strokeLinecap="round"
+        strokeDasharray={len} strokeDashoffset={len * (1 - k)} transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ ['--ring-len' as string]: `${len}` }} />
+      <text x="50%" y="48%" textAnchor="middle" fill="var(--color-ink)" fontSize="22" fontWeight="800">{n(props.done)}/{n(props.total)}</text>
+      <text x="50%" y="66%" textAnchor="middle" fill="var(--color-muted)" fontSize="11">{props.label}</text>
+    </svg>
+  );
+}

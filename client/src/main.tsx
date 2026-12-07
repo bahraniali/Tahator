@@ -6,13 +6,14 @@
  * Never: decides permissions here; the server decides, the UI only hides what would be refused.
  */
 import { createRoot } from 'react-dom/client';
+import { markOffline, markOnline } from './lib/network.ts';
 import { createInertiaApp, router, usePage } from '@inertiajs/react';
 import { createContext, useContext, type ComponentType } from 'react';
 import './app.css';
 import { setCsrf } from './lib/api.ts';
 import { navigate, registerPrefetch } from './lib/router.tsx';
 import { ToastHost } from './Components/ui.tsx';
-import { Shell } from './Components/Shell.tsx';
+import { Shell, type Brand } from './Components/Shell.tsx';
 import { Login } from './Pages/Login.tsx';
 import { Today } from './Pages/Today.tsx';
 import { Board } from './Pages/Board.tsx';
@@ -39,6 +40,8 @@ const load = {
   portal: () => import('./Pages/Portal.tsx'),
   updates: () => import('./Pages/Updates.tsx'),
   setup: () => import('./Pages/Setup.tsx'),
+  appearance: () => import('./Pages/Appearance.tsx'),
+  roles: () => import('./Pages/Roles.tsx'),
 };
 
 registerPrefetch('/requests', load.requests);
@@ -81,10 +84,12 @@ const PAGES: Record<string, () => AnyPage | Promise<AnyPage>> = {
   PortalCase: () => load.portal().then((m) => m.PortalCase),
   Updates: () => load.updates().then((m) => m.Updates),
   Setup: () => load.setup().then((m) => m.Setup),
+  Appearance: () => load.appearance().then((m) => m.Appearance),
+  Roles: () => load.roles().then((m) => m.Roles),
 };
 
-function LoginPage(props: { firstRun?: boolean }) {
-  return <Login firstRun={props.firstRun} onDone={() => navigate('/')} />;
+function LoginPage(props: { brand?: Brand | null; firstRun?: boolean }) {
+  return <Login brand={props.brand ?? null} firstRun={props.firstRun} onDone={() => navigate('/')} />;
 }
 
 /** The frame around a signed-in page: who is signed in, the menu, the toast host. Sign-in has no frame. */
@@ -96,15 +101,16 @@ function Framed(props: { page: AnyPage; pageProps: Record<string, unknown> }) {
   setCsrf(me.csrf);
   return (
     <MeCtx.Provider value={me}>
-      <Shell me={me} path={url.split('?')[0]!}>
+      <Shell me={me} brand={(props.pageProps.brand as Brand | null) ?? null} path={url.split('?')[0]!}>
         <Page key={url.split('?')[0]} {...props.pageProps} />
       </Shell>
     </MeCtx.Provider>
   );
 }
 
-// Offline, a visit simply does not happen: the page stays, the offline queue keeps evidence, and reload() shows the offline message.
-router.on('networkError', (e) => { e.preventDefault(); });
+// Offline, a visit simply does not happen: the page stays, the offline queue keeps evidence, and the strip at the top says so.
+router.on('networkError', (e) => { e.preventDefault(); markOffline(); });
+router.on('success', () => { markOnline(); });
 
 void createInertiaApp({
   progress: false, // the progress bar injects an inline style, which the CSP refuses

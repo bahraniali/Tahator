@@ -29,7 +29,7 @@ export interface Ctx {
   setCookie(value: string): void;
 }
 
-export type Result = unknown | { $raw: { status?: number; type: string; body: Buffer | string; filename?: string } };
+export type Result = unknown | { $raw: { status?: number; type: string; body: Buffer | string; filename?: string; cache?: string } };
 
 export interface RouteDef {
   name: ApiName;

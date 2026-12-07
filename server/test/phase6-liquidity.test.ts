@@ -42,8 +42,10 @@ test('liquidity queue: a supplier asks from the portal, gets a suggested discoun
   const row = (await listLiquidity(c.w.deps, c.broker))[0]!;
   assert.equal(row.expectedRials, 100 * B);
   assert.ok(row.suggestedDiscountBp >= 500 && row.suggestedDiscountBp <= 4000);
-  await makeOffer(c.w.deps, c.broker, id, { method: 'buyback', offerRials: 85 * B });
-  await executeLiquidity(c.w.deps, c.broker, id, 'buyback');
+  // decision 0017: the broker sees the queue but money moves only by finance or the manager
+  assert.equal((await caught(async () => await makeOffer(c.w.deps, c.broker, id, { method: 'buyback', offerRials: 85 * B })))?.name, 'Forbidden');
+  await makeOffer(c.w.deps, await c.w.staff(["finance"]), id, { method: 'buyback', offerRials: 85 * B });
+  await executeLiquidity(c.w.deps, await c.w.staff(["finance"]), id, 'buyback');
   const pay = (await obligationsForCase(c.w.deps, c.broker, caseId)).obligations.find((o) => o.title.includes('بازخرید'))!;
   assert.equal(pay.valueRials, 85 * B);
   await submitEvidence(c.w.deps, c.finance1, pay.id, { clientKey: key(), note: 'واریز' });
@@ -59,10 +61,10 @@ test('transfer to a buyer needs the builder\'s consent; the claim moves in the l
   await deliverAllButTransfer(c, caseId);
   const buyer = await c.w.party(['buyer'], 'خریدار واحد');
   const share = (await getDealForCase(c.w.deps, c.broker, caseId)).shares[0]!;
-  const id = await requestLiquidity(c.w.deps, c.broker, { shareId: share.id, method: 'transfer' });
-  await makeOffer(c.w.deps, c.broker, id, { method: 'transfer', offerRials: 90 * B, buyerPartyId: buyer });
-  assert.match((await caught(async () => await executeLiquidity(c.w.deps, c.broker, id, 'transfer')))!.message, /رضایت/);
-  await executeLiquidity(c.w.deps, c.broker, id, 'transfer', { builderConsent: true });
+  const id = await requestLiquidity(c.w.deps, await c.w.staff(["finance"]), { shareId: share.id, method: 'transfer' });
+  await makeOffer(c.w.deps, await c.w.staff(["finance"]), id, { method: 'transfer', offerRials: 90 * B, buyerPartyId: buyer });
+  assert.match((await caught(async () => await executeLiquidity(c.w.deps, await c.w.staff(["finance"]), id, 'transfer')))!.message, /رضایت/);
+  await executeLiquidity(c.w.deps, await c.w.staff(["finance"]), id, 'transfer', { builderConsent: true });
   const shares = (await getDealForCase(c.w.deps, c.broker, caseId)).shares;
   assert.deepEqual(shares.map((s) => [s.partyId, s.status]), [[c.supplier, 'transferred'], [buyer, 'provisional']]);
   const t = (await obligationsForCase(c.w.deps, c.broker, caseId)).obligations.find((o) => o.kind === 'transfer')!;
@@ -79,7 +81,7 @@ test('the platform buys a share (shape 1) only within limits and free capital; i
   const inv1 = await c.w.party(['investor'], 'سرمایه‌گذار یک');
   const inv2 = await c.w.party(['investor'], 'سرمایه‌گذار دو');
   const share = (await getDealForCase(c.w.deps, c.broker, caseId)).shares[0]!;
-  const id = await requestLiquidity(c.w.deps, c.broker, { shareId: share.id, method: 'intermediary' });
+  const id = await requestLiquidity(c.w.deps, await c.w.staff(["finance"]), { shareId: share.id, method: 'intermediary' });
   await makeOffer(c.w.deps, c.finance1, id, { method: 'intermediary', offerRials: 80 * B });
   assert.match((await caught(async () => await executeLiquidity(c.w.deps, c.finance1, id, 'intermediary')))!.message, /سقف کل/);
   await setLimit(c.w.deps, c.finance1, 'total', 0, 500 * B);

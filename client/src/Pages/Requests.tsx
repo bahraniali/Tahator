@@ -7,9 +7,9 @@
 import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
 import { navigate } from '../lib/router.tsx';
-import { Badge, Button, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, Textarea, useForm, useLoad } from '../Components/ui.tsx';
+import { Badge, Button, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, Textarea, useForm, useLoad } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
-import { DIRECTION_LABEL, URGENCY_LABEL } from '../../../shared/glossary.ts';
+import { DIRECTION_LABEL, NAV_LABEL, REQUEST_STATUS_LABEL, UI_LABEL, URGENCY_LABEL } from '../../../shared/glossary.ts';
 import { showInstant } from '../../../shared/time.ts';
 import { usePageData, useQueryState } from '../lib/page.ts';
 
@@ -24,12 +24,12 @@ export function Requests(props: { status: string }) {
   const [matchFor, setMatchFor] = useState<Req | null>(null);
   return (
     <div>
-      <PageHeader title="درخواست‌ها" subtitle="درخواست‌های تهاتر و خرید که هنوز پرونده نشده‌اند؛ فوری‌ها بالا."
-        actions={can(me, 'requests.write') ? <Button onClick={() => setOpen(true)}>ثبت درخواست</Button> : undefined} />
-      <Tabs tabs={[{ key: 'new', label: 'تازه' }, { key: 'in_case', label: 'پرونده شده' }]} active={status} onChange={setStatus} />
+      <PageHeader title={NAV_LABEL.requests}
+        actions={can(me, 'requests.write') ? <Button onClick={() => setOpen(true)}>درخواست تازه</Button> : undefined} />
+      <Tabs tabs={[{ key: 'new', label: REQUEST_STATUS_LABEL.new! }, { key: 'in_case', label: REQUEST_STATUS_LABEL.in_case! }]} active={status} onChange={setStatus} />
       {q.loading && !q.data && <Skeleton />}
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
-      {q.data && (q.data.length === 0 ? <Empty title="درخواستی نیست" text="درخواست‌هایی که طرف‌ها از درگاه می‌فرستند یا شما ثبت می‌کنید اینجا می‌آید." /> : (
+      {q.data && (q.data.length === 0 ? <Empty icon="requests" title="درخواستی نیست" /> : (
         <ul className="space-y-2">
           {q.data.map((r) => <RequestCard key={r.id} r={r} onMatch={() => setMatchFor(r)} />)}
         </ul>
@@ -54,20 +54,25 @@ function RequestCard(props: { r: Req; onMatch: () => void }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-medium">{r.title}</p>
-          <p className="text-sm text-muted">{r.partyName}، {DIRECTION_LABEL[r.direction]}، {r.category}{r.region ? `، ${r.region}` : ''}</p>
+          <p className="text-sm text-muted">{r.partyName} · {DIRECTION_LABEL[r.direction]}</p>
         </div>
         <div className="flex gap-1">
           {r.urgency !== 'normal' && <Badge tone={r.urgency === 'urgent' ? 'bad' : 'warn'}>{URGENCY_LABEL[r.urgency]}</Badge>}
-          <Badge>{r.source === 'portal' ? 'از درگاه' : 'ثبت کارشناس'}</Badge>
+          {r.source === 'portal' && <Badge>از درگاه</Badge>}
         </div>
       </div>
       {r.description && <p className="mt-2 text-sm">{r.description}</p>}
-      <p className="mt-1 text-sm">ارزش تقریبی: <Money rials={r.estValueRials} />، <span className="text-xs text-muted">{showInstant(r.createdAt)}</span></p>
+      <MetaRow className="mt-1" items={[
+        { icon: 'category', label: 'دسته', text: r.category },
+        !!r.region && { icon: 'place', label: 'منطقه', text: r.region },
+        r.estValueRials != null && { icon: 'value', label: 'ارزش تقریبی', text: <Money rials={r.estValueRials} /> },
+        { icon: 'when', text: showInstant(r.createdAt) },
+      ]} />
       {err && <p className="mt-2 text-sm text-bad">{err}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
-        {r.caseId ? <Button variant="secondary" onClick={() => navigate(`/cases/${r.caseId}`)}>رفتن به پرونده</Button>
+        {r.caseId ? <Button variant="secondary" onClick={() => navigate(`/cases/${r.caseId}`)}>پرونده</Button>
           : can(me, 'cases.write') && <Button busy={busy} onClick={openCase}>باز کردن پرونده</Button>}
-        {r.direction !== 'purchase' && <Button variant="ghost" onClick={props.onMatch}>طرف‌های مناسب</Button>}
+        {r.direction !== 'purchase' && <Button variant="ghost" onClick={props.onMatch}>طرف مناسب</Button>}
       </div>
     </li>
   );
@@ -76,14 +81,13 @@ function RequestCard(props: { r: Req; onMatch: () => void }) {
 function MatchesDialog(props: { r: Req | null; onClose: () => void }) {
   const q = useLoad(() => (props.r ? get<Match[]>('requests.matches', { id: props.r.id }) : Promise.resolve([] as Match[])), [props.r?.id]);
   return (
-    <Dialog open={!!props.r} onClose={props.onClose} title="طرف‌های مناسب برای این درخواست">
-      <p className="mb-2 text-sm text-muted">پیشنهاد سامانه بر اساس دسته، منطقه، ارزش و رتبه اعتبارسنجی؛ تصمیم با کارگزار است.</p>
+    <Dialog open={!!props.r} onClose={props.onClose} title="طرف مناسب">
       {q.loading && <Skeleton lines={2} />}
       {q.error && <ErrorBox message={q.error} />}
-      {q.data && (q.data.length === 0 ? <Empty title="موردی پیدا نشد" text="هنوز پیشنهاد یا نیاز مشابهی در سامانه نیست." /> : (
+      {q.data && (q.data.length === 0 ? <Empty icon="parties" title="موردی پیدا نشد" /> : (
         <ul className="max-h-[50dvh] space-y-2 overflow-y-auto">
           {q.data.map((m, i) => (
-            <li key={i} className="rounded-lg border border-line p-2 text-sm">
+            <li key={i} className="rounded-ctl border border-line p-2 text-sm">
               <div className="flex justify-between gap-2"><span className="font-medium">{m.partyName}</span><Badge tone="brand">امتیاز {m.score.toLocaleString('fa-IR')}</Badge></div>
               <p>{m.title}</p>
               <p className="text-xs text-muted">{m.why.join('، ')}</p>
@@ -91,7 +95,7 @@ function MatchesDialog(props: { r: Req | null; onClose: () => void }) {
           ))}
         </ul>
       ))}
-      <Button variant="secondary" className="mt-3" onClick={props.onClose}>بستن</Button>
+      <Button variant="secondary" className="mt-3" onClick={props.onClose}>{UI_LABEL.close}</Button>
     </Dialog>
   );
 }
@@ -100,18 +104,18 @@ function NewRequest(props: { open: boolean; onClose: () => void; onDone: () => v
   const parties = useLoad(() => (props.open ? get<{ id: number; name: string; isPlatform: boolean }[]>('parties.list') : Promise.resolve([])), [props.open]);
   const f = useForm({ partyId: '', direction: 'offer', category: '', title: '', description: '', estValueRials: null as number | null, region: '', urgency: 'normal' });
   return (
-    <Dialog open={props.open} onClose={props.onClose} title="ثبت درخواست">
+    <Dialog open={props.open} onClose={props.onClose} title="درخواست تازه">
       <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('requests.create', {}, { ...v, partyId: Number(v.partyId), estValueRials: v.estValueRials ?? undefined }, key); f.reset(); props.onDone(); })}>
-        <Field label="از طرف" error={f.errors.partyId}><Select value={f.values.partyId} onChange={(v) => f.set('partyId', v)} placeholder="انتخاب کنید" options={(parties.data ?? []).filter((p) => !p.isPlatform).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
-        <Field label="نوع درخواست" error={f.errors.direction}><Select value={f.values.direction} onChange={(v) => f.set('direction', v)} options={Object.entries(DIRECTION_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
-        <Field label="دسته" error={f.errors.category} hint="مثلاً آسانسور، تأسیسات، میلگرد، کاشی"><Input value={f.values.category} onChange={(v) => f.set('category', v)} /></Field>
+        <Field label="از طرف" error={f.errors.partyId}><Select value={f.values.partyId} onChange={(v) => f.set('partyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => !p.isPlatform).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
+        <Field label="نوع" error={f.errors.direction}><Select value={f.values.direction} onChange={(v) => f.set('direction', v)} options={Object.entries(DIRECTION_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
+        <Field label="دسته" error={f.errors.category}><Input value={f.values.category} onChange={(v) => f.set('category', v)} placeholder="آسانسور، تأسیسات، میلگرد…" /></Field>
         <Field label="عنوان" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} /></Field>
         <Field label="توضیح"><Textarea value={f.values.description} onChange={(v) => f.set('description', v)} /></Field>
         <Field label="ارزش تقریبی" error={f.errors.estValueRials}><MoneyInput rials={f.values.estValueRials} onChange={(v) => f.set('estValueRials', v)} /></Field>
         <Field label="شهر یا منطقه"><Input value={f.values.region} onChange={(v) => f.set('region', v)} /></Field>
         <Field label="فوریت"><Select value={f.values.urgency} onChange={(v) => f.set('urgency', v)} options={Object.entries(URGENCY_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
         <FormError message={f.errors.form} />
-        <div className="flex gap-2"><Button type="submit" busy={f.busy}>ثبت</Button><Button variant="secondary" onClick={props.onClose}>بستن</Button></div>
+        <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
       </form>
     </Dialog>
   );

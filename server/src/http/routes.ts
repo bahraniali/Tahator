@@ -6,6 +6,7 @@
  * get 404, never 403; a POST with an Idempotency-Key runs once per key and user, inside one transaction with its record.
  * Never: decides a business rule here; mounts a route that is not in the shared table.
  */
+import { brandInfo } from '../domain/system/identity.ts';
 import type { Express, Request, Response } from 'express';
 import type { Actor, Deps } from '../domain/context.ts';
 import { actorFromSession } from '../domain/auth/auth.ts';
@@ -80,8 +81,8 @@ export function mountRoutes(app: Express, deps: Deps, shell: InertiaShell, opts:
           res.setHeader('Server-Timing', `app;dur=${(performance.now() - started).toFixed(1)}, db;desc="queries ${deps.db.queryCount - q0}"`);
         }
         if (result && typeof result === 'object' && '$raw' in result) {
-          const r = (result as { $raw: { status?: number; type: string; body: Buffer | string; filename?: string } }).$raw;
-          const headers: Record<string, string> = { 'Content-Type': r.type, 'Cache-Control': 'no-store' };
+          const r = (result as { $raw: { status?: number; type: string; body: Buffer | string; filename?: string; cache?: string } }).$raw;
+          const headers: Record<string, string> = { 'Content-Type': r.type, 'Cache-Control': r.cache ?? 'no-store' };
           if (r.filename) headers['Content-Disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(r.filename)}`;
           res.writeHead(r.status ?? 200, headers);
           res.end(r.body);
@@ -99,14 +100,14 @@ export function mountRoutes(app: Express, deps: Deps, shell: InertiaShell, opts:
   for (const p of allPages()) {
     app.get(p.path, async (req: Request, res: Response) => {
       res.locals.routeName = p.name;
-      let shared: Record<string, unknown> = { me: null };
+      let shared: Record<string, unknown> = { me: null, brand: null };
       try {
         const s = await session(deps, req);
         if (!s && p.guard.kind !== 'public') return shell.location(req, res, '/login');
         if (s) res.locals.staff = s.actor.kind === 'staff';
         const url = new URL(req.originalUrl, 'http://local');
         const ctx: Ctx = { deps, actor: s?.actor ?? NOBODY, params: params(req), query: url.searchParams, body: {}, csrf: s?.csrf ?? '', req, res, setCookie: () => {} };
-        shared = { me: s ? me(ctx, s.csrf) : null };
+        shared = { me: s ? me(ctx, s.csrf) : null, brand: await brandInfo(deps) };
         if (s && !guardAllows(p.guard, s.actor)) return shell.send(req, res, 'NotFound', shared, 404);
         const component = typeof p.component === 'function' ? p.component(s?.actor ?? null) : p.component;
         if (component === REDIRECT_HOME) return shell.location(req, res, '/');

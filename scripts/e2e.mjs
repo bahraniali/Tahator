@@ -82,7 +82,7 @@ try {
   const b = await session('broker');
   await check(b.page, '01-broker-today');
   b.reset();
-  await b.tap(b.page.getByRole('link', { name: 'تخته تهاتر' }));
+  await b.tap(b.page.getByRole('link', { name: /^پرونده‌ها/ }));
   await b.page.waitForURL(/\/board\/barter/); // an Inertia visit swaps the page when the server answers
   await b.page.getByText('آسانسور در برابر سهم واحد ۸').waitFor();
   await check(b.page, '02-board-mobile');
@@ -91,7 +91,7 @@ try {
   await b.page.selectOption('#nc-party', { label: 'ساختمان‌سازی نارون' });
   await b.tap(b.page.getByRole('button', { name: 'باز کردن پرونده' }));
   await b.page.waitForURL(/\/cases\/\d+/);
-  record('کارگزار: باز کردن پرونده تهاتر از تخته', b.taps(), 'تخته → پرونده تازه → عنوان و طرف → باز کردن');
+  record('کارگزار: باز کردن پرونده تهاتر از تخته', b.taps(), 'پرونده‌ها → پرونده تازه → عنوان و طرف → باز کردن');
   await check(b.page, '03-new-case');
   b.reset();
   await b.tap(b.page.getByRole('button', { name: 'انجام شد' }));
@@ -112,7 +112,7 @@ try {
   await form.locator('select').nth(3).selectOption({ label: 'دو دستگاه آسانسور ۸ نفره' });
   await b.tap(form.getByRole('button', { name: 'افزودن' }));
   step('deal: first leg added');
-  await b.page.getByText('از آسانسور البرز به ساختمان‌سازی نارون').waitFor();
+  await b.page.getByText('آسانسور البرز ← ساختمان‌سازی نارون').waitFor();
   await form.locator('select').nth(0).selectOption({ label: 'ساختمان‌سازی نارون (سازنده)' });
   await form.locator('select').nth(1).selectOption({ label: 'آسانسور البرز' });
   await form.locator('select').nth(2).selectOption('asset');
@@ -141,12 +141,14 @@ try {
   await s.page.getByText('تعهدها').waitFor();
   await check(s.page, '08-portal-case');
   const card = s.page.locator('li').filter({ hasText: 'چیلر و پمپ‌ها' }).filter({ has: s.page.getByRole('button', { name: 'فرستادن مدرک' }) }).first();
-  await s.tap(card.getByRole('button', { name: 'فرستادن مدرک' }));
   const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
-  await card.locator('input[type=file]').setInputFiles({ name: 'chiller.jpg', mimeType: 'image/jpeg', buffer: jpeg });
+  // the button opens the camera directly; the chosen photo opens the send panel
+  const chooser = s.page.waitForEvent('filechooser');
+  await s.tap(card.getByRole('button', { name: 'فرستادن مدرک' }));
+  await (await chooser).setFiles({ name: 'chiller.jpg', mimeType: 'image/jpeg', buffer: jpeg });
   await s.ctx.setOffline(true);
   await s.tap(card.getByRole('button', { name: 'فرستادن', exact: true }));
-  await s.page.getByText('اینترنت نیست').waitFor();
+  await s.page.getByText('منتظر اینترنت').first().waitFor();
   record('تأمین‌کننده: فرستادن عکس تحویل از درگاه (بدون اینترنت)', s.taps(), 'پرونده → فرستادن مدرک → (گرفتن عکس با دوربین) → فرستادن');
   await check(s.page, '09-portal-offline-queued');
   await s.ctx.setOffline(false);
@@ -160,24 +162,28 @@ try {
   // 4. inspector: accept the proof in one tap
   const i = await session('inspector');
   i.reset();
-  await i.tap(i.page.getByRole('link', { name: 'بازدید و تأیید' }));
+  await i.tap(i.page.getByRole('link', { name: /^تأیید مدرک/ }));
   await i.page.waitForURL(/\/inspect/);
   await i.page.getByRole('button', { name: 'تأیید', exact: true }).first().waitFor();
   await check(i.page, '11-inspector-queue');
+  // «تأیید» is sent after the undo window (a few seconds)
+  const reviewed = i.page.waitForResponse((r) => /\/api\/obligations\/\d+\/review$/.test(r.url()) && r.request().method() === 'POST', { timeout: 20000 });
   await i.tap(i.page.getByRole('button', { name: 'تأیید', exact: true }));
   await i.page.getByText('تأیید شد.').waitFor();
+  await check(i.page, '11b-inspector-undo');
+  await reviewed;
   record('ناظر: تأیید مدرک رسیده', i.taps(), 'منوی پایین → تأیید');
   await check(i.page, '12-inspector-after');
 
   // 5. the share release is visible to the supplier
   await s.page.goto(`${base}/portal`);
-  await s.page.getByText('آزادشده به نسبت تحویل شما').waitFor();
+  await s.page.getByText('آزادشده:').first().waitFor();
   await check(s.page, '13-portal-share-released');
 
   step('owner pages');
   // 6. owner pages, phone and desktop
   const a = await session('admin');
-  for (const [path, name] of [['/reports', '14-reports'], ['/investors', '15-investors'], ['/liquidity', '16-liquidity'], ['/disputes', '17-disputes'], ['/parties', '18-parties'], ['/projects', '19-projects'], ['/catalog', '20-catalog'], ['/requests', '21-requests'], ['/users', '22-users'], ['/settings/updates', '23-updates']]) {
+  for (const [path, name] of [['/', '13b-admin-dashboard-home'], ['/today', '13c-admin-today'], ['/reports', '14-reports'], ['/investors', '15-investors'], ['/liquidity', '16-liquidity'], ['/disputes', '17-disputes'], ['/parties', '18-parties'], ['/projects', '19-projects'], ['/catalog', '20-catalog'], ['/requests', '21-requests'], ['/users', '22-users'], ['/settings/updates', '23-updates']]) {
     await a.page.goto(base + path);
     await check(a.page, name);
   }
@@ -186,6 +192,45 @@ try {
     await d.page.goto(base + path);
     await check(d.page, name);
   }
+
+  step('appearance');
+  // 7. appearance: night mode for this person, a company colour with undo, then back to the default
+  await a.page.goto(`${base}/settings/appearance`);
+  await a.tap(a.page.getByRole('radio', { name: 'شب' }));
+  await a.page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+  await a.tap(a.page.getByRole('radio', { name: 'فیروزه‌ای' }));
+  await a.page.getByText('رنگ عوض شد.').waitFor();
+  await check(a.page, '24-appearance-night-teal');
+  await a.page.goto(`${base}/`);
+  await check(a.page, '25-dashboard-night-teal');
+  await a.page.goto(`${base}/settings/appearance`);
+  await a.tap(a.page.getByRole('radio', { name: 'لیمویی', exact: true }));
+  await a.page.getByText('رنگ عوض شد.').waitFor();
+  await a.tap(a.page.getByRole('radio', { name: 'مثل گوشی' }));
+
+  step('identity');
+  // 8. identity: a ready font for everyone, a logo, then the roles page; back to the default font after
+  await a.tap(a.page.getByRole('radio', { name: /استعداد/ }));
+  await a.page.getByText('فونت عوض شد.').waitFor();
+  await a.page.waitForFunction(() => getComputedStyle(document.body).fontFamily.includes('Estedad'));
+  const logoPage = await a.ctx.newPage();
+  await logoPage.setContent('<div id="l" style="width:96px;height:96px;background:#0a6f62;border-radius:22px;color:#fff;font:bold 60px sans-serif;display:flex;align-items:center;justify-content:center">ت</div>');
+  const logoPng = await logoPage.locator('#l').screenshot();
+  await logoPage.close();
+  const logoChooser = a.page.waitForEvent('filechooser');
+  await a.tap(a.page.getByRole('button', { name: 'گذاشتن لوگو' }));
+  await (await logoChooser).setFiles({ name: 'logo.png', mimeType: 'image/png', buffer: logoPng });
+  await a.page.getByText('لوگو گذاشته شد.').waitFor();
+  await a.page.getByRole('img', { name: 'لوگوی فعلی' }).waitFor();
+  await check(a.page, '26-identity-font-logo');
+  await a.page.goto(`${base}/settings/roles`);
+  await a.page.getByText('مدیرعامل (فقط دیدن)').waitFor();
+  await check(a.page, '27-roles');
+  await d.page.goto(`${base}/`);
+  await check(d.page, '34-desktop-dashboard-identity');
+  await a.page.goto(`${base}/settings/appearance`);
+  await a.tap(a.page.getByRole('radio', { name: /وزیرمتن/ }));
+  await a.page.getByText('فونت عوض شد.').waitFor();
 
   step('portal 404');
   // 7. a portal user typing a staff address sees «not found», never staff data

@@ -8,6 +8,7 @@
 export const PAGES = {
   'page.login': ['GET', '/login'],
   'page.home': ['GET', '/'],
+  'page.today': ['GET', '/today'],
   'page.board': ['GET', '/board/:kind'],
   'page.case': ['GET', '/cases/:id'],
   'page.requests': ['GET', '/requests'],
@@ -16,6 +17,7 @@ export const PAGES = {
   'page.projects': ['GET', '/projects'],
   'page.catalog': ['GET', '/catalog'],
   'page.users': ['GET', '/users'],
+  'page.roles': ['GET', '/settings/roles'],
   'page.rfq': ['GET', '/rfqs/:id'],
   'page.inspect': ['GET', '/inspect'],
   'page.disputes': ['GET', '/disputes'],
@@ -27,6 +29,7 @@ export const PAGES = {
   'page.portalCase': ['GET', '/portal/cases/:id'],
   'page.updates': ['GET', '/settings/updates'],
   'page.setup': ['GET', '/setup'],
+  'page.appearance': ['GET', '/settings/appearance'],
 } as const;
 
 export const API = {
@@ -35,9 +38,13 @@ export const API = {
   'setup.complete': ['POST', '/api/setup'],
   'auth.logout': ['POST', '/api/logout'],
   'auth.me': ['GET', '/api/me'],
+  'nav.counts': ['GET', '/api/nav/counts'],
   'users.list': ['GET', '/api/users'],
   'users.create': ['POST', '/api/users'],
   'users.roles': ['POST', '/api/users/:id/roles'],
+  'users.active': ['POST', '/api/users/:id/active'],
+  'users.password': ['POST', '/api/users/:id/password'],
+  'roles.show': ['GET', '/api/settings/roles'],
   'parties.list': ['GET', '/api/parties'],
   'parties.create': ['POST', '/api/parties'],
   'parties.show': ['GET', '/api/parties/:id'],
@@ -128,6 +135,16 @@ export const API = {
   'updates.rollback': ['POST', '/api/settings/updates/rollback'],
   'updates.cancel': ['POST', '/api/settings/updates/requests/:id/cancel'],
   'updates.upload': ['POST', '/api/settings/updates/upload'],
+  'appearance.show': ['GET', '/api/settings/appearance'],
+  'appearance.brand': ['POST', '/api/settings/appearance/brand'],
+  'identity.name': ['POST', '/api/settings/appearance/name'],
+  'identity.logo': ['POST', '/api/settings/appearance/logo'],
+  'identity.logoRemove': ['POST', '/api/settings/appearance/logo/remove'],
+  'identity.font': ['POST', '/api/settings/appearance/font'],
+  'identity.fontFile': ['POST', '/api/settings/appearance/font/:weight'],
+  'identity.fontRemove': ['POST', '/api/settings/appearance/font-remove'],
+  'brand.logo': ['GET', '/api/brand/logo'],
+  'brand.font': ['GET', '/api/brand/font/:weight'],
 } as const;
 
 export const ROUTES = { ...PAGES, ...API } as const;

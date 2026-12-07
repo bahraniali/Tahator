@@ -8,7 +8,14 @@ Nothing here has run on a real server yet. Tests run the updater with a fake mac
 3. The owner opens the signing page on the phone (deploy/signing/sign.html), pastes that line with the passphrase, and pastes back `TAHATOR-SIG:<version>:…`.
 4. `node scripts/sign-release.mjs <version> --signature '<that line>'` (verifies before writing), then `npm run release:publish -- <version>` → commits the folder to the `releases` branch, tags `v<version>`, writes `release-out/tahator-<version>.release` for upload when GitHub is cut off.
 
-## First server (Ubuntu 22.04/24.04)
+## First server from the phone (step ج, playbook 5.10)
+1. The owner makes a Bale bot with @botfather and keeps the token on the phone.
+2. Opens deploy/setup/server-setup.html (built by `npm run setup-page` from its template, deploy/setup/user-data.mjs, first-boot.sh and release-keys.pem), pastes the token, and copies the text into the provider's «user data» box when creating an Ubuntu 24.04 server.
+3. The text writes /etc/tahator/bootstrap.env (token, pairing word; 0600), the trusted keys, /usr/local/sbin/tahator-first-boot and a timer that runs it every minute until /etc/tahator/first-boot.done exists.
+4. First boot waits for the network, pairs with the owner's chat (the owner sends the pairing word to the bot), makes the read-only deploy key and sends the GitHub link, fetches and verifies the newest signed release, runs its install.sh; the installer sends the address and the 8-digit code for /setup.
+Needs a published release first («نسخه بساز»). Tested with bash under a temporary root and headless Chromium only; systemd, cloud-init and Bale have not run.
+
+## First server by hand (Ubuntu 22.04/24.04)
 `sudo bash deploy/install.sh` from a copy of the repository or of a release (`--release <file>` to install from an uploaded file). It installs packages and Node 22 (NodeSource, else `NODE_MIRROR`), creates the tahator user, the database with a generated password, a self-signed certificate for the IP, Nginx, the systemd units and timers, the firewall (ssh, 80, 443), and a GitHub deploy key whose public line it prints; add that line as a read-only deploy key and run it again. It then installs the newest signed release. The admin account is made on the setup page (step ج).
 
 ## On the server

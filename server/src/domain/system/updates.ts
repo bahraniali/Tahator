@@ -87,7 +87,7 @@ export function updatesOverview(deps: Deps, actor: Actor) {
 
 function assertIdle(deps: Deps): void {
   const s = readState(deps);
-  ensure(!s?.current, 'به‌روزرسانی دیگری در حال انجام است؛ چند دقیقه بعد دوباره ببینید.', 'form');
+  ensure(!s?.current, 'به‌روزرسانی دیگری در جریان است.', 'form');
   ensure(pending(deps).length === 0, 'یک درخواست در صف هست؛ اول آن انجام یا لغو شود.', 'form');
 }
 

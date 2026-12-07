@@ -101,7 +101,7 @@ export async function submitEvidence(deps: Deps, actor: Actor, obligationId: num
     if (actor.kind === 'party') {
       if (o.obligor_party_id !== actor.partyId) throw new NotFound('تعهد پیدا نشد.');
     } else requirePerm(actor, 'evidence.write');
-    ensure(!o.paused, 'این تعهد در اختلاف است و تا تعیین تکلیف، مدرک تازه نمی‌گیرد.', 'form');
+    ensure(!o.paused, 'تعهد در اختلاف است؛ مدرک تازه نمی‌گیرد.', 'form');
     ensure(o.state !== 'accepted', 'این تعهد قبلاً تأیید شده است.', 'form');
     ensure(input.documentId || input.note?.trim(), 'عکس، فایل یا توضیح بفرستید.', 'note');
     if (input.documentId) {
@@ -132,7 +132,7 @@ export async function reviewObligation(deps: Deps, actor: Actor, obligationId: n
     ensure(!o.paused, 'این تعهد در اختلاف است.', 'form');
     ensure(o.state === 'submitted', 'مدرکی منتظر بررسی نیست.', 'form');
     const last = await q.selectFrom('evidence').select('submitted_by').where('obligation_id', '=', o.id).orderBy('id', 'desc').limit(1).executeTakeFirstOrThrow();
-    ensure(last.submitted_by !== actor.userId, 'کسی که مدرک را فرستاده نمی‌تواند خودش تأیید کند؛ نفر دوم لازم است.', 'form');
+    ensure(last.submitted_by !== actor.userId, 'فرستنده مدرک تأیید نمی‌کند؛ نفر دوم لازم است.', 'form');
     if (input.decision === 'reject') ensure(input.note?.trim(), 'بنویسید چه چیزی کم است تا طرف اصلاح کند.', 'note');
     await q.insertInto('obligation_reviews').values({ obligation_id: o.id, decision: input.decision, note: input.note?.trim() || null, by_user_id: actor.userId, at: nowIso(deps) }).execute();
     const d = await getDeal(deps, o.deal_id);

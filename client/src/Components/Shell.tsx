@@ -1,44 +1,143 @@
 /**
- * The frame around every page: a side menu on desktop, a bottom bar with the four daily places on a phone.
+ * The frame around every page: a grouped side menu on desktop; on a phone a bottom bar with the four daily places of the person's role
+ * (icon, one or two words, a count of what waits) plus «بیشتر», which opens the rest in the same groups.
  *
- * Rules: the bottom bar holds at most four daily places plus «بیشتر»; menu items only show what the person's role can open.
- * Never: shows a menu item whose page the server would refuse.
+ * Rules: labels come from NAV_LABEL and icons from lib/icons.tsx under the same key; menu items only show what the person's role can open;
+ * the system manager's first place is «داشبورد», an inspector's «تأیید مدرک», other staff «امروز»; counts are the length of the list
+ * the page shows (nav.counts) and are simply left out when they cannot be loaded.
+ * Never: shows a menu item whose page the server would refuse; shows an icon without its word.
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, navigate } from '../lib/router.tsx';
-import { post } from '../lib/api.ts';
+import { get, post } from '../lib/api.ts';
+import { Icon, type IconName } from '../lib/icons.tsx';
+import { useNetwork } from '../lib/network.ts';
+import { flush, useQueuedEvidence } from '../lib/offline.ts';
+import { router } from '@inertiajs/react';
 import type { Me } from '../main.tsx';
 import { cx } from './ui.tsx';
-import { STAFF_ROLE_LABEL } from '../../../shared/glossary.ts';
+import { NAV_GROUP_LABEL, NAV_LABEL, STAFF_ROLE_LABEL, STATUS_LABEL } from '../../../shared/glossary.ts';
 
-interface Item { to: string; label: string; perm?: string; role?: string; daily?: boolean }
-const STAFF_ITEMS: Item[] = [
-  { to: '/', label: 'امروز', daily: true },
-  { to: '/board/barter', label: 'تخته تهاتر', perm: 'cases.read', daily: true },
-  { to: '/board/purchase', label: 'تخته خرید', perm: 'cases.read', daily: true },
-  { to: '/inspect', label: 'بازدید و تأیید', perm: 'obligations.review', daily: true },
-  { to: '/requests', label: 'درخواست‌های تازه', perm: 'cases.read' },
-  { to: '/parties', label: 'طرف‌ها', perm: 'parties.read' },
-  { to: '/projects', label: 'پروژه‌ها و دارایی‌ها', perm: 'cases.read' },
-  { to: '/catalog', label: 'کالا و خدمات', perm: 'cases.read' },
-  { to: '/disputes', label: 'اختلاف‌ها', perm: 'cases.read' },
-  { to: '/liquidity', label: 'نقدشوندگی', perm: 'cases.read' },
-  { to: '/investors', label: 'سرمایه و سقف ریسک', perm: 'ledger.read' },
-  { to: '/reports', label: 'گزارش', perm: 'reports.read' },
-  { to: '/users', label: 'کاربران', perm: 'users.manage' },
-  { to: '/settings/updates', label: 'به‌روزرسانی', perm: 'system.update' },
+type Group = keyof typeof NAV_GROUP_LABEL;
+type CountKey = 'today' | 'requests' | 'review';
+interface Item { key: keyof typeof NAV_LABEL; icon?: IconName; to: string; group: Group; perm?: string; count?: CountKey; also?: string[] }
+
+function staffItems(me: Me): Item[] {
+  // the dashboard is home for the system manager and for someone who only follows (viewer)
+  const admin = me.roles.includes('admin') || (me.roles.length === 1 && me.roles[0] === 'viewer');
+  return [
+    { key: 'dashboard', to: admin ? '/' : '/reports', group: 'daily', perm: 'reports.read', also: admin ? ['/reports'] : [] },
+    { key: 'today', to: admin ? '/today' : '/', group: 'daily', perm: 'tasks.write', count: 'today', also: admin ? [] : ['/today'] },
+    { key: 'cases', to: '/board/barter', group: 'daily', perm: 'cases.read', also: ['/board', '/cases', '/rfqs'] },
+    { key: 'requests', to: '/requests', group: 'daily', perm: 'cases.read', count: 'requests' },
+    { key: 'review', to: '/inspect', group: 'daily', perm: 'obligations.review', count: 'review' },
+    { key: 'disputes', to: '/disputes', group: 'daily', perm: 'cases.read' },
+    { key: 'parties', to: '/parties', group: 'people', perm: 'parties.read' },
+    { key: 'projects', to: '/projects', group: 'people', perm: 'cases.read' },
+    { key: 'catalog', to: '/catalog', group: 'people', perm: 'cases.read' },
+    { key: 'liquidity', to: '/liquidity', group: 'money', perm: 'cases.read' },
+    { key: 'investors', to: '/investors', group: 'money', perm: 'ledger.read' },
+    { key: 'users', to: '/users', group: 'admin', perm: 'users.manage' },
+    { key: 'roles', to: '/settings/roles', group: 'admin', perm: 'users.manage' },
+    { key: 'updates', to: '/settings/updates', group: 'admin', perm: 'system.update' },
+    { key: 'appearance', to: '/settings/appearance', group: 'admin' },
+  ];
+}
+
+/** The order of the bottom bar for a role; the first four the person can open are shown. */
+function barOrder(me: Me): Item['key'][] {
+  if (me.roles.includes('admin')) return ['dashboard', 'today', 'cases', 'requests'];
+  if (me.roles.includes('inspector')) return ['review', 'today', 'cases', 'parties'];
+  if (me.roles.includes('broker')) return ['today', 'cases', 'requests', 'parties'];
+  if (me.roles.length === 1 && me.roles[0] === 'viewer') return ['dashboard', 'cases', 'parties'];
+  return ['today', 'cases', 'review', 'dashboard', 'parties'];
+}
+
+const PARTY_ITEMS: Item[] = [
+  { key: 'portal', icon: 'cases', to: '/', group: 'daily', also: ['/portal'] },
+  { key: 'appearance', to: '/settings/appearance', group: 'admin' },
 ];
-const PARTY_ITEMS: Item[] = [{ to: '/portal', label: 'پرونده‌های من', daily: true }];
 
-export function Shell(props: { me: Me; path: string; children?: ReactNode }) {
+/** Waiting counts for the badges, refreshed on navigation at most every 30 seconds; missing when offline. */
+function useCounts(me: Me, path: string): Partial<Record<CountKey, number>> {
+  const [counts, setCounts] = useState<Partial<Record<CountKey, number>>>({});
+  const last = useRef(0);
+  useEffect(() => {
+    if (me.kind !== 'staff' || Date.now() - last.current < 30_000) return;
+    last.current = Date.now();
+    get<Partial<Record<CountKey, number>>>('nav.counts').then(setCounts, () => { last.current = 0; });
+  }, [me.kind, path]);
+  return counts;
+}
+
+/** The thin strip at the top when the network is gone or evidence waits on the phone; what is on screen stays. */
+function NetworkStrip() {
+  const net = useNetwork();
+  const queued = useQueuedEvidence();
+  if (!net.offline && queued.length === 0) return null;
+  const time = new Date(net.lastOkAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' });
+  return (
+    <div role="status" className="sticky top-0 z-30 flex min-h-11 items-center gap-2 border-b border-line bg-warn-soft px-3 text-sm text-warn">
+      <Icon of={net.offline ? 'offline' : 'queued'} />
+      <span className="flex flex-1 flex-col py-1">
+        {net.offline && <span>اینترنت وصل نیست · <span className="num-tab">{time}</span></span>}
+        {queued.length > 0 && <span>{queued.length.toLocaleString('fa-IR')} مدرک {STATUS_LABEL.queued}</span>}
+      </span>
+      <button className="min-h-11 px-2 font-semibold underline" onClick={() => { void flush(); router.reload(); }}>دوباره</button>
+    </div>
+  );
+}
+
+function Badge(props: { n?: number }) {
+  if (!props.n) return null;
+  return <span className="min-w-5 rounded-full bg-bad px-1.5 text-center text-[11px] font-bold leading-5 text-on-brand">{props.n > 99 ? '۹۹+' : props.n.toLocaleString('fa-IR')}</span>;
+}
+
+/** The company name and logo chosen in Settings → «ظاهر» (sent with every page). */
+export interface Brand { name: string; logo: string | null }
+
+/** Logo and name side by side; without a logo the name stands alone. */
+export function BrandMark(props: { brand: Brand | null; size?: 'sm' | 'lg' }) {
+  const b = props.brand ?? { name: 'تهاتر ساختمانی', logo: null };
+  const lg = props.size === 'lg';
+  return (
+    <span className={cx('flex items-center gap-2', lg && 'flex-col gap-3')}>
+      {b.logo && <img src={b.logo} alt="" className={cx('object-contain', lg ? 'max-h-16 max-w-40' : 'max-h-8 max-w-20')} />}
+      <span className={cx('font-bold', lg ? 'text-xl' : '')}>{b.name}</span>
+    </span>
+  );
+}
+
+export function Shell(props: { me: Me; brand: Brand | null; path: string; children?: ReactNode }) {
   const [more, setMore] = useState(false);
-  const items = (props.me.kind === 'party' ? PARTY_ITEMS : STAFF_ITEMS).filter((i) => !i.perm || props.me.permissions.includes(i.perm));
-  const daily = items.filter((i) => i.daily).slice(0, 4);
-  const isActive = (to: string) => (to === '/' ? props.path === '/' : props.path.startsWith(to));
+  const counts = useCounts(props.me, props.path);
+  useEffect(() => setMore(false), [props.path]);
+  const items = (props.me.kind === 'party' ? PARTY_ITEMS : staffItems(props.me)).filter((i) => !i.perm || props.me.permissions.includes(i.perm));
+  const bar = props.me.kind === 'party' ? items.filter((i) => i.group === 'daily') : barOrder(props.me).map((k) => items.find((i) => i.key === k)).filter((i): i is Item => !!i).slice(0, 4);
+  const isActive = (i: Item) => [i.to, ...(i.also ?? [])].some((to) => (to === '/' ? props.path === '/' : props.path.startsWith(to)));
+  const iconOf = (i: Item): IconName => i.icon ?? (i.key as IconName);
   const logout = async () => {
     try { await post('auth.logout', {}, {}); } finally { navigate('/login'); }
   };
   const roleText = props.me.roles.map((r) => STAFF_ROLE_LABEL[r] ?? r).join('، ');
+  const groups = (Object.keys(NAV_GROUP_LABEL) as Group[]).map((g) => ({ g, list: items.filter((i) => i.group === g) })).filter((x) => x.list.length);
+  const label = (i: Item) => NAV_LABEL[i.key];
+
+  const menuList = (hide: Item[] = []) => groups.map(({ g, list }) => {
+    const shown = list.filter((i) => !hide.includes(i));
+    if (!shown.length) return null;
+    return (
+      <div key={g} className="mb-3">
+        {groups.length > 1 && <p className="px-3 pb-1 text-xs text-muted">{NAV_GROUP_LABEL[g]}</p>}
+        {shown.map((i) => (
+          <Link key={i.key} to={i.to} aria-current={isActive(i) ? 'page' : undefined}
+            className={cx('press flex min-h-11 items-center gap-3 rounded-ctl px-3 text-sm', isActive(i) ? 'bg-sunken font-bold text-brand' : 'hover:bg-sunken')}>
+            <Icon of={iconOf(i)} /> <span className="flex-1">{label(i)}</span> <Badge n={i.count && counts[i.count]} />
+          </Link>
+        ))}
+      </div>
+    );
+  });
 
   return (
     <div className="min-h-dvh md:flex">
@@ -46,42 +145,43 @@ export function Shell(props: { me: Me; path: string; children?: ReactNode }) {
       <aside className="hidden w-60 shrink-0 border-e border-line bg-surface md:block">
         <div className="sticky top-0 flex h-dvh flex-col p-3">
           <div className="mb-4 px-2">
-            <p className="font-bold">تهاتر ساختمانی</p>
-            <p className="text-xs text-muted">{props.me.name}، {roleText}</p>
+            <BrandMark brand={props.brand} />
+            <p className="mt-1 text-xs text-muted">{props.me.name}، {roleText}</p>
           </div>
-          <nav className="flex-1 space-y-1 overflow-y-auto" aria-label="منوی اصلی">
-            {items.map((i) => (
-              <Link key={i.to} to={i.to} aria-current={isActive(i.to) ? 'page' : undefined}
-                className={cx('flex min-h-11 items-center rounded-lg px-3 text-sm', isActive(i.to) ? 'bg-brand-soft font-semibold text-brand' : 'hover:bg-sunken')}>
-                {i.label}
-              </Link>
-            ))}
-          </nav>
-          <button className="min-h-11 rounded-lg px-3 text-start text-sm text-muted hover:bg-sunken" onClick={logout}>خروج</button>
+          <nav className="flex-1 overflow-y-auto" aria-label="منوی اصلی">{menuList()}</nav>
+          <button className="flex min-h-11 items-center gap-3 rounded-ctl px-3 text-start text-sm text-muted hover:bg-sunken" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
         </div>
       </aside>
 
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-3 pb-24 pt-4 md:px-6 md:pb-8">{props.children}</main>
+      <div className="min-w-0 flex-1">
+        <NetworkStrip />
+        <main id="main" className="mx-auto w-full max-w-6xl px-3 pb-28 pt-4 md:px-6 md:pb-8">{props.children}</main>
+      </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="منوی پایین">
-        <div className="flex">
-          {daily.map((i) => (
-            <Link key={i.to} to={i.to} aria-current={isActive(i.to) ? 'page' : undefined}
-              className={cx('flex min-h-14 flex-1 items-center justify-center px-1 text-center text-xs', isActive(i.to) ? 'font-bold text-brand' : 'text-muted')}>
-              {i.label}
-            </Link>
-          ))}
-          <button className={cx('min-h-14 flex-1 text-xs', more ? 'font-bold text-brand' : 'text-muted')} onClick={() => setMore((x) => !x)} aria-expanded={more}>بیشتر</button>
-        </div>
+      <nav className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 overflow-hidden rounded-card border border-line bg-surface shadow-xl md:hidden" aria-label="منوی پایین">
         {more && (
-          <div className="max-h-[60dvh] overflow-y-auto border-t border-line p-2" onClick={() => setMore(false)}>
-            <p className="px-3 py-2 text-xs text-muted">{props.me.name}، {roleText}</p>
-            {items.filter((i) => !daily.includes(i)).map((i) => (
-              <Link key={i.to} to={i.to} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-sunken">{i.label}</Link>
-            ))}
-            <button className="flex min-h-11 w-full items-center rounded-lg px-3 text-sm text-muted" onClick={logout}>خروج</button>
+          <div className="max-h-[60dvh] overflow-y-auto border-b border-line p-2" onClick={() => setMore(false)}>
+            <div className="px-3 py-2"><BrandMark brand={props.brand} /><p className="mt-1 text-xs text-muted">{props.me.name}، {roleText}</p></div>
+            {menuList(bar)}
+            <button className="flex min-h-11 w-full items-center gap-3 rounded-ctl px-3 text-sm text-muted" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
           </div>
         )}
+        <div className="flex p-1.5">
+          {bar.map((i) => (
+            <Link key={i.key} to={i.to} aria-current={isActive(i) ? 'page' : undefined}
+              className={cx('press flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctl px-1 text-center text-[11px] font-bold', isActive(i) ? 'bg-sunken text-brand' : 'text-muted')}>
+              <span className="relative">
+                <Icon of={iconOf(i)} size="bar" />
+                {i.count && counts[i.count] ? <span className="absolute -end-3 -top-1.5"><Badge n={counts[i.count]} /></span> : null}
+              </span>
+              <span>{label(i)}</span>
+            </Link>
+          ))}
+          <button className={cx('press flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-ctl text-[11px] font-bold', more ? 'bg-sunken text-brand' : 'text-muted')} onClick={() => setMore((x) => !x)} aria-expanded={more}>
+            <Icon of="more" size="bar" />
+            <span>{NAV_LABEL.more}</span>
+          </button>
+        </div>
       </nav>
     </div>
   );

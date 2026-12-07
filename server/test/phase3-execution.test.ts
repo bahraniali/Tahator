@@ -76,7 +76,9 @@ test('a barter from execution to closing: obligations, staged release, retention
   assert.equal(await next(c, caseId), 'closed');
   assert.equal((await c.w.deps.db.get<{ status: string }>('SELECT status FROM deals WHERE id = ?', dealId))!.status, 'settled');
   assert.equal((await accountsSummary(c.w.deps, c.finance1)).balanced, true);
-  assert.equal((await summary(c.w.deps, c.w.admin)).obligations.accepted, 4);
+  const ob = (await summary(c.w.deps, c.w.admin)).obligations;
+  assert.equal(ob.accepted, 4);
+  assert.equal(ob.accepted + ob.green + ob.yellow + ob.red, ob.total, "the bar parts add up: accepted work is not also counted as on time");
 });
 
 test('health colours and deadline alerts at 14 days, 3 days and late, once each, through the Bale queue', async () => {

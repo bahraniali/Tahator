@@ -6,6 +6,7 @@
  * the same client key is used for the file upload (with a «-doc» suffix) and the evidence, so a retry never duplicates either.
  * Never: drops an item silently; stores a password or a session token.
  */
+import { useEffect, useState } from 'react';
 import { post, ApiError } from './api.ts';
 import { fileToBase64 } from '../Components/Files.tsx';
 
@@ -89,6 +90,19 @@ export async function recordEvidence(item: QueuedEvidence): Promise<boolean> {
   if (!navigator.onLine) return false;
   const r = await flush();
   return !(await queue.all()).some((x) => x.clientKey === item.clientKey) || r.sent > 0;
+}
+
+/** Evidence still on this phone (all of it, or one obligation's), kept current as the queue changes. */
+export function useQueuedEvidence(obligationId?: number): QueuedEvidence[] {
+  const [items, setItems] = useState<QueuedEvidence[]>([]);
+  useEffect(() => {
+    let live = true;
+    const load = () => { queue.all().then((xs) => { if (live) setItems(obligationId == null ? xs : xs.filter((x) => x.obligationId === obligationId)); }, () => {}); };
+    load();
+    const off = onQueueChange(load);
+    return () => { live = false; off(); };
+  }, [obligationId]);
+  return items;
 }
 
 /** Best-effort location (does not block the photo if refused or slow). */

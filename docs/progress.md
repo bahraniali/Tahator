@@ -40,3 +40,12 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 - 2026-12-07 owner: single company, separate repo, standard stack before server, updates from settings (0011, 0012).
 - 2026-12-07 step الف: standard stack (0013), one company, party-scope tests; gate and e2e green on MariaDB.
 - 2026-12-07 step ب: delivery chain (0014); signing key on the owner's phone; gate and e2e green.
+- 2026-12-07 design meeting (UI, UX, writing, dashboard/icons); work 1: Tabler icons through one door, a menu per role with counts, manager home «داشبورد» (0015). Step ج paused on its branch (first-run page, setup code, first-boot script; phone setup page not built).
+- 2026-12-07 Settings → «ظاهر»: night mode per person, company main colour from eight checked colours (0016).
+- 2026-12-07 work 2: one card anatomy (status pill, icon facts), dashboard number cards, obligations bar fixed, about 30 subtitles and explanations cut.
+- 2026-12-07 work 3: offline strip keeps the page, queued evidence marked on its card, proof starts at the camera, inspector accept with 6 s undo.
+- 2026-12-07 identity and roles (0017): name, logo, four ready fonts or your own by weight; viewer role, account off/on, new password, roles page.
+- 2026-12-07 new look «تیره و پرانرژی» (0018): night first, lime, bento dashboard with ring and count-up, sliding switches, floating bar, short motion.
+- 2026-12-07 UX writing pass: about 250 strings cut or turned into icon rows and status pills across all pages; 12 server messages shortened.
+- 2026-12-07 corner ladder (0019): cards 20 px, buttons, fields and rows 12 px, only pills and switches round; pastel day tried and turned down (PR 10 closed).
+- 2026-12-07 step ج: phone setup page (deploy/setup/server-setup.html) makes the user-data text; first boot pairs in Bale, asks for the deploy key, installs the newest signed release; /setup takes the Bale code and makes the admin. Tested without a real server. Next: «نسخه بساز» then the first real server.

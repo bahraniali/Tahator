@@ -10,7 +10,7 @@ import type { AppKeys } from '../lib/crypto.ts';
 import { Forbidden } from '../lib/errors.ts';
 import { todayTehran } from '../../../shared/time.ts';
 
-export type StaffRole = 'admin' | 'broker' | 'risk' | 'appraiser' | 'committee' | 'legal' | 'finance' | 'inspector';
+export type StaffRole = 'admin' | 'broker' | 'risk' | 'appraiser' | 'committee' | 'legal' | 'finance' | 'inspector' | 'viewer';
 export type Role = StaffRole | 'party';
 
 export type Permission =
@@ -18,22 +18,24 @@ export type Permission =
   | 'requests.write' | 'cases.read' | 'cases.write' | 'tasks.write' | 'deals.write' | 'valuation.write'
   | 'qualification.write' | 'committee.decide' | 'contracts.write' | 'ledger.read' | 'ledger.write'
   | 'guarantees.write' | 'obligations.review' | 'evidence.write' | 'disputes.write' | 'procurement.write'
-  | 'liquidity.write' | 'investors.write' | 'reports.read' | 'documents.read' | 'system.update';
+  | 'liquidity.write' | 'investors.write' | 'reports.read' | 'documents.read' | 'system.update' | 'settings.write';
 
 /** Which permissions each staff role carries. Admin carries all of them. */
 export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   admin: [],
-  broker: ['parties.read', 'parties.write', 'projects.write', 'catalog.write', 'requests.write', 'cases.read', 'cases.write', 'tasks.write', 'deals.write', 'procurement.write', 'liquidity.write', 'documents.read', 'reports.read'],
+  broker: ['parties.read', 'parties.write', 'projects.write', 'catalog.write', 'requests.write', 'cases.read', 'cases.write', 'tasks.write', 'deals.write', 'procurement.write', 'documents.read', 'reports.read'],
   risk: ['parties.read', 'sealed.read', 'qualification.write', 'cases.read', 'tasks.write', 'documents.read'],
   appraiser: ['parties.read', 'valuation.write', 'cases.read', 'tasks.write', 'documents.read'],
   committee: ['parties.read', 'committee.decide', 'cases.read', 'tasks.write', 'ledger.read', 'reports.read', 'documents.read'],
   legal: ['parties.read', 'sealed.read', 'contracts.write', 'evidence.write', 'obligations.review', 'disputes.write', 'cases.read', 'cases.write', 'tasks.write', 'guarantees.write', 'documents.read'],
   finance: ['parties.read', 'sealed.read', 'ledger.read', 'ledger.write', 'guarantees.write', 'obligations.review', 'evidence.write', 'investors.write', 'liquidity.write', 'cases.read', 'tasks.write', 'reports.read', 'documents.read'],
   inspector: ['cases.read', 'obligations.review', 'evidence.write', 'tasks.write', 'documents.read'],
+  /** The managing director or a partner who follows everything and changes nothing (decision 0017). */
+  viewer: ['parties.read', 'cases.read', 'ledger.read', 'reports.read', 'documents.read'],
 };
 
-/** Admin-only permissions (no other role carries them): managing users and software updates. */
-export const ALL_PERMISSIONS: Permission[] = [...new Set(Object.values(ROLE_PERMISSIONS).flat()), 'users.manage', 'system.update'];
+/** Admin-only permissions (no other role carries them): managing users, software updates and company settings such as the main colour. */
+export const ALL_PERMISSIONS: Permission[] = [...new Set(Object.values(ROLE_PERMISSIONS).flat()), 'users.manage', 'system.update', 'settings.write'];
 
 /** Who is acting. Party actors (builders, suppliers) only ever see their own cases. */
 export interface Actor {

@@ -1,7 +1,10 @@
 /*
  * Design tokens: every colour, radius and font comes from here; a brand change edits values, not components.
- * Rules: semantic tokens in pages (surface, ink, brand, ok, warn, bad); dark mode only swaps variable values.
- * Never: hard-code a colour in a component.
+ * Rules: semantic tokens in pages (surface, ink, brand, ok, warn, bad); dark mode only swaps variable values; the brand trio is overridden
+ *        by /theme.css (the company colour, shared/theme.ts); the dark values are written twice (chosen night, and phone night).
+ * Motion (decision 0018): short and physical; cards rise in one after another on a page's first paint, numbers count up once,
+ *         rings draw once, presses shrink a little; everything stops under «reduce motion».
+ * Never: hard-code a colour in a component; animate on every data reload; move anything for longer than 0.9 s.
  */
 @import "tailwindcss";
 
@@ -28,18 +31,21 @@
   --color-warn-soft: var(--t-warn-soft);
   --color-bad: var(--t-bad);
   --color-bad-soft: var(--t-bad-soft);
-  --radius-card: 0.75rem;
+  /* Corner ladder (decision 0019): cards 20 px; buttons, fields, rows and chips 12 px; only pills, badges and switches fully round.
+     A box inside a box takes the outer radius minus the padding. */
+  --radius-card: 1.25rem;
+  --radius-ctl: 0.75rem;
 }
 
 :root {
-  --t-bg: #f6f6f3;
+  --t-bg: #f1f2f4;
   --t-surface: #ffffff;
-  --t-sunken: #efeee9;
-  --t-ink: #1c1d1f;
-  --t-muted: #5b5d63;
-  --t-line: #d9d8d2;
-  --t-brand: #1f5fbf;
-  --t-brand-soft: #e6eefb;
+  --t-sunken: #e8eaee;
+  --t-ink: #15171a;
+  --t-muted: #575c66;
+  --t-line: #dfe2e7;
+  --t-brand: #3f6b00;
+  --t-brand-soft: #e7f2d4;
   --t-on-brand: #ffffff;
   --t-ok: #1f7a3f;
   --t-ok-soft: #e3f3e8;
@@ -50,17 +56,37 @@
   color-scheme: light;
 }
 
+:root[data-theme="dark"] {
+  --t-bg: #0f1114;
+  --t-surface: #1b1e23;
+  --t-sunken: #2a2e35;
+  --t-ink: #f1f2f4;
+  --t-muted: #a9aeb8;
+  --t-line: #2f333b;
+  --t-brand: #c8ff5a;
+  --t-brand-soft: #2c3a16;
+  --t-on-brand: #0f1114;
+  --t-ok: #6fcf8e;
+  --t-ok-soft: #1d3326;
+  --t-warn: #e5b45a;
+  --t-warn-soft: #3a2f17;
+  --t-bad: #f08a80;
+  --t-bad-soft: #3d2120;
+  color-scheme: dark;
+}
+
+/* «مثل گوشی» (no data-theme): follow the phone's setting; a person's own choice is set on <html data-theme> (Settings → «ظاهر»). */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --t-bg: #141518;
-    --t-surface: #1d1f23;
-    --t-sunken: #25282d;
-    --t-ink: #eceae4;
-    --t-muted: #a9abb2;
-    --t-line: #3a3d44;
-    --t-brand: #7eaaf0;
-    --t-brand-soft: #22324d;
-    --t-on-brand: #0f1420;
+  :root:not([data-theme="light"]) {
+    --t-bg: #0f1114;
+    --t-surface: #1b1e23;
+    --t-sunken: #2a2e35;
+    --t-ink: #f1f2f4;
+    --t-muted: #a9aeb8;
+    --t-line: #2f333b;
+    --t-brand: #c8ff5a;
+    --t-brand-soft: #2c3a16;
+    --t-on-brand: #0f1114;
     --t-ok: #6fcf8e;
     --t-ok-soft: #1d3326;
     --t-warn: #e5b45a;
@@ -80,3 +106,22 @@ input, select, textarea { font-size: 16px; }
 dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .num { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 @media print { body { background: #fff; color: #000; } nav, .no-print { display: none !important; } }
+.num-tab { font-variant-numeric: tabular-nums; }
+
+/* Motion (decision 0018) */
+@keyframes t-pop { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes t-ring { from { stroke-dashoffset: var(--ring-len); } }
+@keyframes t-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes t-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes t-live { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.pop { animation: t-pop .45s cubic-bezier(.2, 1.1, .4, 1) both; }
+.stagger > .pop:nth-child(2) { animation-delay: 50ms; } .stagger > .pop:nth-child(3) { animation-delay: 100ms; }
+.stagger > .pop:nth-child(4) { animation-delay: 150ms; } .stagger > .pop:nth-child(5) { animation-delay: 200ms; }
+.stagger > .pop:nth-child(6) { animation-delay: 250ms; } .stagger > .pop:nth-child(n+7) { animation-delay: 300ms; }
+.ring-draw { animation: t-ring 1.1s cubic-bezier(.2, .8, .2, 1) .25s both; }
+.toast-in { animation: t-up .3s cubic-bezier(.2, 1.2, .4, 1) both; }
+.sheet-in[open] { animation: t-sheet .3s cubic-bezier(.2, 1, .4, 1) both; }
+.live-dot { animation: t-live 1.6s ease-in-out infinite; }
+.press { transition: transform .15s ease, background-color .2s ease, color .2s ease, opacity .2s ease; }
+.press:active:not(:disabled) { transform: scale(.97); }
+.slide { transition: transform .35s cubic-bezier(.3, 1.3, .5, 1); }

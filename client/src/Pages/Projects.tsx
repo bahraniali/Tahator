@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
 import { DateField, Badge, Button, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, useForm, useLoad } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
-import { ASSET_KIND_LABEL, ASSET_STATUS_LABEL } from '../../../shared/glossary.ts';
+import { ASSET_KIND_LABEL, ASSET_STATUS_LABEL, NAV_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
 import { usePageData } from '../lib/page.ts';
 
@@ -29,7 +29,7 @@ export function Projects() {
   const [newAsset, setNewAsset] = useState(false);
   return (
     <div>
-      <PageHeader title="پروژه‌ها و دارایی‌ها" subtitle="هر دارایی سازنده که می‌تواند در تهاتر بیاید: واحد در حال ساخت، ملک آماده، زمین، سهم مشارکت و…"
+      <PageHeader title={NAV_LABEL.projects}
         actions={can(me, 'projects.write') ? <>
           <Button variant="secondary" onClick={() => setNewProject(true)}>پروژه تازه</Button>
           <Button onClick={() => setNewAsset(true)}>دارایی تازه</Button>
@@ -37,18 +37,18 @@ export function Projects() {
       <Tabs tabs={[{ key: 'projects', label: 'پروژه‌ها', count: projects.data?.length }, { key: 'assets', label: 'دارایی‌ها', count: assets.data?.length }]} active={tab} onChange={setTab} />
       {tab === 'projects' && (projects.error ? <ErrorBox message={projects.error} retry={projects.reload} /> : !projects.data ? <Skeleton /> : (
         <DataList rows={projects.data} rowKey={(p) => p.id}
-          empty={<Empty title="پروژه‌ای ثبت نشده" text="پروژه‌های سازنده‌ها را ثبت کنید تا واحدهایشان قابل تهاتر شود." />}
+          empty={<Empty icon="projects" title="پروژه‌ای نیست" />}
           columns={[
             { label: 'پروژه', primary: true, cell: (p) => p.name },
             { label: 'سازنده', cell: (p) => p.builderName },
             { label: 'پیشرفت', cell: (p) => <ProgressCell p={p} onDone={projects.reload} /> },
-            { label: 'واحدها', cell: (p) => `${p.committedCount.toLocaleString('fa-IR')} در معامله از ${p.assetCount.toLocaleString('fa-IR')}` },
-            { label: 'تحویل برنامه‌ای', cell: (p) => showDay(p.plannedDeliveryDay) },
+            { label: 'در معامله / واحدها', cell: (p) => `${p.committedCount.toLocaleString('fa-IR')}/${p.assetCount.toLocaleString('fa-IR')}` },
+            { label: 'تحویل', cell: (p) => showDay(p.plannedDeliveryDay) },
           ]} />
       ))}
       {tab === 'assets' && (assets.error ? <ErrorBox message={assets.error} retry={assets.reload} /> : !assets.data ? <Skeleton /> : (
         <DataList rows={assets.data} rowKey={(a) => a.id}
-          empty={<Empty title="دارایی‌ای ثبت نشده" text="واحدها، املاک و زمین‌های سازنده را ثبت کنید." />}
+          empty={<Empty icon="projects" title="دارایی‌ای نیست" />}
           columns={[
             { label: 'دارایی', primary: true, cell: (a) => a.title },
             { label: 'نوع', cell: (a) => ASSET_KIND_LABEL[a.kind] },
@@ -69,11 +69,11 @@ function ProgressCell(props: { p: Project; onDone: () => void }) {
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState(String(props.p.progressPct));
   const [err, setErr] = useState<string | null>(null);
-  if (!edit) return <span>{props.p.progressPct.toLocaleString('fa-IR')}٪ {can(me, 'projects.write') && <button className="ms-1 text-xs text-brand underline" onClick={(e: { stopPropagation(): void }) => { e.stopPropagation(); setEdit(true); }}>به‌روز</button>}</span>;
+  if (!edit) return <span>{props.p.progressPct.toLocaleString('fa-IR')}٪ {can(me, 'projects.write') && <button className="ms-1 min-h-11 px-1 text-xs text-brand underline" onClick={(e: { stopPropagation(): void }) => { e.stopPropagation(); setEdit(true); }}>تغییر</button>}</span>;
   return (
     <span className="inline-flex items-center gap-1" onClick={(e: { stopPropagation(): void }) => e.stopPropagation()}>
       <input className="w-16 rounded border border-line bg-surface px-1" value={v} onChange={(e: { target: HTMLInputElement }) => setV(e.target.value)} inputMode="numeric" dir="ltr" />
-      <button className="text-xs text-brand" onClick={async () => { try { await post('projects.progress', { id: props.p.id }, { progressPct: Number(v) }); setEdit(false); props.onDone(); } catch (e) { setErr((e as Error).message); } }}>ثبت</button>
+      <button className="text-xs text-brand" onClick={async () => { try { await post('projects.progress', { id: props.p.id }, { progressPct: Number(v) }); setEdit(false); props.onDone(); } catch (e) { setErr((e as Error).message); } }}>{UI_LABEL.save}</button>
       {err && <span className="text-xs text-bad">{err}</span>}
     </span>
   );
@@ -89,16 +89,16 @@ function NewProject(props: { open: boolean; onClose: () => void; onDone: () => v
   return (
     <Dialog open={props.open} onClose={props.onClose} title="پروژه تازه">
       <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('projects.create', {}, { ...v, builderPartyId: Number(v.builderPartyId), progressPct: Number(v.progressPct || 0), plannedDeliveryDay: v.plannedDeliveryDay || undefined }, key); f.reset(); props.onDone(); })}>
-        <Field label="نام پروژه" error={f.errors.name}><Input value={f.values.name} onChange={(v) => f.set('name', v)} /></Field>
-        <Field label="سازنده" error={f.errors.builderPartyId}><Select value={f.values.builderPartyId} onChange={(v) => f.set('builderPartyId', v)} placeholder="انتخاب کنید" options={(parties.data ?? []).filter((p) => p.roles.includes('builder')).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
+        <Field label="نام" error={f.errors.name}><Input value={f.values.name} onChange={(v) => f.set('name', v)} /></Field>
+        <Field label="سازنده" error={f.errors.builderPartyId}><Select value={f.values.builderPartyId} onChange={(v) => f.set('builderPartyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => p.roles.includes('builder')).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
         <Field label="شهر"><Input value={f.values.city} onChange={(v) => f.set('city', v)} /></Field>
         <Field label="نشانی"><Input value={f.values.address} onChange={(v) => f.set('address', v)} /></Field>
-        <Field label="شماره پروانه ساخت" error={f.errors.permitNo}><Input value={f.values.permitNo} onChange={(v) => f.set('permitNo', v)} dir="ltr" /></Field>
-        <Field label="ناظر پروژه"><Input value={f.values.supervisor} onChange={(v) => f.set('supervisor', v)} /></Field>
-        <Field label="پیشرفت فعلی (درصد)" error={f.errors.progressPct}><Input value={f.values.progressPct} onChange={(v) => f.set('progressPct', v)} inputMode="numeric" dir="ltr" /></Field>
-        <Field label="تاریخ تحویل برنامه‌ای" error={f.errors.plannedDeliveryDay}><DateField optional yearsAhead={8} value={f.values.plannedDeliveryDay} onChange={(v) => f.set('plannedDeliveryDay', v)} /></Field>
+        <Field label="شماره پروانه" error={f.errors.permitNo}><Input value={f.values.permitNo} onChange={(v) => f.set('permitNo', v)} dir="ltr" /></Field>
+        <Field label="ناظر"><Input value={f.values.supervisor} onChange={(v) => f.set('supervisor', v)} /></Field>
+        <Field label="پیشرفت (٪)" error={f.errors.progressPct}><Input value={f.values.progressPct} onChange={(v) => f.set('progressPct', v)} inputMode="numeric" dir="ltr" /></Field>
+        <Field label="تحویل" error={f.errors.plannedDeliveryDay}><DateField optional yearsAhead={8} value={f.values.plannedDeliveryDay} onChange={(v) => f.set('plannedDeliveryDay', v)} /></Field>
         <FormError message={f.errors.form} />
-        <div className="flex gap-2"><Button type="submit" busy={f.busy}>ثبت</Button><Button variant="secondary" onClick={props.onClose}>بستن</Button></div>
+        <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
       </form>
     </Dialog>
   );
@@ -114,18 +114,18 @@ function NewAsset(props: { open: boolean; projects: Project[]; onClose: () => vo
         await post('assets.create', {}, { kind: v.kind, projectId: v.projectId ? Number(v.projectId) : undefined, ownerPartyId: Number(v.ownerPartyId), title: v.title, uniqueId: v.uniqueId || undefined, areaM2: v.areaM2 ? Number(v.areaM2) : undefined, floor: v.floor ? Number(v.floor) : undefined, baseValueRials: v.baseValueRials ?? 0 }, key);
         f.reset(); props.onDone();
       })}>
-        <Field label="نوع دارایی" error={f.errors.kind}><Select value={f.values.kind} onChange={(v) => f.set('kind', v)} options={Object.entries(ASSET_KIND_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
+        <Field label="نوع" error={f.errors.kind}><Select value={f.values.kind} onChange={(v) => f.set('kind', v)} options={Object.entries(ASSET_KIND_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
         <Field label={needsProject ? 'پروژه' : 'پروژه (اختیاری)'} error={f.errors.projectId}><Select value={f.values.projectId} onChange={(v) => f.set('projectId', v)} placeholder={needsProject ? 'انتخاب کنید' : 'بدون پروژه'} options={props.projects.map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
-        <Field label="مالک" error={f.errors.ownerPartyId}><Select value={f.values.ownerPartyId} onChange={(v) => f.set('ownerPartyId', v)} placeholder="انتخاب کنید" options={(parties.data ?? []).filter((p) => !p.isPlatform).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
-        <Field label="عنوان" error={f.errors.title} hint="مثلاً واحد ۷، طبقه ۳ — یا زمین ۵۰۰ متری شهریار"><Input value={f.values.title} onChange={(v) => f.set('title', v)} /></Field>
-        <Field label="شناسه یکتا (پلاک ثبتی یا کد واحد)" error={f.errors.uniqueId} hint="برای جلوگیری از واگذاری دوباره یک دارایی."><Input value={f.values.uniqueId} onChange={(v) => f.set('uniqueId', v)} dir="ltr" /></Field>
+        <Field label="مالک" error={f.errors.ownerPartyId}><Select value={f.values.ownerPartyId} onChange={(v) => f.set('ownerPartyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => !p.isPlatform).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
+        <Field label="عنوان" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} placeholder="واحد ۷، طبقه ۳" /></Field>
+        <Field label="پلاک ثبتی یا کد واحد" error={f.errors.uniqueId}><Input value={f.values.uniqueId} onChange={(v) => f.set('uniqueId', v)} dir="ltr" /></Field>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="متراژ (متر مربع)" error={f.errors.areaM2}><Input value={f.values.areaM2} onChange={(v) => f.set('areaM2', v)} inputMode="decimal" dir="ltr" /></Field>
+          <Field label="متراژ (م²)" error={f.errors.areaM2}><Input value={f.values.areaM2} onChange={(v) => f.set('areaM2', v)} inputMode="decimal" dir="ltr" /></Field>
           <Field label="طبقه"><Input value={f.values.floor} onChange={(v) => f.set('floor', v)} inputMode="numeric" dir="ltr" /></Field>
         </div>
         <Field label="ارزش پایه" error={f.errors.baseValueRials}><MoneyInput rials={f.values.baseValueRials} onChange={(v) => f.set('baseValueRials', v)} /></Field>
         <FormError message={f.errors.form} />
-        <div className="flex gap-2"><Button type="submit" busy={f.busy}>ثبت</Button><Button variant="secondary" onClick={props.onClose}>بستن</Button></div>
+        <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
       </form>
     </Dialog>
   );

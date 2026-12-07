@@ -79,7 +79,7 @@ export async function openDispute(deps: Deps, actor: Actor, obligationId: number
 /** Moves a dispute to the next step with a note. */
 export async function escalate(deps: Deps, actor: Actor, disputeId: number, note: string): Promise<number> {
   requirePerm(actor, 'disputes.write');
-  ensure(note?.trim(), 'نتیجه گام فعلی و دلیل رفتن به گام بعد را بنویسید.', 'note');
+  ensure(note?.trim(), 'نتیجه و دلیل گام بعد را بنویسید.', 'note');
   return deps.db.tx(async () => {
     const d = await getDispute(deps, disputeId);
     ensure(d.status === 'open', 'این اختلاف بسته است.', 'form');

@@ -10,7 +10,7 @@ export const PARTY_ROLE_LABEL: Record<string, string> = {
   builder: 'سازنده', supplier: 'تأمین‌کننده', service_provider: 'پیمانکار خدمات', landowner: 'مالک زمین', investor: 'سرمایه‌گذار', buyer: 'خریدار',
 };
 export const STAFF_ROLE_LABEL: Record<string, string> = {
-  admin: 'مدیر سامانه', broker: 'کارگزار', risk: 'کارشناس اعتبارسنجی', appraiser: 'ارزیاب', committee: 'کمیته ریسک', legal: 'حقوقی', finance: 'مالی', inspector: 'ناظر', party: 'طرف معامله',
+  admin: 'مدیر سامانه', broker: 'کارگزار', risk: 'کارشناس اعتبارسنجی', appraiser: 'ارزیاب', committee: 'کمیته ریسک', legal: 'حقوقی', finance: 'مالی', inspector: 'ناظر', viewer: 'مدیرعامل (فقط دیدن)', party: 'طرف معامله',
 };
 export const SIDE_LABEL: Record<string, string> = { builder: 'سازنده', supplier: 'تأمین‌کننده', buyer: 'خریدار', investor: 'سرمایه‌گذار', platform: 'مجموعه ما', landowner: 'مالک زمین' };
 export const ASSET_KIND_LABEL: Record<string, string> = {
@@ -19,7 +19,7 @@ export const ASSET_KIND_LABEL: Record<string, string> = {
 export const ASSET_STATUS_LABEL: Record<string, string> = { free: 'آزاد', reserved: 'رزرو', locked: 'در معامله', transferred: 'منتقل‌شده' };
 export const TASK_STATE_LABEL: Record<string, string> = { todo: 'برای انجام', doing: 'در حال انجام', review: 'در بازبینی', done: 'انجام‌شده', blocked: 'مسدود', skipped: 'نامرتبط' };
 export const OFFERING_KIND_LABEL: Record<string, string> = { goods: 'کالا', service: 'خدمت', package: 'بسته کالا و خدمت' };
-export const DIRECTION_LABEL: Record<string, string> = { offer: 'تأمین‌کننده کالا یا خدمت می‌دهد', need: 'سازنده کالا یا خدمت لازم دارد', purchase: 'خرید نقدی' };
+export const DIRECTION_LABEL: Record<string, string> = { offer: 'عرضه کالا یا خدمت', need: 'نیاز به کالا یا خدمت', purchase: 'خرید نقدی' };
 export const URGENCY_LABEL: Record<string, string> = { normal: 'عادی', soon: 'زود', urgent: 'فوری' };
 export const LEG_KIND_LABEL: Record<string, string> = { goods: 'کالا', service: 'خدمت', cash: 'پول نقد', asset_share: 'سهم از دارایی', credit: 'اعتبار' };
 export const VALUATION_LABEL: Record<string, string> = { fixed: 'مبلغ ثابت به ریال', indexed: 'شاخص‌دار با بند تعدیل', area: 'متراژ ثابت' };
@@ -35,4 +35,45 @@ export const LIQUIDITY_STATUS_LABEL: Record<string, string> = { queued: 'در ص
 export const POSITION_KIND_LABEL: Record<string, string> = { buy_share: 'خرید سهم تأمین‌کننده', guarantee: 'ضمانت تعهدات', full_intermediary: 'واسط کامل' };
 
 /** Words that must never reach the screen (technical or replaced terms). */
+/** One word (or two) per state, shown with its icon (client/src/lib/icons.tsx, same key) in a status pill; never colour alone. */
+export const STATUS_LABEL = {
+  done: 'انجام شد', onTrack: 'طبق برنامه', nearDue: 'نزدیک مهلت', late: 'دیرکرد', waiting: 'منتظر تأیید', rejected: 'رد شد',
+  open: 'باز', disputes: 'در اختلاف', queued: 'منتظر اینترنت', onHold: 'در انتظار', blocked: 'مسدود',
+} as const;
+
+/** Words repeated on many screens: one spelling everywhere. */
+export const UI_LABEL = { choose: 'انتخاب کنید', close: 'بستن', save: 'ثبت', add: 'افزودن', remove: 'حذف', back: 'بازگشت' } as const;
+export const CASE_STATUS_LABEL: Record<string, string> = { active: 'فعال', closed: 'بسته شد', rejected: 'رد شد', cancelled: 'فسخ شد' };
+export const SHARE_STATUS_LABEL: Record<string, string> = { provisional: 'موقت', final: 'قطعی', blocked: 'در اختلاف', transferred: 'واگذار شد' };
+export const REQUEST_STATUS_LABEL: Record<string, string> = { new: 'تازه', in_case: 'پرونده شد', closed: 'بسته' };
+export const COMMITTEE_DECISION_LABEL: Record<string, string> = { approve: 'تأیید', revise: 'برگشت برای اصلاح', reject: 'رد' };
+export const CONTRACT_STATUS_LABEL: Record<string, string> = { draft: 'پیش‌نویس', signed: 'امضاشده', registered: 'ثبت در دفترخانه', void: 'جایگزین شد' };
+export const LINE_KIND_LABEL: Record<string, string> = { goods: 'کالا', service: 'خدمت' };
+
+/** Menu labels (one or two words; the icon for each is the same key in client/src/lib/icons.tsx). */
+export const NAV_LABEL = {
+  today: 'امروز', dashboard: 'داشبورد', cases: 'پرونده‌ها', requests: 'درخواست‌ها', parties: 'طرف‌ها', review: 'تأیید مدرک',
+  projects: 'پروژه‌ها', catalog: 'کالا و خدمات', disputes: 'اختلاف‌ها', liquidity: 'نقدشوندگی', investors: 'سرمایه‌گذاری',
+  users: 'کاربران', roles: 'نقش‌ها', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'پرونده‌های من',
+} as const;
+export const NAV_GROUP_LABEL = { daily: 'کار روزانه', people: 'طرف‌ها و دارایی‌ها', money: 'پول', admin: 'تنظیمات' } as const;
+/** What each permission lets a person do, in a few words; grouped for the roles page. */
+export const PERMISSION_LABEL: Record<string, string> = {
+  'cases.read': 'دیدن پرونده‌ها', 'cases.write': 'ساختن و پیش بردن پرونده', 'tasks.write': 'انجام کارهای پرونده', 'deals.write': 'ساختن معامله',
+  'requests.write': 'درخواست‌ها', 'procurement.write': 'خرید نقدی و استعلام', 'contracts.write': 'قرارداد و امضا', 'disputes.write': 'اختلاف‌ها',
+  'parties.read': 'دیدن طرف‌ها', 'parties.write': 'ثبت طرف و حساب درگاه', 'sealed.read': 'دیدن کد ملی و حساب بانکی', 'projects.write': 'پروژه و دارایی',
+  'catalog.write': 'کالا و خدمات', 'documents.read': 'دیدن فایل‌ها',
+  'ledger.read': 'دیدن دفتر مالی', 'ledger.write': 'ثبت در دفتر مالی', 'guarantees.write': 'ضمانت‌ها', 'liquidity.write': 'نقدشوندگی', 'investors.write': 'سرمایه‌گذاران',
+  'valuation.write': 'ارزیابی دارایی', 'qualification.write': 'اعتبارسنجی', 'committee.decide': 'رأی کمیته', 'obligations.review': 'تأیید مدرک', 'evidence.write': 'فرستادن مدرک',
+  'reports.read': 'داشبورد و گزارش', 'users.manage': 'کاربران و نقش‌ها', 'system.update': 'به‌روزرسانی سامانه', 'settings.write': 'نام، لوگو، رنگ و فونت',
+};
+export const PERMISSION_GROUPS: { label: string; perms: string[] }[] = [
+  { label: 'پرونده', perms: ['cases.read', 'cases.write', 'tasks.write', 'deals.write', 'requests.write', 'procurement.write', 'contracts.write', 'disputes.write'] },
+  { label: 'طرف‌ها و دارایی', perms: ['parties.read', 'parties.write', 'sealed.read', 'projects.write', 'catalog.write', 'documents.read'] },
+  { label: 'پول', perms: ['ledger.read', 'ledger.write', 'guarantees.write', 'liquidity.write', 'investors.write'] },
+  { label: 'بررسی', perms: ['valuation.write', 'qualification.write', 'committee.decide', 'obligations.review', 'evidence.write'] },
+  { label: 'مدیریت', perms: ['reports.read', 'users.manage', 'system.update', 'settings.write'] },
+];
+export const BOARD_KIND_LABEL: Record<string, string> = { barter: 'تهاتر', purchase: 'خرید نقدی' };
+
 export const BANNED_WORDS = ['کوالیفیکیشن', 'تسک', 'بکاپ', 'دیتابیس', 'Error:', 'undefined', 'null', 'HTTP ', 'status code', 'enum'];

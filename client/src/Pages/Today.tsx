@@ -5,7 +5,7 @@
  * Never: shows an item without a reason.
  */
 import { Link } from '../lib/router.tsx';
-import { Badge, Empty, ErrorBox, PageHeader, Skeleton } from '../Components/ui.tsx';
+import { Empty, ErrorBox, MetaRow, PageHeader, Skeleton, StatusPill } from '../Components/ui.tsx';
 import { showDay } from '../../../shared/time.ts';
 import { useMe } from '../main.tsx';
 import { usePageData } from '../lib/page.ts';
@@ -17,22 +17,21 @@ export function Today() {
   const q = usePageData<Item[]>();
   return (
     <div>
-      <PageHeader title={`سلام ${me.name}`} subtitle="کارهایی که امروز منتظر شماست، فوری‌ترها بالا." />
+      <PageHeader title={`سلام ${me.name}`} />
       {q.loading && !q.data && <Skeleton lines={4} />}
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {q.data && (q.data.length === 0
-        ? <Empty title="کاری منتظر شما نیست" text="وقتی پرونده‌ای به نقش شما برسد، اینجا با دلیلش می‌آید." />
+        ? <Empty icon="done" title="کاری نمانده" />
         : (
           <ul className="space-y-2">
             {q.data.map((i, n) => (
               <li key={n}>
-                <Link to={i.link} className="block rounded-card border border-line bg-surface p-3 hover:bg-sunken">
+                <Link to={i.link} className="block rounded-card border border-line bg-surface p-3 shadow-sm hover:bg-sunken">
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-medium">{i.title}</span>
-                    {i.urgency === 0 ? <Badge tone="bad">دیرکرد</Badge> : i.urgency === 1 ? <Badge tone="warn">نزدیک مهلت</Badge> : null}
+                    {i.urgency === 0 ? <StatusPill status="late" /> : i.urgency === 1 ? <StatusPill status="nearDue" /> : null}
                   </div>
-                  <p className="mt-1 text-sm text-muted">{i.because}</p>
-                  {i.dueDay && <p className="mt-1 text-xs text-muted">مهلت: {showDay(i.dueDay)}</p>}
+                  <MetaRow className="mt-1" items={[{ icon: 'cases', text: i.because }, !!i.dueDay && { icon: 'due', label: 'مهلت', text: showDay(i.dueDay) }]} />
                 </Link>
               </li>
             ))}
