@@ -9,3 +9,4 @@ import './core.ts';
 import './deals.ts';
 import './execution.ts';
 import './portal.ts';
+import './pages.ts';

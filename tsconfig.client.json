@@ -10,8 +10,7 @@
     "noUnusedLocals": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
-    "types": [],
-    "typeRoots": ["client/src/types"],
+    "types": ["vite/client"],
     "incremental": true,
     "tsBuildInfoFile": ".cache/tsc-client.tsbuildinfo"
   },

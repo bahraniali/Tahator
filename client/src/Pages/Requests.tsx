@@ -11,14 +11,15 @@ import { Badge, Button, Dialog, Empty, ErrorBox, Field, FormError, Input, Money,
 import { can, useMe } from '../main.tsx';
 import { DIRECTION_LABEL, URGENCY_LABEL } from '../../../shared/glossary.ts';
 import { showInstant } from '../../../shared/time.ts';
+import { usePageData, useQueryState } from '../lib/page.ts';
 
 interface Req { id: number; partyId: number; partyName: string; direction: string; category: string; title: string; description: string | null; estValueRials: number | null; region: string | null; urgency: string; source: string; caseId: number | null; createdAt: string }
 interface Match { requestId: number | null; offeringId: number | null; partyId: number; partyName: string; title: string; score: number; why: string[] }
 
-export function Requests() {
+export function Requests(props: { status: string }) {
   const me = useMe();
-  const [status, setStatus] = useState('new');
-  const q = useLoad(() => get<Req[]>('requests.list', { status }), [status]);
+  const [status, setStatus] = useQueryState('status', props.status);
+  const q = usePageData<Req[]>();
   const [open, setOpen] = useState(false);
   const [matchFor, setMatchFor] = useState<Req | null>(null);
   return (

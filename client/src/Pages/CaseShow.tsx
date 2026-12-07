@@ -17,6 +17,7 @@ import { DealPanel } from './case/DealPanel.tsx';
 import { ContractPanel } from './case/ContractPanel.tsx';
 import { ObligationsPanel } from './case/ObligationsPanel.tsx';
 import { RfqPanel } from './case/RfqPanel.tsx';
+import { usePageData } from '../lib/page.ts';
 
 export interface Task { id: number; stageKey: string; key: string; title: string; role: string; mandatory: boolean; needsReview: boolean; state: string; blockedReason: string | null; blockedUntil: string | null; skipReason: string | null; dueDay: string | null; doneAt: string | null }
 export interface CaseData {
@@ -30,7 +31,7 @@ export interface CaseData {
 const STATE_TONE: Record<string, 'neutral' | 'ok' | 'warn' | 'bad' | 'brand'> = { todo: 'neutral', doing: 'brand', review: 'warn', done: 'ok', blocked: 'bad', skipped: 'neutral' };
 
 export function CaseShow(props: { id: number }) {
-  const q = useLoad(() => get<CaseData>('cases.show', { id: props.id }), [props.id]);
+  const q = usePageData<CaseData>();
   const tab = useQuery('tab') ?? 'tasks';
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={6} />;

@@ -10,13 +10,14 @@ import { get, post } from '../lib/api.ts';
 import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useLoad } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { OFFERING_KIND_LABEL } from '../../../shared/glossary.ts';
+import { usePageData } from '../lib/page.ts';
 
 interface Line { id?: number; lineKind: 'goods' | 'service'; title: string; priceRials: number }
 interface Offering { id: number; supplierPartyId: number; supplierName: string; category: string; title: string; kind: string; unit: string | null; cashPriceRials: number | null; barterPriceRials: number | null; monthlyCapacity: number | null; region: string | null; lines: Line[] }
 
 export function Catalog() {
   const me = useMe();
-  const q = useLoad(() => get<Offering[]>('offerings.list'));
+  const q = usePageData<Offering[]>();
   const [open, setOpen] = useState(false);
   return (
     <div>

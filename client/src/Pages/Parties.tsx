@@ -7,23 +7,24 @@
  * Never: shows a sealed value in a list.
  */
 import { useState } from 'react';
-import { get, post } from '../lib/api.ts';
+import { post } from '../lib/api.ts';
 import { Link, navigate } from '../lib/router.tsx';
-import { Badge, Button, Card, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Card, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Textarea, useForm, useToast } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { PARTY_ROLE_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
 import { Files } from '../Components/Files.tsx';
+import { usePageData, useQueryState } from '../lib/page.ts';
 
 interface Party { id: number; kind: string; name: string; phone: string | null; city: string | null; notes: string | null; isPlatform: boolean; roles: string[]; hasNationalId: boolean; hasBankAccount: boolean }
 interface Score { score: number; tier: string; limitRials: number; validUntil: string; axes: Record<string, number>; penalty: number }
 interface PartyFull extends Party { score: Score | null; cases: { id: number; number: string; title: string; side: string; status: string }[]; hasPortalUser: boolean }
 
-export function Parties() {
+export function Parties(props: { role: string; q: string }) {
   const me = useMe();
-  const [role, setRole] = useState('');
-  const [text, setText] = useState('');
-  const q = useLoad(() => get<Party[]>('parties.list', { role: role || undefined, q: text || undefined }), [role, text]);
+  const [role, setRole] = useQueryState('role', props.role);
+  const [text, setText] = useQueryState('q', props.q);
+  const q = usePageData<Party[]>();
   const [open, setOpen] = useState(false);
   return (
     <div>
@@ -88,7 +89,7 @@ const AXES: { key: string; label: string }[] = [
 
 export function PartyShow(props: { id: number }) {
   const me = useMe();
-  const q = useLoad(() => get<PartyFull>('parties.show', { id: props.id }), [props.id]);
+  const q = usePageData<PartyFull>();
   const [revealed, setRevealed] = useState<Record<string, string | null>>({});
   const [scoreOpen, setScoreOpen] = useState(false);
   const [portalOpen, setPortalOpen] = useState(false);

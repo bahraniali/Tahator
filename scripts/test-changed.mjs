@@ -13,4 +13,4 @@ const stems = changed.filter((f) => /\.(ts|tsx)$/.test(f)).map((f) => f.split('/
 const pick = broad ? all : all.filter((t) => changed.includes(t) || stems.some((s) => readFileSync(t, 'utf8').includes(`/${s}.ts`)));
 if (!pick.length) { console.log('no related tests'); process.exit(0); }
 console.log(`running ${pick.length} of ${all.length} test files`);
-process.exit(spawnSync('node', ['--import', 'tsx', '--test', '--test-concurrency=4', ...pick], { stdio: 'inherit' }).status ?? 1);
+process.exit(spawnSync('npx', ['vitest', 'run', ...pick], { stdio: 'inherit' }).status ?? 1);

@@ -1,26 +1,23 @@
 /**
- * The HTTP request pipeline: security headers, health, static files, session and CSRF, idempotency, errors and the slow-request log.
+ * The Express 5 app: security headers, /up and /health, hashed static assets, then the named routes (routes.ts), then the error answer.
  *
  * Rules: every non-GET API call needs a valid CSRF header (except sign-in); errors become plain Persian on the right field;
  * a request over 500 ms or 50 queries logs one line with the route name (never the URL with ids or query).
- * Never: leaks stack traces, SQL, or whether a row of another organisation exists; caches API data in a service worker.
+ * Never: leaks stack traces, SQL, or whether another party's row exists; serves uploaded files as static files; caches API data in a service worker.
  */
 import { sql } from 'kysely';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import type { Actor, Deps } from '../domain/context.ts';
-import { actorFromSession } from '../domain/auth/auth.ts';
+import type { Deps } from '../domain/context.ts';
 import { DomainError, Forbidden, NotFound, Unauthenticated } from '../lib/errors.ts';
-import { safeEqual } from '../lib/crypto.ts';
-import { match, type Ctx, type RouteDef } from './router.ts';
 import { APP_VERSION } from '../version.ts';
 import { log } from '../lib/log.ts';
-import './controllers/index.ts';
+import { InertiaShell } from './inertia.ts';
+import { mountRoutes } from './routes.ts';
 
-export const SESSION_COOKIE = 'tahator_session';
-
-export interface AppOptions { staticDir?: string; secureCookies?: boolean; serverTiming?: boolean }
+export interface AppOptions { staticDir?: string; secureCookies?: boolean; serverTiming?: boolean; cacheShell?: boolean }
 
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2' };
 
@@ -33,13 +30,13 @@ function securityHeaders(res: ServerResponse, secure: boolean): void {
   if (secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 }
 
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
+export function sendJson(res: ServerResponse, status: number, body: unknown): void {
   const s = JSON.stringify(body);
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(s);
 }
 
-function cookies(req: IncomingMessage): Record<string, string> {
+export function cookies(req: IncomingMessage): Record<string, string> {
   const out: Record<string, string> = {};
   for (const part of (req.headers.cookie ?? '').split(';')) {
     const i = part.indexOf('=');
@@ -48,7 +45,7 @@ function cookies(req: IncomingMessage): Record<string, string> {
   return out;
 }
 
-async function readBody(req: IncomingMessage, max: number): Promise<Record<string, unknown>> {
+export async function readBody(req: IncomingMessage, max: number): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
@@ -65,13 +62,13 @@ async function readBody(req: IncomingMessage, max: number): Promise<Record<strin
   }
 }
 
+/** Serves a built file (hashed assets, icons, manifest) with its pre-compressed copy; pages go through Inertia, never through here. */
 function serveStatic(req: IncomingMessage, res: ServerResponse, dir: string, path: string): boolean {
+  if (path === '/' || path === '/index.html' || path.startsWith('/api/')) return false;
   const safe = normalize(path).replace(/^(\.\.[/\\])+/, '');
-  let file = join(dir, safe);
-  if (!file.startsWith(dir)) return false;
+  const file = join(dir, safe);
+  if (!file.startsWith(dir) || !existsSync(file) || statSync(file).isDirectory()) return false;
   const isAsset = safe.startsWith('/assets/');
-  if (!isAsset && (!existsSync(file) || statSync(file).isDirectory())) file = join(dir, 'index.html');
-  if (!existsSync(file) || statSync(file).isDirectory()) return false;
   const accept = String(req.headers['accept-encoding'] ?? '');
   let body = file;
   let enc: string | undefined;
@@ -83,93 +80,68 @@ function serveStatic(req: IncomingMessage, res: ServerResponse, dir: string, pat
   return true;
 }
 
-/** Builds the request handler for node:http. */
+/** Builds the Express app (also a node:http request handler). */
 export function createApp(deps: Deps, opts: AppOptions = {}) {
   const secure = opts.secureCookies ?? false;
-  return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 'loopback');
+  app.set('etag', false);
+  const shell = new InertiaShell(opts.staticDir, opts.cacheShell ?? !!opts.staticDir);
+
+  app.use((req, res, next) => {
     const started = performance.now();
     const q0 = deps.db.queryCount;
-    const url = new URL(req.url ?? '/', 'http://local');
-    const method = req.method ?? 'GET';
     securityHeaders(res, secure);
-    let routeName = 'static';
-    let actor: Actor | null = null;
-    try {
-      if (url.pathname === '/up') {
-        res.writeHead(200, { 'Content-Type': 'text/plain', 'X-App-Version': APP_VERSION, 'Cache-Control': 'no-store' });
-        res.end('ok');
-        return;
-      }
-      if (url.pathname === '/health') {
-        return sendJson(res, 200, await health(deps));
-      }
-      if (!url.pathname.startsWith('/api/')) {
-        if (method === 'GET' && opts.staticDir && serveStatic(req, res, opts.staticDir, url.pathname)) return;
-        return sendJson(res, 404, { message: 'پیدا نشد.' });
-      }
-      const m = match(method, url.pathname);
-      if (!m) return sendJson(res, 404, { message: 'پیدا نشد.' });
-      const route: RouteDef = m.route;
-      routeName = route.name;
-      const raw = cookies(req)[SESSION_COOKIE];
-      let csrf = '';
-      if (route.guard.kind !== 'public') {
-        const s = await actorFromSession(deps, raw);
-        actor = s.actor;
-        csrf = s.csrf;
-        if (method !== 'GET' && !safeEqual(String(req.headers['x-csrf-token'] ?? ''), csrf)) throw new Forbidden('نشست شما کهنه شده است؛ صفحه را دوباره باز کنید.');
-        if (route.guard.kind === 'staff' && actor.kind !== 'staff') throw new NotFound();
-        if (route.guard.kind === 'party' && actor.kind !== 'party') throw new NotFound();
-      }
-      const body = method === 'GET' ? {} : await readBody(req, route.maxBody);
-      const setCookies: string[] = [];
-      const ctx: Ctx = {
-        deps, actor: actor ?? ({ userId: 0, kind: 'staff', roles: [], partyId: null, name: '' } as Actor), params: m.params, query: url.searchParams, body, req, res,
-        setCookie: (v) => setCookies.push(v),
-      };
-      const idemKey = String(req.headers['idempotency-key'] ?? '');
-      let result: unknown;
-      if (route.idempotent && idemKey && actor) {
-        result = (await deps.db.tx(async () => {
-                  const prev = await deps.db.q.selectFrom('idempotency').select(['result', 'user_id']).where('key', '=', idemKey).executeTakeFirst();
-                  if (prev && prev.user_id === actor!.userId) return JSON.parse(prev.result);
-                  const r = await route.handler(ctx);
-                  const row = { user_id: actor!.userId, result: JSON.stringify(r ?? null), created_at: new Date().toISOString() };
-                  await deps.db.q.insertInto('idempotency').values({ key: idemKey, ...row }).onDuplicateKeyUpdate(row).execute();
-                  return r;
-                }));
-      } else {
-        result = await route.handler(ctx);
-      }
-      if (setCookies.length) res.setHeader('Set-Cookie', setCookies);
-      if (opts.serverTiming && actor?.kind === 'staff') {
-        res.setHeader('Server-Timing', `app;dur=${(performance.now() - started).toFixed(1)}, db;desc="queries ${deps.db.queryCount - q0}"`);
-      }
-      if (result && typeof result === 'object' && '$raw' in result) {
-        const r = (result as { $raw: { status?: number; type: string; body: Buffer | string; filename?: string } }).$raw;
-        const headers: Record<string, string> = { 'Content-Type': r.type, 'Cache-Control': 'no-store' };
-        if (r.filename) headers['Content-Disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(r.filename)}`;
-        res.writeHead(r.status ?? 200, headers);
-        res.end(r.body);
-        return;
-      }
-      sendJson(res, 200, result ?? { ok: true });
-    } catch (e) {
-      if (e instanceof DomainError) sendJson(res, 422, { message: e.message, errors: { [e.field]: e.message } });
-      else if (e instanceof NotFound) sendJson(res, 404, { message: e.message });
-      else if (e instanceof Forbidden) sendJson(res, 403, { message: e.message });
-      else if (e instanceof Unauthenticated) sendJson(res, 401, { message: e.message });
-      else if ((e as { status?: number }).status === 404) sendJson(res, 404, { message: 'پیدا نشد.' });
-      else {
-        log('error', 'request_failed', { route: routeName, error: (e as Error).message });
-        sendJson(res, 500, { message: 'خطای پیش‌بینی‌نشده‌ای پیش آمد. دوباره امتحان کنید؛ اگر تکرار شد به پشتیبانی خبر دهید.' });
-      }
-    } finally {
+    res.on('finish', () => {
       const ms = performance.now() - started;
       const queries = deps.db.queryCount - q0;
-      if (ms > 500 || queries > 50) log('warn', 'slow_request', { route: routeName, ms: Math.round(ms), queries });
-    }
-  };
+      const name = String(res.locals.routeName ?? 'static');
+      if (ms > 500 || queries > 50) log('warn', 'slow_request', { route: name, ms: Math.round(ms), queries });
+      if (opts.serverTiming && res.locals.staff && !res.headersSent) res.setHeader('Server-Timing', `app;dur=${ms.toFixed(1)}`);
+    });
+    next();
+  });
+
+  app.get('/up', (_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'X-App-Version': APP_VERSION, 'Cache-Control': 'no-store' });
+    res.end('ok');
+  });
+  app.get('/health', async (_req, res) => { sendJson(res, 200, await health(deps)); });
+
+  if (opts.staticDir) {
+    const dir = opts.staticDir;
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      if (!serveStatic(req, res, dir, req.path)) return next();
+    });
+  }
+
+  mountRoutes(app, deps, shell, { serverTiming: !!opts.serverTiming });
+
+  app.use('/api', (_req, res) => sendJson(res, 404, { message: 'پیدا نشد.' }));
+  app.use((req, res) => shell.send(req, res, 'NotFound', {}, 404));
+
+  // Express 5 passes rejected promises here.
+  app.use((e: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (res.headersSent) return;
+    sendError(res, e, String(res.locals.routeName ?? 'static'));
+  });
+  return app;
+}
+
+/** Turns a thrown error into its HTTP answer: 422 on a field, 404, 403, 401, or a plain 500 with no details. */
+export function sendError(res: ServerResponse, e: unknown, routeName: string): void {
+  if (e instanceof DomainError) sendJson(res, 422, { message: e.message, errors: { [e.field]: e.message } });
+  else if (e instanceof NotFound) sendJson(res, 404, { message: e.message });
+  else if (e instanceof Forbidden) sendJson(res, 403, { message: e.message });
+  else if (e instanceof Unauthenticated) sendJson(res, 401, { message: e.message });
+  else if ((e as { status?: number }).status === 404) sendJson(res, 404, { message: 'پیدا نشد.' });
+  else if ((e as { type?: string }).type === 'entity.too.large') sendJson(res, 422, { message: 'حجم داده بیشتر از حد مجاز است.', errors: { file: 'حجم داده بیشتر از حد مجاز است.' } });
+  else {
+    log('error', 'request_failed', { route: routeName, error: (e as Error).message });
+    sendJson(res, 500, { message: 'خطای پیش‌بینی‌نشده‌ای پیش آمد. دوباره امتحان کنید؛ اگر تکرار شد به پشتیبانی خبر دهید.' });
+  }
 }
 
 /** Health summary for monitors: database, worker heartbeat, disk. */

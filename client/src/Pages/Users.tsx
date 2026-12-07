@@ -5,10 +5,11 @@
  * Never: shows a password or lets one be read back.
  */
 import { useState } from 'react';
-import { get, post } from '../lib/api.ts';
-import { Badge, Button, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, PageHeader, Skeleton, useForm, useLoad, useToast } from '../Components/ui.tsx';
+import { post } from '../lib/api.ts';
+import { Badge, Button, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, PageHeader, Skeleton, useForm, useToast } from '../Components/ui.tsx';
 import { STAFF_ROLE_LABEL } from '../../../shared/glossary.ts';
 import { useMe } from '../main.tsx';
+import { usePageData } from '../lib/page.ts';
 
 interface U { id: number; username: string; display_name: string; kind: string; party_id: number | null; active: number; roles: string[] }
 const STAFF = ['admin', 'broker', 'risk', 'appraiser', 'committee', 'legal', 'finance', 'inspector'];
@@ -28,7 +29,7 @@ function RolePicker(props: { value: string[]; onChange: (v: string[]) => void })
 
 export function Users() {
   const me = useMe();
-  const q = useLoad(() => get<U[]>('users.list'));
+  const q = usePageData<U[]>();
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState<U | null>(null);
   return (

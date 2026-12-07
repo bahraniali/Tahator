@@ -11,11 +11,12 @@
 
 ## Scripts
 
-- `scripts/build-client.mjs` — Builds the browser app into dist/client: esbuild bundles the React code with code splitting (rare pages in their own chunks),
+- `scripts/build-client.mjs` — Builds the browser app with Vite into dist/client, pre-compresses every file (br, gz), prints a report of every chunk,
 - `scripts/build-release.mjs` — Builds a release folder from a clean checkout: runs the full gate, copies only what the server needs (server source, migrations,
+- `scripts/db-types.ts` — Regenerates server/src/db/schema.ts (the Kysely types) from the migrations: migrates a scratch database, runs kysely-codegen on it,
 - `scripts/e2e-seed.ts` — Seeds an end-to-end test installation (a temporary folder only): staff with each role, a builder, two suppliers with portal access,
 - `scripts/e2e.mjs` — Browser test on a phone-sized screen (390×844) and a desktop: seeds a temporary installation, starts the real server,
-- `scripts/gate.mjs` — The local gate: typecheck (incremental), all tests in parallel on real databases, the client build with its bundle budget,
+- `scripts/gate.mjs` — The local gate: typecheck (incremental), the Kysely types against the migrations, all tests (Vitest, one MariaDB database per worker),
 - `scripts/map.mjs` — Builds the code map in docs/map.md and docs/map/*.md from the code itself (parsed with the TypeScript compiler, never run):
 - `scripts/sign-release.mjs` — Signs a release's SHA256SUMS with the Ed25519 private key, run by the key holder on their own machine.
 - `scripts/test-changed.mjs` — Runs only the test files related to what changed since the last commit (a test whose name or imports match a changed module),

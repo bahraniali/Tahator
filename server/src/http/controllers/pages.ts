@@ -1,0 +1,34 @@
+/**
+ * Inertia pages: each page names its React component and loads its props by reusing the JSON handler of the same data,
+ * so a page and its API never disagree about what a person may see.
+ *
+ * Rules: staff pages take staff actors, portal pages take party actors (others see the not-found page);
+ * the home page is the today list for staff and the portal for a party; filters come from the query string.
+ * Never: decides a rule here; adds a prop that the matching JSON route would not return.
+ */
+import { page, callRoute, REDIRECT_HOME } from '../router.ts';
+
+const staff = { kind: 'staff' } as const;
+const party = { kind: 'party' } as const;
+const id = (p: Record<string, string>) => Number(p.id);
+
+page('page.login', { kind: 'public' }, (actor) => (actor ? REDIRECT_HOME : 'Login'));
+page('page.home', { kind: 'auth' }, (actor) => (actor?.kind === 'party' ? 'PortalHome' : 'Today'),
+  async (ctx) => ({ data: await callRoute(ctx.actor.kind === 'party' ? 'portal.home' : 'inbox.today', ctx) }));
+page('page.board', staff, 'Board', async (ctx) => ({ kind: ctx.params.kind === 'purchase' ? 'purchase' : 'barter', data: await callRoute('board.show', ctx) }));
+page('page.case', staff, 'CaseShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('cases.show', ctx) }));
+page('page.requests', staff, 'Requests', async (ctx) => ({ status: ctx.query.get('status') ?? 'new', data: await callRoute('requests.list', ctx) }));
+page('page.parties', staff, 'Parties', async (ctx) => ({ role: ctx.query.get('role') ?? '', q: ctx.query.get('q') ?? '', data: await callRoute('parties.list', ctx) }));
+page('page.party', staff, 'PartyShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('parties.show', ctx) }));
+page('page.projects', staff, 'Projects', async (ctx) => ({ projects: await callRoute('projects.list', ctx), assets: await callRoute('assets.list', ctx) }));
+page('page.catalog', staff, 'Catalog', async (ctx) => ({ data: await callRoute('offerings.list', ctx) }));
+page('page.users', staff, 'Users', async (ctx) => ({ data: await callRoute('users.list', ctx) }));
+page('page.rfq', staff, 'RfqShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('rfqs.show', ctx) }));
+page('page.inspect', staff, 'Inspect', async (ctx) => ({ data: await callRoute('obligations.mine', ctx) }));
+page('page.disputes', staff, 'Disputes', async (ctx) => ({ status: ctx.query.get('status') ?? 'open', data: await callRoute('disputes.list', ctx) }));
+page('page.dispute', staff, 'DisputeShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('disputes.show', ctx) }));
+page('page.liquidity', staff, 'Liquidity', async (ctx) => ({ data: await callRoute('liquidity.list', ctx) }));
+page('page.investors', staff, 'Investors', async (ctx) => ({ data: await callRoute('investors.overview', ctx) }));
+page('page.reports', staff, 'Reports', async (ctx) => ({ data: await callRoute('reports.summary', ctx) }));
+page('page.portal', party, 'PortalHome', async (ctx) => ({ data: await callRoute('portal.home', ctx) }));
+page('page.portalCase', party, 'PortalCase', async (ctx) => ({ id: id(ctx.params), data: await callRoute('portal.case', ctx) }));

@@ -5,10 +5,10 @@
  * Rules: numbers only from the server; each tile links to the page where the person can act.
  * Never: shows a made-up trend or a placeholder number.
  */
-import { get } from '../lib/api.ts';
 import { Link } from '../lib/router.tsx';
-import { Card, ErrorBox, Money, PageHeader, Skeleton, useLoad } from '../Components/ui.tsx';
+import { Card, ErrorBox, Money, PageHeader, Skeleton } from '../Components/ui.tsx';
 import { showDay } from '../../../shared/time.ts';
+import { usePageData } from '../lib/page.ts';
 
 interface Summary {
   today: string;
@@ -25,7 +25,7 @@ const STAGE: Record<string, string> = { intake: 'ورودی', screening: 'ارز
 const n = (x: number) => x.toLocaleString('fa-IR');
 
 export function Reports() {
-  const q = useLoad(() => get<Summary>('reports.summary'));
+  const q = usePageData<Summary>();
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={6} />;
   const s = q.data;

@@ -4,8 +4,7 @@
  * Rules: each handler reads input, calls one domain function with ctx.actor, and shapes the answer.
  * Never: filters private data here instead of in the domain.
  */
-import { on, b, idParam, type Ctx } from '../router.ts';
-import { SESSION_COOKIE } from '../app.ts';
+import { on, b, idParam, SESSION_COOKIE, type Ctx } from '../router.ts';
 import { createPartyUser, createStaffUser, listUsers, login, logout, setRoles, type LoginResult } from '../../domain/auth/auth.ts';
 import { createParty, listParties, revealSealed, type PartyRole } from '../../domain/parties/parties.ts';
 import { createAsset, createProject, listAssets, listProjects, setProgress, type AssetKind } from '../../domain/projects/projects.ts';
@@ -27,7 +26,7 @@ function sessionCookie(token: string, maxAgeSec: number): string {
   return `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secure() ? '; Secure' : ''}`;
 }
 
-function me(ctx: Ctx, csrf?: string) {
+export function me(ctx: Ctx, csrf?: string) {
   const a = ctx.actor;
   return {
     userId: a.userId, name: a.name, kind: a.kind, roles: a.roles, partyId: a.partyId, csrf,
@@ -56,8 +55,7 @@ on('auth.logout', { kind: 'auth' }, async (ctx) => {
 }, { idempotent: false });
 
 on('auth.me', { kind: 'auth' }, async (ctx) => {
-  const csrf = (await ctx.deps.db.get<{ csrf: string }>('SELECT csrf FROM sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 1', ctx.actor.userId))?.csrf;
-  return me(ctx, csrf);
+  return me(ctx, ctx.csrf);
 });
 
 on('users.list', { kind: 'staff', perm: 'users.manage' }, async (ctx) => await listUsers(ctx.deps, ctx.actor));

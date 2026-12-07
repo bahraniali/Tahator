@@ -1,21 +1,23 @@
 /**
- * The app entry: loads who is signed in, picks the staff app or the party portal, and routes pages.
+ * The app entry: Inertia shows the page the server named, with its props; who is signed in comes with every page.
  *
  * Rules: daily pages (today, board, case) load with the app; rare pages load in the background as chunks;
  * a party user never sees a staff page (the server also refuses, this only avoids a dead screen).
  * Never: decides permissions here; the server decides, the UI only hides what would be refused.
  */
 import { createRoot } from 'react-dom/client';
-import { lazy, Suspense, createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createInertiaApp, router, usePage } from '@inertiajs/react';
+import { createContext, useContext, type ComponentType } from 'react';
 import './app.css';
-import { get, setCsrf } from './lib/api.ts';
-import { matchPath, navigate, registerPrefetch, usePath } from './lib/router.tsx';
-import { ErrorBox, Skeleton, ToastHost } from './Components/ui.tsx';
+import { setCsrf } from './lib/api.ts';
+import { navigate, registerPrefetch } from './lib/router.tsx';
+import { ToastHost } from './Components/ui.tsx';
 import { Shell } from './Components/Shell.tsx';
 import { Login } from './Pages/Login.tsx';
 import { Today } from './Pages/Today.tsx';
 import { Board } from './Pages/Board.tsx';
 import { CaseShow } from './Pages/CaseShow.tsx';
+import { NotFound } from './Pages/NotFound.tsx';
 
 export interface Me { userId: number; name: string; kind: 'staff' | 'party'; roles: string[]; partyId: number | null; permissions: string[]; barterTypes: { key: string; label: string }[]; csrf?: string }
 const MeCtx = createContext<Me | null>(null);
@@ -36,21 +38,6 @@ const load = {
   reports: () => import('./Pages/Reports.tsx'),
   portal: () => import('./Pages/Portal.tsx'),
 };
-const Requests = lazy(() => load.requests().then((m) => ({ default: m.Requests })));
-const Parties = lazy(() => load.parties().then((m) => ({ default: m.Parties })));
-const PartyShow = lazy(() => load.parties().then((m) => ({ default: m.PartyShow })));
-const Projects = lazy(() => load.projects().then((m) => ({ default: m.Projects })));
-const Catalog = lazy(() => load.catalog().then((m) => ({ default: m.Catalog })));
-const Users = lazy(() => load.users().then((m) => ({ default: m.Users })));
-const RfqShow = lazy(() => load.rfq().then((m) => ({ default: m.RfqShow })));
-const Inspect = lazy(() => load.inspect().then((m) => ({ default: m.Inspect })));
-const Disputes = lazy(() => load.disputes().then((m) => ({ default: m.Disputes })));
-const DisputeShow = lazy(() => load.disputes().then((m) => ({ default: m.DisputeShow })));
-const Liquidity = lazy(() => load.liquidity().then((m) => ({ default: m.Liquidity })));
-const Investors = lazy(() => load.investors().then((m) => ({ default: m.Investors })));
-const Reports = lazy(() => load.reports().then((m) => ({ default: m.Reports })));
-const PortalHome = lazy(() => load.portal().then((m) => ({ default: m.PortalHome })));
-const PortalCase = lazy(() => load.portal().then((m) => ({ default: m.PortalCase })));
 
 registerPrefetch('/requests', load.requests);
 registerPrefetch('/parties', load.parties);
@@ -65,65 +52,62 @@ registerPrefetch('/investors', load.investors);
 registerPrefetch('/reports', load.reports);
 registerPrefetch('/portal', load.portal);
 
-type Page = { pattern: string; render: (p: Record<string, string>) => ReactNode };
-const STAFF_PAGES: Page[] = [
-  { pattern: '/', render: () => <Today /> },
-  { pattern: '/board/:kind', render: (p) => <Board kind={p.kind === 'purchase' ? 'purchase' : 'barter'} /> },
-  { pattern: '/cases/:id', render: (p) => <CaseShow id={Number(p.id)} /> },
-  { pattern: '/requests', render: () => <Requests /> },
-  { pattern: '/parties', render: () => <Parties /> },
-  { pattern: '/parties/:id', render: (p) => <PartyShow id={Number(p.id)} /> },
-  { pattern: '/projects', render: () => <Projects /> },
-  { pattern: '/catalog', render: () => <Catalog /> },
-  { pattern: '/users', render: () => <Users /> },
-  { pattern: '/rfqs/:id', render: (p) => <RfqShow id={Number(p.id)} /> },
-  { pattern: '/inspect', render: () => <Inspect /> },
-  { pattern: '/disputes', render: () => <Disputes /> },
-  { pattern: '/disputes/:id', render: (p) => <DisputeShow id={Number(p.id)} /> },
-  { pattern: '/liquidity', render: () => <Liquidity /> },
-  { pattern: '/investors', render: () => <Investors /> },
-  { pattern: '/reports', render: () => <Reports /> },
-];
-const PARTY_PAGES: Page[] = [
-  { pattern: '/', render: () => <PortalHome /> },
-  { pattern: '/portal', render: () => <PortalHome /> },
-  { pattern: '/portal/cases/:id', render: (p) => <PortalCase id={Number(p.id)} /> },
-];
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyPage = ComponentType<any>;
+/** The page components by the name the server sends; daily pages are in the first load, rare ones are chunks. */
+const PAGES: Record<string, () => AnyPage | Promise<AnyPage>> = {
+  Login: () => LoginPage,
+  NotFound: () => NotFound,
+  Today: () => Today,
+  Board: () => Board,
+  CaseShow: () => CaseShow,
+  Requests: () => load.requests().then((m) => m.Requests),
+  Parties: () => load.parties().then((m) => m.Parties),
+  PartyShow: () => load.parties().then((m) => m.PartyShow),
+  Projects: () => load.projects().then((m) => m.Projects),
+  Catalog: () => load.catalog().then((m) => m.Catalog),
+  Users: () => load.users().then((m) => m.Users),
+  RfqShow: () => load.rfq().then((m) => m.RfqShow),
+  Inspect: () => load.inspect().then((m) => m.Inspect),
+  Disputes: () => load.disputes().then((m) => m.Disputes),
+  DisputeShow: () => load.disputes().then((m) => m.DisputeShow),
+  Liquidity: () => load.liquidity().then((m) => m.Liquidity),
+  Investors: () => load.investors().then((m) => m.Investors),
+  Reports: () => load.reports().then((m) => m.Reports),
+  PortalHome: () => load.portal().then((m) => m.PortalHome),
+  PortalCase: () => load.portal().then((m) => m.PortalCase),
+};
 
-function NotFoundPage() {
-  return <ErrorBox message="این صفحه پیدا نشد." retry={() => navigate('/')} />;
+function LoginPage() {
+  return <Login onDone={() => navigate('/')} />;
 }
 
-function App() {
-  const path = usePath();
-  const [me, setMe] = useState<Me | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [n, setN] = useState(0);
-  const onLogin = path.startsWith('/login');
-
-  useEffect(() => {
-    if (onLogin) return;
-    get<Me>('auth.me').then((m) => { setCsrf(m.csrf); setMe(m); setError(null); }).catch((e: Error) => setError(e.message));
-  }, [onLogin, n]);
-
-  if (onLogin) return <Login onDone={() => { setMe(null); setN((x) => x + 1); navigate('/'); }} />;
-  if (error) return <div className="p-4"><ErrorBox message={error} retry={() => setN((x) => x + 1)} /></div>;
-  if (!me) return <div className="p-4"><Skeleton lines={5} /></div>;
-
-  const pages = me.kind === 'party' ? PARTY_PAGES : STAFF_PAGES;
-  const pathname = path.split('?')[0]!;
-  let content: ReactNode = <NotFoundPage />;
-  for (const p of pages) {
-    const params = matchPath(p.pattern, pathname);
-    if (params) { content = p.render(params); break; }
-  }
+/** The frame around a signed-in page: who is signed in, the menu, the toast host. Sign-in has no frame. */
+function Framed(props: { page: AnyPage; pageProps: Record<string, unknown> }) {
+  const { url } = usePage();
+  const me = props.pageProps.me as Me | null;
+  const Page = props.page;
+  if (!me) return <Page {...props.pageProps} />;
+  setCsrf(me.csrf);
   return (
     <MeCtx.Provider value={me}>
-      <Shell me={me} path={pathname}>
-        <Suspense fallback={<Skeleton lines={5} />}>{content}</Suspense>
+      <Shell me={me} path={url.split('?')[0]!}>
+        <Page key={url.split('?')[0]} {...props.pageProps} />
       </Shell>
     </MeCtx.Provider>
   );
 }
 
-createRoot(document.getElementById('app')!).render(<ToastHost><App /></ToastHost>);
+// Offline, a visit simply does not happen: the page stays, the offline queue keeps evidence, and reload() shows the offline message.
+router.on('networkError', (e) => { e.preventDefault(); });
+
+void createInertiaApp({
+  progress: false, // the progress bar injects an inline style, which the CSP refuses
+  resolve: async (name: string) => {
+    const page = await (PAGES[name] ?? PAGES.NotFound!)();
+    return (p: Record<string, unknown>) => <Framed page={page} pageProps={p} />;
+  },
+  setup({ el, App, props }) {
+    createRoot(el!).render(<ToastHost><App {...props} /></ToastHost>);
+  },
+});

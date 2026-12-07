@@ -6,17 +6,63 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { world } from './helpers.ts';
 import { serve, usernameOf } from './http-helpers.ts';
-import { allRoutes } from '../src/http/router.ts';
-import { ROUTES, route, type RouteName } from '../../shared/routes.ts';
+import { allPages, allRoutes } from '../src/http/router.ts';
+import { API, PAGES, route, type ApiName, type PageName } from '../../shared/routes.ts';
 import '../src/http/controllers/index.ts';
 import { cast, toExecution } from './scenario.ts';
 
-test('every route in the shared table is registered, and only sign-in is public', () => {
+test('every route and page in the shared table is registered, and only sign-in is public', () => {
   const names = new Set(allRoutes().map((r) => r.name));
-  const missing = (Object.keys(ROUTES) as RouteName[]).filter((n) => !names.has(n));
-  assert.deepEqual(missing, []);
+  assert.deepEqual((Object.keys(API) as ApiName[]).filter((n) => !names.has(n)), []);
+  const pages = new Set(allPages().map((p) => p.name));
+  assert.deepEqual((Object.keys(PAGES) as PageName[]).filter((n) => !pages.has(n)), []);
   assert.deepEqual(allRoutes().filter((r) => r.guard.kind === 'public').map((r) => r.name), ['auth.login']);
-  for (const r of allRoutes()) assert.ok(['public', 'staff', 'party', 'auth'].includes(r.guard.kind), r.name);
+  assert.deepEqual(allPages().filter((r) => r.guard.kind === 'public').map((r) => r.name), ['page.login']);
+  for (const r of [...allRoutes(), ...allPages()]) assert.ok(['public', 'staff', 'party', 'auth'].includes(r.guard.kind), r.name);
+});
+
+test('pages: no session goes to sign-in, a party gets the not-found page on staff pages and staff on portal pages, Inertia visits get JSON', async () => {
+  const w = await world();
+  const party = await w.party(['supplier']);
+  const portalUser = await w.portal(party);
+  const broker = await w.staff(['broker']);
+  const s = await serve(w);
+  try {
+    const anon = await fetch(`${s.base}/board/barter`, { redirect: 'manual' });
+    assert.equal(anon.status, 303);
+    assert.equal(anon.headers.get('location'), '/login');
+    const anonX = await fetch(`${s.base}/board/barter`, { redirect: 'manual', headers: { 'X-Inertia': 'true' } });
+    assert.equal(anonX.status, 409);
+    assert.equal(anonX.headers.get('x-inertia-location'), '/login');
+    const login = await fetch(`${s.base}/login`);
+    assert.equal(login.status, 200);
+    assert.match(await login.text(), /<script data-page="app" type="application\/json">\{"component":"Login"/);
+
+    const p = s.client();
+    await p.login(await usernameOf(w, portalUser.userId), 'password-12345');
+    for (const pg of allPages().filter((x) => x.guard.kind === 'staff')) {
+      const r = await p.call('GET', route(pg.name, { id: 1, kind: 'barter' }));
+      assert.equal(r.status, 404, `${pg.name} answered ${r.status} to a portal user`);
+    }
+    const home = await p.call('GET', '/', undefined, { 'X-Inertia': 'true' });
+    assert.equal(home.json.component, 'PortalHome');
+    assert.equal(home.json.props.me.partyId, party);
+
+    const st = s.client();
+    await st.login(await usernameOf(w, broker.userId), 'password-12345');
+    for (const pg of allPages().filter((x) => x.guard.kind === 'party')) {
+      const r = await st.call('GET', route(pg.name, { id: 1 }));
+      assert.equal(r.status, 404, `${pg.name} answered ${r.status} to staff`);
+    }
+    const board = await st.call('GET', '/board/barter', undefined, { 'X-Inertia': 'true' });
+    assert.equal(board.json.component, 'Board');
+    assert.ok(Array.isArray(board.json.props.data.stages));
+    const stale = await st.call('GET', '/board/barter', undefined, { 'X-Inertia': 'true', 'X-Inertia-Version': 'old' });
+    assert.equal(stale.status, 409);
+    assert.equal((await st.call('GET', '/login', undefined, { 'X-Inertia': 'true' })).status, 409, 'signed in: the sign-in page sends home');
+  } finally {
+    await s.close();
+  }
 });
 
 test('a portal user gets 404 on every staff route, a staff user 404 on every portal route', async () => {

@@ -12,13 +12,14 @@ import { Badge, Button, Empty, ErrorBox, Field, FormError, Money, MoneyInput, Pa
 import { can, useMe } from '../main.tsx';
 import { LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL } from '../../../shared/glossary.ts';
 import { showInstant } from '../../../shared/time.ts';
+import { usePageData } from '../lib/page.ts';
 
 interface Row { id: number; partyName: string; assetTitle: string; shareBp: number; releasedBp: number; shareStatus: string; builderName: string; caseId: number | null; expectedRials: number; method: string; status: string; offerRials: number | null; discountBp: number | null; buyerName: string | null; createdAt: string; suggestedDiscountBp: number; suggestedOfferRials: number }
 
 const pct = (bp: number) => `${(bp / 100).toLocaleString('fa-IR', { maximumFractionDigits: 1 })}٪`;
 
 export function Liquidity() {
-  const q = useLoad(() => get<Row[]>('liquidity.list'));
+  const q = usePageData<Row[]>();
   return (
     <div>
       <PageHeader title="نقدشوندگی" subtitle="تأمین‌کنندگانی که سهم ملک دارند و نقد لازم دارند؛ به ترتیب رسیدن." />

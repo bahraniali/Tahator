@@ -6,16 +6,16 @@
  * Never: needs a laptop.
  */
 import { useEffect, useState } from 'react';
-import { get } from '../lib/api.ts';
 import { flush, onQueueChange, queue } from '../lib/offline.ts';
-import { Badge, Button, Empty, ErrorBox, PageHeader, Skeleton, useLoad, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Empty, ErrorBox, PageHeader, Skeleton, useToast } from '../Components/ui.tsx';
 import { ObligationCard, type Obligation } from '../Components/Obligation.tsx';
 import { can, useMe } from '../main.tsx';
+import { usePageData } from '../lib/page.ts';
 
 export function Inspect() {
   const me = useMe();
   const toast = useToast();
-  const q = useLoad(() => get<(Obligation & { canReview: boolean })[]>('obligations.mine'));
+  const q = usePageData<(Obligation & { canReview: boolean })[]>();
   const [waiting, setWaiting] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
