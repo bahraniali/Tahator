@@ -9,7 +9,7 @@ import { B, cast, next, toExecution } from './scenario.ts';
 import { getCase } from '../src/domain/board/cases.ts';
 import { getDealForCase, releaseGuarantee } from '../src/domain/deals/deals.ts';
 import { obligationsForCase, releaseRetention, reviewObligation, submitEvidence } from '../src/domain/execution/obligations.ts';
-import { closeDispute, escalate, evidenceBundle, listDisputes, openDispute, recordBreach, resolveDispute, showDispute } from '../src/domain/disputes/disputes.ts';
+import { closeDispute, disputeCandidates, escalate, evidenceBundle, listDisputes, openDispute, recordBreach, resolveDispute, showDispute } from '../src/domain/disputes/disputes.ts';
 import { currentScore } from '../src/domain/qualification/qualification.ts';
 import { dealBalances } from '../src/domain/ledger/ledger.ts';
 import { summary } from '../src/domain/reports/reports.ts';
@@ -122,4 +122,18 @@ test('termination: unearned shares return, the faulting party\'s guarantee is se
   assert.equal((await c.w.deps.db.get<{ status: string }>('SELECT status FROM assets WHERE id = ?', c.unit))!.status, 'free');
   assert.equal((await c.w.deps.db.get<{ status: string }>('SELECT status FROM guarantees WHERE deal_id = ?', dealId))!.status, 'seized');
   assert.equal((await currentScore(c.w.deps, c.supplier))!.tier, 'B', '90 − 25 = 65');
+});
+
+test('staff record a dispute by hand from a call: the candidates list, the channel in the event, the obligation leaves the list; a party objects from the portal', async () => {
+  const { c, goods, service } = await setup();
+  assert.equal((await caught(async () => await disputeCandidates(c.w.deps, c.inspector1)))!.name, 'Forbidden');
+  const before = await disputeCandidates(c.w.deps, c.legal1);
+  assert.ok(before.some((o) => o.id === goods.id && o.obligorName && o.caseNumber));
+  assert.match((await caught(async () => await openDispute(c.w.deps, c.legal1, goods.id, { summary: 'x', channel: 'portal' })))!.message, /راه رسیدن خبر/);
+  const id = await openDispute(c.w.deps, c.legal1, goods.id, { summary: 'سازنده تلفنی گفت چیلر نرسیده', channel: 'phone' });
+  assert.match((await showDispute(c.w.deps, c.legal1, id)).events[0]!.text, /ثبت دستی \(از راه تماس تلفنی\)/);
+  assert.ok(!(await disputeCandidates(c.w.deps, c.legal1)).some((o) => o.id === goods.id));
+  const supplierUser = await c.w.portal(c.supplier);
+  const id2 = await openDispute(c.w.deps, supplierUser, service.id, { summary: 'کارگاه آماده نبود' });
+  assert.match((await showDispute(c.w.deps, c.legal1, id2)).events[0]!.text, /اعتراض طرف از پرتال/);
 });

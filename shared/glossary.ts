@@ -29,6 +29,7 @@ export const OBLIGATION_STATE_LABEL: Record<string, string> = { open: 'باز', 
 export const HEALTH_LABEL: Record<string, string> = { green: 'طبق برنامه', yellow: 'نزدیک مهلت', red: 'دیرکرد یا رد' };
 export const GUARANTEE_KIND_LABEL: Record<string, string> = { cheque: 'چک', promissory_note: 'سفته', bank_guarantee: 'ضمانت‌نامه بانکی', power_of_attorney: 'وکالت', platform_guarantee: 'ضمانت مجموعه' };
 export const DISPUTE_STEP_LABEL: Record<number, string> = { 1: 'اخطار رسمی', 2: 'مذاکره با میانجی‌گری', 3: 'کارشناسی مستقل', 4: 'داوری', 5: 'اجرا' };
+export const DISPUTE_CHANNEL_LABEL: Record<string, string> = { phone: 'تماس تلفنی', visit: 'بازدید کارگاه', letter: 'نامه', message: 'پیام', meeting: 'جلسه', portal: 'پرتال' };
 export const DISPUTE_OUTCOME_LABEL: Record<string, string> = { settlement: 'توافق اصلاحی', compensation: 'جبران یا تعدیل ارزش', replacement: 'جایگزینی تأمین‌کننده یا دارایی', termination: 'فسخ و استرداد' };
 export const LIQUIDITY_METHOD_LABEL: Record<string, string> = { buyback: 'بازخرید توسط سازنده', transfer: 'انتقال به خریدار', intermediary: 'خرید توسط مجموعه' };
 export const LIQUIDITY_STATUS_LABEL: Record<string, string> = { queued: 'در صف', offered: 'پیشنهاد داده شد', done: 'انجام شد', cancelled: 'لغو شد' };

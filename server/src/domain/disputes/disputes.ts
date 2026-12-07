@@ -4,7 +4,8 @@
  * four outcomes (corrective settlement, compensation, replacement of the supplier, termination), a penalty on the faulting party's score
  * and an evidence bundle for the expert or arbitrator.
  *
- * Rules: opening a dispute pauses the obligation and marks the case; an already-accepted obligation moves its value into suspense:<id>;
+ * Rules: staff may record a dispute by hand (a phone call, a site visit, a letter) on any unpaused obligation of an active case,
+ * and a party may object from the portal; opening a dispute pauses the obligation and marks the case; an already-accepted obligation moves its value into suspense:<id>;
  * every step has a due day and a written note; resolution writes its own ledger journals (never edits old ones);
  * compensation is booked as an adjustment plus a payment obligation from the faulting party, so the deal's ledger still nets to zero.
  * Never: deletes a dispute event; releases a blocked share before resolution.
@@ -22,6 +23,7 @@ import { alert } from '../alerts.ts';
 import { registerScheduler } from '../../worker/worker.ts';
 import { addDays, showDay, showInstant } from '../../../../shared/time.ts';
 import { formatToman, isValidRials } from '../../../../shared/money.ts';
+import { DISPUTE_CHANNEL_LABEL as DISPUTE_CHANNEL } from '../../../../shared/glossary.ts';
 import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
 
@@ -43,8 +45,9 @@ async function devent(deps: Deps, actor: Actor | null, disputeId: number, kind: 
 }
 
 /** Opens a dispute on an obligation: staff (legal) or a party of the obligation from the portal. */
-export async function openDispute(deps: Deps, actor: Actor, obligationId: number, input: { summary: string; againstPartyId?: number }): Promise<number> {
+export async function openDispute(deps: Deps, actor: Actor, obligationId: number, input: { summary: string; againstPartyId?: number; channel?: string }): Promise<number> {
   ensure(input.summary?.trim(), 'شرح اختلاف را بنویسید.', 'summary');
+  ensure(!input.channel || (input.channel in DISPUTE_CHANNEL && input.channel !== 'portal'), 'راه رسیدن خبر را از فهرست انتخاب کنید.', 'channel');
   return deps.db.tx(async () => {
     const q = deps.db.q;
     const o = await getObligation(deps, obligationId);
@@ -67,7 +70,8 @@ export async function openDispute(deps: Deps, actor: Actor, obligationId: number
       await postJournal(deps, actor, { dealId: deal.id, kind: 'suspense', memo: `تعلیق ارزش «${o.title}» به خاطر اختلاف`, ref: `suspense:${id}`,
         lines: [{ account: `party:${o.obligor_party_id}`, amount: -o.value_rials }, { account: `suspense:${id}`, amount: o.value_rials }] });
     }
-    await devent(deps, actor, id, 'open', `اختلاف ثبت شد: ${input.summary.trim()} — گام ۱ (${STEP_NAME[1]}) تا ${showDay(addDays(today(deps), STEP_DAYS[1]!))}`);
+    const via = actor.kind === 'party' ? `اعتراض طرف از ${DISPUTE_CHANNEL.portal}` : `ثبت دستی${input.channel ? ` (از راه ${DISPUTE_CHANNEL[input.channel]})` : ''}`;
+    await devent(deps, actor, id, 'open', `${via}: ${input.summary.trim()} — گام ۱ (${STEP_NAME[1]}) تا ${showDay(addDays(today(deps), STEP_DAYS[1]!))}`);
     await caseEvent(deps, actor, deal.case_id, 'dispute', `اختلاف بر سر «${o.title}» ثبت شد.`);
     await audit(deps, actor, 'dispute.open', 'dispute', id);
     await alert(deps, { partyId: against }, 'اخطار رسمی درباره تعهد شما', `«${o.title}»: ${input.summary.trim()} — مهلت پاسخ ${STEP_DAYS[1]!.toLocaleString('fa-IR')} روز`, `/portal/cases/${deal.case_id}`, `dispute:${id}:1`);
@@ -242,6 +246,16 @@ function visible(actor: Actor, d: DisputeRow): void {
 }
 
 /** Disputes in one status (or all), the nearest step deadline first. */
+/** Obligations a staff member may open a dispute on by hand: unpaused, in an active case; with case and party names for the wizard. */
+export async function disputeCandidates(deps: Deps, actor: Actor) {
+  requirePerm(actor, 'disputes.write');
+  return deps.db.q.selectFrom('obligations as o').innerJoin('deals as d', 'd.id', 'o.deal_id').innerJoin('cases as c', 'c.id', 'd.case_id')
+    .innerJoin('parties as ob', 'ob.id', 'o.obligor_party_id').innerJoin('parties as be', 'be.id', 'o.beneficiary_party_id')
+    .select(['o.id', 'o.title', 'o.kind', 'o.state', 'o.due_day as dueDay', 'o.value_rials as valueRials', 'c.id as caseId', 'c.number as caseNumber', 'c.title as caseTitle',
+      'o.obligor_party_id as obligorPartyId', 'ob.name as obligorName', 'o.beneficiary_party_id as beneficiaryPartyId', 'be.name as beneficiaryName'])
+    .where('o.paused', '=', 0).where('c.status', '=', 'active').orderBy('c.id', 'desc').orderBy('o.due_day').limit(500).execute();
+}
+
 export async function listDisputes(deps: Deps, actor: Actor, status: 'open' | 'resolved' | 'closed' | 'all' = 'open') {
   requirePerm(actor, 'cases.read');
   let q = deps.db.q.selectFrom('disputes as d').innerJoin('cases as c', 'c.id', 'd.case_id').innerJoin('parties as a', 'a.id', 'd.against_party_id').leftJoin('parties as r', 'r.id', 'd.raised_by_party_id')
