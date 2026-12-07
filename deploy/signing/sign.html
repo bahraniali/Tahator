@@ -65,6 +65,21 @@
     <button id="copySig" class="secondary">کپی امضا</button>
   </div>
 </section>
+<section id="ci">
+  <h2>۳. کلید امضای خودکار در GitHub (فقط یک بار)</h2>
+  <p>با این کلید، GitHub هر نسخه را خودش امضا می‌کند و دیگر لازم نیست برای هر نسخه امضا را بچسبانید. نصب روی سرور همچنان فقط با لمس شما در تنظیمات انجام می‌شود.</p>
+  <button id="makeCi">ساختن کلید خودکار</button>
+  <div id="ciBox" hidden>
+    <p><b>گام الف — کلید خصوصی (فقط در GitHub، هرگز در گفتگو):</b> دکمهٔ زیر را بزنید، بعد صفحهٔ «New secret» مخزن را باز کنید، در Name بنویسید <b dir="ltr">RELEASE_SIGNING_KEY</b>، در Secret بچسبانید و «Add secret» را بزنید.</p>
+    <button id="copyCiPriv">کپی کلید خصوصی برای GitHub</button>
+    <p><a id="ciLink" href="https://github.com/bahraniali/tahator/settings/secrets/actions/new" target="_blank" rel="noreferrer">باز کردن صفحهٔ New secret در GitHub</a></p>
+    <p><b>گام ب — کلید عمومی (پخش آن بی‌خطر است):</b> این را کپی کنید و در گفتگو بچسبانید.</p>
+    <div id="ciPub" class="out"></div>
+    <button id="copyCiPub" class="secondary">کپی کلید عمومی</button>
+    <button id="clearCi" class="secondary">پاک کردن کلید از این صفحه</button>
+  </div>
+  <div id="ciMsg" class="msg"></div>
+</section>
 <p><small>اگر این صفحه گفت «مرورگر شما امضای Ed25519 را ندارد»، آن را در کروم یا سافاری تازه باز کنید.</small></p>
 
 <script>
@@ -171,6 +186,27 @@ $('sign').onclick = async () => {
   $('sigBox').hidden = false;
   say(m, 'نسخهٔ ' + r.version + ' امضا شد.', 'ok');
 };
+
+// The CI key: made here, shown only as a copy button (never on screen, never downloaded); the private part goes to GitHub Secrets.
+let ciPrivPem = '';
+$('makeCi').onclick = async () => {
+  const m = $('ciMsg');
+  if (!(await hasEd25519())) return say(m, 'مرورگر شما امضای Ed25519 را ندارد.', 'bad');
+  const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+  const pkcs8 = await crypto.subtle.exportKey('pkcs8', kp.privateKey);
+  const spki = await crypto.subtle.exportKey('spki', kp.publicKey);
+  ciPrivPem = '-----BEGIN PRIVATE KEY-----\n' + b64(pkcs8).match(/.{1,64}/g).join('\n') + '\n-----END PRIVATE KEY-----\n';
+  $('ciPub').textContent = 'TAHATOR-PUBKEY ci ' + (await fingerprint(spki)) + '\n' + pem(spki);
+  $('ciBox').hidden = false;
+  say(m, 'کلید ساخته شد. اول گام الف، بعد گام ب.', 'ok');
+};
+$('copyCiPriv').onclick = async () => {
+  if (!ciPrivPem) return;
+  try { await navigator.clipboard.writeText(ciPrivPem); say($('ciMsg'), 'کلید خصوصی کپی شد؛ فقط در GitHub بچسبانید.', 'ok'); }
+  catch { say($('ciMsg'), 'کپی نشد؛ صفحه را در کروم یا سافاری باز کنید.', 'bad'); }
+};
+$('clearCi').onclick = () => { ciPrivPem = ''; $('ciBox').hidden = true; $('ciPub').textContent = ''; say($('ciMsg'), 'کلید از این صفحه پاک شد.', 'ok'); };
+$('copyCiPub').onclick = async () => { try { await navigator.clipboard.writeText($('ciPub').textContent); } catch { getSelection().selectAllChildren($('ciPub')); } };
 
 const copy = (id) => async () => { try { await navigator.clipboard.writeText($(id).textContent); } catch { getSelection().selectAllChildren($(id)); } };
 $('copyPub').onclick = copy('pub');

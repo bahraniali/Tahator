@@ -49,3 +49,4 @@
 - `docs/decisions/0019-corner-ladder.md` — 0019 One corner ladder
 - `docs/decisions/0020-cards-not-dropdowns.md` — 0020 Cards and sheets instead of drop-downs
 - `docs/decisions/0021-fixed-categories.md` — 0021 A fixed category tree for goods and services
+- `docs/decisions/0022-ci-signing.md` — 0022 Releases are signed in GitHub with a second key

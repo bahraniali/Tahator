@@ -5,12 +5,14 @@
  *
  * Rules: the web app only drops request files and uploaded bundles in UPDATE_DIR; this code re-verifies a release right before
  * installing it; the old slot keeps serving until the new one has answered /up three times in a row with the new version;
- * the old slot's files stay for one-tap rollback; every result goes to state.json (the settings page) and to Bale.
+ * the old slot's files stay for one-tap rollback; every result goes to state.json (the settings page) and to Bale;
+ * after a healthy switch the root tools (this updater, the bin scripts) and the trusted keys follow the release just installed
+ * (it was verified with a key trusted before; the slot is root-owned, so the web app cannot change what is copied) — decision 0022.
  * Never: installs anything whose signature or hashes do not check out; deletes a backup; runs code from an uploaded file before verifying it.
  */
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RELEASE_FILES, VERSION_RE, compareVersions, verifyRelease } from './release-lib.mjs';
+import { RELEASE_FILES, VERSION_RE, compareVersions, publicKeys, verifyRelease } from './release-lib.mjs';
 
 export const SLOTS = ['blue', 'green'];
 const HISTORY_MAX = 30;
@@ -145,6 +147,34 @@ async function bootSlot(sys, live) {
   await sys.run('systemctl', ['disable', `tahator@${otherSlot(live)}`]).catch(() => {});
 }
 
+/** Copies a file into place atomically (a half-written updater or key file must never be seen). */
+function placeFile(from, to, mode) {
+  const tmp = `${to}.new-${process.pid}`;
+  copyFileSync(from, tmp);
+  chmodSync(tmp, mode);
+  renameSync(tmp, to);
+}
+
+/**
+ * The root tools and the trusted keys follow the installed release: deploy/release-keys.pem (only when it holds a key, so a broken file
+ * cannot lock the server out; a key left out is no longer trusted), deploy/updater/*.mjs and deploy/bin/tahator-*.
+ * Returns a short note for the message, or null when the config has no tool folders (tests of other things, very old servers).
+ */
+export function refreshRootTools(cfg, slotDir) {
+  if (!cfg.updaterDir || !cfg.binDir) return null;
+  const dep = join(slotDir, 'deploy');
+  if (!existsSync(join(dep, 'updater', 'tahator-updater.mjs'))) return null;
+  const keys = join(dep, 'release-keys.pem');
+  let n = 0;
+  if (existsSync(keys)) {
+    n = publicKeys(readFileSync(keys, 'utf8')).length;
+    if (n) placeFile(keys, cfg.keysFile, 0o644);
+  }
+  for (const f of ['release-lib.mjs', 'updater-core.mjs', 'tahator-updater.mjs']) placeFile(join(dep, 'updater', f), join(cfg.updaterDir, f), 0o644);
+  if (existsSync(join(dep, 'bin'))) for (const f of readdirSync(join(dep, 'bin'))) if (/^tahator-[a-z-]+$/.test(f)) placeFile(join(dep, 'bin', f), join(cfg.binDir, f), 0o755);
+  return n ? `کلیدهای مورد اعتماد: ${n.toLocaleString('fa-IR')}` : null;
+}
+
 function otherSlot(slot) {
   return slot === 'blue' ? 'green' : 'blue';
 }
@@ -185,7 +215,9 @@ async function install(sys, cfg, state, req) {
   await bootSlot(sys, slot);
   state.previous = from;
   state.running = { version: v, slot, since: sys.now() };
-  return { result: 'installed', message: `نسخهٔ ${v} نصب شد و کار می‌کند.` };
+  let tools = null;
+  try { tools = refreshRootTools(cfg, slotDir); } catch (e) { tools = `ابزارهای سرور به‌روز نشد (${String(e.message ?? e).slice(0, 120)})`; }
+  return { result: 'installed', message: `نسخهٔ ${v} نصب شد و کار می‌کند.${tools ? ` ${tools}.` : ''}` };
 }
 
 async function rollback(sys, cfg, state) {

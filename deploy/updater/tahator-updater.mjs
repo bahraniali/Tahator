@@ -21,6 +21,8 @@ const cfg = {
   storeDir: env.STORE_DIR ?? '/var/lib/tahator-updater',
   appRoot: env.APP_ROOT ?? '/opt/tahator/slots',
   keysFile: env.KEYS_FILE ?? '/etc/tahator/release-keys.pem',
+  updaterDir: env.UPDATER_DIR ?? '/opt/tahator/updater',
+  binDir: env.BIN_DIR ?? '/opt/tahator/bin',
   gitUrl: env.RELEASES_GIT_URL ?? '',
   nginxUpstream: env.NGINX_UPSTREAM ?? '/etc/nginx/tahator-upstream.conf',
   backupScript: env.BACKUP_SCRIPT ?? '/opt/tahator/bin/tahator-backup',

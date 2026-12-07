@@ -1,0 +1,109 @@
+# Builds, signs and publishes a release when the version in package.json on main is new (decision 0022).
+# Rules: only a version bump the owner asked for («نسخه بساز») starts it; `npm run release` runs the full gate (tests, build, browser test);
+#        the signing key lives only in the RELEASE_SIGNING_KEY secret and on the runner's disk for one step; a version already tagged is skipped;
+#        servers still install only when the owner taps «نصب» in Settings → «به‌روزرسانی».
+# Never: signs without the gate; prints the key; force-pushes the releases branch.
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: ci-throwaway-root
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USER: tahator
+      DB_PASSWORD: tahator-dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Which version
+        id: v
+        run: |
+          v=$(node -p "require('./package.json').version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            echo "v$v is already published; nothing to do."
+          fi
+
+      - if: steps.v.outputs.skip != '1'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Database user for the tests
+        if: steps.v.outputs.skip != '1'
+        run: |
+          mysql -h 127.0.0.1 -uroot -pci-throwaway-root -e "
+            CREATE USER 'tahator'@'%' IDENTIFIED BY 'tahator-dev';
+            GRANT ALL PRIVILEGES ON *.* TO 'tahator'@'%';
+            FLUSH PRIVILEGES;"
+
+      - name: Packages and browser
+        if: steps.v.outputs.skip != '1'
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Build (full gate, pack, smoke start)
+        if: steps.v.outputs.skip != '1'
+        run: npm run release
+
+      - name: Sign
+        if: steps.v.outputs.skip != '1'
+        env:
+          KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::The RELEASE_SIGNING_KEY secret is missing. Make it on the phone signing page, section 3."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/release-signing.pem"
+          rc=0
+          RELEASE_SIGNING_KEY="$RUNNER_TEMP/release-signing.pem" node scripts/sign-release.mjs "$V" || rc=$?
+          rm -f "$RUNNER_TEMP/release-signing.pem"
+          exit $rc
+
+      - name: Publish to the releases branch and tag
+        if: steps.v.outputs.skip != '1'
+        env:
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          git config user.name "Tahator release"
+          git config user.email "release@tahator.invalid"
+          node scripts/publish-release.mjs "$V"
+
+      - name: Keep the upload bundle (for a server cut off from GitHub)
+        if: steps.v.outputs.skip != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tahator-${{ steps.v.outputs.version }}.release
+          path: release-out/tahator-${{ steps.v.outputs.version }}.release
+          retention-days: 90

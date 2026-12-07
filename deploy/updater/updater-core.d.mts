@@ -5,7 +5,7 @@ export interface Sys {
   up(port: number): Promise<{ ok: boolean; version: string | null }>;
   notify(text: string): Promise<void>;
 }
-export interface Cfg { updateDir: string; storeDir: string; appRoot: string; keysFile: string; gitUrl: string; nginxUpstream: string; backupScript: string; ports: { blue: number; green: number }; upTimeoutMs: number; upIntervalMs: number }
+export interface Cfg { updateDir: string; storeDir: string; appRoot: string; keysFile: string; gitUrl: string; nginxUpstream: string; backupScript: string; ports: { blue: number; green: number }; upTimeoutMs: number; upIntervalMs: number; updaterDir?: string; binDir?: string }
 export interface UpdaterState {
   checkedAt: string | null;
   running: { version: string; slot: 'blue' | 'green'; since: string } | null;
@@ -20,4 +20,5 @@ export declare const SLOTS: string[];
 export declare function emptyState(): UpdaterState;
 export declare function loadState(cfg: Cfg): UpdaterState;
 export declare function saveState(cfg: Cfg, state: UpdaterState): void;
+export declare function refreshRootTools(cfg: Cfg, slotDir: string): string | null;
 export declare function runOnce(sys: Sys, cfg: Cfg): Promise<UpdaterState>;

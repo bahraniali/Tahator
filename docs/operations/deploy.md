@@ -1,12 +1,18 @@
 # Deploy (pull-based, signed; decisions 0012, 0014)
 
-Nothing here has run on a real server yet. Tests run the updater with a fake machine and the backup, restore drill and heartbeat scripts against a local MariaDB; systemd, Nginx and Bale are not exercised.
+0.1.1 runs on the owner's server (62.3.41.30) and was installed by this path. Tests run the updater with a fake machine and the backup, restore drill and heartbeat scripts against a local MariaDB; systemd, Nginx and Bale are not exercised.
 
 ## Making a release (only when the owner says «نسخه بساز»)
 1. Write `docs/releases/<version>.md` (Persian notes for the owner), set the version in package.json, merge to main.
 2. On a clean checkout of main: `npm run release` → runs the full gate with e2e, packs `release-out/<version>/`, smoke-starts the packed app, prints `TAHATOR-SIGN:…`.
 3. The owner opens the signing page on the phone (deploy/signing/sign.html), pastes that line with the passphrase, and pastes back `TAHATOR-SIG:<version>:…`.
 4. `node scripts/sign-release.mjs <version> --signature '<that line>'` (verifies before writing), then `npm run release:publish -- <version>` → commits the folder to the `releases` branch, tags `v<version>`, writes `release-out/tahator-<version>.release` for upload when GitHub is cut off.
+
+### Automatic signing in GitHub (decision 0022)
+Once the CI key exists (phone signing page, section 3: the private part goes straight into the repository secret `RELEASE_SIGNING_KEY`, the public `TAHATOR-PUBKEY ci …` line is appended to deploy/release-keys.pem), steps 2–4 run by themselves: merging a version bump to main starts `.github/workflows/release.yml`, which runs the gate, packs, signs with the secret, publishes the `releases` branch folder and tag, and keeps the upload bundle as a workflow artifact for 90 days. Without the secret the job stops at «Sign» with a clear message; the phone way above still works.
+
+After a healthy install the updater copies the release's deploy/release-keys.pem, deploy/updater/*.mjs and deploy/bin/tahator-* into place, so a server trusts the keys of the newest installed release. A server whose updater is older than 0.2.0 needs this once, as root, after installing 0.2.0 (it re-runs the installer from the live slot; settings and keys are kept):
+`sudo bash /opt/tahator/slots/$(grep -q 8302 /etc/nginx/tahator-upstream.conf && echo green || echo blue)/deploy/install.sh --no-install`
 
 ## First server from the phone (step ج, playbook 5.10)
 1. The owner makes a Bale bot with @botfather and keeps the token on the phone.
