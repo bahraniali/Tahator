@@ -12,7 +12,7 @@ import type { World } from './helpers.ts';
 
 setQuietLogs(true);
 
-export interface Client { status: number; call(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<{ status: number; json: any }>; login(username: string, password: string): Promise<void> }
+export interface Client { status: number; headers(): Record<string, string>; call(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<{ status: number; json: any }>; login(username: string, password: string): Promise<void> }
 
 export async function serve(w: World): Promise<{ server: Server; base: string; client(): Client; close(): Promise<void> }> {
   const server = createServer(createApp(w.deps));
@@ -25,6 +25,7 @@ export async function serve(w: World): Promise<{ server: Server; base: string; c
       let csrf = '';
       const c: Client = {
         status: 0,
+        headers: () => ({ Cookie: cookie, 'X-CSRF-Token': csrf }),
         async call(method, path, body, headers = {}) {
           const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', Cookie: cookie, 'X-CSRF-Token': csrf, ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
           const set = r.headers.get('set-cookie');

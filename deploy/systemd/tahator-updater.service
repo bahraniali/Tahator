@@ -1,0 +1,20 @@
+# The root updater, one run: fetch signed releases, take uploaded ones, carry out one install or rollback request from the settings page.
+# Rules: oneshot started by tahator-updater.timer every minute (a new run never starts while one is still going).
+# Never: listens on a port; is started by the web app.
+[Unit]
+Description=Tahator updater (one run)
+After=network-online.target mariadb.service nginx.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/tahator/updater.env
+ExecStart=/usr/bin/node /opt/tahator/updater/tahator-updater.mjs
+TimeoutStartSec=30min
+UMask=0022
+NoNewPrivileges=yes
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes

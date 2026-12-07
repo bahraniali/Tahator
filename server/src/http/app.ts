@@ -45,6 +45,18 @@ export function cookies(req: IncomingMessage): Record<string, string> {
   return out;
 }
 
+/** Reads a raw body up to `max` bytes (file uploads sent as the request body). */
+export async function readRaw(req: IncomingMessage, max: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const c of req) {
+    size += (c as Buffer).length;
+    if (size > max) throw new DomainError('حجم فایل بیشتر از حد مجاز است.', 'file');
+    chunks.push(c as Buffer);
+  }
+  return Buffer.concat(chunks);
+}
+
 export async function readBody(req: IncomingMessage, max: number): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;

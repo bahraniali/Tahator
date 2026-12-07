@@ -3,7 +3,10 @@
 ## How to resume
 Read CLAUDE.md, then this file. `npm run gate -- --e2e` must pass before any change is called done. Open questions are at the bottom.
 
-## State on 2026-12-07 (after step الف)
+## State on 2026-12-07 (after step ب)
+Delivery chain built (0012, 0014): release build + phone signing page + append-only publish; root updater (signature, backup, blue/green with three /up checks, auto rollback, Bale); Settings → «به‌روزرسانی» with file upload and backup/drill/heartbeat status; installer, hardened systemd, Nginx, nightly backup, weekly restore drill, heartbeat. Not yet on a real server. The owner's phone signing key (fingerprint d0:1d:c6:f1:ee:c0:c5:39) is in deploy/release-keys.pem.
+
+## Earlier: after step الف
 Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named routes, Kysely on MariaDB with generated types, Vite, Vitest with one database per worker, real @types/react. One company: org_id and orgs are gone; party-scope tests replace the tenant tests. Gate green: typecheck, schema types current, 50 tests on MariaDB, first load 127.6 KB gzip of 220 KB, map current, browser test at 390×844 and desktop (26 screenshots).
 
 | phase | what exists |
@@ -17,13 +20,13 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 | 6 money | liquidity queue with discount suggestion, buyback, transfer with builder consent, platform buys a share, platform guarantee, full intermediary deal, investors' capital accounts, exposure limits, position allocation and profit/loss sharing, fractional mother/child cases, matching |
 
 ## Real vs fake
-- Tested only with fakes: Bale messages (fake notifier), the server (local process on a local MariaDB), the browser (headless Chromium). No real server, no real Bale bot, no real phone yet.
+- Tested only with fakes: Bale messages (fake notifier), systemd and Nginx (fake machine in updater tests), the signing page (headless Chromium, not a phone), the server (local process on a local MariaDB), the browser (headless Chromium). No real server, no real Bale bot, no real phone yet.
 - Not built: Android/iOS shell (Capacitor), Bale chat-id linking page, a staff notifications page, notary/registry integrations, bank payment links, reports export to Excel.
 
 ## Next (decided 2026-12-07: 0011, 0012)
 1. (done 2026-12-07, PR from claude/project-thread-qraedx) Stack migration (0011 → 0013).
 2. (done) Persian date picker; Vazirmatn self-hosted.
-3. Delivery chain (0012), own branch and PR: publish-release script → append-only releases branch + tag + SHA256SUMS + Ed25519 signature; settings «به‌روزرسانی» page (admin, records a request only); root updater with signature check, backup, blue/green with three /up checks, auto rollback, report on the page and in Bale; upload a release file when GitHub is cut off; installer + hardened systemd + Nginx; nightly mariadb-dump with restore drill; heartbeat. Versions and tags only when the owner says «نسخه بساز».
+3. (done 2026-12-07, branch claude/delivery-chain-…) Delivery chain (0012, 0014): publish-release script → append-only releases branch + tag + SHA256SUMS + Ed25519 signature; settings «به‌روزرسانی» page (admin, records a request only); root updater with signature check, backup, blue/green with three /up checks, auto rollback, report on the page and in Bale; upload a release file when GitHub is cut off; installer + hardened systemd + Nginx; nightly mariadb-dump with restore drill; heartbeat. Versions and tags only when the owner says «نسخه بساز».
 4. Server setup page for the owner's phone (playbook §5.10) — server in Iran, GitHub reachable, no domain yet.
 
 ## Open (owner)
@@ -36,3 +39,4 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 - 2026-12-07 phases 0–6 built; gate and e2e green; repository packaged for the owner.
 - 2026-12-07 owner: single company, separate repo, standard stack before server, updates from settings (0011, 0012).
 - 2026-12-07 step الف: standard stack (0013), one company, party-scope tests; gate and e2e green on MariaDB.
+- 2026-12-07 step ب: delivery chain (0014); signing key on the owner's phone; gate and e2e green.

@@ -1,0 +1,11 @@
+# Server heartbeat: app, database, disk and backup age; tells Bale only when the state changes (tahator-heartbeat).
+[Unit]
+Description=Tahator heartbeat
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tahator/bin/tahator-heartbeat
+TimeoutStartSec=2min
+NoNewPrivileges=yes
+ProtectHome=read-only
+PrivateTmp=yes

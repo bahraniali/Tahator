@@ -1,0 +1,9 @@
+[Unit]
+Description=Tahator restore drill every Friday (05:00 Tehran time)
+
+[Timer]
+OnCalendar=Fri *-*-* 05:00:00 Asia/Tehran
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

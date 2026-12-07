@@ -52,6 +52,22 @@ export function post<T>(name: RouteName, params: Record<string, string | number 
   return request<T>('POST', route(name, params), body, idemKey ?? crypto.randomUUID());
 }
 
+/** Sends a file as the raw request body to a named route (uploads that are not JSON), with its name in X-File-Name. */
+export async function postFile<T>(name: RouteName, params: Record<string, string | number | undefined>, file: File, idemKey?: string): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(route(name, params), {
+      method: 'POST', credentials: 'same-origin', body: file,
+      headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-Token': csrf, 'X-File-Name': encodeURIComponent(file.name), 'Idempotency-Key': idemKey ?? crypto.randomUUID() },
+    });
+  } catch {
+    throw new ApiError(OFFLINE, 0);
+  }
+  const json = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!r.ok) throw new ApiError(typeof json.message === 'string' ? json.message : 'کار انجام نشد. دوباره امتحان کنید.', r.status, (json.errors as Record<string, string>) ?? {});
+  return json as T;
+}
+
 /** A URL for a GET route (downloads). */
 export function href(name: RouteName, params: Record<string, string | number | undefined> = {}): string {
   return route(name, params);

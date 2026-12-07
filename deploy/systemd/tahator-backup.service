@@ -1,0 +1,14 @@
+# Nightly backup of the database, the encrypted files and app.key (tahator-backup).
+[Unit]
+Description=Tahator nightly backup
+After=mariadb.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tahator/bin/tahator-backup
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectHome=read-only
+PrivateTmp=yes

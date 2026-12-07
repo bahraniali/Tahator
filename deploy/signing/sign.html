@@ -1,0 +1,180 @@
+<!doctype html>
+<!--
+  Tahator release signing page for the owner's phone (decision 0014): makes the Ed25519 key pair on the phone, keeps the private key
+  only in a file on the phone encrypted with a passphrase, and signs a release's SHA256SUMS.
+  Rules: no network at all (the CSP below forbids every request); the private key is never shown, copied or sent; the passphrase is
+  never stored; what goes out of the page is only the public key and signatures, which are safe to paste anywhere.
+  Never: loads a script, font or image from anywhere; keeps the passphrase or the clear key after the page closes.
+-->
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>امضای نسخه‌های تهاتر</title>
+<style>
+  :root { color-scheme: light dark; --b: #1f5fbf; --bad: #b42318; --ok: #157f3b; --line: #d0d0c8; }
+  body { font-family: Vazirmatn, Tahoma, system-ui, sans-serif; margin: 0; padding: 16px; line-height: 1.8; max-width: 560px; margin-inline: auto; }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  section { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 14px 0; }
+  h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  label { display: block; font-weight: 600; margin: 10px 0 4px; }
+  input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 10px; min-height: 44px; }
+  textarea { min-height: 96px; direction: ltr; font-family: ui-monospace, monospace; font-size: .85rem; }
+  button { font: inherit; min-height: 44px; padding: 0 18px; border-radius: 10px; border: 0; background: var(--b); color: #fff; font-weight: 600; margin-top: 10px; }
+  button.secondary { background: transparent; color: var(--b); border: 1px solid var(--b); }
+  .out { direction: ltr; font-family: ui-monospace, monospace; font-size: .8rem; word-break: break-all; background: rgba(127,127,127,.12); padding: 10px; border-radius: 10px; }
+  .msg { margin-top: 10px; }
+  .bad { color: var(--bad); } .ok { color: var(--ok); }
+  small { color: #777; }
+</style>
+</head>
+<body>
+<h1>امضای نسخه‌های تهاتر</h1>
+<p>این صفحه به اینترنت وصل نمی‌شود. کلید خصوصی فقط در فایلی روی همین گوشی می‌ماند و با رمز شما قفل است. رمز را جایی ننویسید که دیگران ببینند و به هیچ‌کس، حتی Claude، ندهید.</p>
+
+<section id="setup">
+  <h2>۱. ساختن کلید (فقط یک بار)</h2>
+  <label for="p1">رمز کلید (دست‌کم ۱۴ نویسه)</label>
+  <input id="p1" type="password" autocomplete="new-password" dir="ltr">
+  <label for="p2">تکرار رمز</label>
+  <input id="p2" type="password" autocomplete="new-password" dir="ltr">
+  <button id="make">ساختن کلید و ذخیرهٔ فایل</button>
+  <div id="setupMsg" class="msg"></div>
+  <div id="pubBox" hidden>
+    <p>فایل <b>tahator-signing-key.json</b> در دانلودهای گوشی ذخیره شد. این متن کلید عمومی است و پخش آن بی‌خطر است؛ آن را کپی کنید و در گفتگو بچسبانید:</p>
+    <div id="pub" class="out"></div>
+    <button id="copyPub" class="secondary">کپی کلید عمومی</button>
+  </div>
+</section>
+
+<section id="signer">
+  <h2>۲. امضای یک نسخه</h2>
+  <label for="keyFile">فایل کلید (tahator-signing-key.json)</label>
+  <input id="keyFile" type="file" accept=".json,application/json">
+  <label for="pass">رمز کلید</label>
+  <input id="pass" type="password" autocomplete="current-password" dir="ltr">
+  <label for="req">متن درخواست امضا (با TAHATOR-SIGN شروع می‌شود)</label>
+  <textarea id="req" spellcheck="false"></textarea>
+  <div id="reqInfo" class="msg"></div>
+  <button id="sign">امضا</button>
+  <div id="signMsg" class="msg"></div>
+  <div id="sigBox" hidden>
+    <p>این امضا را کپی کنید و در گفتگو بچسبانید (پخش آن بی‌خطر است):</p>
+    <div id="sig" class="out"></div>
+    <button id="copySig" class="secondary">کپی امضا</button>
+  </div>
+</section>
+<p><small>اگر این صفحه گفت «مرورگر شما امضای Ed25519 را ندارد»، آن را در کروم یا سافاری تازه باز کنید.</small></p>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const te = new TextEncoder();
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const say = (el, text, cls) => { el.textContent = text; el.className = 'msg ' + (cls || ''); };
+const ITER = 600000;
+
+async function hasEd25519() {
+  try { await crypto.subtle.generateKey({ name: 'Ed25519' }, false, ['sign', 'verify']); return true; } catch { return false; }
+}
+
+async function wrapKey(pass, salt) {
+  const base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ITER }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+function pem(spki) {
+  const s = b64(spki).match(/.{1,64}/g).join('\n');
+  return '-----BEGIN PUBLIC KEY-----\n' + s + '\n-----END PUBLIC KEY-----';
+}
+
+async function fingerprint(spki) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', spki));
+  return Array.from(h.slice(0, 8), (x) => x.toString(16).padStart(2, '0')).join(':');
+}
+
+function download(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+$('make').onclick = async () => {
+  const m = $('setupMsg');
+  if (!(await hasEd25519())) return say(m, 'مرورگر شما امضای Ed25519 را ندارد.', 'bad');
+  const p1 = $('p1').value, p2 = $('p2').value;
+  if (p1.length < 14) return say(m, 'رمز دست‌کم ۱۴ نویسه باشد.', 'bad');
+  if (p1 !== p2) return say(m, 'دو رمز یکی نیستند.', 'bad');
+  say(m, 'در حال ساختن…');
+  const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+  const pkcs8 = await crypto.subtle.exportKey('pkcs8', kp.privateKey);
+  const spki = await crypto.subtle.exportKey('spki', kp.publicKey);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await wrapKey(p1, salt), pkcs8);
+  const file = { tahatorSigningKey: 1, kdf: 'PBKDF2-SHA256', iterations: ITER, salt: b64(salt), iv: b64(iv), key: b64(enc), publicKey: pem(spki) };
+  download('tahator-signing-key.json', JSON.stringify(file, null, 1));
+  $('p1').value = ''; $('p2').value = '';
+  $('pub').textContent = 'TAHATOR-PUBKEY ' + (await fingerprint(spki)) + '\n' + pem(spki);
+  $('pubBox').hidden = false;
+  say(m, 'کلید ساخته شد. از فایل یک نسخهٔ پشتیبان جای امنی نگه دارید (بدون رمز به کار نمی‌آید).', 'ok');
+};
+
+function parseRequest(text) {
+  const m = /TAHATOR-SIGN:([A-Za-z0-9+/=]+)/.exec(text.replace(/\s/g, ''));
+  if (!m) return null;
+  let sums;
+  try { sums = new TextDecoder().decode(unb64(m[1])); } catch { return null; }
+  const lines = sums.trim().split('\n');
+  const tar = lines.map((l) => /^[0-9a-f]{64} {2}tahator-(\d+\.\d+\.\d+)\.tar\.gz$/.exec(l)).find(Boolean);
+  if (!tar || !lines.every((l) => /^[0-9a-f]{64} {2}[A-Za-z0-9._-]+$/.test(l))) return null;
+  return { sums, version: tar[1], files: lines.map((l) => l.slice(66)) };
+}
+
+$('req').oninput = () => {
+  const r = parseRequest($('req').value);
+  if (!$('req').value.trim()) return say($('reqInfo'), '');
+  say($('reqInfo'), r ? 'نسخهٔ ' + r.version + ' — ' + r.files.join('، ') : 'این متن درخواست امضای تهاتر نیست.', r ? 'ok' : 'bad');
+};
+
+$('sign').onclick = async () => {
+  const m = $('signMsg');
+  $('sigBox').hidden = true;
+  if (!(await hasEd25519())) return say(m, 'مرورگر شما امضای Ed25519 را ندارد.', 'bad');
+  const f = $('keyFile').files[0];
+  if (!f) return say(m, 'فایل کلید را انتخاب کنید.', 'bad');
+  const r = parseRequest($('req').value);
+  if (!r) return say(m, 'متن درخواست امضا را کامل بچسبانید.', 'bad');
+  let file;
+  try { file = JSON.parse(await f.text()); } catch { return say(m, 'این فایل کلید تهاتر نیست.', 'bad'); }
+  if (file.tahatorSigningKey !== 1) return say(m, 'این فایل کلید تهاتر نیست.', 'bad');
+  say(m, 'در حال امضا…');
+  let priv;
+  try {
+    const pkcs8 = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(file.iv) }, await wrapKey($('pass').value, unb64(file.salt)), unb64(file.key));
+    priv = await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'Ed25519' }, false, ['sign']);
+  } catch {
+    return say(m, 'رمز درست نیست.', 'bad');
+  }
+  $('pass').value = '';
+  const data = te.encode(r.sums);
+  const sig = await crypto.subtle.sign({ name: 'Ed25519' }, priv, data);
+  const spki = unb64(file.publicKey.replace(/-----[^-]+-----|\s/g, ''));
+  const pub = await crypto.subtle.importKey('spki', spki, { name: 'Ed25519' }, false, ['verify']);
+  if (!(await crypto.subtle.verify({ name: 'Ed25519' }, pub, sig, data))) return say(m, 'امضا با کلید عمومی نخواند؛ فایل کلید خراب است.', 'bad');
+  $('sig').textContent = 'TAHATOR-SIG:' + r.version + ':' + b64(sig);
+  $('sigBox').hidden = false;
+  say(m, 'نسخهٔ ' + r.version + ' امضا شد.', 'ok');
+};
+
+const copy = (id) => async () => { try { await navigator.clipboard.writeText($(id).textContent); } catch { getSelection().selectAllChildren($(id)); } };
+$('copyPub').onclick = copy('pub');
+$('copySig').onclick = copy('sig');
+</script>
+</body>
+</html>

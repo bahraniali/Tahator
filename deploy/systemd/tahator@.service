@@ -1,0 +1,51 @@
+# The web app in one blue/green slot: tahator@blue (port 8301) or tahator@green (port 8302). Started and stopped only by the updater.
+# Rules: runs as the tahator user with a read-only system; it may write only its data folder and the update request/inbox folders.
+# Never: runs as root; reads /etc/tahator/updater.env (the Bale token and deploy key stay with the updater).
+[Unit]
+Description=Tahator web app (%i slot)
+After=network-online.target mariadb.service
+Wants=network-online.target
+Requires=mariadb.service
+
+[Service]
+Type=simple
+User=tahator
+Group=tahator
+WorkingDirectory=/opt/tahator/slots/%i
+EnvironmentFile=/etc/tahator/app.env
+EnvironmentFile=/etc/tahator/slot-%i.env
+ExecStart=/usr/bin/node --import tsx server/src/main.ts
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+KillSignal=SIGTERM
+UMask=0027
+LimitNOFILE=8192
+MemoryMax=1500M
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/tahator/data /var/lib/tahator/updates/requests /var/lib/tahator/updates/inbox
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target

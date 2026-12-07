@@ -177,7 +177,7 @@ try {
   step('owner pages');
   // 6. owner pages, phone and desktop
   const a = await session('admin');
-  for (const [path, name] of [['/reports', '14-reports'], ['/investors', '15-investors'], ['/liquidity', '16-liquidity'], ['/disputes', '17-disputes'], ['/parties', '18-parties'], ['/projects', '19-projects'], ['/catalog', '20-catalog'], ['/requests', '21-requests'], ['/users', '22-users']]) {
+  for (const [path, name] of [['/reports', '14-reports'], ['/investors', '15-investors'], ['/liquidity', '16-liquidity'], ['/disputes', '17-disputes'], ['/parties', '18-parties'], ['/projects', '19-projects'], ['/catalog', '20-catalog'], ['/requests', '21-requests'], ['/users', '22-users'], ['/settings/updates', '23-updates']]) {
     await a.page.goto(base + path);
     await check(a.page, name);
   }

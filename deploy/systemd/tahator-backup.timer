@@ -1,0 +1,10 @@
+[Unit]
+Description=Tahator backup every night (03:30 Tehran time)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Asia/Tehran
+RandomizedDelaySec=10min
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

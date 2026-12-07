@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# The restore drill: loads the newest backup into a scratch database, checks it is whole (every migration recorded, the ledger sums to zero,
+# the main tables readable), checks the backup files against their SHA256SUMS, then drops the scratch database.
+# Rules: runs weekly from its timer and by hand; the result goes to $STATUS_DIR/restore-drill.json and to Bale (success too, so silence is a warning).
+# Never: touches the live database (the scratch name is <DB_DATABASE>_restore_check and is refused otherwise).
+set -euo pipefail
+umask 077
+APP_ENV="${TAHATOR_APP_ENV:-/etc/tahator/app.env}"
+[ -z "${DB_DATABASE:-}" ] && [ -r "$APP_ENV" ] && set -a && . "$APP_ENV" && set +a
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/tahator}"
+STATUS_DIR="${STATUS_DIR:-${UPDATE_DIR:-/var/lib/tahator/updates}}"
+NOTIFY="${NOTIFY:-/opt/tahator/bin/tahator-notify}"
+live="${DB_DATABASE:-tahator}"
+scratch="${live}_restore_check"
+[ "$scratch" != "$live" ] || exit 2
+
+defaults=$(mktemp)
+cleanup() { mariadb --defaults-extra-file="$defaults" -e "DROP DATABASE IF EXISTS \`$scratch\`" 2>/dev/null || true; rm -f "$defaults"; }
+trap cleanup EXIT
+printf '[client]\nuser=%s\npassword=%s\nhost=%s\nport=%s\n' "${DB_USER:-tahator}" "${DB_PASSWORD:-}" "${DB_HOST:-127.0.0.1}" "${DB_PORT:-3306}" > "$defaults"
+
+report() {
+  mkdir -p "$STATUS_DIR"
+  printf '{"ok":%s,"at":"%s","backup":"%s","detail":"%s"}\n' "$1" "$(date -u +%FT%TZ)" "${latest:-}" "$2" > "$STATUS_DIR/restore-drill.json"
+  chmod 0644 "$STATUS_DIR/restore-drill.json"
+  if [ "$1" = true ]; then msg="تمرین بازگردانی پشتیبان تهاتر موفق بود: $2"; else msg="تمرین بازگردانی پشتیبان تهاتر شکست خورد: $2"; fi
+  [ -x "$NOTIFY" ] && "$NOTIFY" "$msg" || true
+}
+trap 'report false "خطا در خط $LINENO"; exit 1' ERR
+
+latest=$(ls -1d "$BACKUP_DIR"/*/ 2>/dev/null | sort | tail -n 1 | xargs -r basename)
+[ -n "$latest" ] || { report false "هیچ پشتیبانی نیست"; exit 1; }
+(cd "$BACKUP_DIR/$latest" && sha256sum --quiet -c SHA256SUMS) || { report false "هش فایل‌های پشتیبان نمی‌خواند"; exit 1; }
+mariadb --defaults-extra-file="$defaults" -e "DROP DATABASE IF EXISTS \`$scratch\`; CREATE DATABASE \`$scratch\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+gzip -dc "$BACKUP_DIR/$latest/db.sql.gz" | mariadb --defaults-extra-file="$defaults" "$scratch"
+q() { mariadb --defaults-extra-file="$defaults" -N -B "$scratch" -e "$1"; }
+migrations=$(q "SELECT COUNT(*) FROM schema_migrations")
+ledger=$(q "SELECT COALESCE(SUM(amount_rials),0) FROM postings")
+users=$(q "SELECT COUNT(*) FROM users")
+cases=$(q "SELECT COUNT(*) FROM cases")
+[ "$migrations" -gt 0 ] || { report false "جدول migrationها خالی است"; exit 1; }
+[ "$ledger" = "0" ] || { report false "جمع دفتر صفر نیست ($ledger)"; exit 1; }
+if [ -f "$BACKUP_DIR/$latest/data.tar.gz" ]; then tar -tzf "$BACKUP_DIR/$latest/data.tar.gz" > /dev/null; fi
+report true "$latest — $migrations migration، $users کاربر، $cases پرونده، دفتر تراز"

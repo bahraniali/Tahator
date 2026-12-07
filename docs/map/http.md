@@ -109,6 +109,14 @@
 - positions.close ← Pages/Investors.tsx
 - requests.matches ← Pages/Requests.tsx
 
+## `server/src/http/controllers/system.ts`
+
+- updates.cancel ← Pages/Updates.tsx
+- updates.install ← Pages/Updates.tsx
+- updates.rollback ← Pages/Updates.tsx
+- updates.show
+- updates.upload
+
 ## Domain modules used by controllers
 
 - `server/src/domain/auth/auth.ts` ← core.ts
@@ -136,3 +144,4 @@
 - `server/src/domain/reports/reports.ts` ← execution.ts
 - `server/src/domain/requests/matching.ts` ← portal.ts
 - `server/src/domain/requests/requests.ts` ← core.ts, portal.ts
+- `server/src/domain/system/updates.ts` ← system.ts
