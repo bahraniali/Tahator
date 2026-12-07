@@ -7,6 +7,7 @@
 import { useRef, useState } from 'react';
 import { get, href, post } from '../lib/api.ts';
 import { Button, Card, Empty, useLoad, useToast } from './ui.tsx';
+import { Icon } from '../lib/icons.tsx';
 import { showInstant } from '../../../shared/time.ts';
 
 interface Doc { id: number; name: string; mime: string; size: number; createdAt: string }
@@ -36,9 +37,9 @@ export function Files(props: { ownerType: string; ownerId: number; title?: strin
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); if (input.current) input.current.value = ''; }
   };
   return (
-    <Card title={props.title ?? 'فایل‌ها'} actions={props.canUpload !== false ? <Button variant="secondary" busy={busy} onClick={() => input.current?.click()}>افزودن فایل</Button> : undefined}>
+    <Card title={props.title ?? 'فایل‌ها'} actions={props.canUpload !== false ? <Button variant="secondary" busy={busy} onClick={() => input.current?.click()}><Icon of="upload" />افزودن فایل</Button> : undefined}>
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e: { target: HTMLInputElement }) => upload(e.target.files)} />
-      <p className="mb-2 text-xs text-muted">عکس یا PDF، حداکثر ۱۵ مگابایت.</p>
+      <p className="mb-2 text-xs text-muted">عکس یا PDF · تا ۱۵ مگابایت</p>
       {err && <p className="mb-2 text-sm text-bad" role="alert">{err}</p>}
       {q.data && (q.data.length === 0 ? <Empty icon="open" title="فایلی نیست" /> : (
         <ul className="divide-y divide-line text-sm">

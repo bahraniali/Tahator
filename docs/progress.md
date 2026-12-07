@@ -46,3 +46,4 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 - 2026-12-07 work 3: offline strip keeps the page, queued evidence marked on its card, proof starts at the camera, inspector accept with 6 s undo.
 - 2026-12-07 identity and roles (0017): name, logo, four ready fonts or your own by weight; viewer role, account off/on, new password, roles page.
 - 2026-12-07 new look «تیره و پرانرژی» (0018): night first, lime, bento dashboard with ring and count-up, sliding switches, floating bar, short motion.
+- 2026-12-07 UX writing pass: about 250 strings cut or turned into icon rows and status pills across all pages; 12 server messages shortened.

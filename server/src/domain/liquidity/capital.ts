@@ -83,7 +83,7 @@ async function limitOf(deps: Deps, scope: Scope, ref: number) {
 
 /** Throws with a plain reason when a new exposure would break a limit. */
 export async function checkExposure(deps: Deps, x: { builderId: number; projectId: number | null; supplierId: number | null }, add: number): Promise<void> {
-  if (!(await limitOf(deps, 'total', 0))) throw new DomainError('سقف کل ریسک مجموعه تعیین نشده است؛ اول در «سرمایه و سقف ریسک» آن را ثبت کنید.', 'form');
+  if (!(await limitOf(deps, 'total', 0))) throw new DomainError('سقف کل ریسک تعیین نشده؛ اول در «سرمایه‌گذاری» ثبتش کنید.', 'form');
   const checks: [Scope, number | null, string][] = [
     ['total', 0, 'سقف کل ریسک'], ['builder', x.builderId, 'سقف این سازنده'], ['project', x.projectId, 'سقف این پروژه'], ['supplier', x.supplierId, 'سقف این تأمین‌کننده'],
   ];

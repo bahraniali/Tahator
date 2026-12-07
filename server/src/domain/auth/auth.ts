@@ -166,7 +166,7 @@ export async function login(deps: Deps, username: string, password: string): Pro
   const now = deps.clock();
   if (u.locked_until && Date.parse(u.locked_until) > now.getTime()) {
     verifyPassword(password, DUMMY_HASH);
-    throw new DomainError('به‌خاطر چند تلاش ناموفق، این حساب چند دقیقه قفل است. کمی بعد دوباره امتحان کنید.', 'password');
+    throw new DomainError('چند تلاش ناموفق؛ حساب چند دقیقه قفل است.', 'password');
   }
   if (!u.active || !verifyPassword(password, u.password_hash)) {
     if (u.active) {

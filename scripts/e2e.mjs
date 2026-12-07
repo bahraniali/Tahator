@@ -112,7 +112,7 @@ try {
   await form.locator('select').nth(3).selectOption({ label: 'دو دستگاه آسانسور ۸ نفره' });
   await b.tap(form.getByRole('button', { name: 'افزودن' }));
   step('deal: first leg added');
-  await b.page.getByText('از آسانسور البرز به ساختمان‌سازی نارون').waitFor();
+  await b.page.getByText('آسانسور البرز ← ساختمان‌سازی نارون').waitFor();
   await form.locator('select').nth(0).selectOption({ label: 'ساختمان‌سازی نارون (سازنده)' });
   await form.locator('select').nth(1).selectOption({ label: 'آسانسور البرز' });
   await form.locator('select').nth(2).selectOption('asset');
@@ -177,7 +177,7 @@ try {
 
   // 5. the share release is visible to the supplier
   await s.page.goto(`${base}/portal`);
-  await s.page.getByText('آزادشده به نسبت تحویل شما').waitFor();
+  await s.page.getByText('آزادشده:').first().waitFor();
   await check(s.page, '13-portal-share-released');
 
   step('owner pages');

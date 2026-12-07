@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { Card, Empty, ErrorBox, Ring, Segmented, Skeleton, StatCard, StatusPill } from '../Components/ui.tsx';
 import { useCountUp } from '../lib/motion.ts';
 import { compactParts, compactToman, formatToman } from '../../../shared/money.ts';
-import { BOARD_KIND_LABEL, NAV_LABEL, STATUS_LABEL } from '../../../shared/glossary.ts';
+import { BOARD_KIND_LABEL, CASE_STATUS_LABEL, NAV_LABEL, STATUS_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
 import { usePageData } from '../lib/page.ts';
 
@@ -102,7 +102,7 @@ export function Reports() {
 
       <div className="stagger grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard icon="late" tone={o.red ? 'bad' : 'ok'} label={STATUS_LABEL.late} value={n(o.red)} sub={`${n(o.yellow)} ${STATUS_LABEL.nearDue}`} />
-        <StatCard icon="disputes" tone={openDisputes ? 'warn' : 'ok'} label="اختلاف باز" value={n(openDisputes)} to="/disputes" />
+        <StatCard icon="disputes" tone={openDisputes ? 'warn' : 'ok'} label={NAV_LABEL.disputes} value={n(openDisputes)} to="/disputes" />
         <StatCard icon="investors" label="ریسک ما" small value={<ShortMoney rials={s.platform.exposureRials} />} sub={<>نقد صندوق <ShortMoney rials={s.platform.poolCashRials} /></>} to="/investors" />
         <StatCard icon="liquidity" label={NAV_LABEL.liquidity} value={n(s.liquidityQueue.count)} sub={<ShortMoney rials={s.liquidityQueue.expectedRials} />} to="/liquidity" />
       </div>
@@ -130,7 +130,7 @@ export function Reports() {
           </Link>
         </Card>
       )}
-      {s.casesClosed.length > 0 && <p className="text-xs text-muted">پایان‌یافته: {s.casesClosed.map((x) => `${x.status === 'closed' ? 'بسته' : x.status === 'rejected' ? 'رد' : 'فسخ'} ${n(x.n)}`).join(' · ')}</p>}
+      {s.casesClosed.length > 0 && <p className="text-xs text-muted">{s.casesClosed.map((x) => `${CASE_STATUS_LABEL[x.status] ?? x.status} ${n(x.n)}`).join(' · ')}</p>}
     </div>
   );
 }

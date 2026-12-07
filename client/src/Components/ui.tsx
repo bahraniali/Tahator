@@ -330,7 +330,7 @@ export function Money(props: { rials: number | null | undefined }) {
 export { cx };
 
 const STATUS_TONE: Record<keyof typeof STATUS_LABEL, 'neutral' | 'ok' | 'warn' | 'bad' | 'brand'> = {
-  done: 'ok', onTrack: 'ok', nearDue: 'warn', late: 'bad', waiting: 'brand', rejected: 'bad', open: 'neutral', disputes: 'bad', queued: 'warn',
+  done: 'ok', onTrack: 'ok', nearDue: 'warn', late: 'bad', waiting: 'brand', rejected: 'bad', open: 'neutral', disputes: 'bad', queued: 'warn', onHold: 'warn', blocked: 'warn',
 };
 export type StatusKey = keyof typeof STATUS_LABEL;
 
@@ -349,10 +349,10 @@ export function StatusPill(props: { status: StatusKey; label?: string }) {
 export function MetaRow(props: { items: ({ icon: IconName; text: ReactNode; label?: string } | false | null | undefined)[]; className?: string }) {
   const items = props.items.filter(Boolean) as { icon: IconName; text: ReactNode; label?: string }[];
   return (
-    <p className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted', props.className)}>
+    <p className={cx('relative flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted', props.className)}>
       {items.map((x, i) => (
-        <span key={i} className="inline-flex items-center gap-1" title={x.label}>
-          <Icon of={x.icon} size="badge" />{x.label && <span className="sr-only">{x.label}: </span>}{x.text}
+        <span key={i} className="inline-flex min-w-0 max-w-full items-center gap-1" title={x.label}>
+          <Icon of={x.icon} size="badge" />{x.label && <span className="sr-only">{x.label}: </span>}<span className="min-w-0 break-words">{x.text}</span>
         </span>
       ))}
     </p>

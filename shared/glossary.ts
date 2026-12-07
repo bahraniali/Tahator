@@ -19,7 +19,7 @@ export const ASSET_KIND_LABEL: Record<string, string> = {
 export const ASSET_STATUS_LABEL: Record<string, string> = { free: 'آزاد', reserved: 'رزرو', locked: 'در معامله', transferred: 'منتقل‌شده' };
 export const TASK_STATE_LABEL: Record<string, string> = { todo: 'برای انجام', doing: 'در حال انجام', review: 'در بازبینی', done: 'انجام‌شده', blocked: 'مسدود', skipped: 'نامرتبط' };
 export const OFFERING_KIND_LABEL: Record<string, string> = { goods: 'کالا', service: 'خدمت', package: 'بسته کالا و خدمت' };
-export const DIRECTION_LABEL: Record<string, string> = { offer: 'تأمین‌کننده کالا یا خدمت می‌دهد', need: 'سازنده کالا یا خدمت لازم دارد', purchase: 'خرید نقدی' };
+export const DIRECTION_LABEL: Record<string, string> = { offer: 'عرضه کالا یا خدمت', need: 'نیاز به کالا یا خدمت', purchase: 'خرید نقدی' };
 export const URGENCY_LABEL: Record<string, string> = { normal: 'عادی', soon: 'زود', urgent: 'فوری' };
 export const LEG_KIND_LABEL: Record<string, string> = { goods: 'کالا', service: 'خدمت', cash: 'پول نقد', asset_share: 'سهم از دارایی', credit: 'اعتبار' };
 export const VALUATION_LABEL: Record<string, string> = { fixed: 'مبلغ ثابت به ریال', indexed: 'شاخص‌دار با بند تعدیل', area: 'متراژ ثابت' };
@@ -38,8 +38,17 @@ export const POSITION_KIND_LABEL: Record<string, string> = { buy_share: 'خری�
 /** One word (or two) per state, shown with its icon (client/src/lib/icons.tsx, same key) in a status pill; never colour alone. */
 export const STATUS_LABEL = {
   done: 'انجام شد', onTrack: 'طبق برنامه', nearDue: 'نزدیک مهلت', late: 'دیرکرد', waiting: 'منتظر تأیید', rejected: 'رد شد',
-  open: 'باز', disputes: 'در اختلاف', queued: 'منتظر اینترنت',
+  open: 'باز', disputes: 'در اختلاف', queued: 'منتظر اینترنت', onHold: 'در انتظار', blocked: 'مسدود',
 } as const;
+
+/** Words repeated on many screens: one spelling everywhere. */
+export const UI_LABEL = { choose: 'انتخاب کنید', close: 'بستن', save: 'ثبت', add: 'افزودن', remove: 'حذف', back: 'بازگشت' } as const;
+export const CASE_STATUS_LABEL: Record<string, string> = { active: 'فعال', closed: 'بسته شد', rejected: 'رد شد', cancelled: 'فسخ شد' };
+export const SHARE_STATUS_LABEL: Record<string, string> = { provisional: 'موقت', final: 'قطعی', blocked: 'در اختلاف', transferred: 'واگذار شد' };
+export const REQUEST_STATUS_LABEL: Record<string, string> = { new: 'تازه', in_case: 'پرونده شد', closed: 'بسته' };
+export const COMMITTEE_DECISION_LABEL: Record<string, string> = { approve: 'تأیید', revise: 'برگشت برای اصلاح', reject: 'رد' };
+export const CONTRACT_STATUS_LABEL: Record<string, string> = { draft: 'پیش‌نویس', signed: 'امضاشده', registered: 'ثبت در دفترخانه', void: 'جایگزین شد' };
+export const LINE_KIND_LABEL: Record<string, string> = { goods: 'کالا', service: 'خدمت' };
 
 /** Menu labels (one or two words; the icon for each is the same key in client/src/lib/icons.tsx). */
 export const NAV_LABEL = {

@@ -9,8 +9,9 @@
 import { useState } from 'react';
 import { get, href, post } from '../lib/api.ts';
 import { Link } from '../lib/router.tsx';
-import { DateField, Badge, Button, Card, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
-import { DISPUTE_OUTCOME_LABEL, DISPUTE_STEP_LABEL } from '../../../shared/glossary.ts';
+import { DateField, Badge, Button, Card, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Tabs, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
+import { Icon } from '../lib/icons.tsx';
+import { DISPUTE_OUTCOME_LABEL, DISPUTE_STEP_LABEL, NAV_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
 import { usePageData, useQueryState } from '../lib/page.ts';
 
@@ -30,19 +31,23 @@ export function Disputes(props: { status: string }) {
   const today = new Date().toISOString().slice(0, 10);
   return (
     <div>
-      <PageHeader title="اختلاف‌ها" />
+      <PageHeader title={NAV_LABEL.disputes} />
       <Tabs tabs={[{ key: 'open', label: 'باز' }, { key: 'resolved', label: 'حل‌شده' }, { key: 'closed', label: 'بسته' }]} active={status} onChange={setStatus} />
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {!q.data && !q.error && <Skeleton />}
-      {q.data && (q.data.length === 0 ? <Empty icon="disputes" title="اختلافی باز نیست" /> : (
+      {q.data && (q.data.length === 0 ? <Empty icon="disputes" title="اختلافی نیست" /> : (
         <ul className="space-y-2">
           {q.data.map((d) => (
             <li key={d.id}>
               <Link to={`/disputes/${d.id}`} className="block rounded-card border border-line bg-surface p-3 hover:bg-sunken">
-                <div className="flex flex-wrap justify-between gap-2"><span className="font-medium">{d.caseNumber} — {d.caseTitle}</span>
-                  <span className="flex gap-1"><Badge tone="brand">گام {d.step.toLocaleString('fa-IR')}: {DISPUTE_STEP_LABEL[d.step]}</Badge>{d.status === 'open' && d.stepDueDay < today && <Badge tone="bad">مهلت گذشت</Badge>}{d.outcome && <Badge tone="ok">{DISPUTE_OUTCOME_LABEL[d.outcome]}</Badge>}</span></div>
+                <div className="flex flex-wrap justify-between gap-2"><span className="font-medium"><bdi className="num">{d.caseNumber}</bdi> · {d.caseTitle}</span>
+                  <span className="flex gap-1"><Badge tone="brand">گام {d.step.toLocaleString('fa-IR')}: {DISPUTE_STEP_LABEL[d.step]}</Badge>{d.status === 'open' && d.stepDueDay < today && <StatusPill status="late" />}{d.outcome && <Badge tone="ok">{DISPUTE_OUTCOME_LABEL[d.outcome]}</Badge>}</span></div>
                 <p className="mt-1 text-sm">{d.summary}</p>
-                <p className="mt-1 text-xs text-muted">علیه {d.againstName}{d.raisedByName ? `، از طرف ${d.raisedByName}` : ''}، مهلت گام {showDay(d.stepDueDay)}{d.breachCount > 1 ? `، ${d.breachCount.toLocaleString('fa-IR')} تخلف` : ''}</p>
+                <MetaRow className="mt-1" items={[
+                  { icon: 'parties', label: 'از ← علیه', text: <>{d.raisedByName ? `${d.raisedByName} ← ` : ''}{d.againstName}</> },
+                  { icon: 'due', label: 'مهلت گام', text: showDay(d.stepDueDay) },
+                  d.breachCount > 1 && { icon: 'warning', text: `${d.breachCount.toLocaleString('fa-IR')} تخلف` },
+                ]} />
               </Link>
             </li>
           ))}
@@ -67,36 +72,35 @@ export function DisputeShow(props: { id: number }) {
   };
   return (
     <div className="space-y-4">
-      <PageHeader title={`اختلاف ${d.id.toLocaleString('fa-IR')}`} subtitle={`${d.caseNumber} — ${d.caseTitle}`}
-        actions={<><Link to={`/cases/${d.caseId}?tab=obligations`} className="text-sm text-brand">پرونده</Link>{d.canWrite && <a className="text-sm text-brand" href={href('disputes.bundle', { id: d.id })} target="_blank" rel="noopener">بسته مدارک برای کارشناس یا داور</a>}</>} />
+      <PageHeader title={`اختلاف ${d.id.toLocaleString('fa-IR')}`}
+        actions={<><Link to={`/cases/${d.caseId}?tab=obligations`} className="flex min-h-11 items-center gap-1 text-sm text-brand"><Icon of="cases" size="badge" /><bdi className="num">{d.caseNumber}</bdi></Link>{d.canWrite && <a className="flex min-h-11 items-center text-sm text-brand" href={href('disputes.bundle', { id: d.id })} target="_blank" rel="noopener" aria-label="بسته مدارک برای کارشناس یا داور">بسته مدارک</a>}</>} />
       <ol className="flex gap-1 overflow-x-auto text-xs" aria-label="گام‌های اختلاف">
         {[1, 2, 3, 4, 5].map((s) => <li key={s} className={`whitespace-nowrap rounded-full px-3 py-1 ${s < d.step || !open ? 'bg-ok-soft text-ok' : s === d.step ? 'bg-brand text-on-brand' : 'bg-sunken text-muted'}`}>{s.toLocaleString('fa-IR')}. {DISPUTE_STEP_LABEL[s]}</li>)}
       </ol>
       <Card>
         <p className="font-medium">{d.summary}</p>
-        <dl className="mt-2 grid gap-1 text-sm md:grid-cols-2">
-          <div><dt className="inline text-muted">علیه: </dt><dd className="inline">{d.againstName}</dd></div>
-          {d.raisedByName && <div><dt className="inline text-muted">از طرف: </dt><dd className="inline">{d.raisedByName}</dd></div>}
-          {open && <div><dt className="inline text-muted">مهلت گام فعلی: </dt><dd className="inline">{showDay(d.stepDueDay)}</dd></div>}
-          <div><dt className="inline text-muted">ارزش معلق: </dt><dd className="inline"><Money rials={d.suspendedRials} /></dd></div>
-          {d.breachCount > 1 && <div><dt className="inline text-muted">تخلف تکراری: </dt><dd className="inline">{d.breachCount.toLocaleString('fa-IR')} بار</dd></div>}
-          {d.outcome && <div><dt className="inline text-muted">نتیجه: </dt><dd className="inline">{DISPUTE_OUTCOME_LABEL[d.outcome]}</dd></div>}
-        </dl>
-        {d.obligation && <p className="mt-2 text-sm text-muted">تعهد: {d.obligation.title} — {d.obligation.obligorName} به {d.obligation.beneficiaryName} — <Money rials={d.obligation.valueRials} /></p>}
+        <MetaRow className="mt-2 text-sm" items={[
+          { icon: 'parties', label: 'از ← علیه', text: <>{d.raisedByName ? `${d.raisedByName} ← ` : ''}{d.againstName}</> },
+          open && { icon: 'due', label: 'مهلت گام', text: showDay(d.stepDueDay) },
+          { icon: 'locked', label: 'ارزش معلق', text: <Money rials={d.suspendedRials} /> },
+          d.breachCount > 1 && { icon: 'warning', text: `${d.breachCount.toLocaleString('fa-IR')} تخلف` },
+        ]} />
+        {d.outcome && <p className="mt-2"><StatusPill status="done" label={DISPUTE_OUTCOME_LABEL[d.outcome]} /></p>}
+        {d.obligation && <p className="mt-2 text-sm text-muted">{d.obligation.title} · {d.obligation.obligorName} ← {d.obligation.beneficiaryName} · <Money rials={d.obligation.valueRials} /></p>}
         {d.canWrite && (
           <div className="mt-3 flex flex-wrap gap-2">
-            {open && d.step < 5 && <Button variant="secondary" onClick={() => setMode('escalate')}>رفتن به گام بعد</Button>}
-            {open && <Button variant="secondary" onClick={() => setMode('breach')}>ثبت تخلف تکراری</Button>}
+            {open && d.step < 5 && <Button variant="secondary" onClick={() => setMode('escalate')}>گام بعد</Button>}
+            {open && <Button variant="secondary" onClick={() => setMode('breach')}>تخلف تکراری</Button>}
             {open && <Button onClick={() => setMode('resolve')}>ثبت نتیجه</Button>}
             {d.status === 'resolved' && <Button busy={busy} onClick={closeIt}>بستن اختلاف</Button>}
           </div>
         )}
       </Card>
-      {mode === 'escalate' && <NoteForm title="نتیجه گام فعلی و دلیل رفتن به گام بعد" action="escalate" id={d.id} onDone={() => { setMode(null); q.reload(); }} onCancel={() => setMode(null)} />}
-      {mode === 'breach' && <NoteForm title="تخلف تازه را شرح دهید (یک گام جلو می‌رود)" action="breach" id={d.id} onDone={() => { setMode(null); q.reload(); }} onCancel={() => setMode(null)} />}
+      {mode === 'escalate' && <NoteForm title="گام بعد" action="escalate" id={d.id} onDone={() => { setMode(null); q.reload(); }} onCancel={() => setMode(null)} />}
+      {mode === 'breach' && <NoteForm title="تخلف تکراری (یک گام جلو)" action="breach" id={d.id} onDone={() => { setMode(null); q.reload(); }} onCancel={() => setMode(null)} />}
       {mode === 'resolve' && <ResolveForm d={d} onDone={() => { setMode(null); q.reload(); }} onCancel={() => setMode(null)} />}
       <Card title="سابقه">
-        <ul className="space-y-2 text-sm">{d.events.map((e, i) => <li key={i}><span className="text-xs text-muted">{showInstant(e.at)}{e.byName ? ` — ${e.byName}` : ''}</span><br />{e.text}</li>)}</ul>
+        <ul className="space-y-2 text-sm">{d.events.map((e, i) => <li key={i}><MetaRow items={[{ icon: 'when', text: showInstant(e.at) }, !!e.byName && { icon: 'person', text: e.byName }]} />{e.text}</li>)}</ul>
       </Card>
     </div>
   );
@@ -107,9 +111,9 @@ function NoteForm(props: { title: string; action: 'escalate' | 'breach'; id: num
   return (
     <Card title={props.title}>
       <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post(props.action === 'escalate' ? 'disputes.escalate' : 'disputes.breach', { id: props.id }, v, key); props.onDone(); })}>
-        <Field label="یادداشت" error={f.errors.note}><Textarea value={f.values.note} onChange={(v) => f.set('note', v)} /></Field>
+        <Field label="شرح" error={f.errors.note}><Textarea value={f.values.note} onChange={(v) => f.set('note', v)} /></Field>
         <FormError message={f.errors.form} />
-        <div className="flex gap-2"><Button type="submit" busy={f.busy}>ثبت</Button><Button variant="secondary" onClick={props.onCancel}>بستن</Button></div>
+        <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onCancel}>{UI_LABEL.close}</Button></div>
       </form>
     </Card>
   );
@@ -121,21 +125,21 @@ function ResolveForm(props: { d: Dispute; onDone: () => void; onCancel: () => vo
   const parties = useLoad(() => get<{ id: number; name: string; roles: string[] }[]>('parties.list'));
   const out = f.values.outcome;
   return (
-    <Card title="نتیجه اختلاف">
+    <Card title="نتیجه">
       <form className="space-y-3" onSubmit={f.submit(async (v, key) => {
         await post('disputes.resolve', { id: props.d.id }, { outcome: v.outcome, note: v.note, faultPartyId: Number(v.faultPartyId), newDueDay: v.newDueDay || undefined, correctiveTitle: v.correctiveTitle || undefined, compensationRials: v.compensationRials ?? undefined, replacementPartyId: v.replacementPartyId ? Number(v.replacementPartyId) : undefined }, key);
         props.onDone();
       })}>
         <Field label="نتیجه"><Select value={out} onChange={(v) => f.set('outcome', v)} options={Object.entries(DISPUTE_OUTCOME_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
         {o && <Field label="مقصر" error={f.errors.faultPartyId}><Select value={f.values.faultPartyId} onChange={(v) => f.set('faultPartyId', v)} options={[{ value: String(o.obligorPartyId), label: o.obligorName }, { value: String(o.beneficiaryPartyId), label: o.beneficiaryName }]} /></Field>}
-        {(out === 'settlement' || out === 'compensation' || out === 'replacement') && <Field label="مهلت تازه (خالی = دو هفته)" error={f.errors.newDueDay}><DateField optional value={f.values.newDueDay} onChange={(v) => f.set('newDueDay', v)} /></Field>}
-        {out === 'settlement' && <Field label="کار اصلاحی (اختیاری)"><Input value={f.values.correctiveTitle} onChange={(v) => f.set('correctiveTitle', v)} placeholder="مثلاً تعویض پمپ معیوب" /></Field>}
+        {(out === 'settlement' || out === 'compensation' || out === 'replacement') && <Field label="مهلت تازه" hint="خالی = دو هفته" error={f.errors.newDueDay}><DateField optional value={f.values.newDueDay} onChange={(v) => f.set('newDueDay', v)} /></Field>}
+        {out === 'settlement' && <Field label="کار اصلاحی (اختیاری)"><Input value={f.values.correctiveTitle} onChange={(v) => f.set('correctiveTitle', v)} placeholder="تعویض پمپ معیوب" /></Field>}
         {out === 'compensation' && <Field label="مبلغ جبران" error={f.errors.compensationRials}><MoneyInput rials={f.values.compensationRials} onChange={(v) => f.set('compensationRials', v)} /></Field>}
-        {out === 'replacement' && <Field label="تأمین‌کننده جایگزین" error={f.errors.replacementPartyId}><Select value={f.values.replacementPartyId} onChange={(v) => f.set('replacementPartyId', v)} placeholder="انتخاب کنید" options={(parties.data ?? []).filter((p) => (p.roles.includes('supplier') || p.roles.includes('service_provider')) && p.id !== props.d.againstPartyId).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>}
-        {out === 'termination' && <p className="rounded-lg bg-bad-soft p-2 text-sm text-bad">فسخ: سهم‌های کسب‌نشده برمی‌گردد، ضمانت مقصر ضبط و پرونده فسخ می‌شود.</p>}
-        <Field label="خلاصه توافق یا رأی" error={f.errors.note}><Textarea value={f.values.note} onChange={(v) => f.set('note', v)} /></Field>
+        {out === 'replacement' && <Field label="تأمین‌کننده جایگزین" error={f.errors.replacementPartyId}><Select value={f.values.replacementPartyId} onChange={(v) => f.set('replacementPartyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => (p.roles.includes('supplier') || p.roles.includes('service_provider')) && p.id !== props.d.againstPartyId).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>}
+        {out === 'termination' && <p className="flex items-start gap-1 rounded-lg bg-bad-soft p-2 text-sm text-bad"><Icon of="warning" size="badge" />سهم کسب‌نشده برمی‌گردد، ضمانت مقصر ضبط و پرونده فسخ می‌شود.</p>}
+        <Field label="توافق یا رأی" error={f.errors.note}><Textarea value={f.values.note} onChange={(v) => f.set('note', v)} /></Field>
         <FormError message={f.errors.form ?? f.errors.outcome} />
-        <div className="flex gap-2"><Button type="submit" variant={out === 'termination' ? 'danger' : 'primary'} busy={f.busy}>ثبت نتیجه</Button><Button variant="secondary" onClick={props.onCancel}>بستن</Button></div>
+        <div className="flex gap-2"><Button type="submit" variant={out === 'termination' ? 'danger' : 'primary'} busy={f.busy}>ثبت نتیجه</Button><Button variant="secondary" onClick={props.onCancel}>{UI_LABEL.close}</Button></div>
       </form>
     </Card>
   );

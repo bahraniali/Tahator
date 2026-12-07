@@ -6,14 +6,16 @@
  */
 import { useState } from 'react';
 import { post } from '../../lib/api.ts';
-import { Badge, Button, Card, Empty, ErrorBox, Field, FormError, Input, Skeleton, useForm, useToast } from '../../Components/ui.tsx';
+import { Badge, Button, Card, Empty, ErrorBox, Field, FormError, Input, MetaRow, Skeleton, useForm, useToast } from '../../Components/ui.tsx';
+import { CONTRACT_STATUS_LABEL, UI_LABEL } from '../../../../shared/glossary.ts';
 import { can, useMe } from '../../main.tsx';
 import { showInstant } from '../../../../shared/time.ts';
 import { Files } from '../../Components/Files.tsx';
 import type { CaseData } from '../CaseShow.tsx';
+import { Icon } from '../../lib/icons.tsx';
 import { useDeal } from './DealPanel.tsx';
 
-const STATUS: Record<string, [string, 'neutral' | 'ok' | 'warn' | 'bad' | 'brand']> = { draft: ['پیش‌نویس', 'warn'], signed: ['امضاشده', 'ok'], registered: ['ثبت در دفترخانه', 'ok'], void: ['جایگزین شد', 'neutral'] };
+const TONE: Record<string, 'neutral' | 'ok' | 'warn' | 'bad' | 'brand'> = { draft: 'warn', signed: 'ok', registered: 'ok', void: 'neutral' };
 
 export function ContractPanel(props: { c: CaseData; onChange: () => void }) {
   const q = useDeal(props.c.id);
@@ -34,26 +36,30 @@ export function ContractPanel(props: { c: CaseData; onChange: () => void }) {
   return (
     <div className="space-y-4">
       {write && d.deal.status === 'approved' && !draft && !current && (
-        <Card title="تنظیم قرارداد">
-          <p className="mb-2 text-sm text-muted">متن از قالب و اقلام تأییدشده ساخته می‌شود. قالب فعلی نمونه است و پیش از استفاده واقعی باید وکیل تأییدش کند.</p>
+        <Card title="قرارداد تازه">
+          <p className="mb-2 flex items-center gap-1 text-sm text-warn"><Icon of="warning" size="badge" />قالب نمونه است؛ وکیل تأیید کند.</p>
           <Button busy={busy === 'draft'} onClick={() => act('draft', () => post('contracts.draft', { id: d.deal!.id }, {}), 'پیش‌نویس ساخته شد.')}>ساختن پیش‌نویس</Button>
         </Card>
       )}
-      {d.contracts.length === 0 && !(write && d.deal.status === 'approved') && <Empty title="قراردادی نیست" text="پس از تأیید کمیته، حقوقی پیش‌نویس را می‌سازد." />}
+      {d.contracts.length === 0 && !(write && d.deal.status === 'approved') && <Empty icon="open" title="قراردادی نیست" />}
       {d.contracts.map((k) => (
-        <Card key={k.id} title={`نسخه ${k.version.toLocaleString('fa-IR')}`} actions={<Badge tone={STATUS[k.status]![1]}>{STATUS[k.status]![0]}</Badge>}>
-          <p className="text-xs text-muted">تنظیم: {k.createdBy} — {showInstant(k.createdAt)}{k.signedBy ? `، امضا: ${k.signedBy} — ${showInstant(k.signedAt)}` : ''}{k.registrationCode ? `، شماره ثبت: ${k.registrationCode}` : ''}</p>
+        <Card key={k.id} title={`نسخه ${k.version.toLocaleString('fa-IR')}`} actions={<Badge tone={TONE[k.status]}>{CONTRACT_STATUS_LABEL[k.status]}</Badge>}>
+          <MetaRow items={[
+            { icon: 'person', label: 'تنظیم', text: <>{k.createdBy} · {showInstant(k.createdAt)}</> },
+            !!k.signedBy && { icon: 'signed', label: 'امضا', text: <>{k.signedBy} · {showInstant(k.signedAt)}</> },
+            !!k.registrationCode && { icon: 'regNo', label: 'شماره ثبت', text: <bdi className="num">{k.registrationCode}</bdi> },
+          ]} />
           <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">کد امضا</summary><span className="num break-all">{k.sha256}</span></details>
           <details className="mt-2" open={k.status === 'draft'}>
             <summary className="cursor-pointer text-sm text-brand">متن قرارداد</summary>
             <pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-lg bg-sunken p-3 text-sm leading-7">{k.body}</pre>
           </details>
-          {write && k.status === 'draft' && <Button className="mt-3" busy={busy === `sign${k.id}`} onClick={() => act(`sign${k.id}`, () => post('contracts.sign', { id: k.id }, {}), 'قرارداد امضا شد و سهم‌ها قفل شد.')}>ثبت امضا (نفر دوم)</Button>}
+          {write && k.status === 'draft' && <Button className="mt-3" busy={busy === `sign${k.id}`} onClick={() => act(`sign${k.id}`, () => post('contracts.sign', { id: k.id }, {}), 'امضا شد؛ سهم‌ها قفل شد.')}><Icon of="signed" />امضا (نفر دوم)</Button>}
           {write && k.status === 'signed' && <RegisterForm id={k.id} onDone={() => { q.reload(); props.onChange(); }} />}
           {write && (k.status === 'signed' || k.status === 'registered') && !draft && <AmendForm id={k.id} onDone={() => { q.reload(); props.onChange(); }} />}
         </Card>
       ))}
-      {current && <Files ownerType="contract" ownerId={current.id} title="نسخه امضاشده و پیوست‌ها" />}
+      {current && <Files ownerType="contract" ownerId={current.id} title="پیوست‌ها" />}
     </div>
   );
 }
@@ -62,8 +68,8 @@ function RegisterForm(props: { id: number; onDone: () => void }) {
   const f = useForm({ code: '' });
   return (
     <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={f.submit(async (v, key) => { await post('contracts.register', { id: props.id }, v, key); props.onDone(); })}>
-      <div className="min-w-48 flex-1"><Field label="شماره ثبت دفترخانه" error={f.errors.code ?? f.errors.form}><Input value={f.values.code} onChange={(v) => f.set('code', v)} /></Field></div>
-      <Button type="submit" variant="secondary" busy={f.busy}>ثبت</Button>
+      <div className="min-w-48 flex-1"><Field label="شماره ثبت" error={f.errors.code ?? f.errors.form}><Input value={f.values.code} onChange={(v) => f.set('code', v)} /></Field></div>
+      <Button type="submit" variant="secondary" busy={f.busy}>{UI_LABEL.save}</Button>
     </form>
   );
 }
@@ -74,9 +80,9 @@ function AmendForm(props: { id: number; onDone: () => void }) {
   if (!open) return <Button className="mt-3" variant="ghost" onClick={() => setOpen(true)}>الحاقیه</Button>;
   return (
     <form className="mt-3 space-y-2" onSubmit={f.submit(async (v, key) => { await post('contracts.amend', { id: props.id }, v, key); setOpen(false); props.onDone(); })}>
-      <Field label="دلیل الحاقیه" error={f.errors.reason}><Input value={f.values.reason} onChange={(v) => f.set('reason', v)} /></Field>
+      <Field label="دلیل" error={f.errors.reason}><Input value={f.values.reason} onChange={(v) => f.set('reason', v)} /></Field>
       <FormError message={f.errors.form} />
-      <div className="flex gap-2"><Button type="submit" busy={f.busy}>ساختن نسخه تازه</Button><Button variant="secondary" onClick={() => setOpen(false)}>بستن</Button></div>
+      <div className="flex gap-2"><Button type="submit" busy={f.busy}>نسخه تازه</Button><Button variant="secondary" onClick={() => setOpen(false)}>{UI_LABEL.close}</Button></div>
     </form>
   );
 }

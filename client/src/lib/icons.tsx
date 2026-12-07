@@ -53,6 +53,23 @@ import IconScale from '@tabler/icons-react/icons/IconScale';
 import IconUserCog from '@tabler/icons-react/icons/IconUserCog';
 import IconUsers from '@tabler/icons-react/icons/IconUsers';
 import IconX from '@tabler/icons-react/icons/IconX';
+import IconUser from '@tabler/icons-react/icons/IconUser';
+import IconAsterisk from '@tabler/icons-react/icons/IconAsterisk';
+import IconPercentage from '@tabler/icons-react/icons/IconPercentage';
+import IconMapPin from '@tabler/icons-react/icons/IconMapPin';
+import IconTag from '@tabler/icons-react/icons/IconTag';
+import IconSignature from '@tabler/icons-react/icons/IconSignature';
+import IconHash from '@tabler/icons-react/icons/IconHash';
+import IconHistory from '@tabler/icons-react/icons/IconHistory';
+import IconPlayerPause from '@tabler/icons-react/icons/IconPlayerPause';
+import IconHandStop from '@tabler/icons-react/icons/IconHandStop';
+import IconLock from '@tabler/icons-react/icons/IconLock';
+import IconHelmet from '@tabler/icons-react/icons/IconHelmet';
+import IconCoins from '@tabler/icons-react/icons/IconCoins';
+import IconDownload from '@tabler/icons-react/icons/IconDownload';
+import IconAward from '@tabler/icons-react/icons/IconAward';
+import IconAlertOctagon from '@tabler/icons-react/icons/IconAlertOctagon';
+import IconTrendingUp from '@tabler/icons-react/icons/IconTrendingUp';
 
 type TablerIcon = ComponentType<{ size?: number; stroke?: number; className?: string; 'aria-hidden'?: boolean }>;
 
@@ -104,6 +121,23 @@ const ICONS = {
   font: IconTypography,
   logo: IconPhoto,
   roles: IconShieldLock,
+  person: IconUser,
+  required: IconAsterisk,
+  share: IconPercentage,
+  place: IconMapPin,
+  category: IconTag,
+  signed: IconSignature,
+  regNo: IconHash,
+  when: IconHistory,
+  onHold: IconPlayerPause,
+  blocked: IconHandStop,
+  locked: IconLock,
+  builder: IconHelmet,
+  value: IconCoins,
+  download: IconDownload,
+  tier: IconAward,
+  warning: IconAlertOctagon,
+  income: IconTrendingUp,
 } satisfies Record<string, TablerIcon>;
 
 export type IconName = keyof typeof ICONS;
