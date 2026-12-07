@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
 import { DateField, Badge, Button, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, useForm, useLoad } from '../Components/ui.tsx';
+import { useQuery } from '../lib/router.tsx';
 import { can, useMe } from '../main.tsx';
 import { ASSET_KIND_LABEL, ASSET_STATUS_LABEL, NAV_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
@@ -25,7 +26,7 @@ export function Projects() {
   const [tab, setTab] = useState('projects');
   const projects = usePageData<Project[]>('projects');
   const assets = usePageData<Asset[]>('assets');
-  const [newProject, setNewProject] = useState(false);
+  const [newProject, setNewProject] = useState(useQuery('new') === '1');
   const [newAsset, setNewAsset] = useState(false);
   return (
     <div>

@@ -8,7 +8,7 @@
  */
 import { useState } from 'react';
 import { get, href, post } from '../lib/api.ts';
-import { Link } from '../lib/router.tsx';
+import { Link, useQuery } from '../lib/router.tsx';
 import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Textarea, useForm, useLoad, useToast, type StatusKey } from '../Components/ui.tsx';
 import { CategoryPicker } from '../Components/CategoryPicker.tsx';
 import { Icon } from '../lib/icons.tsx';
@@ -34,7 +34,7 @@ const HEALTH_STATUS: Record<'green' | 'yellow' | 'red', StatusKey> = { green: 'o
 
 export function PortalHome() {
   const q = usePageData<Home>();
-  const [reqOpen, setReqOpen] = useState(false);
+  const [reqOpen, setReqOpen] = useState(useQuery('new') === '1');
   const [quoteFor, setQuoteFor] = useState<number | null>(null);
   const toast = useToast();
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
