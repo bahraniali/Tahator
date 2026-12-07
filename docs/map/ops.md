@@ -44,3 +44,4 @@
 - `docs/decisions/0016-appearance-settings.md` — 0016 Appearance: night mode per person, main colour per company
 - `docs/decisions/0017-identity-and-roles.md` — 0017 Company identity (name, logo, font) and roles review
 - `docs/decisions/0018-bold-dark-look-and-motion.md` — 0018 The «تیره و پرانرژی» look and motion
+- `docs/decisions/0019-corner-ladder.md` — 0019 One corner ladder

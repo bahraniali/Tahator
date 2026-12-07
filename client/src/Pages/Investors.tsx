@@ -84,7 +84,7 @@ export function Investors() {
 function Contribute(props: { investors: Overview['investors']; onDone: () => void }) {
   const f = useForm({ investorId: '', amountRials: null as number | null, note: '' });
   return (
-    <form className="mt-3 grid gap-2 rounded-lg bg-sunken p-2 md:grid-cols-3" onSubmit={f.submit(async (v, key) => { await post('investors.contribute', { id: Number(v.investorId) }, { amountRials: v.amountRials, note: v.note }, key); f.reset(); props.onDone(); })}>
+    <form className="mt-3 grid gap-2 rounded-ctl bg-sunken p-2 md:grid-cols-3" onSubmit={f.submit(async (v, key) => { await post('investors.contribute', { id: Number(v.investorId) }, { amountRials: v.amountRials, note: v.note }, key); f.reset(); props.onDone(); })}>
       <Field label="سرمایه‌گذار" error={f.errors.investorId}><Select value={f.values.investorId} onChange={(v) => f.set('investorId', v)} placeholder={UI_LABEL.choose} options={props.investors.map((i) => ({ value: String(i.id), label: i.name }))} /></Field>
       <Field label="مبلغ" error={f.errors.amountRials}><MoneyInput rials={f.values.amountRials} onChange={(v) => f.set('amountRials', v)} /></Field>
       <Field label="شماره قرارداد یا توضیح"><Textarea rows={1} value={f.values.note} onChange={(v) => f.set('note', v)} /></Field>
@@ -100,7 +100,7 @@ function LimitForm(props: { onDone: () => void }) {
   const refs = f.values.scope === 'project' ? (projects.data ?? []).map((p) => ({ value: String(p.id), label: p.name }))
     : (parties.data ?? []).filter((p) => p.roles.includes(f.values.scope === 'builder' ? 'builder' : 'supplier')).map((p) => ({ value: String(p.id), label: p.name }));
   return (
-    <form className="mt-3 grid gap-2 rounded-lg bg-sunken p-2 md:grid-cols-3" onSubmit={f.submit(async (v, key) => { await post('investors.limits', {}, { scope: v.scope, refId: v.refId ? Number(v.refId) : 0, limitRials: v.limitRials }, key); f.reset(); props.onDone(); })}>
+    <form className="mt-3 grid gap-2 rounded-ctl bg-sunken p-2 md:grid-cols-3" onSubmit={f.submit(async (v, key) => { await post('investors.limits', {}, { scope: v.scope, refId: v.refId ? Number(v.refId) : 0, limitRials: v.limitRials }, key); f.reset(); props.onDone(); })}>
       <Field label="سقف برای"><Select value={f.values.scope} onChange={(v) => f.set('scope', v)} options={Object.entries(SCOPE).map(([value, label]) => ({ value, label }))} /></Field>
       {f.values.scope !== 'total' ? <Field label="کدام" error={f.errors.refId}><Select value={f.values.refId} onChange={(v) => f.set('refId', v)} placeholder={UI_LABEL.choose} options={refs} /></Field> : <div />}
       <Field label="سقف" error={f.errors.limitRials}><MoneyInput rials={f.values.limitRials} onChange={(v) => f.set('limitRials', v)} /></Field>
@@ -114,7 +114,7 @@ function PositionRow(props: { p: Overview['positions'][number]; canClose: boolea
   const [open, setOpen] = useState(false);
   const f = useForm({ outcome: 'closed', proceedsRials: null as number | null, lossRials: null as number | null, note: '' });
   return (
-    <li className="rounded-lg border border-line p-3 text-sm">
+    <li className="rounded-ctl border border-line p-3 text-sm">
       <div className="flex flex-wrap justify-between gap-2">
         <span className="font-medium">{POSITION_KIND_LABEL[p.kind]} · {p.builderName}{p.supplierName ? ` / ${p.supplierName}` : ''}</span>
         <Badge tone={p.status === 'open' ? 'warn' : p.status === 'defaulted' ? 'bad' : 'ok'}>{p.status === 'open' ? 'باز' : p.status === 'defaulted' ? 'نکول' : 'بسته'}</Badge>

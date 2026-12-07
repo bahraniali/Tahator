@@ -51,7 +51,7 @@ function NewRfq(props: { caseId: number; onDone: () => void }) {
         <fieldset>
           <legend className="mb-1 text-sm font-medium">دعوت از</legend>
           {f.errors.supplierPartyIds && <p className="mb-1 text-sm text-bad">{f.errors.supplierPartyIds}</p>}
-          <div className="flex flex-wrap gap-2">{suppliers.map((p) => <label key={p.id} className="flex min-h-11 items-center gap-2 rounded-lg border border-line px-3 text-sm"><input type="checkbox" checked={f.values.supplierPartyIds.includes(p.id)} onChange={() => toggle(p.id)} />{p.name}</label>)}</div>
+          <div className="flex flex-wrap gap-2">{suppliers.map((p) => <label key={p.id} className="flex min-h-11 items-center gap-2 rounded-ctl border border-line px-3 text-sm"><input type="checkbox" checked={f.values.supplierPartyIds.includes(p.id)} onChange={() => toggle(p.id)} />{p.name}</label>)}</div>
         </fieldset>
         <FormError message={f.errors.form} />
         <Button type="submit" busy={f.busy}>فرستادن استعلام</Button>

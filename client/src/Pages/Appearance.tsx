@@ -90,7 +90,7 @@ export function Appearance() {
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="حالت نمایش">
           {THEME_MODES.map((m) => (
             <button key={m.key} role="radio" aria-checked={mode === m.key} onClick={() => pickMode(m.key)}
-              className={cx('flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border text-sm', mode === m.key ? 'border-brand bg-brand-soft font-semibold text-brand' : 'border-line text-muted')}>
+              className={cx('flex min-h-20 flex-col items-center justify-center gap-1 rounded-ctl border text-sm', mode === m.key ? 'border-brand bg-brand-soft font-semibold text-brand' : 'border-line text-muted')}>
               <Icon of={MODE_ICON[m.key]} size="bar" />
               {m.label}
             </button>
@@ -169,7 +169,7 @@ function NameAndLogo(props: { id: Identity }) {
           </div>
         </Field>
         <div className="flex items-center gap-3">
-          <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-sunken">
+          <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-ctl border border-line bg-sunken">
             {id.logo ? <img src={id.logo} alt="لوگوی فعلی" className="max-h-14 max-w-14 object-contain" /> : <Icon of="logo" size="bar" />}
           </span>
           <Button variant="secondary" busy={busy} onClick={() => file.current?.click()}><Icon of="upload" /> {id.logo ? 'لوگوی تازه' : 'گذاشتن لوگو'}</Button>
@@ -217,7 +217,7 @@ function FontPicker(props: { id: Identity }) {
           const on = f.key === id.font;
           return (
             <button key={f.key} role="radio" aria-checked={on} disabled={!id.canEdit || !!busy} onClick={() => pick(f.key)}
-              className={cx('flex min-h-20 flex-col items-start justify-center gap-1 rounded-xl border px-3 text-start disabled:cursor-default', on ? 'border-brand bg-brand-soft' : 'border-line')}
+              className={cx('flex min-h-20 flex-col items-start justify-center gap-1 rounded-ctl border px-3 text-start disabled:cursor-default', on ? 'border-brand bg-brand-soft' : 'border-line')}
               style={{ fontFamily: `"${f.family}", ${FONT_FALLBACK}` }}>
               <span className="flex w-full items-center justify-between text-base font-bold">{f.label} {on && <Icon of="selected" />}</span>
               <span className="text-xs text-muted">{SAMPLE}</span>

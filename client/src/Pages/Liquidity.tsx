@@ -76,7 +76,7 @@ function OfferForm(props: { r: Row; onDone: () => void }) {
   const parties = useLoad(() => get<{ id: number; name: string; roles: string[] }[]>('parties.list'));
   const f = useForm({ method: props.r.method, offerRials: props.r.offerRials ?? props.r.suggestedOfferRials as number | null, buyerPartyId: '' });
   return (
-    <form className="mt-2 space-y-2 rounded-lg bg-sunken p-2" onSubmit={f.submit(async (v, key) => { await post('liquidity.offer', { id: props.r.id }, { method: v.method, offerRials: v.offerRials, buyerPartyId: v.buyerPartyId ? Number(v.buyerPartyId) : undefined }, key); props.onDone(); })}>
+    <form className="mt-2 space-y-2 rounded-ctl bg-sunken p-2" onSubmit={f.submit(async (v, key) => { await post('liquidity.offer', { id: props.r.id }, { method: v.method, offerRials: v.offerRials, buyerPartyId: v.buyerPartyId ? Number(v.buyerPartyId) : undefined }, key); props.onDone(); })}>
       <Field label="روش"><Select value={f.values.method} onChange={(v) => f.set('method', v)} options={Object.entries(LIQUIDITY_METHOD_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
       <Field label="مبلغ" error={f.errors.offerRials}><MoneyInput rials={f.values.offerRials} onChange={(v) => f.set('offerRials', v)} /></Field>
       {f.values.method === 'transfer' && <Field label="خریدار" error={f.errors.buyerPartyId}><Select value={f.values.buyerPartyId} onChange={(v) => f.set('buyerPartyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => p.roles.includes('buyer') || p.roles.includes('investor')).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>}

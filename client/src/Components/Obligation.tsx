@@ -108,7 +108,7 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
       )}
       {queued.length > 0 && <p className="mt-1 flex items-center gap-1 text-xs text-warn"><Icon of="queued" size="badge" /> {queued.length.toLocaleString('fa-IR')} مدرک روی گوشی</p>}
       {o.evidenceHint && !done && <p className="mt-1 flex items-center gap-1 text-xs text-muted"><Icon of="camera" size="badge" />{o.evidenceHint}</p>}
-      {o.reviews[0]?.decision === 'reject' && o.state === 'rejected' && <p className="mt-2 flex items-start gap-1 rounded-lg bg-bad-soft p-2 text-sm text-bad"><Icon of="rejected" size="badge" />{o.reviews[0].note}</p>}
+      {o.reviews[0]?.decision === 'reject' && o.state === 'rejected' && <p className="mt-2 flex items-start gap-1 rounded-ctl bg-bad-soft p-2 text-sm text-bad"><Icon of="rejected" size="badge" />{o.reviews[0].note}</p>}
       {o.evidence.length > 0 && (
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer text-brand">مدارک ({o.evidence.length.toLocaleString('fa-IR')})</summary>
@@ -139,14 +139,14 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
       {props.canSend && <input ref={fileRef} type="file" accept="image/*,application/pdf" capture="environment" className="hidden"
         onChange={(e: { target: HTMLInputElement }) => { const f = e.target.files?.[0] ?? null; if (f) { setPhoto(f); setMode('send'); } e.target.value = ''; }} />}
       {mode === 'send' && (
-        <div className="mt-2 space-y-2 rounded-lg bg-sunken p-2">
+        <div className="mt-2 space-y-2 rounded-ctl bg-sunken p-2">
           <Button variant="secondary" onClick={() => fileRef.current?.click()}><Icon of="camera" /> {photo ? photo.name : 'گرفتن عکس'}</Button>
           <Field label="توضیح (اختیاری)"><Input value={note} onChange={setNote} /></Field>
           <div className="flex gap-2"><Button busy={busy} onClick={send}>فرستادن</Button><Button variant="secondary" onClick={() => setMode(null)}>{UI_LABEL.close}</Button></div>
         </div>
       )}
       {(mode === 'reject' || mode === 'dispute') && (
-        <div className="mt-2 space-y-2 rounded-lg bg-sunken p-2">
+        <div className="mt-2 space-y-2 rounded-ctl bg-sunken p-2">
           <Field label={mode === 'reject' ? 'چه کم است؟' : 'شرح اختلاف'}><Textarea value={note} onChange={setNote} /></Field>
           <div className="flex gap-2"><Button busy={busy} variant={mode === 'dispute' ? 'danger' : 'primary'} onClick={() => (mode === 'reject' ? review('reject') : dispute())}>{mode === 'reject' ? 'ثبت رد' : 'ثبت اختلاف'}</Button><Button variant="secondary" onClick={() => setMode(null)}>{UI_LABEL.close}</Button></div>
         </div>

@@ -31,7 +31,10 @@
   --color-warn-soft: var(--t-warn-soft);
   --color-bad: var(--t-bad);
   --color-bad-soft: var(--t-bad-soft);
-  --radius-card: 1.375rem;
+  /* Corner ladder (decision 0019): cards 20 px; buttons, fields, rows and chips 12 px; only pills, badges and switches fully round.
+     A box inside a box takes the outer radius minus the padding. */
+  --radius-card: 1.25rem;
+  --radius-ctl: 0.75rem;
 }
 
 :root {
