@@ -7,7 +7,9 @@
  */
 import { useEffect, useState } from 'react';
 import { flush, onQueueChange, queue } from '../lib/offline.ts';
-import { Badge, Button, Empty, ErrorBox, PageHeader, Skeleton, useToast } from '../Components/ui.tsx';
+import { Button, Empty, ErrorBox, PageHeader, Skeleton, StatusPill, useToast } from '../Components/ui.tsx';
+import { Icon } from '../lib/icons.tsx';
+import { NAV_LABEL, STATUS_LABEL } from '../../../shared/glossary.ts';
 import { ObligationCard, type Obligation } from '../Components/Obligation.tsx';
 import { can, useMe } from '../main.tsx';
 import { usePageData } from '../lib/page.ts';
@@ -29,31 +31,31 @@ export function Inspect() {
   }, []);
   const send = async () => {
     const r = await flush();
-    toast({ tone: r.left ? 'bad' : 'ok', text: r.left ? `${r.left.toLocaleString('fa-IR')} مدرک هنوز مانده است.` : 'همه مدارک فرستاده شد.' });
+    toast({ tone: r.left ? 'bad' : 'ok', text: r.left ? `${r.left.toLocaleString('fa-IR')} مدرک مانده` : 'همه فرستاده شد.' });
   };
   const list = q.data ?? [];
   const toReview = list.filter((o) => o.canReview);
   const visits = list.filter((o) => !o.canReview);
   return (
     <div className="space-y-4">
-      <PageHeader title="تأیید مدرک" />
+      <PageHeader title={NAV_LABEL.review} />
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={online ? 'ok' : 'warn'}>{online ? 'وصل' : 'بدون اینترنت'}</Badge>
-        {waiting > 0 && <><Badge tone="warn">{waiting.toLocaleString('fa-IR')} مدرک روی گوشی منتظر ارسال</Badge><Button variant="secondary" onClick={send}>الان بفرست</Button></>}
+        {!online && <span className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2 text-xs font-medium text-warn"><Icon of="offline" size="badge" />بدون اینترنت</span>}
+        {waiting > 0 && <><StatusPill status="queued" label={`${waiting.toLocaleString('fa-IR')} ${STATUS_LABEL.queued}`} /><Button variant="secondary" onClick={send}><Icon of="queued" />فرستادن</Button></>}
       </div>
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {q.loading && !q.data && <Skeleton />}
       {q.data && (
         <>
           <section>
-            <h2 className="mb-2 font-semibold">منتظر تأیید ({toReview.length.toLocaleString('fa-IR')})</h2>
-            {toReview.length === 0 ? <Empty icon="done" title="مدرکی منتظر شما نیست" /> : (
+            <h2 className="mb-2 flex items-center gap-1 font-semibold"><Icon of="waiting" />{STATUS_LABEL.waiting} ({toReview.length.toLocaleString('fa-IR')})</h2>
+            {toReview.length === 0 ? <Empty icon="done" title="مدرکی نمانده" /> : (
               <ul className="space-y-2">{toReview.map((o) => <ObligationCard key={o.id} o={o} showCase myName={me.name} canSend={false} canReview canDispute={false} onChange={q.reload} />)}</ul>
             )}
           </section>
           <section>
-            <h2 className="mb-2 font-semibold">بازدیدهای این هفته ({visits.length.toLocaleString('fa-IR')})</h2>
-            {visits.length === 0 ? <Empty icon="due" title="بازدید نزدیکی نیست" /> : (
+            <h2 className="mb-2 flex items-center gap-1 font-semibold"><Icon of="due" />بازدید این هفته ({visits.length.toLocaleString('fa-IR')})</h2>
+            {visits.length === 0 ? <Empty icon="due" title="بازدیدی نیست" /> : (
               <ul className="space-y-2">{visits.map((o) => <ObligationCard key={o.id} o={o} showCase myName={me.name} canSend={can(me, 'evidence.write')} canReview={false} canDispute={false} onChange={q.reload} />)}</ul>
             )}
           </section>

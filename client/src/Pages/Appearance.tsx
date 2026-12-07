@@ -104,7 +104,7 @@ export function Appearance() {
       <Card title="رنگ اصلی">
         {!d ? <Skeleton lines={2} /> : (
           <>
-            {!d.canEdit && <p className="mb-3 text-sm text-muted">رنگ را مدیر سامانه برای همه انتخاب می‌کند.</p>}
+            {!d.canEdit && <p className="mb-3 flex items-center gap-1 text-sm text-muted"><Icon of="roles" size="badge" />فقط مدیر سامانه</p>}
             <div className="grid grid-cols-4 gap-3" role="radiogroup" aria-label="رنگ اصلی">
               {d.presets.filter((p) => d.canEdit || p.key === d.brand).map((p) => {
                 const on = p.key === d.brand;

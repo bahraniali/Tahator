@@ -202,7 +202,7 @@ export async function setTaskState(deps: Deps, actor: Actor, taskId: number, to:
       }
       await upd.set({ state: 'done', done_by: actor.userId, done_at: now, doer_user_id: task.doer_user_id ?? actor.userId }).execute();
     } else if (to === 'review') {
-      ensure(task.needs_review, 'این کار بازبینی لازم ندارد؛ مستقیم انجام‌شده بزنید.', 'state');
+      ensure(task.needs_review, 'بازبینی لازم ندارد؛ «انجام شد» را بزنید.', 'state');
       await upd.set({ state: 'review', doer_user_id: actor.userId }).execute();
     } else {
       if (task.state === 'done') {

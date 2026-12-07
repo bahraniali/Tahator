@@ -65,12 +65,12 @@ export async function dealIdsForCase(deps: Deps, c: CaseRow): Promise<number[]> 
 }
 
 function assertDraft(d: DealRow): void {
-  ensure(d.status === 'draft', 'این معامله تأیید شده و دیگر تغییر نمی‌کند؛ برای تغییر، پرونده را به ساختاردهی برگردانید.', 'form');
+  ensure(d.status === 'draft', 'معامله تأیید شده؛ برای تغییر، پرونده را به ساختاردهی برگردانید.', 'form');
 }
 
 async function assertCaseParty(deps: Deps, caseId: number, partyId: number, field: string): Promise<void> {
   const inCase = await deps.db.q.selectFrom('case_parties').select('case_id').where('case_id', '=', caseId).where('party_id', '=', partyId).executeTakeFirst();
-  if (!inCase) throw new DomainError('این طرف در پرونده نیست؛ اول آن را به پرونده اضافه کنید.', field);
+  if (!inCase) throw new DomainError('این طرف در پرونده نیست؛ اول اضافه‌اش کنید.', field);
 }
 
 /** Starts the deal of a case (one live deal per case). */
@@ -143,7 +143,7 @@ export async function addLeg(deps: Deps, actor: Actor, dealId: number, input: Le
       const inDeal = Number((await deps.db.q.selectFrom('deal_legs').select(sql<number>`COALESCE(SUM(share_bp), 0)`.as('s'))
         .where('deal_id', '=', dealId).where('asset_id', '=', input.assetId!).executeTakeFirstOrThrow()).s);
       const free = (await freeShareBp(deps, input.assetId!)) - inDeal;
-      ensure(bp <= free, free <= 0 ? 'این دارایی کامل واگذار شده یا در همین معامله آمده است.' : `فقط ${(free / 100).toLocaleString('fa-IR')} درصد از این دارایی آزاد است.`, 'shareBp');
+      ensure(bp <= free, free <= 0 ? 'دارایی کامل واگذار شده یا در همین معامله است.' : `فقط ${(free / 100).toLocaleString('fa-IR')} درصد از این دارایی آزاد است.`, 'shareBp');
       if (d.valuation_method === 'area') ensure(input.areaM2 && input.areaM2 > 0, 'در روش متراژ ثابت، متراژ سهم را بنویسید.', 'areaM2');
       return [await insert('asset_share', input.title?.trim() || `${(bp / 100).toLocaleString('fa-IR')}٪ از ${a.title}`, value, { asset_id: input.assetId!, share_bp: bp, area_m2_x100: input.areaM2 ? Math.round(input.areaM2 * 100) : null })];
     }

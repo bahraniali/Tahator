@@ -12,7 +12,7 @@ import { href, post } from '../lib/api.ts';
 import { recordEvidence, locate, useQueuedEvidence } from '../lib/offline.ts';
 import { Button, Field, Input, MetaRow, Money, StatusPill, Textarea, useToast, type StatusKey } from './ui.tsx';
 import { Icon, type IconName } from '../lib/icons.tsx';
-import { OBLIGATION_KIND_LABEL, STAFF_ROLE_LABEL } from '../../../shared/glossary.ts';
+import { OBLIGATION_KIND_LABEL, STAFF_ROLE_LABEL, STATUS_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
 
 export interface Obligation {
@@ -61,7 +61,7 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
       if (photo && photo.size > 15 * 1024 * 1024) throw new Error('حجم عکس بیشتر از ۱۵ مگابایت است.');
       const where = await locate();
       const now = await recordEvidence({ clientKey: crypto.randomUUID(), obligationId: o.id, note: note.trim() || undefined, lat: where?.lat, lng: where?.lng, takenAt: new Date(photo?.lastModified ?? Date.now()).toISOString(), file: photo ?? undefined, fileName: photo?.name, mime: photo?.type });
-      toast({ tone: 'ok', text: now ? 'مدرک فرستاده شد.' : 'منتظر اینترنت؛ خودکار فرستاده می‌شود.' });
+      toast({ tone: 'ok', text: now ? 'مدرک فرستاده شد.' : `${STATUS_LABEL.queued}؛ خودکار می‌رود.` });
       setMode(null); setNote(''); setPhoto(null);
       props.onChange();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
@@ -84,7 +84,7 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
   };
   const dispute = async () => {
     setBusy(true); setErr(null);
-    try { await post('disputes.open', { id: o.id }, { summary: note }); toast({ tone: 'ok', text: 'اختلاف ثبت شد و اخطار رسمی فرستاده شد.' }); setMode(null); setNote(''); props.onChange(); }
+    try { await post('disputes.open', { id: o.id }, { summary: note }); toast({ tone: 'ok', text: 'اختلاف ثبت شد؛ اخطار رفت.' }); setMode(null); setNote(''); props.onChange(); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
 
@@ -106,9 +106,9 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
       {o.valueRials > 0 && (
         <p className="num-tab mt-1 text-end text-sm font-semibold"><Money rials={o.valueRials} />{o.retentionBp > 0 && <span className="ms-1 text-xs font-normal text-muted">· {(o.retentionBp / 100).toLocaleString('fa-IR')}٪ حسن انجام کار</span>}</p>
       )}
-      {queued.length > 0 && <p className="mt-1 flex items-center gap-1 text-xs text-warn"><Icon of="queued" size="badge" /> {queued.length.toLocaleString('fa-IR')} مدرک روی گوشی؛ با وصل شدن اینترنت فرستاده می‌شود</p>}
-      {o.evidenceHint && !done && <p className="mt-1 text-xs text-muted">مدرک لازم: {o.evidenceHint}</p>}
-      {o.reviews[0]?.decision === 'reject' && o.state === 'rejected' && <p className="mt-2 rounded-lg bg-bad-soft p-2 text-sm text-bad">دلیل رد: {o.reviews[0].note}</p>}
+      {queued.length > 0 && <p className="mt-1 flex items-center gap-1 text-xs text-warn"><Icon of="queued" size="badge" /> {queued.length.toLocaleString('fa-IR')} مدرک روی گوشی</p>}
+      {o.evidenceHint && !done && <p className="mt-1 flex items-center gap-1 text-xs text-muted"><Icon of="camera" size="badge" />{o.evidenceHint}</p>}
+      {o.reviews[0]?.decision === 'reject' && o.state === 'rejected' && <p className="mt-2 flex items-start gap-1 rounded-lg bg-bad-soft p-2 text-sm text-bad"><Icon of="rejected" size="badge" />{o.reviews[0].note}</p>}
       {o.evidence.length > 0 && (
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer text-brand">مدارک ({o.evidence.length.toLocaleString('fa-IR')})</summary>
@@ -117,7 +117,7 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
               <li key={e.id} className="text-xs">
                 {showInstant(e.createdAt)} — {e.submittedBy}{e.note ? ` — ${e.note}` : ''}
                 {e.documentId && <> — <a className="text-brand underline" href={href('documents.download', { id: e.documentId })} target="_blank" rel="noopener">{e.documentName ?? 'فایل'}</a></>}
-                {e.lat != null && <span className="text-muted"> — موقعیت ثبت شد</span>}
+                {e.lat != null && <span className="inline-flex items-center gap-0.5 text-muted"> — <Icon of="place" size="badge" />موقعیت</span>}
               </li>
             ))}
           </ul>
@@ -131,7 +131,7 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
           </>}
           {props.canReview && o.state === 'submitted' && lastSender !== props.myName && <>
             <Button busy={busy} disabled={pendingAccept} onClick={accept}>تأیید</Button>
-            <Button variant="secondary" onClick={() => setMode('reject')}>رد با دلیل</Button>
+            <Button variant="secondary" onClick={() => setMode('reject')}>رد</Button>
           </>}
           {props.canDispute && <Button variant="ghost" onClick={() => setMode('dispute')}>ثبت اختلاف</Button>}
         </div>
@@ -142,13 +142,13 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
         <div className="mt-2 space-y-2 rounded-lg bg-sunken p-2">
           <Button variant="secondary" onClick={() => fileRef.current?.click()}><Icon of="camera" /> {photo ? photo.name : 'گرفتن عکس'}</Button>
           <Field label="توضیح (اختیاری)"><Input value={note} onChange={setNote} /></Field>
-          <div className="flex gap-2"><Button busy={busy} onClick={send}>فرستادن</Button><Button variant="secondary" onClick={() => setMode(null)}>بستن</Button></div>
+          <div className="flex gap-2"><Button busy={busy} onClick={send}>فرستادن</Button><Button variant="secondary" onClick={() => setMode(null)}>{UI_LABEL.close}</Button></div>
         </div>
       )}
       {(mode === 'reject' || mode === 'dispute') && (
         <div className="mt-2 space-y-2 rounded-lg bg-sunken p-2">
-          <Field label={mode === 'reject' ? 'چه چیزی کم است تا طرف اصلاح کند؟' : 'شرح اختلاف'}><Textarea value={note} onChange={setNote} /></Field>
-          <div className="flex gap-2"><Button busy={busy} variant={mode === 'dispute' ? 'danger' : 'primary'} onClick={() => (mode === 'reject' ? review('reject') : dispute())}>{mode === 'reject' ? 'ثبت رد' : 'ثبت اختلاف'}</Button><Button variant="secondary" onClick={() => setMode(null)}>بستن</Button></div>
+          <Field label={mode === 'reject' ? 'چه کم است؟' : 'شرح اختلاف'}><Textarea value={note} onChange={setNote} /></Field>
+          <div className="flex gap-2"><Button busy={busy} variant={mode === 'dispute' ? 'danger' : 'primary'} onClick={() => (mode === 'reject' ? review('reject') : dispute())}>{mode === 'reject' ? 'ثبت رد' : 'ثبت اختلاف'}</Button><Button variant="secondary" onClick={() => setMode(null)}>{UI_LABEL.close}</Button></div>
         </div>
       )}
       {err && <p className="mt-2 text-sm text-bad" role="alert">{err}</p>}

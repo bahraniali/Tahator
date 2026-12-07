@@ -145,7 +145,7 @@ export async function signContract(deps: Deps, actor: Actor, contractId: number)
   await deps.db.tx(async () => {
         const k = await getContract(deps, contractId);
         ensure(k.status === 'draft', 'فقط پیش‌نویس امضا می‌شود.', 'form');
-        ensure(k.created_by !== actor.userId, 'کسی که قرارداد را تنظیم کرده نمی‌تواند امضای نهایی را ثبت کند؛ نفر دوم لازم است.', 'form');
+        ensure(k.created_by !== actor.userId, 'تنظیم‌کننده قرارداد امضا را ثبت نمی‌کند؛ نفر دوم لازم است.', 'form');
         const d = await getDeal(deps, k.deal_id);
         ensure(['approved', 'contracted', 'executing'].includes(d.status), 'معامله در وضعیتی نیست که قرارداد امضا شود.', 'form');
         ensure(sha256(k.body) === k.sha256, 'متن قرارداد با اثر انگشت ذخیره‌شده نمی‌خواند.', 'form');

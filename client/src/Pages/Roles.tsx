@@ -58,7 +58,7 @@ export function Roles() {
               <h2 className="font-bold">درگاه طرف‌ها</h2>
               <People n={q.data.portal.people} />
             </div>
-            <p className="flex items-center gap-2 text-sm"><Icon of="cases" size="badge" /> فقط پرونده‌های طرف خودش</p>
+            <p className="flex items-center gap-2 text-sm"><Icon of="cases" size="badge" /> فقط پرونده‌های خودش</p>
             <p className="mt-1 flex items-center gap-2 text-sm"><Icon of="camera" size="badge" /> {PERMISSION_LABEL['evidence.write']}</p>
           </Card>
         </div>

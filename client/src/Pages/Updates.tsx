@@ -11,6 +11,7 @@ import { post, postFile } from '../lib/api.ts';
 import { usePageData } from '../lib/page.ts';
 import { Badge, Button, Card, Empty, ErrorBox, FormError, PageHeader, useToast } from '../Components/ui.tsx';
 import { showInstant } from '../../../shared/time.ts';
+import { NAV_LABEL } from '../../../shared/glossary.ts';
 
 interface Overview {
   runningVersion: string;
@@ -69,17 +70,17 @@ export function Updates() {
 
   const upload = (file: File | undefined) => {
     if (!file) return;
-    void act('upload', () => postFile('updates.upload', {}, file), 'فایل رسید؛ به‌روزرسان تا یک دقیقه دیگر امضای آن را بررسی می‌کند.');
+    void act('upload', () => postFile('updates.upload', {}, file), 'فایل رسید؛ امضا تا یک دقیقه بررسی می‌شود.');
     if (fileRef.current) fileRef.current.value = '';
   };
 
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   return (
     <div className="space-y-4">
-      <PageHeader title="به‌روزرسانی" subtitle={`نسخهٔ در حال اجرا: ${d.runningVersion}`} />
+      <PageHeader title={NAV_LABEL.updates} actions={<Badge tone="ok"><bdi className="num">{d.runningVersion}</bdi></Badge>} />
       <FormError message={err} />
       {!d.configured && (
-        <Empty title="به‌روزرسان هنوز روی این سرور راه نیفتاده" text="بعد از نصب سرور، نسخه‌های امضاشده اینجا دیده می‌شوند." />
+        <Empty icon="updates" title="به‌روزرسان راه نیفتاده" />
       )}
 
       {(d.current || d.pending.length > 0) && (
@@ -92,7 +93,7 @@ export function Updates() {
           {d.pending.map((p) => (
             <div key={p.id} className="flex items-center justify-between gap-2 py-2">
               <p className="text-sm">
-                {p.action === 'install' ? `نصب نسخهٔ ${p.version}` : `برگشت به نسخهٔ ${p.version}`} در صف است؛ به‌روزرسان تا یک دقیقه دیگر شروع می‌کند.
+                {p.action === 'install' ? `نصب ${p.version}` : `برگشت به ${p.version}`} · در صف (تا یک دقیقه)
               </p>
               <Button variant="secondary" busy={busy === p.id} onClick={() => act(p.id, () => post('updates.cancel', { id: p.id }, {}), 'درخواست لغو شد.')}>لغو</Button>
             </div>
@@ -102,7 +103,7 @@ export function Updates() {
 
       {d.configured && (
         <Card title="نسخه‌های آماده">
-          {d.available.length === 0 && <p className="text-sm text-muted">هنوز نسخهٔ امضاشده‌ای نرسیده است.</p>}
+          {d.available.length === 0 && <p className="text-sm text-muted">نسخه‌ای نرسیده</p>}
           <ul className="divide-y divide-line">
             {d.available.map((a) => {
               const isRunning = d.running?.version === a.version;
@@ -132,7 +133,7 @@ export function Updates() {
       {d.previous && (
         <Card title="برگشت">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm">نسخهٔ قبلی، {d.previous.version}، روی سرور مانده است.</p>
+            <p className="text-sm">نسخه قبلی: <bdi className="num">{d.previous.version}</bdi></p>
             <Button variant="secondary" busy={busy === 'rollback'} disabled={waiting}
               onClick={() => act('rollback', () => post('updates.rollback', {}, {}), 'برگشت در صف رفت.')}>
               برگشت به {d.previous.version}
@@ -141,8 +142,8 @@ export function Updates() {
         </Card>
       )}
 
-      <Card title="بارگذاری فایل نسخه">
-        <p className="mb-3 text-sm text-muted">وقتی سرور به گیت‌هاب دسترسی ندارد، فایل .release را که برایتان فرستاده‌اند اینجا بگذارید. همان امضا بررسی می‌شود.</p>
+      <Card title="فایل نسخه">
+        <p className="mb-3 text-sm text-muted">فایل .release، وقتی گیت‌هاب در دسترس نیست</p>
         <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-line px-4 text-sm font-medium">
           {busy === 'upload' ? 'در حال فرستادن…' : 'انتخاب فایل'}
           <input ref={fileRef} type="file" accept=".release" className="sr-only" onChange={(e) => upload(e.target.files?.[0])} />
@@ -172,7 +173,7 @@ export function Updates() {
       {d.configured && (
         <p className="text-xs text-muted">
           آخرین سر زدن به‌روزرسان: {d.checkedAt ? showInstant(d.checkedAt) : '—'}
-          {d.github && !d.github.ok ? ' — گیت‌هاب در دسترس نبود؛ از «بارگذاری فایل نسخه» استفاده کنید.' : ''}
+          {d.github && !d.github.ok ? ' — گیت‌هاب در دسترس نبود؛ «فایل نسخه» را بفرستید.' : ''}
         </p>
       )}
     </div>

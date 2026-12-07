@@ -16,7 +16,7 @@ export async function createChildCase(deps: Deps, actor: Actor, parentId: number
   return deps.db.tx(async () => {
     const p = await getCaseRow(deps, parentId);
     ensure(p.status === 'active', 'این پرونده بسته است.', 'form');
-    ensure(p.barter_type === 'fractional' && p.parent_case_id == null, 'زیرپرونده فقط برای تهاتر چندطرفه ساخته می‌شود؛ اول نوع تهاتر را «چندطرفه» کنید.', 'form');
+    ensure(p.barter_type === 'fractional' && p.parent_case_id == null, 'زیرپرونده فقط در تهاتر چندطرفه؛ اول نوع را «چندطرفه» کنید.', 'form');
     ensure(['intake', 'screening', 'qualification', 'structuring'].includes(p.stage_key), 'پس از کمیته ریسک زیرپرونده تازه اضافه نمی‌شود.', 'form');
     const q = deps.db.q;
     const builder = await q.selectFrom('case_parties').select('party_id').where('case_id', '=', p.id).where('side', '=', 'builder').executeTakeFirst();
