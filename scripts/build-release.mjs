@@ -10,7 +10,7 @@
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
@@ -54,6 +54,7 @@ if (!ok) { rmSync(stage, { recursive: true, force: true }); console.error('smoke
 // 3. the release folder
 mkdirSync(out, { recursive: true });
 const tarball = `tahator-${version}.tar.gz`;
+chmodSync(stage, 0o755); // mkdtemp makes it 0700, and the archive's top folder becomes the slot folder the app user must enter
 execFileSync('tar', ['--sort=name', '--owner=0', '--group=0', '--numeric-owner', '--mtime=@0', '-czf', join(out, tarball), '-C', stage, '.']);
 rmSync(stage, { recursive: true, force: true });
 const commit = git('rev-parse', 'HEAD');
