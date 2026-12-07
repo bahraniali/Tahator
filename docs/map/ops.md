@@ -36,3 +36,4 @@
 - `docs/decisions/0010-ledger-and-staged-release.md` — 0010 Ledger accounts and staged release of shares
 - `docs/decisions/0011-single-company-separate-repo.md` — 0011 One company, one separate repository; standard stack before the server
 - `docs/decisions/0012-updates-from-settings.md` — 0012 Software updates from the app's own settings page
+- `docs/decisions/0013-standard-stack.md` — 0013 Standard stack on MariaDB, one company

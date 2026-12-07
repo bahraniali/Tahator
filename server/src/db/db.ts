@@ -100,7 +100,7 @@ export class Db {
 
   /**
    * Runs fn in one transaction. The outermost call takes the named write lock first, so it sees every earlier commit
-   * and no other writer interleaves (the same guarantee BEGIN IMMEDIATE gave on SQLite).
+   * and no other writer interleaves (one writer at a time, so a unit share is never promised twice).
    */
   async tx<T>(fn: () => Promise<T>): Promise<T> {
     const st = this.als.getStore();
