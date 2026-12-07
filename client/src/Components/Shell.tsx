@@ -11,9 +11,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, navigate } from '../lib/router.tsx';
 import { get, post } from '../lib/api.ts';
 import { Icon, type IconName } from '../lib/icons.tsx';
+import { useNetwork } from '../lib/network.ts';
+import { flush, useQueuedEvidence } from '../lib/offline.ts';
+import { router } from '@inertiajs/react';
 import type { Me } from '../main.tsx';
 import { cx } from './ui.tsx';
-import { NAV_GROUP_LABEL, NAV_LABEL, STAFF_ROLE_LABEL } from '../../../shared/glossary.ts';
+import { NAV_GROUP_LABEL, NAV_LABEL, STAFF_ROLE_LABEL, STATUS_LABEL } from '../../../shared/glossary.ts';
 
 type Group = keyof typeof NAV_GROUP_LABEL;
 type CountKey = 'today' | 'requests' | 'review';
@@ -62,6 +65,24 @@ function useCounts(me: Me, path: string): Partial<Record<CountKey, number>> {
     get<Partial<Record<CountKey, number>>>('nav.counts').then(setCounts, () => { last.current = 0; });
   }, [me.kind, path]);
   return counts;
+}
+
+/** The thin strip at the top when the network is gone or evidence waits on the phone; what is on screen stays. */
+function NetworkStrip() {
+  const net = useNetwork();
+  const queued = useQueuedEvidence();
+  if (!net.offline && queued.length === 0) return null;
+  const time = new Date(net.lastOkAt).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tehran' });
+  return (
+    <div role="status" className="sticky top-0 z-30 flex min-h-11 items-center gap-2 border-b border-line bg-warn-soft px-3 text-sm text-warn">
+      <Icon of={net.offline ? 'offline' : 'queued'} />
+      <span className="flex flex-1 flex-col py-1">
+        {net.offline && <span>اینترنت وصل نیست · <span className="num-tab">{time}</span></span>}
+        {queued.length > 0 && <span>{queued.length.toLocaleString('fa-IR')} مدرک {STATUS_LABEL.queued}</span>}
+      </span>
+      <button className="min-h-11 px-2 font-semibold underline" onClick={() => { void flush(); router.reload(); }}>دوباره</button>
+    </div>
+  );
 }
 
 function Badge(props: { n?: number }) {
@@ -114,7 +135,10 @@ export function Shell(props: { me: Me; path: string; children?: ReactNode }) {
         </div>
       </aside>
 
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-3 pb-24 pt-4 md:px-6 md:pb-8">{props.children}</main>
+      <div className="min-w-0 flex-1">
+        <NetworkStrip />
+        <main id="main" className="mx-auto w-full max-w-6xl px-3 pb-24 pt-4 md:px-6 md:pb-8">{props.children}</main>
+      </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="منوی پایین">
         {more && (

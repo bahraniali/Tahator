@@ -141,9 +141,11 @@ try {
   await s.page.getByText('تعهدها').waitFor();
   await check(s.page, '08-portal-case');
   const card = s.page.locator('li').filter({ hasText: 'چیلر و پمپ‌ها' }).filter({ has: s.page.getByRole('button', { name: 'فرستادن مدرک' }) }).first();
-  await s.tap(card.getByRole('button', { name: 'فرستادن مدرک' }));
   const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
-  await card.locator('input[type=file]').setInputFiles({ name: 'chiller.jpg', mimeType: 'image/jpeg', buffer: jpeg });
+  // the button opens the camera directly; the chosen photo opens the send panel
+  const chooser = s.page.waitForEvent('filechooser');
+  await s.tap(card.getByRole('button', { name: 'فرستادن مدرک' }));
+  await (await chooser).setFiles({ name: 'chiller.jpg', mimeType: 'image/jpeg', buffer: jpeg });
   await s.ctx.setOffline(true);
   await s.tap(card.getByRole('button', { name: 'فرستادن', exact: true }));
   await s.page.getByText('منتظر اینترنت').first().waitFor();
@@ -164,8 +166,12 @@ try {
   await i.page.waitForURL(/\/inspect/);
   await i.page.getByRole('button', { name: 'تأیید', exact: true }).first().waitFor();
   await check(i.page, '11-inspector-queue');
+  // «تأیید» is sent after the undo window (a few seconds)
+  const reviewed = i.page.waitForResponse((r) => /\/api\/obligations\/\d+\/review$/.test(r.url()) && r.request().method() === 'POST', { timeout: 20000 });
   await i.tap(i.page.getByRole('button', { name: 'تأیید', exact: true }));
   await i.page.getByText('تأیید شد.').waitFor();
+  await check(i.page, '11b-inspector-undo');
+  await reviewed;
   record('ناظر: تأیید مدرک رسیده', i.taps(), 'منوی پایین → تأیید');
   await check(i.page, '12-inspector-after');
 

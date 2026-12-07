@@ -51,7 +51,8 @@
   - calls: parties.list, rfqs.create
 - `client/src/lib/api.ts` — Calls the server — exports: setCsrf, ApiError, OFFLINE, get, post, postFile, href
 - `client/src/lib/icons.tsx` — The only door to icons (Tabler Icons, MIT) — exports: IconName, Icon
-- `client/src/lib/offline.ts` — The inspector's offline queue — exports: QueuedEvidence, queue, onQueueChange, flush, recordEvidence, locate
+- `client/src/lib/network.ts` — Whether the app can reach the server right now, for the thin strip at the top of every page — exports: markOffline, markOnline, useNetwork
+- `client/src/lib/offline.ts` — The inspector's offline queue — exports: QueuedEvidence, queue, onQueueChange, flush, recordEvidence, useQueuedEvidence, locate
   - calls: documents.upload, obligations.evidence
 - `client/src/lib/page.ts` — Page props from Inertia — exports: usePageData, useQueryState
 - `client/src/lib/router.tsx` — Navigation over Inertia — exports: navigate, usePath, matchPath, registerPrefetch, Link, useQuery

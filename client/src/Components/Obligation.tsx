@@ -2,13 +2,14 @@
  * One obligation as a card, used on the case page, the inspector's page and the portal: what is owed, by whom, by when, its health,
  * the evidence sent, and — depending on who is looking — «send proof» (photo + note, works offline), «accept / reject», or «raise a dispute».
  *
- * Rules: the photo button opens the camera on a phone; the time and place are attached automatically; a rejection needs a reason;
+ * Rules: the main button opens the camera at once (photo → «فرستادن»); evidence still on the phone shows on its own card as «منتظر اینترنت»;
+ *        «تأیید» waits a few seconds for «برگرداندن» before it is sent; the time and place are attached automatically; a rejection needs a reason;
  * a paused (disputed) obligation shows why and offers nothing to do.
  * Never: lets the person who sent the proof accept it (the server refuses; the button is hidden).
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { href, post } from '../lib/api.ts';
-import { recordEvidence, locate } from '../lib/offline.ts';
+import { recordEvidence, locate, useQueuedEvidence } from '../lib/offline.ts';
 import { Button, Field, Input, MetaRow, Money, StatusPill, Textarea, useToast, type StatusKey } from './ui.tsx';
 import { Icon, type IconName } from '../lib/icons.tsx';
 import { OBLIGATION_KIND_LABEL, STAFF_ROLE_LABEL } from '../../../shared/glossary.ts';
@@ -21,6 +22,9 @@ export interface Obligation {
   reviews: { decision: string; note: string | null; at: string; byName: string }[];
   caseId?: number; caseNumber?: string; caseTitle?: string;
 }
+
+/** How long «تأیید» waits for «برگرداندن» before it is sent. */
+const UNDO_MS = 6000;
 
 const KIND_ICON: Record<string, IconName> = {
   deliver_goods: 'kindGoods', perform_service: 'kindService', warranty: 'kindWarranty', progress: 'kindProgress', payment: 'kindPayment', transfer: 'kindTransfer', corrective: 'kindCorrective',
@@ -45,6 +49,9 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
   const [photo, setPhoto] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const lastSender = o.evidence[0]?.submittedBy;
+  const queued = useQueuedEvidence(o.id);
+  const [pendingAccept, setPendingAccept] = useState(false);
+  const acceptTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const done = o.state === 'accepted';
 
   const send = async () => {
@@ -59,10 +66,21 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
       props.onChange();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
+  /** «تأیید» is sent after UNDO_MS so it can be taken back (it releases shares and writes the ledger, which have no server undo);
+   *  leaving the page sends it at once. */
+  const accept = () => {
+    setPendingAccept(true);
+    const commit = () => { acceptTimer.current = null; window.removeEventListener('pagehide', commit); void review('accept'); };
+    acceptTimer.current = setTimeout(commit, UNDO_MS);
+    window.addEventListener('pagehide', commit, { once: true });
+    toast({ tone: 'ok', text: 'تأیید شد.', undo: () => { if (acceptTimer.current) clearTimeout(acceptTimer.current); acceptTimer.current = null; window.removeEventListener('pagehide', commit); setPendingAccept(false); } });
+  };
+  useEffect(() => () => { if (acceptTimer.current) { clearTimeout(acceptTimer.current); void post('obligations.review', { id: o.id }, { decision: 'accept' }).catch(() => {}); } }, []);
+
   const review = async (decision: 'accept' | 'reject') => {
     setBusy(true); setErr(null);
-    try { await post('obligations.review', { id: o.id }, { decision, note: note.trim() || undefined }); toast({ tone: 'ok', text: decision === 'accept' ? 'تأیید شد.' : 'رد شد؛ به طرف خبر رسید.' }); setMode(null); setNote(''); props.onChange(); }
-    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+    try { await post('obligations.review', { id: o.id }, { decision, note: note.trim() || undefined }); if (decision === 'reject') toast({ tone: 'ok', text: 'رد شد؛ به طرف خبر رسید.' }); setMode(null); setNote(''); props.onChange(); }
+    catch (e) { setErr((e as Error).message); setPendingAccept(false); } finally { setBusy(false); }
   };
   const dispute = async () => {
     setBusy(true); setErr(null);
@@ -77,7 +95,7 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
           {props.showCase && o.caseNumber && <p className="truncate text-xs text-muted"><bdi>{o.caseNumber}</bdi> · {o.caseTitle}</p>}
           <p className="font-medium">{o.title}</p>
         </div>
-        <StatusPill status={statusOf(o)} />
+        <StatusPill status={queued.length ? 'queued' : pendingAccept ? 'done' : statusOf(o)} />
       </div>
       <MetaRow className="mt-1" items={[
         { icon: KIND_ICON[o.kind] ?? 'open', text: OBLIGATION_KIND_LABEL[o.kind] },
@@ -88,6 +106,7 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
       {o.valueRials > 0 && (
         <p className="num-tab mt-1 text-end text-sm font-semibold"><Money rials={o.valueRials} />{o.retentionBp > 0 && <span className="ms-1 text-xs font-normal text-muted">· {(o.retentionBp / 100).toLocaleString('fa-IR')}٪ حسن انجام کار</span>}</p>
       )}
+      {queued.length > 0 && <p className="mt-1 flex items-center gap-1 text-xs text-warn"><Icon of="queued" size="badge" /> {queued.length.toLocaleString('fa-IR')} مدرک روی گوشی؛ با وصل شدن اینترنت فرستاده می‌شود</p>}
       {o.evidenceHint && !done && <p className="mt-1 text-xs text-muted">مدرک لازم: {o.evidenceHint}</p>}
       {o.reviews[0]?.decision === 'reject' && o.state === 'rejected' && <p className="mt-2 rounded-lg bg-bad-soft p-2 text-sm text-bad">دلیل رد: {o.reviews[0].note}</p>}
       {o.evidence.length > 0 && (
@@ -106,18 +125,22 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
       )}
       {!o.paused && !done && (
         <div className="mt-2 flex flex-wrap gap-2">
-          {props.canSend && <Button variant={o.state === 'submitted' ? 'secondary' : 'primary'} onClick={() => setMode(mode === 'send' ? null : 'send')}><Icon of="camera" /> {o.state === 'rejected' ? 'فرستادن دوباره' : 'فرستادن مدرک'}</Button>}
+          {props.canSend && queued.length === 0 && <>
+            <Button variant={o.state === 'submitted' ? 'secondary' : 'primary'} onClick={() => fileRef.current?.click()}><Icon of="camera" /> {o.state === 'rejected' ? 'فرستادن دوباره' : 'فرستادن مدرک'}</Button>
+            {mode !== 'send' && <Button variant="ghost" onClick={() => setMode('send')}>بدون عکس</Button>}
+          </>}
           {props.canReview && o.state === 'submitted' && lastSender !== props.myName && <>
-            <Button busy={busy} onClick={() => review('accept')}>تأیید</Button>
+            <Button busy={busy} disabled={pendingAccept} onClick={accept}>تأیید</Button>
             <Button variant="secondary" onClick={() => setMode('reject')}>رد با دلیل</Button>
           </>}
           {props.canDispute && <Button variant="ghost" onClick={() => setMode('dispute')}>ثبت اختلاف</Button>}
         </div>
       )}
+      {props.canSend && <input ref={fileRef} type="file" accept="image/*,application/pdf" capture="environment" className="hidden"
+        onChange={(e: { target: HTMLInputElement }) => { const f = e.target.files?.[0] ?? null; if (f) { setPhoto(f); setMode('send'); } e.target.value = ''; }} />}
       {mode === 'send' && (
         <div className="mt-2 space-y-2 rounded-lg bg-sunken p-2">
-          <input ref={fileRef} type="file" accept="image/*,application/pdf" capture="environment" className="hidden" onChange={(e: { target: HTMLInputElement }) => setPhoto(e.target.files?.[0] ?? null)} />
-          <Button variant="secondary" onClick={() => fileRef.current?.click()}>{photo ? `عکس: ${photo.name}` : 'گرفتن عکس یا انتخاب فایل'}</Button>
+          <Button variant="secondary" onClick={() => fileRef.current?.click()}><Icon of="camera" /> {photo ? photo.name : 'گرفتن عکس'}</Button>
           <Field label="توضیح (اختیاری)"><Input value={note} onChange={setNote} /></Field>
           <div className="flex gap-2"><Button busy={busy} onClick={send}>فرستادن</Button><Button variant="secondary" onClick={() => setMode(null)}>بستن</Button></div>
         </div>

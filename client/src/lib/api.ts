@@ -5,6 +5,7 @@
  * errors carry a plain message and per-field messages.
  * Never: shows a raw status code or server text that is not the server's Persian message.
  */
+import { markOffline, markOnline } from './network.ts';
 import { route, type RouteName } from '../../../shared/routes.ts';
 
 let csrf = '';
@@ -29,8 +30,10 @@ async function request<T>(method: string, url: string, body?: unknown, idemKey?:
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
+    markOffline();
     throw new ApiError(OFFLINE, 0);
   }
+  markOnline();
   const text = await r.text();
   let json: Record<string, unknown> = {};
   try { json = text ? JSON.parse(text) : {}; } catch { /* non-JSON */ }

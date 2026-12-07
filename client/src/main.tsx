@@ -6,6 +6,7 @@
  * Never: decides permissions here; the server decides, the UI only hides what would be refused.
  */
 import { createRoot } from 'react-dom/client';
+import { markOffline, markOnline } from './lib/network.ts';
 import { createInertiaApp, router, usePage } from '@inertiajs/react';
 import { createContext, useContext, type ComponentType } from 'react';
 import './app.css';
@@ -103,8 +104,9 @@ function Framed(props: { page: AnyPage; pageProps: Record<string, unknown> }) {
   );
 }
 
-// Offline, a visit simply does not happen: the page stays, the offline queue keeps evidence, and reload() shows the offline message.
-router.on('networkError', (e) => { e.preventDefault(); });
+// Offline, a visit simply does not happen: the page stays, the offline queue keeps evidence, and the strip at the top says so.
+router.on('networkError', (e) => { e.preventDefault(); markOffline(); });
+router.on('success', () => { markOnline(); });
 
 void createInertiaApp({
   progress: false, // the progress bar injects an inline style, which the CSP refuses
