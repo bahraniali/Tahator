@@ -8,6 +8,7 @@
 import { audit, can, nowIso, requirePerm, type Actor, type Deps } from '../context.ts';
 import { ensure } from '../../lib/errors.ts';
 import { BRAND_PRESETS, brandVars, presetOf } from '../../../../shared/theme.ts';
+import { fontCss, identity } from './identity.ts';
 
 const BRAND_KEY = 'brand';
 
@@ -16,12 +17,13 @@ export async function currentBrand(deps: Deps): Promise<string> {
   return presetOf(row?.v).key;
 }
 
-/** What the appearance page needs: the colour in use, the choices, and whether this person may change it. */
+/** What the appearance page needs: the colour in use, the choices, the name, logo and font, and whether this person may change them. */
 export async function appearance(deps: Deps, actor: Actor) {
   return {
     brand: await currentBrand(deps),
     presets: BRAND_PRESETS.map((p) => ({ key: p.key, label: p.label, light: p.light, dark: p.dark })),
     canEdit: actor.kind === 'staff' && can(actor, 'settings.write'),
+    identity: await identity(deps, actor),
   };
 }
 
@@ -37,9 +39,9 @@ export async function setBrand(deps: Deps, actor: Actor, key: string): Promise<{
   return { brand: key };
 }
 
-/** The stylesheet that sets the brand variables; :root:root outranks app.css whatever the load order. */
-export async function themeCss(deps: Deps): Promise<string> {
+/** The stylesheet that sets the brand variables and the font; :root:root outranks app.css whatever the load order. */
+export async function themeCss(deps: Deps, version = ''): Promise<string> {
   const v = brandVars(presetOf(await currentBrand(deps)));
   const block = (x: { brand: string; soft: string; onBrand: string }) => `--t-brand:${x.brand};--t-brand-soft:${x.soft};--t-on-brand:${x.onBrand};`;
-  return `:root:root{${block(v.light)}}\n:root:root[data-theme="dark"]{${block(v.dark)}}\n@media (prefers-color-scheme: dark){:root:root:not([data-theme="light"]){${block(v.dark)}}}\n`;
+  return `${await fontCss(deps, version)}:root:root{${block(v.light)}}\n:root:root[data-theme="dark"]{${block(v.dark)}}\n@media (prefers-color-scheme: dark){:root:root:not([data-theme="light"]){${block(v.dark)}}}\n`;
 }

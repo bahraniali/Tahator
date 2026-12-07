@@ -3,7 +3,7 @@
 ## Domain
 
 - `server/src/domain/alerts.ts` — Alerts — exports: alert
-- `server/src/domain/auth/auth.ts` — Sign-in, sessions, users and roles — exports: STAFF_ROLES, bootstrapCompany, isBootstrapped, createStaffUser, createPartyUser, setRoles, LoginResult, login, actorFromSession, logout, listUsers
+- `server/src/domain/auth/auth.ts` — Sign-in, sessions, users and roles — exports: STAFF_ROLES, bootstrapCompany, isBootstrapped, createStaffUser, createPartyUser, setRoles, setUserActive, setUserPassword, rolesOverview, LoginResult, login, actorFromSession, logout, listUsers
 - `server/src/domain/board/cases.ts` — Cases on the board — exports: CaseKind, TaskState, Side, CaseRow, TaskRow, GateCheck, registerGate, CLOSED, StageHook, onEnterStage, SkipRule, registerSkipRule, getCaseRow, assertCaseVisible, OpenCaseInput, openCase, addCaseParty, joinCase, setBarterType, setTaskState, TASK_STATE_LABEL, autoDone, gateBlockers, advanceStage, moveBack, sendBack, setHold, exitCase, endCase, board, casePartyNames, getCase, stageIndex
 - `server/src/domain/board/fractional.ts` — Fractional barter — exports: createChildCase
 - `server/src/domain/board/inbox.ts` — The «today» list — exports: InboxItem, InboxProvider, registerInboxProvider, todayInbox
@@ -30,6 +30,7 @@
 - `server/src/domain/requests/matching.ts` — Matching — exports: matchesFor
 - `server/src/domain/requests/requests.ts` — Incoming requests (a supplier offering goods, a builder needing them, or a cash purchase) and opening a case from one — exports: Direction, RequestInput, createRequest, listRequests, openCaseFromRequest
 - `server/src/domain/system/appearance.ts` — Appearance settings — exports: currentBrand, appearance, setBrand, themeCss
+- `server/src/domain/system/identity.ts` — The company's visual identity — exports: DEFAULT_COMPANY_NAME, MAX_LOGO_BYTES, MAX_FONT_BYTES, brandInfo, identity, setCompanyName, setLogo, removeLogo, setFont, setFontFile, removeCustomFont, logoFile, fontFile, fontCss
 - `server/src/domain/system/updates.ts` — Settings → «به‌روزرسانی» — exports: MAX_RELEASE_BYTES, UpdateRequest, ServerChecks, updatesOverview, requestInstall, requestRollback, cancelRequest, uploadRelease
 
 ## HTTP, database, worker, tools

@@ -11,12 +11,12 @@ import { API, PAGES, route, type ApiName, type PageName } from '../../shared/rou
 import '../src/http/controllers/index.ts';
 import { cast, toExecution } from './scenario.ts';
 
-test('every route and page in the shared table is registered, and only sign-in is public', () => {
+test('every route and page in the shared table is registered, and only sign-in and the brand files are public', () => {
   const names = new Set(allRoutes().map((r) => r.name));
   assert.deepEqual((Object.keys(API) as ApiName[]).filter((n) => !names.has(n)), []);
   const pages = new Set(allPages().map((p) => p.name));
   assert.deepEqual((Object.keys(PAGES) as PageName[]).filter((n) => !pages.has(n)), []);
-  assert.deepEqual(allRoutes().filter((r) => r.guard.kind === 'public').map((r) => r.name), ['auth.login']);
+  assert.deepEqual(allRoutes().filter((r) => r.guard.kind === 'public').map((r) => r.name), ['auth.login', 'brand.logo', 'brand.font']);
   assert.deepEqual(allPages().filter((r) => r.guard.kind === 'public').map((r) => r.name), ['page.login']);
   for (const r of [...allRoutes(), ...allPages()]) assert.ok(['public', 'staff', 'party', 'auth'].includes(r.guard.kind), r.name);
 });

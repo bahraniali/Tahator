@@ -35,9 +35,12 @@
 - requests.create ← Pages/Requests.tsx
 - requests.list
 - requests.openCase ← Pages/Requests.tsx
+- roles.show
 - tasks.state ← Pages/CaseShow.tsx
+- users.active ← Pages/Users.tsx
 - users.create ← Pages/Users.tsx
 - users.list
+- users.password ← Pages/Users.tsx
 - users.roles ← Pages/Users.tsx
 
 ## `server/src/http/controllers/deals.ts`
@@ -114,6 +117,14 @@
 
 - appearance.brand ← Pages/Appearance.tsx
 - appearance.show
+- brand.font
+- brand.logo
+- identity.font ← Pages/Appearance.tsx
+- identity.fontFile
+- identity.fontRemove ← Pages/Appearance.tsx
+- identity.logo
+- identity.logoRemove ← Pages/Appearance.tsx
+- identity.name ← Pages/Appearance.tsx
 - updates.cancel ← Pages/Updates.tsx
 - updates.install ← Pages/Updates.tsx
 - updates.rollback ← Pages/Updates.tsx
@@ -149,4 +160,5 @@
 - `server/src/domain/requests/matching.ts` ← portal.ts
 - `server/src/domain/requests/requests.ts` ← core.ts, portal.ts
 - `server/src/domain/system/appearance.ts` ← system.ts
+- `server/src/domain/system/identity.ts` ← system.ts
 - `server/src/domain/system/updates.ts` ← system.ts

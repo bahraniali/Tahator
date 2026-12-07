@@ -24,6 +24,11 @@ import IconDeviceMobile from '@tabler/icons-react/icons/IconDeviceMobile';
 import IconSun from '@tabler/icons-react/icons/IconSun';
 import IconMoon from '@tabler/icons-react/icons/IconMoon';
 import IconCheck from '@tabler/icons-react/icons/IconCheck';
+import IconUpload from '@tabler/icons-react/icons/IconUpload';
+import IconTrash from '@tabler/icons-react/icons/IconTrash';
+import IconTypography from '@tabler/icons-react/icons/IconTypography';
+import IconPhoto from '@tabler/icons-react/icons/IconPhoto';
+import IconShieldLock from '@tabler/icons-react/icons/IconShieldLock';
 import IconCircleCheck from '@tabler/icons-react/icons/IconCircleCheck';
 import IconClockCheck from '@tabler/icons-react/icons/IconClockCheck';
 import IconClock from '@tabler/icons-react/icons/IconClock';
@@ -94,6 +99,11 @@ const ICONS = {
   themeLight: IconSun,
   themeDark: IconMoon,
   selected: IconCheck,
+  upload: IconUpload,
+  remove: IconTrash,
+  font: IconTypography,
+  logo: IconPhoto,
+  roles: IconShieldLock,
 } satisfies Record<string, TablerIcon>;
 
 export type IconName = keyof typeof ICONS;

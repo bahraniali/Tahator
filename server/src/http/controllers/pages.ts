@@ -15,7 +15,7 @@ const id = (p: Record<string, string>) => Number(p.id);
 
 page('page.login', { kind: 'public' }, (actor) => (actor ? REDIRECT_HOME : 'Login'));
 /** The first page differs by who signs in: a party gets the portal, the system manager the dashboard, other staff «امروز». */
-const homeOf = (actor: Actor | null) => (actor?.kind === 'party' ? 'PortalHome' : actor?.roles.includes('admin') ? 'Reports' : 'Today');
+const homeOf = (actor: Actor | null) => (actor?.kind === 'party' ? 'PortalHome' : actor?.roles.includes('admin') || (actor?.roles.length === 1 && actor.roles[0] === 'viewer') ? 'Reports' : 'Today');
 page('page.home', { kind: 'auth' }, homeOf,
   async (ctx) => ({ data: await callRoute(ctx.actor.kind === 'party' ? 'portal.home' : homeOf(ctx.actor) === 'Reports' ? 'reports.summary' : 'inbox.today', ctx) }));
 page('page.today', staff, 'Today', async (ctx) => ({ data: await callRoute('inbox.today', ctx) }));
@@ -27,6 +27,7 @@ page('page.party', staff, 'PartyShow', async (ctx) => ({ id: id(ctx.params), dat
 page('page.projects', staff, 'Projects', async (ctx) => ({ projects: await callRoute('projects.list', ctx), assets: await callRoute('assets.list', ctx) }));
 page('page.catalog', staff, 'Catalog', async (ctx) => ({ data: await callRoute('offerings.list', ctx) }));
 page('page.users', staff, 'Users', async (ctx) => ({ data: await callRoute('users.list', ctx) }));
+page('page.roles', staff, 'Roles', async (ctx) => ({ data: await callRoute('roles.show', ctx) }));
 page('page.rfq', staff, 'RfqShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('rfqs.show', ctx) }));
 page('page.inspect', staff, 'Inspect', async (ctx) => ({ data: await callRoute('obligations.mine', ctx) }));
 page('page.disputes', staff, 'Disputes', async (ctx) => ({ status: ctx.query.get('status') ?? 'open', data: await callRoute('disputes.list', ctx) }));

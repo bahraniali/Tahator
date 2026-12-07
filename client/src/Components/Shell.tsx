@@ -23,10 +23,11 @@ type CountKey = 'today' | 'requests' | 'review';
 interface Item { key: keyof typeof NAV_LABEL; icon?: IconName; to: string; group: Group; perm?: string; count?: CountKey; also?: string[] }
 
 function staffItems(me: Me): Item[] {
-  const admin = me.roles.includes('admin');
+  // the dashboard is home for the system manager and for someone who only follows (viewer)
+  const admin = me.roles.includes('admin') || (me.roles.length === 1 && me.roles[0] === 'viewer');
   return [
     { key: 'dashboard', to: admin ? '/' : '/reports', group: 'daily', perm: 'reports.read', also: admin ? ['/reports'] : [] },
-    { key: 'today', to: admin ? '/today' : '/', group: 'daily', count: 'today', also: admin ? [] : ['/today'] },
+    { key: 'today', to: admin ? '/today' : '/', group: 'daily', perm: 'tasks.write', count: 'today', also: admin ? [] : ['/today'] },
     { key: 'cases', to: '/board/barter', group: 'daily', perm: 'cases.read', also: ['/board', '/cases', '/rfqs'] },
     { key: 'requests', to: '/requests', group: 'daily', perm: 'cases.read', count: 'requests' },
     { key: 'review', to: '/inspect', group: 'daily', perm: 'obligations.review', count: 'review' },
@@ -37,6 +38,7 @@ function staffItems(me: Me): Item[] {
     { key: 'liquidity', to: '/liquidity', group: 'money', perm: 'cases.read' },
     { key: 'investors', to: '/investors', group: 'money', perm: 'ledger.read' },
     { key: 'users', to: '/users', group: 'admin', perm: 'users.manage' },
+    { key: 'roles', to: '/settings/roles', group: 'admin', perm: 'users.manage' },
     { key: 'updates', to: '/settings/updates', group: 'admin', perm: 'system.update' },
     { key: 'appearance', to: '/settings/appearance', group: 'admin' },
   ];
@@ -47,6 +49,7 @@ function barOrder(me: Me): Item['key'][] {
   if (me.roles.includes('admin')) return ['dashboard', 'today', 'cases', 'requests'];
   if (me.roles.includes('inspector')) return ['review', 'today', 'cases', 'parties'];
   if (me.roles.includes('broker')) return ['today', 'cases', 'requests', 'parties'];
+  if (me.roles.length === 1 && me.roles[0] === 'viewer') return ['dashboard', 'cases', 'parties'];
   return ['today', 'cases', 'review', 'dashboard', 'parties'];
 }
 
@@ -90,7 +93,22 @@ function Badge(props: { n?: number }) {
   return <span className="min-w-5 rounded-full bg-bad px-1.5 text-center text-[11px] font-bold leading-5 text-white">{props.n > 99 ? '۹۹+' : props.n.toLocaleString('fa-IR')}</span>;
 }
 
-export function Shell(props: { me: Me; path: string; children?: ReactNode }) {
+/** The company name and logo chosen in Settings → «ظاهر» (sent with every page). */
+export interface Brand { name: string; logo: string | null }
+
+/** Logo and name side by side; without a logo the name stands alone. */
+export function BrandMark(props: { brand: Brand | null; size?: 'sm' | 'lg' }) {
+  const b = props.brand ?? { name: 'تهاتر ساختمانی', logo: null };
+  const lg = props.size === 'lg';
+  return (
+    <span className={cx('flex items-center gap-2', lg && 'flex-col gap-3')}>
+      {b.logo && <img src={b.logo} alt="" className={cx('object-contain', lg ? 'max-h-16 max-w-40' : 'max-h-8 max-w-20')} />}
+      <span className={cx('font-bold', lg ? 'text-xl' : '')}>{b.name}</span>
+    </span>
+  );
+}
+
+export function Shell(props: { me: Me; brand: Brand | null; path: string; children?: ReactNode }) {
   const [more, setMore] = useState(false);
   const counts = useCounts(props.me, props.path);
   useEffect(() => setMore(false), [props.path]);
@@ -127,8 +145,8 @@ export function Shell(props: { me: Me; path: string; children?: ReactNode }) {
       <aside className="hidden w-60 shrink-0 border-e border-line bg-surface md:block">
         <div className="sticky top-0 flex h-dvh flex-col p-3">
           <div className="mb-4 px-2">
-            <p className="font-bold">تهاتر ساختمانی</p>
-            <p className="text-xs text-muted">{props.me.name}، {roleText}</p>
+            <BrandMark brand={props.brand} />
+            <p className="mt-1 text-xs text-muted">{props.me.name}، {roleText}</p>
           </div>
           <nav className="flex-1 overflow-y-auto" aria-label="منوی اصلی">{menuList()}</nav>
           <button className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-start text-sm text-muted hover:bg-sunken" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
@@ -143,7 +161,7 @@ export function Shell(props: { me: Me; path: string; children?: ReactNode }) {
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="منوی پایین">
         {more && (
           <div className="max-h-[60dvh] overflow-y-auto border-b border-line p-2" onClick={() => setMore(false)}>
-            <p className="px-3 py-2 text-xs text-muted">{props.me.name}، {roleText}</p>
+            <div className="px-3 py-2"><BrandMark brand={props.brand} /><p className="mt-1 text-xs text-muted">{props.me.name}، {roleText}</p></div>
             {menuList(bar)}
             <button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-muted" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
           </div>

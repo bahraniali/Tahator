@@ -13,7 +13,7 @@ import './app.css';
 import { setCsrf } from './lib/api.ts';
 import { navigate, registerPrefetch } from './lib/router.tsx';
 import { ToastHost } from './Components/ui.tsx';
-import { Shell } from './Components/Shell.tsx';
+import { Shell, type Brand } from './Components/Shell.tsx';
 import { Login } from './Pages/Login.tsx';
 import { Today } from './Pages/Today.tsx';
 import { Board } from './Pages/Board.tsx';
@@ -40,6 +40,7 @@ const load = {
   portal: () => import('./Pages/Portal.tsx'),
   updates: () => import('./Pages/Updates.tsx'),
   appearance: () => import('./Pages/Appearance.tsx'),
+  roles: () => import('./Pages/Roles.tsx'),
 };
 
 registerPrefetch('/requests', load.requests);
@@ -82,10 +83,11 @@ const PAGES: Record<string, () => AnyPage | Promise<AnyPage>> = {
   PortalCase: () => load.portal().then((m) => m.PortalCase),
   Updates: () => load.updates().then((m) => m.Updates),
   Appearance: () => load.appearance().then((m) => m.Appearance),
+  Roles: () => load.roles().then((m) => m.Roles),
 };
 
-function LoginPage() {
-  return <Login onDone={() => navigate('/')} />;
+function LoginPage(props: { brand?: Brand | null }) {
+  return <Login brand={props.brand ?? null} onDone={() => navigate('/')} />;
 }
 
 /** The frame around a signed-in page: who is signed in, the menu, the toast host. Sign-in has no frame. */
@@ -97,7 +99,7 @@ function Framed(props: { page: AnyPage; pageProps: Record<string, unknown> }) {
   setCsrf(me.csrf);
   return (
     <MeCtx.Provider value={me}>
-      <Shell me={me} path={url.split('?')[0]!}>
+      <Shell me={me} brand={(props.pageProps.brand as Brand | null) ?? null} path={url.split('?')[0]!}>
         <Page key={url.split('?')[0]} {...props.pageProps} />
       </Shell>
     </MeCtx.Provider>

@@ -10,7 +10,7 @@ import type { AppKeys } from '../lib/crypto.ts';
 import { Forbidden } from '../lib/errors.ts';
 import { todayTehran } from '../../../shared/time.ts';
 
-export type StaffRole = 'admin' | 'broker' | 'risk' | 'appraiser' | 'committee' | 'legal' | 'finance' | 'inspector';
+export type StaffRole = 'admin' | 'broker' | 'risk' | 'appraiser' | 'committee' | 'legal' | 'finance' | 'inspector' | 'viewer';
 export type Role = StaffRole | 'party';
 
 export type Permission =
@@ -30,6 +30,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   legal: ['parties.read', 'sealed.read', 'contracts.write', 'evidence.write', 'obligations.review', 'disputes.write', 'cases.read', 'cases.write', 'tasks.write', 'guarantees.write', 'documents.read'],
   finance: ['parties.read', 'sealed.read', 'ledger.read', 'ledger.write', 'guarantees.write', 'obligations.review', 'evidence.write', 'investors.write', 'liquidity.write', 'cases.read', 'tasks.write', 'reports.read', 'documents.read'],
   inspector: ['cases.read', 'obligations.review', 'evidence.write', 'tasks.write', 'documents.read'],
+  /** The managing director or a partner who follows everything and changes nothing (decision 0017). */
+  viewer: ['parties.read', 'cases.read', 'ledger.read', 'reports.read', 'documents.read'],
 };
 
 /** Admin-only permissions (no other role carries them): managing users, software updates and company settings such as the main colour. */

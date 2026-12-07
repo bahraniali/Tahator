@@ -3,6 +3,7 @@
 | what | version | license | where |
 |---|---|---|---|
 | Vazirmatn font (Regular, Medium, SemiBold, Bold woff2) | git 6e553e3 (rastikerdar/vazirmatn) | SIL Open Font License 1.1 (client/fonts/OFL.txt) | client/fonts |
+| Estedad, IBM Plex Sans Arabic, Noto Sans Arabic fonts (weights 400–700, arabic and latin subsets) | @fontsource 5.3.1 | SIL Open Font License 1.1 (client/public/fonts/*/OFL.txt) | client/public/fonts |
 | React, React DOM | 19.2.8 | MIT | npm |
 | Inertia (@inertiajs/react, core) | 3.11.0 | MIT | npm |
 | Tabler Icons (@tabler/icons-react, per-icon imports) | 3.55.0 | MIT | npm (bundled into the client) |

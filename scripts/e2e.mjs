@@ -208,6 +208,30 @@ try {
   await a.page.getByText('رنگ عوض شد.').waitFor();
   await a.tap(a.page.getByRole('radio', { name: 'مثل گوشی' }));
 
+  step('identity');
+  // 8. identity: a ready font for everyone, a logo, then the roles page; back to the default font after
+  await a.tap(a.page.getByRole('radio', { name: /استعداد/ }));
+  await a.page.getByText('فونت عوض شد.').waitFor();
+  await a.page.waitForFunction(() => getComputedStyle(document.body).fontFamily.includes('Estedad'));
+  const logoPage = await a.ctx.newPage();
+  await logoPage.setContent('<div id="l" style="width:96px;height:96px;background:#0a6f62;border-radius:22px;color:#fff;font:bold 60px sans-serif;display:flex;align-items:center;justify-content:center">ت</div>');
+  const logoPng = await logoPage.locator('#l').screenshot();
+  await logoPage.close();
+  const logoChooser = a.page.waitForEvent('filechooser');
+  await a.tap(a.page.getByRole('button', { name: 'گذاشتن لوگو' }));
+  await (await logoChooser).setFiles({ name: 'logo.png', mimeType: 'image/png', buffer: logoPng });
+  await a.page.getByText('لوگو گذاشته شد.').waitFor();
+  await a.page.getByRole('img', { name: 'لوگوی فعلی' }).waitFor();
+  await check(a.page, '26-identity-font-logo');
+  await a.page.goto(`${base}/settings/roles`);
+  await a.page.getByText('مدیرعامل (فقط دیدن)').waitFor();
+  await check(a.page, '27-roles');
+  await d.page.goto(`${base}/`);
+  await check(d.page, '34-desktop-dashboard-identity');
+  await a.page.goto(`${base}/settings/appearance`);
+  await a.tap(a.page.getByRole('radio', { name: /وزیرمتن/ }));
+  await a.page.getByText('فونت عوض شد.').waitFor();
+
   step('portal 404');
   // 7. a portal user typing a staff address sees «not found», never staff data
   await s.page.goto(`${base}/board/barter`);
