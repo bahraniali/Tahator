@@ -7,6 +7,7 @@
  */
 import { Link } from '../lib/router.tsx';
 import { Card, ErrorBox, Money, PageHeader, Skeleton } from '../Components/ui.tsx';
+import { NAV_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
 import { usePageData } from '../lib/page.ts';
 
@@ -33,7 +34,7 @@ export function Reports() {
   const purchase = s.casesByStage.filter((x) => x.kind === 'purchase');
   return (
     <div className="space-y-4">
-      <PageHeader title="گزارش" subtitle={`وضعیت امروز، ${showDay(s.today)}`} />
+      <PageHeader title={NAV_LABEL.dashboard} subtitle={showDay(s.today)} />
       <div className="grid gap-3 md:grid-cols-3">
         <Card title="ارزش معاملات در جریان"><p className="text-xl font-bold"><Money rials={s.activeDealValueRials} /></p></Card>
         <Card title="خرید نقدی"><p className="text-xl font-bold">{n(s.purchases.count)} معامله</p><p className="text-sm text-muted"><Money rials={s.purchases.valueRials} /></p></Card>

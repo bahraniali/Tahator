@@ -8,9 +8,9 @@
 import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
 import { Link, navigate } from '../lib/router.tsx';
-import { Badge, Button, Dialog, Empty, ErrorBox, Field, FormError, Input, PageHeader, Select, Skeleton, useForm, useLoad } from '../Components/ui.tsx';
+import { Badge, Button, cx, Dialog, Empty, ErrorBox, Field, FormError, Input, PageHeader, Select, Skeleton, useForm, useLoad } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
-import { SIDE_LABEL } from '../../../shared/glossary.ts';
+import { BOARD_KIND_LABEL, NAV_LABEL, SIDE_LABEL } from '../../../shared/glossary.ts';
 import { usePageData } from '../lib/page.ts';
 
 interface Card { id: number; number: string; title: string; stageKey: string; kind: string; barterType: string | null; progress: { done: number; total: number }; onHold: boolean; disputed: boolean; blocked: boolean; overdue: boolean; ownerName: string | null; parties: { partyId: number; name: string; side: string }[] }
@@ -21,11 +21,18 @@ export function Board(props: { kind: 'barter' | 'purchase' }) {
   const me = useMe();
   const q = usePageData<BoardData>();
   const [open, setOpen] = useState(false);
-  const title = props.kind === 'purchase' ? 'تخته خرید نقدی' : 'تخته تهاتر';
   return (
     <div>
-      <PageHeader title={title} subtitle="هر ستون یک مرحله است؛ کارت را باز کنید تا کارهای همان مرحله را ببینید."
+      <PageHeader title={NAV_LABEL.cases}
         actions={can(me, 'cases.write') ? <Button onClick={() => setOpen(true)}>پرونده تازه</Button> : undefined} />
+      <nav className="mb-4 flex gap-1 rounded-xl bg-sunken p-1" aria-label="نوع پرونده">
+        {(['barter', 'purchase'] as const).map((k) => (
+          <Link key={k} to={`/board/${k}`} aria-current={props.kind === k ? 'page' : undefined}
+            className={cx('flex min-h-11 flex-1 items-center justify-center rounded-lg text-sm', props.kind === k ? 'bg-surface font-semibold text-brand shadow-sm' : 'text-muted')}>
+            {BOARD_KIND_LABEL[k]}
+          </Link>
+        ))}
+      </nav>
       {q.loading && !q.data && <Skeleton lines={4} />}
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {q.data && (q.data.cards.length === 0

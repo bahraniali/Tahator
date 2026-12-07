@@ -40,3 +40,4 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 - 2026-12-07 owner: single company, separate repo, standard stack before server, updates from settings (0011, 0012).
 - 2026-12-07 step الف: standard stack (0013), one company, party-scope tests; gate and e2e green on MariaDB.
 - 2026-12-07 step ب: delivery chain (0014); signing key on the owner's phone; gate and e2e green.
+- 2026-12-07 design meeting (UI, UX, writing, dashboard/icons); work 1: Tabler icons through one door, a menu per role with counts, manager home «داشبورد» (0015). Step ج paused on its branch (first-run page, setup code, first-boot script; phone setup page not built).

@@ -1,0 +1,65 @@
+/**
+ * The only door to icons (Tabler Icons, MIT): every icon is named by what it means, so one meaning has one icon across the app.
+ *
+ * Rules: import icons only from here (a repo test fails on any other @tabler import); deep imports per icon keep the bundle small;
+ * directional icons are mirrored in RTL; sizes come from the presets (bar 24, inline 20, badge 16, empty 48); colour is currentColor;
+ * an icon is decorative (aria-hidden) and sits next to a word, except the few controls that may be icon-only with an aria-label.
+ * Never: uses an icon alone for a status or an action whose meaning is not universal; gives two meanings the same icon.
+ */
+import type { ComponentType } from 'react';
+import IconAlertTriangle from '@tabler/icons-react/icons/IconAlertTriangle';
+import IconArrowBackUp from '@tabler/icons-react/icons/IconArrowBackUp';
+import IconBuildingBank from '@tabler/icons-react/icons/IconBuildingBank';
+import IconBuildingSkyscraper from '@tabler/icons-react/icons/IconBuildingSkyscraper';
+import IconCalendarCheck from '@tabler/icons-react/icons/IconCalendarCheck';
+import IconCash from '@tabler/icons-react/icons/IconCash';
+import IconClipboardCheck from '@tabler/icons-react/icons/IconClipboardCheck';
+import IconDots from '@tabler/icons-react/icons/IconDots';
+import IconFolders from '@tabler/icons-react/icons/IconFolders';
+import IconInbox from '@tabler/icons-react/icons/IconInbox';
+import IconLayoutDashboard from '@tabler/icons-react/icons/IconLayoutDashboard';
+import IconLogout from '@tabler/icons-react/icons/IconLogout';
+import IconPackages from '@tabler/icons-react/icons/IconPackages';
+import IconRefresh from '@tabler/icons-react/icons/IconRefresh';
+import IconScale from '@tabler/icons-react/icons/IconScale';
+import IconUserCog from '@tabler/icons-react/icons/IconUserCog';
+import IconUsers from '@tabler/icons-react/icons/IconUsers';
+import IconX from '@tabler/icons-react/icons/IconX';
+
+type TablerIcon = ComponentType<{ size?: number; stroke?: number; className?: string; 'aria-hidden'?: boolean }>;
+
+/** Meaning → icon. Add a meaning here before using it; never reuse an icon for a second meaning. */
+const ICONS = {
+  today: IconCalendarCheck,
+  dashboard: IconLayoutDashboard,
+  cases: IconFolders,
+  requests: IconInbox,
+  parties: IconUsers,
+  review: IconClipboardCheck,
+  projects: IconBuildingSkyscraper,
+  catalog: IconPackages,
+  disputes: IconScale,
+  liquidity: IconCash,
+  investors: IconBuildingBank,
+  users: IconUserCog,
+  updates: IconRefresh,
+  more: IconDots,
+  logout: IconLogout,
+  undo: IconArrowBackUp,
+  close: IconX,
+  warning: IconAlertTriangle,
+} satisfies Record<string, TablerIcon>;
+
+export type IconName = keyof typeof ICONS;
+
+/** Icons that point a direction and must face the other way in a right-to-left page. */
+const MIRROR = new Set<IconName>(['logout', 'undo']);
+
+const SIZES = { bar: [24, 1.75], inline: [20, 2], badge: [16, 2], empty: [48, 1.5] } as const;
+
+export function Icon(props: { of: IconName; size?: keyof typeof SIZES; className?: string }) {
+  const C = ICONS[props.of] as TablerIcon;
+  const [px, stroke] = SIZES[props.size ?? 'inline'];
+  const cls = [MIRROR.has(props.of) ? '-scale-x-100' : '', 'shrink-0', props.className ?? ''].filter(Boolean).join(' ');
+  return <C size={px} stroke={stroke} className={cls} aria-hidden />;
+}

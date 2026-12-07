@@ -20,6 +20,7 @@
 - documents.list ← Components/Files.tsx
 - documents.upload ← Components/Files.tsx, lib/offline.ts
 - inbox.today
+- nav.counts ← Components/Shell.tsx
 - notifications.list
 - offerings.create ← Pages/Catalog.tsx
 - offerings.list
@@ -123,9 +124,10 @@
 - `server/src/domain/board/cases.ts` ← core.ts, deals.ts, execution.ts
 - `server/src/domain/board/fractional.ts` ← portal.ts
 - `server/src/domain/board/inbox.ts` ← core.ts
+- `server/src/domain/board/navCounts.ts` ← core.ts
 - `server/src/domain/board/templates.ts` ← core.ts
 - `server/src/domain/catalog/catalog.ts` ← core.ts
-- `server/src/domain/context.ts` ← core.ts
+- `server/src/domain/context.ts` ← core.ts, pages.ts
 - `server/src/domain/contracts/contracts.ts` ← deals.ts
 - `server/src/domain/deals/deals.ts` ← deals.ts, execution.ts
 - `server/src/domain/disputes/disputes.ts` ← execution.ts

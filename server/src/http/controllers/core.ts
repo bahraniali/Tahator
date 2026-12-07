@@ -19,6 +19,7 @@ import { partyProfile } from '../../domain/qualification/qualification.ts';
 import { ALL_PERMISSIONS, can, type StaffRole } from '../../domain/context.ts';
 import { DomainError } from '../../lib/errors.ts';
 import { log } from '../../lib/log.ts';
+import { navCounts } from '../../domain/board/navCounts.ts';
 
 const secure = () => process.env.COOKIE_SECURE !== '0' && process.env.NODE_ENV === 'production';
 
@@ -107,6 +108,7 @@ on('cases.exit', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await 
 on('cases.addParty', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await addCaseParty(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'partyId'), b.str(ctx, 'side') as Side); return { ok: true }; });
 on('tasks.state', { kind: 'auth' }, async (ctx) => ({ state: await setTaskState(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'state') as TaskState, { reason: b.optStr(ctx, 'reason'), until: b.optStr(ctx, 'until') }) }));
 on('inbox.today', { kind: 'staff' }, async (ctx) => await todayInbox(ctx.deps, ctx.actor));
+on('nav.counts', { kind: 'auth' }, async (ctx) => await navCounts(ctx.deps, ctx.actor));
 
 const OWNER_TYPES: OwnerType[] = ['party', 'project', 'asset', 'case', 'obligation', 'dispute', 'contract'];
 function owner(ctx: Ctx, from: 'body' | 'query'): { type: OwnerType; id: number } {
