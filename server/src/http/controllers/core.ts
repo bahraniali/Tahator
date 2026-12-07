@@ -9,6 +9,7 @@ import { createPartyUser, createStaffUser, listUsers, login, logout, rolesOvervi
 import { createParty, listParties, revealSealed, type PartyRole } from '../../domain/parties/parties.ts';
 import { createAsset, createProject, listAssets, listProjects, setProgress, type AssetKind } from '../../domain/projects/projects.ts';
 import { createOffering, listOfferings, type OfferingLineInput } from '../../domain/catalog/catalog.ts';
+import { addCategory, listCategories, setCategoryActive, type CategoryKind } from '../../domain/catalog/categories.ts';
 import { createRequest, listRequests, openCaseFromRequest, type Direction } from '../../domain/requests/requests.ts';
 import { addCaseParty, advanceStage, board, exitCase, getCase, moveBack, openCase, setBarterType, setHold, setTaskState, type Side, type TaskState } from '../../domain/board/cases.ts';
 import { BARTER_TYPES, type BarterType } from '../../domain/board/templates.ts';
@@ -87,14 +88,19 @@ on('assets.create', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({
   id: await createAsset(ctx.deps, ctx.actor, { projectId: b.optNum(ctx, 'projectId'), ownerPartyId: b.num(ctx, 'ownerPartyId'), kind: b.str(ctx, 'kind') as AssetKind, title: b.str(ctx, 'title'), uniqueId: b.optStr(ctx, 'uniqueId'), areaM2: b.optNum(ctx, 'areaM2'), floor: b.optNum(ctx, 'floor'), baseValueRials: b.num(ctx, 'baseValueRials') }),
 }));
 
+on('categories.list', { kind: 'auth' }, async (ctx) => await listCategories(ctx.deps, ctx.actor, { includeInactive: ctx.query.get('all') === '1' && ctx.actor.kind === 'staff' }));
+on('categories.add', { kind: 'staff', perm: 'settings.write' }, async (ctx) => ({
+  id: await addCategory(ctx.deps, ctx.actor, { parentId: b.optNum(ctx, 'parentId') ?? null, kind: b.optStr(ctx, 'kind') as CategoryKind | undefined, name: b.str(ctx, 'name'), units: b.optStr(ctx, 'units') }),
+}));
+on('categories.active', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await setCategoryActive(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'active')); return { ok: true }; });
 on('offerings.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listOfferings(ctx.deps, ctx.actor, { category: ctx.query.get('category') ?? undefined, supplierPartyId: Number(ctx.query.get('supplierPartyId')) || undefined }));
 on('offerings.create', { kind: 'staff', perm: 'catalog.write' }, async (ctx) => ({
-  id: await createOffering(ctx.deps, ctx.actor, { supplierPartyId: b.num(ctx, 'supplierPartyId'), category: b.str(ctx, 'category'), title: b.str(ctx, 'title'), kind: b.str(ctx, 'kind') as 'goods', unit: b.optStr(ctx, 'unit'), cashPriceRials: b.optNum(ctx, 'cashPriceRials'), barterPriceRials: b.optNum(ctx, 'barterPriceRials'), monthlyCapacity: b.optNum(ctx, 'monthlyCapacity'), region: b.optStr(ctx, 'region'), lines: b.arr<OfferingLineInput>(ctx, 'lines') }),
+  id: await createOffering(ctx.deps, ctx.actor, { supplierPartyId: b.num(ctx, 'supplierPartyId'), categoryId: b.optNum(ctx, 'categoryId'), category: b.optStr(ctx, 'category'), title: b.str(ctx, 'title'), kind: b.str(ctx, 'kind') as 'goods', unit: b.optStr(ctx, 'unit'), cashPriceRials: b.optNum(ctx, 'cashPriceRials'), barterPriceRials: b.optNum(ctx, 'barterPriceRials'), monthlyCapacity: b.optNum(ctx, 'monthlyCapacity'), region: b.optStr(ctx, 'region'), lines: b.arr<OfferingLineInput>(ctx, 'lines') }),
 }));
 
 on('requests.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listRequests(ctx.deps, ctx.actor, (ctx.query.get('status') as 'new') ?? 'new'));
 on('requests.create', { kind: 'staff', perm: 'requests.write' }, async (ctx) => ({
-  id: await createRequest(ctx.deps, ctx.actor, { partyId: b.num(ctx, 'partyId'), direction: b.str(ctx, 'direction') as Direction, category: b.str(ctx, 'category'), title: b.str(ctx, 'title'), description: b.optStr(ctx, 'description'), estValueRials: b.optNum(ctx, 'estValueRials'), region: b.optStr(ctx, 'region'), urgency: (b.optStr(ctx, 'urgency') as 'normal') ?? 'normal' }),
+  id: await createRequest(ctx.deps, ctx.actor, { partyId: b.num(ctx, 'partyId'), direction: b.str(ctx, 'direction') as Direction, categoryId: b.optNum(ctx, 'categoryId'), category: b.optStr(ctx, 'category'), title: b.str(ctx, 'title'), description: b.optStr(ctx, 'description'), estValueRials: b.optNum(ctx, 'estValueRials'), region: b.optStr(ctx, 'region'), urgency: (b.optStr(ctx, 'urgency') as 'normal') ?? 'normal' }),
 }));
 on('requests.openCase', { kind: 'staff', perm: 'cases.write' }, async (ctx) => ({ id: await openCaseFromRequest(ctx.deps, ctx.actor, idParam(ctx)) }));
 

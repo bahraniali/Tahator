@@ -9,6 +9,7 @@
 - `server/migrations/0005_disputes.sql` — Phase 4: disputes with an escalation ladder.
 - `server/migrations/0006_liquidity_intermediary.sql` — Phase 6: liquidity requests, intermediary positions with investor allocations, exposure limits.
 - `server/migrations/0007_app_settings.sql` — Company-wide settings that the system manager changes from the settings pages (first: the main colour).
+- `server/migrations/0008_categories.sql` — Fixed two-level category tree for goods and services (product meeting 1, owner request 2026-12-07).
 
 ## Scripts
 
@@ -47,3 +48,4 @@
 - `docs/decisions/0018-bold-dark-look-and-motion.md` — 0018 The «تیره و پرانرژی» look and motion
 - `docs/decisions/0019-corner-ladder.md` — 0019 One corner ladder
 - `docs/decisions/0020-cards-not-dropdowns.md` — 0020 Cards and sheets instead of drop-downs
+- `docs/decisions/0021-fixed-categories.md` — 0021 A fixed category tree for goods and services

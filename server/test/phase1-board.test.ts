@@ -62,8 +62,8 @@ test('projects, assets and unique ids', async () => {
 test('package offerings need goods and service lines; price is the sum', async () => {
   const w = await world();
   const s = await w.party(['supplier', 'service_provider']);
-  assert.match((await caught(async () => await createOffering(w.deps, w.admin, { supplierPartyId: s, category: 'تأسیسات', title: 'موتورخانه', kind: 'package', lines: [{ lineKind: 'goods', title: 'دیگ', priceRials: 10 }] })))!.message, /دست‌کم یک قلم کالا و یک قلم خدمت/);
-  await createOffering(w.deps, w.admin, { supplierPartyId: s, category: 'تأسیسات', title: 'موتورخانه کامل', kind: 'package', lines: [
+  assert.match((await caught(async () => await createOffering(w.deps, w.admin, { supplierPartyId: s, category: 'تأسیسات مکانیکی', title: 'موتورخانه', kind: 'package', lines: [{ lineKind: 'goods', title: 'دیگ', priceRials: 10 }] })))!.message, /دست‌کم یک قلم کالا و یک قلم خدمت/);
+  await createOffering(w.deps, w.admin, { supplierPartyId: s, category: 'تأسیسات مکانیکی', title: 'موتورخانه کامل', kind: 'package', lines: [
         { lineKind: 'goods', title: 'دیگ و پمپ', priceRials: 3_000_000_000 }, { lineKind: 'service', title: 'نصب و راه‌اندازی', priceRials: 700_000_000 },
       ] });
   const o = (await listOfferings(w.deps, w.admin))[0]!;
@@ -123,7 +123,7 @@ test('move back only to allowed stages; exits need a reason', async () => {
   const w = await world();
   const broker = await w.staff(['broker']);
   const s = await w.party(['supplier']);
-  const id = await openCaseFromRequest(w.deps, broker, await createRequest(w.deps, broker, { partyId: s, direction: 'offer', category: 'نما', title: 'نمای سنگی' }));
+  const id = await openCaseFromRequest(w.deps, broker, await createRequest(w.deps, broker, { partyId: s, direction: 'offer', category: 'نما و سنگ', title: 'نمای سنگی' }));
   assert.match((await caught(async () => await moveBack(w.deps, broker, id, 'intake', 'اشتباه')))!.message, /مجاز/);
   assert.match((await caught(async () => await exitCase(w.deps, broker, id, 'rejected', '')))!.message, /دلیل/);
   await exitCase(w.deps, broker, id, 'rejected', 'خارج از منطقه کاری');
@@ -134,7 +134,7 @@ test('a case keeps the template version it started with', async () => {
   const w = await world();
   const broker = await w.staff(['broker']);
   const s = await w.party(['supplier']);
-  const id = await openCaseFromRequest(w.deps, broker, await createRequest(w.deps, broker, { partyId: s, direction: 'offer', category: 'نما', title: 'نمای سنگی' }));
+  const id = await openCaseFromRequest(w.deps, broker, await createRequest(w.deps, broker, { partyId: s, direction: 'offer', category: 'نما و سنگ', title: 'نمای سنگی' }));
   const v1 = await latestTemplateId(w.deps, 'barter');
   const changed = structuredClone(BARTER_V1);
   changed.stages[0]!.tasks.push({ key: 'extra', title: 'کار تازه', role: 'broker', mandatory: true });

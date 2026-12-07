@@ -30,6 +30,7 @@ export const PAGES = {
   'page.updates': ['GET', '/settings/updates'],
   'page.setup': ['GET', '/setup'],
   'page.appearance': ['GET', '/settings/appearance'],
+  'page.categories': ['GET', '/settings/categories'],
 } as const;
 
 export const API = {
@@ -56,6 +57,9 @@ export const API = {
   'projects.progress': ['POST', '/api/projects/:id/progress'],
   'assets.list': ['GET', '/api/assets'],
   'assets.create': ['POST', '/api/assets'],
+  'categories.list': ['GET', '/api/categories'],
+  'categories.add': ['POST', '/api/categories'],
+  'categories.active': ['POST', '/api/categories/:id/active'],
   'offerings.list': ['GET', '/api/offerings'],
   'offerings.create': ['POST', '/api/offerings'],
   'requests.list': ['GET', '/api/requests'],

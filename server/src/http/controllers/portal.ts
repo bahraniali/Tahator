@@ -15,7 +15,7 @@ import { matchesFor } from '../../domain/requests/matching.ts';
 on('portal.home', { kind: 'party' }, async (ctx) => await portalHome(ctx.deps, ctx.actor));
 on('portal.case', { kind: 'party' }, async (ctx) => await portalCase(ctx.deps, ctx.actor, idParam(ctx)));
 on('portal.request', { kind: 'party' }, async (ctx) => ({
-  id: await createRequest(ctx.deps, ctx.actor, { direction: b.str(ctx, 'direction') as Direction, category: b.str(ctx, 'category'), title: b.str(ctx, 'title'), description: b.optStr(ctx, 'description'), estValueRials: b.optNum(ctx, 'estValueRials'), region: b.optStr(ctx, 'region'), urgency: (b.optStr(ctx, 'urgency') as 'normal') ?? 'normal' }),
+  id: await createRequest(ctx.deps, ctx.actor, { direction: b.str(ctx, 'direction') as Direction, categoryId: b.optNum(ctx, 'categoryId'), category: b.optStr(ctx, 'category'), title: b.str(ctx, 'title'), description: b.optStr(ctx, 'description'), estValueRials: b.optNum(ctx, 'estValueRials'), region: b.optStr(ctx, 'region'), urgency: (b.optStr(ctx, 'urgency') as 'normal') ?? 'normal' }),
 }));
 on('portal.export', { kind: 'party' }, async (ctx) => ({ $raw: { type: 'application/json; charset=utf-8', body: JSON.stringify(await portalExport(ctx.deps, ctx.actor), null, 2), filename: 'my-data.json' } }));
 

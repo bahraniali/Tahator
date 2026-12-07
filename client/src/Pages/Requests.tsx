@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
 import { navigate } from '../lib/router.tsx';
 import { Badge, Button, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, Textarea, useForm, useLoad } from '../Components/ui.tsx';
+import { CategoryPicker } from '../Components/CategoryPicker.tsx';
 import { can, useMe } from '../main.tsx';
 import { DIRECTION_LABEL, NAV_LABEL, REQUEST_STATUS_LABEL, UI_LABEL, URGENCY_LABEL } from '../../../shared/glossary.ts';
 import { showInstant } from '../../../shared/time.ts';
@@ -102,13 +103,13 @@ function MatchesDialog(props: { r: Req | null; onClose: () => void }) {
 
 function NewRequest(props: { open: boolean; onClose: () => void; onDone: () => void }) {
   const parties = useLoad(() => (props.open ? get<{ id: number; name: string; isPlatform: boolean }[]>('parties.list') : Promise.resolve([])), [props.open]);
-  const f = useForm({ partyId: '', direction: 'offer', category: '', title: '', description: '', estValueRials: null as number | null, region: '', urgency: 'normal' });
+  const f = useForm({ partyId: '', direction: 'offer', categoryId: '', title: '', description: '', estValueRials: null as number | null, region: '', urgency: 'normal' });
   return (
     <Dialog open={props.open} onClose={props.onClose} title="درخواست تازه">
-      <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('requests.create', {}, { ...v, partyId: Number(v.partyId), estValueRials: v.estValueRials ?? undefined }, key); f.reset(); props.onDone(); })}>
+      <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('requests.create', {}, { ...v, partyId: Number(v.partyId), categoryId: Number(v.categoryId) || undefined, estValueRials: v.estValueRials ?? undefined }, key); f.reset(); props.onDone(); })}>
         <Field label="از طرف" error={f.errors.partyId}><Select value={f.values.partyId} onChange={(v) => f.set('partyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => !p.isPlatform).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
         <Field label="نوع" error={f.errors.direction}><Select value={f.values.direction} onChange={(v) => f.set('direction', v)} options={Object.entries(DIRECTION_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
-        <Field label="دسته" error={f.errors.category}><Input value={f.values.category} onChange={(v) => f.set('category', v)} placeholder="آسانسور، تأسیسات، میلگرد…" /></Field>
+        <Field label="دسته" error={f.errors.category}><CategoryPicker value={f.values.categoryId} onChange={(id) => f.set('categoryId', id)} /></Field>
         <Field label="عنوان" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} /></Field>
         <Field label="توضیح"><Textarea value={f.values.description} onChange={(v) => f.set('description', v)} /></Field>
         <Field label="ارزش تقریبی" error={f.errors.estValueRials}><MoneyInput rials={f.values.estValueRials} onChange={(v) => f.set('estValueRials', v)} /></Field>

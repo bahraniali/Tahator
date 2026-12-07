@@ -124,6 +124,17 @@ export interface CaseTasks {
   title: string;
 }
 
+export interface Categories {
+  active: Generated<number>;
+  created_at: string;
+  id: Generated<number>;
+  kind: string;
+  name: string;
+  parent_id: Generated<number | null>;
+  sort: Generated<number>;
+  units: Generated<string | null>;
+}
+
 export interface CommitteeDecisions {
   at: string;
   case_id: number;
@@ -372,6 +383,7 @@ export interface Offerings {
   barter_price_rials: Generated<number | null>;
   cash_price_rials: Generated<number | null>;
   category: string;
+  category_id: Generated<number | null>;
   created_at: string;
   id: Generated<number>;
   kind: string;
@@ -471,6 +483,7 @@ export interface Quotes {
 export interface Requests {
   case_id: Generated<number | null>;
   category: string;
+  category_id: Generated<number | null>;
   created_at: string;
   created_by: Generated<number | null>;
   description: Generated<string | null>;
@@ -563,6 +576,7 @@ export interface DB {
   case_parties: CaseParties;
   case_tasks: CaseTasks;
   cases: Cases;
+  categories: Categories;
   committee_decisions: CommitteeDecisions;
   contract_templates: ContractTemplates;
   contracts: Contracts;

@@ -237,6 +237,21 @@ try {
   await a.page.goto(`${base}/settings/roles`);
   await a.page.getByText('مدیرعامل (فقط دیدن)').waitFor();
   await check(a.page, '27-roles');
+  // the fixed category tree: switch a subcategory off and back with undo, then pick one in two taps on «کالا و خدمات»
+  await a.page.goto(`${base}/settings/categories`);
+  await a.page.getByRole('heading', { name: 'آهن‌آلات' }).waitFor();
+  await check(a.page, '28-categories');
+  await a.page.getByRole('listitem').filter({ hasText: /^میلگرد$/ }).click();
+  await a.page.getByText('«میلگرد» خاموش شد.').waitFor();
+  await a.page.getByText('برگرداندن').click();
+  await a.page.waitForTimeout(300);
+  await a.page.goto(`${base}/catalog`);
+  await a.page.getByRole('button', { name: /تازه/ }).first().click();
+  await a.page.locator('[data-picker="category"]').click();
+  await a.page.locator('dialog[open]').getByRole('option', { name: /آهن‌آلات/ }).click();
+  await check(a.page, '29-category-picker');
+  await a.page.locator('dialog[open]').getByRole('option', { name: 'میلگرد', exact: true }).click();
+  await a.page.locator('[data-picker="category"]', { hasText: 'آهن‌آلات › میلگرد' }).waitFor();
   await d.page.goto(`${base}/`);
   await check(d.page, '34-desktop-dashboard-identity');
   await a.page.goto(`${base}/settings/appearance`);

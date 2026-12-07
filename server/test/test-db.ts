@@ -3,7 +3,7 @@
  *
  * Rules: the prefix comes from TEST_DB_DATABASE (default tahator_test), so worktrees and parallel agents never share a database;
  * the structure is copied with SHOW CREATE TABLE (keeps foreign keys) and SHOW CREATE TRIGGER; a reset truncates every table
- * that has rows; a test (fresh-db.test.ts) proves a reset database equals a fully migrated one.
+ * that has rows and refills the reference rows that migrations seed (SEED_TABLES) from the template; a test (fresh-db.test.ts) proves a reset database equals a fully migrated one.
  * Never: points at a database whose name does not start with the test prefix; uses a fixed path in /tmp.
  */
 import { createConnection, type Connection } from 'mysql2/promise';
@@ -11,6 +11,9 @@ import { dbConfigFromEnv, poolOptions, type DbConfig } from '../src/db/db.ts';
 import { migrate, migrationsHash } from '../src/db/migrate.ts';
 
 export const TEST_PREFIX = process.env.TEST_DB_DATABASE ?? 'tahator_test';
+
+/** Tables whose rows come from a migration (reference data); a copy or a reset brings them back from the template. */
+export const SEED_TABLES = ['categories'];
 
 /** Connection settings for tests: the dev user unless DB_* says otherwise. */
 export function testConfig(database: string): DbConfig {
@@ -88,6 +91,7 @@ export async function copyDatabase(conn: Connection, from: string, to: string): 
   for (const ddl of Object.values(s.triggers)) await conn.query(ddl);
   await conn.query(`INSERT INTO ${q(to)}.schema_migrations SELECT * FROM ${q(from)}.schema_migrations`);
   await conn.query(`INSERT INTO ${q(to)}._test_meta SELECT * FROM ${q(from)}._test_meta`);
+  for (const t of SEED_TABLES) await conn.query(`INSERT INTO ${q(to)}.${q(t)} SELECT * FROM ${q(from)}.${q(t)}`);
 }
 
 let ready: Promise<string> | null = null;
@@ -122,8 +126,15 @@ export async function resetDatabase(name: string): Promise<void> {
     const [r] = await resetConn.query(`SELECT 1 FROM ${q(name)}.${q(t)} LIMIT 1`);
     if ((r as unknown[]).length) filled.push(t);
   }
-  if (!filled.length) return;
-  await resetConn.query(`SET FOREIGN_KEY_CHECKS = 0; ${filled.map((t) => `TRUNCATE TABLE ${q(name)}.${q(t)};`).join(' ')} SET FOREIGN_KEY_CHECKS = 1;`);
+  const seeds = SEED_TABLES.filter((t) => filled.includes(t));
+  const wipe = filled.filter((t) => !SEED_TABLES.includes(t));
+  if (wipe.length) await resetConn.query(`SET FOREIGN_KEY_CHECKS = 0; ${wipe.map((t) => `TRUNCATE TABLE ${q(name)}.${q(t)};`).join(' ')} SET FOREIGN_KEY_CHECKS = 1;`);
+  // Reference rows: put back exactly the template's, so a test that added or switched off a category leaves nothing behind.
+  const tpl = `${TEST_PREFIX}_tpl`;
+  for (const t of SEED_TABLES) {
+    if (seeds.includes(t)) await resetConn.query(`SET FOREIGN_KEY_CHECKS = 0; DELETE FROM ${q(name)}.${q(t)}; SET FOREIGN_KEY_CHECKS = 1;`);
+    await resetConn.query(`INSERT INTO ${q(name)}.${q(t)} SELECT * FROM ${q(tpl)}.${q(t)}`);
+  }
 }
 
 /** Closes the reset connection (called after each test file). */
