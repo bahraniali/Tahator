@@ -8,7 +8,7 @@
  * the old slot's files stay for one-tap rollback; every result goes to state.json (the settings page) and to Bale.
  * Never: installs anything whose signature or hashes do not check out; deletes a backup; runs code from an uploaded file before verifying it.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RELEASE_FILES, VERSION_RE, compareVersions, verifyRelease } from './release-lib.mjs';
 
@@ -165,6 +165,8 @@ async function install(sys, cfg, state, req) {
   rmSync(slotDir, { recursive: true, force: true });
   mkdirSync(slotDir, { recursive: true });
   await sys.run('tar', ['-xzf', join(dir, `tahator-${v}.tar.gz`), '-C', slotDir, '--no-same-owner']);
+  // The archive's top folder may carry 0700 (0.1.0 was packed from a private temp folder); the app user must be able to enter it.
+  chmodSync(slotDir, 0o755);
   state.current.step = 'start';
   await sys.run('systemctl', ['start', `tahator@${slot}`]);
   if (!(await waitHealthy(sys, cfg, cfg.ports[slot], v))) {

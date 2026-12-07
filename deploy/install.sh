@@ -156,7 +156,13 @@ if [ ! -f "$ETC/tls/server.crt" ]; then
   chmod 0600 "$ETC/tls/server.key"
 fi
 [ -f /etc/nginx/tahator-upstream.conf ] || printf '# written by the installer; the updater rewrites it\nupstream tahator_app { server 127.0.0.1:8301; keepalive 16; }\n' > /etc/nginx/tahator-upstream.conf
-install -m 0644 "$HERE/nginx/tahator.conf" /etc/nginx/sites-available/tahator
+# IPv6 listeners only where the kernel has IPv6 (some servers have it off, and Nginx then refuses the whole file).
+if [ -e /proc/net/if_inet6 ]; then
+  install -m 0644 "$HERE/nginx/tahator.conf" /etc/nginx/sites-available/tahator
+else
+  grep -v '^[[:space:]]*listen \[::\]' "$HERE/nginx/tahator.conf" > /etc/nginx/sites-available/tahator
+  chmod 0644 /etc/nginx/sites-available/tahator
+fi
 ln -sf /etc/nginx/sites-available/tahator /etc/nginx/sites-enabled/tahator
 rm -f /etc/nginx/sites-enabled/default
 nginx -t -q
