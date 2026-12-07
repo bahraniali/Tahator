@@ -1,0 +1,15 @@
+{
+  "version": "0.1.1",
+  "commit": "e4fcd9383be778a14ef214d02e45bc5e8ce6d76a",
+  "node": ">=22.13",
+  "mariadb": ">=10.11",
+  "migrations": [
+    "0001_base.sql",
+    "0002_cases_and_board.sql",
+    "0003_deals_ledger_contracts.sql",
+    "0004_execution.sql",
+    "0005_disputes.sql",
+    "0006_liquidity_intermediary.sql",
+    "0007_app_settings.sql"
+  ]
+}
