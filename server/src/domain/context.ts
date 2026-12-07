@@ -18,7 +18,7 @@ export type Permission =
   | 'requests.write' | 'cases.read' | 'cases.write' | 'tasks.write' | 'deals.write' | 'valuation.write'
   | 'qualification.write' | 'committee.decide' | 'contracts.write' | 'ledger.read' | 'ledger.write'
   | 'guarantees.write' | 'obligations.review' | 'evidence.write' | 'disputes.write' | 'procurement.write'
-  | 'liquidity.write' | 'investors.write' | 'reports.read' | 'documents.read' | 'system.update';
+  | 'liquidity.write' | 'investors.write' | 'reports.read' | 'documents.read' | 'system.update' | 'settings.write';
 
 /** Which permissions each staff role carries. Admin carries all of them. */
 export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
@@ -32,8 +32,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   inspector: ['cases.read', 'obligations.review', 'evidence.write', 'tasks.write', 'documents.read'],
 };
 
-/** Admin-only permissions (no other role carries them): managing users and software updates. */
-export const ALL_PERMISSIONS: Permission[] = [...new Set(Object.values(ROLE_PERMISSIONS).flat()), 'users.manage', 'system.update'];
+/** Admin-only permissions (no other role carries them): managing users, software updates and company settings such as the main colour. */
+export const ALL_PERMISSIONS: Permission[] = [...new Set(Object.values(ROLE_PERMISSIONS).flat()), 'users.manage', 'system.update', 'settings.write'];
 
 /** Who is acting. Party actors (builders, suppliers) only ever see their own cases. */
 export interface Actor {

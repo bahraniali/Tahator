@@ -35,6 +35,7 @@ function staffItems(me: Me): Item[] {
     { key: 'investors', to: '/investors', group: 'money', perm: 'ledger.read' },
     { key: 'users', to: '/users', group: 'admin', perm: 'users.manage' },
     { key: 'updates', to: '/settings/updates', group: 'admin', perm: 'system.update' },
+    { key: 'appearance', to: '/settings/appearance', group: 'admin' },
   ];
 }
 
@@ -46,7 +47,10 @@ function barOrder(me: Me): Item['key'][] {
   return ['today', 'cases', 'review', 'dashboard', 'parties'];
 }
 
-const PARTY_ITEMS: Item[] = [{ key: 'portal', icon: 'cases', to: '/', group: 'daily', also: ['/portal'] }];
+const PARTY_ITEMS: Item[] = [
+  { key: 'portal', icon: 'cases', to: '/', group: 'daily', also: ['/portal'] },
+  { key: 'appearance', to: '/settings/appearance', group: 'admin' },
+];
 
 /** Waiting counts for the badges, refreshed on navigation at most every 30 seconds; missing when offline. */
 function useCounts(me: Me, path: string): Partial<Record<CountKey, number>> {
@@ -70,7 +74,7 @@ export function Shell(props: { me: Me; path: string; children?: ReactNode }) {
   const counts = useCounts(props.me, props.path);
   useEffect(() => setMore(false), [props.path]);
   const items = (props.me.kind === 'party' ? PARTY_ITEMS : staffItems(props.me)).filter((i) => !i.perm || props.me.permissions.includes(i.perm));
-  const bar = props.me.kind === 'party' ? items : barOrder(props.me).map((k) => items.find((i) => i.key === k)).filter((i): i is Item => !!i).slice(0, 4);
+  const bar = props.me.kind === 'party' ? items.filter((i) => i.group === 'daily') : barOrder(props.me).map((k) => items.find((i) => i.key === k)).filter((i): i is Item => !!i).slice(0, 4);
   const isActive = (i: Item) => [i.to, ...(i.also ?? [])].some((to) => (to === '/' ? props.path === '/' : props.path.startsWith(to)));
   const iconOf = (i: Item): IconName => i.icon ?? (i.key as IconName);
   const logout = async () => {

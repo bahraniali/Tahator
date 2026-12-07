@@ -38,6 +38,7 @@ const load = {
   reports: () => import('./Pages/Reports.tsx'),
   portal: () => import('./Pages/Portal.tsx'),
   updates: () => import('./Pages/Updates.tsx'),
+  appearance: () => import('./Pages/Appearance.tsx'),
 };
 
 registerPrefetch('/requests', load.requests);
@@ -79,6 +80,7 @@ const PAGES: Record<string, () => AnyPage | Promise<AnyPage>> = {
   PortalHome: () => load.portal().then((m) => m.PortalHome),
   PortalCase: () => load.portal().then((m) => m.PortalCase),
   Updates: () => load.updates().then((m) => m.Updates),
+  Appearance: () => load.appearance().then((m) => m.Appearance),
 };
 
 function LoginPage() {

@@ -8,6 +8,7 @@
 - `server/migrations/0004_execution.sql` — Phase 3: obligations built from legs, evidence, reviews, alert de-duplication.
 - `server/migrations/0005_disputes.sql` — Phase 4: disputes with an escalation ladder.
 - `server/migrations/0006_liquidity_intermediary.sql` — Phase 6: liquidity requests, intermediary positions with investor allocations, exposure limits.
+- `server/migrations/0007_app_settings.sql` — Company-wide settings that the system manager changes from the settings pages (first: the main colour).
 
 ## Scripts
 
@@ -40,3 +41,4 @@
 - `docs/decisions/0013-standard-stack.md` — 0013 Standard stack on MariaDB, one company
 - `docs/decisions/0014-release-signing-and-server-ops.md` — 0014 Release signing on the owner's phone, release format, updater spool, server operations
 - `docs/decisions/0015-icons-and-role-navigation.md` — 0015 Tabler icons through one door; a menu for each role; the manager's first page is «داشبورد»
+- `docs/decisions/0016-appearance-settings.md` — 0016 Appearance: night mode per person, main colour per company

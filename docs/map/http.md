@@ -112,6 +112,8 @@
 
 ## `server/src/http/controllers/system.ts`
 
+- appearance.brand ← Pages/Appearance.tsx
+- appearance.show
 - updates.cancel ← Pages/Updates.tsx
 - updates.install ← Pages/Updates.tsx
 - updates.rollback ← Pages/Updates.tsx
@@ -146,4 +148,5 @@
 - `server/src/domain/reports/reports.ts` ← execution.ts
 - `server/src/domain/requests/matching.ts` ← portal.ts
 - `server/src/domain/requests/requests.ts` ← core.ts, portal.ts
+- `server/src/domain/system/appearance.ts` ← system.ts
 - `server/src/domain/system/updates.ts` ← system.ts

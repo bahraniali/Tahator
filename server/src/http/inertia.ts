@@ -3,7 +3,8 @@
  *
  * Rules: the page object goes into <script data-page="app" type="application/json"> (not executed, so the CSP stays script-src 'self');
  * «<», «>», «&» and line separators are escaped inside it; the asset version is the hash of the built index.html,
- * and a visit from an older build gets 409 with X-Inertia-Location so the browser loads the new build.
+ * and a visit from an older build gets 409 with X-Inertia-Location so the browser loads the new build; the first visit also carries
+ * the company colour stylesheet (/theme.css) and the person's day/night choice from their cookie, so the page never flashes.
  * Never: puts a secret or a sealed value in page props; renders HTML from props on the server.
  */
 import { createHash } from 'node:crypto';
@@ -11,6 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Request, Response } from 'express';
 import { APP_VERSION } from '../version.ts';
+import { THEME_COOKIE } from '../../../shared/theme.ts';
 
 export interface PageObject { component: string; props: Record<string, unknown>; url: string; version: string }
 
@@ -53,7 +55,11 @@ export class InertiaShell {
       return;
     }
     const json = JSON.stringify(page).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-    const body = this.html!.replace('<div id="app"></div>', `<script data-page="app" type="application/json">${json}</script><div id="app"></div>`);
+    const mode = new RegExp(`(?:^|;\\s*)${THEME_COOKIE}=(light|dark)(?:;|$)`).exec(String(req.headers.cookie ?? ''))?.[1];
+    const body = this.html!
+      .replace('<html lang="fa" dir="rtl"', `<html lang="fa" dir="rtl"${mode ? ` data-theme="${mode}"` : ''}`)
+      .replace('</head>', '<link rel="stylesheet" href="/theme.css"></head>')
+      .replace('<div id="app"></div>', `<script data-page="app" type="application/json">${json}</script><div id="app"></div>`);
     res.status(status).type('html').send(body);
   }
 

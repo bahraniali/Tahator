@@ -14,6 +14,7 @@ import type { Deps } from '../domain/context.ts';
 import { DomainError, Forbidden, NotFound, Unauthenticated } from '../lib/errors.ts';
 import { APP_VERSION } from '../version.ts';
 import { log } from '../lib/log.ts';
+import { themeCss } from '../domain/system/appearance.ts';
 import { InertiaShell } from './inertia.ts';
 import { mountRoutes } from './routes.ts';
 
@@ -120,6 +121,10 @@ export function createApp(deps: Deps, opts: AppOptions = {}) {
     res.end('ok');
   });
   app.get('/health', async (_req, res) => { sendJson(res, 200, await health(deps)); });
+  app.get('/theme.css', async (_req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.end(await themeCss(deps));
+  });
 
   if (opts.staticDir) {
     const dir = opts.staticDir;

@@ -19,6 +19,11 @@ import IconFolders from '@tabler/icons-react/icons/IconFolders';
 import IconInbox from '@tabler/icons-react/icons/IconInbox';
 import IconLayoutDashboard from '@tabler/icons-react/icons/IconLayoutDashboard';
 import IconLogout from '@tabler/icons-react/icons/IconLogout';
+import IconPalette from '@tabler/icons-react/icons/IconPalette';
+import IconDeviceMobile from '@tabler/icons-react/icons/IconDeviceMobile';
+import IconSun from '@tabler/icons-react/icons/IconSun';
+import IconMoon from '@tabler/icons-react/icons/IconMoon';
+import IconCheck from '@tabler/icons-react/icons/IconCheck';
 import IconPackages from '@tabler/icons-react/icons/IconPackages';
 import IconRefresh from '@tabler/icons-react/icons/IconRefresh';
 import IconScale from '@tabler/icons-react/icons/IconScale';
@@ -48,6 +53,11 @@ const ICONS = {
   undo: IconArrowBackUp,
   close: IconX,
   warning: IconAlertTriangle,
+  appearance: IconPalette,
+  themeSystem: IconDeviceMobile,
+  themeLight: IconSun,
+  themeDark: IconMoon,
+  selected: IconCheck,
 } satisfies Record<string, TablerIcon>;
 
 export type IconName = keyof typeof ICONS;
