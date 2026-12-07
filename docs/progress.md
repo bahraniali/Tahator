@@ -4,7 +4,7 @@
 Read CLAUDE.md, then this file. `npm run gate -- --e2e` must pass before any change is called done. Open questions are at the bottom.
 
 ## State on 2026-12-07 (after step ب)
-Delivery chain built (0012, 0014): release build + phone signing page + append-only publish; root updater (signature, backup, blue/green with three /up checks, auto rollback, Bale); Settings → «به‌روزرسانی» with file upload and backup/drill/heartbeat status; installer, hardened systemd, Nginx, nightly backup, weekly restore drill, heartbeat. Not yet on a real server; the signing public key is not yet in deploy/release-keys.pem.
+Delivery chain built (0012, 0014): release build + phone signing page + append-only publish; root updater (signature, backup, blue/green with three /up checks, auto rollback, Bale); Settings → «به‌روزرسانی» with file upload and backup/drill/heartbeat status; installer, hardened systemd, Nginx, nightly backup, weekly restore drill, heartbeat. Not yet on a real server. The owner's phone signing key (fingerprint d0:1d:c6:f1:ee:c0:c5:39) is in deploy/release-keys.pem.
 
 ## Earlier: after step الف
 Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named routes, Kysely on MariaDB with generated types, Vite, Vitest with one database per worker, real @types/react. One company: org_id and orgs are gone; party-scope tests replace the tenant tests. Gate green: typecheck, schema types current, 50 tests on MariaDB, first load 127.6 KB gzip of 220 KB, map current, browser test at 390×844 and desktop (26 screenshots).
@@ -34,7 +34,6 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 2. Business numbers: tier limits, penalties (0007), profit share, discount curve, retention, dispute step days (0009).
 3. Screen words after interviews (0004).
 4. Hosting and backup provider; domain; Bale bot token.
-5. Make the signing key on the phone and paste its public key (needed before the first release).
 
 ## Log
 - 2026-12-07 phases 0–6 built; gate and e2e green; repository packaged for the owner.

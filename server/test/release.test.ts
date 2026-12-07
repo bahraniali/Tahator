@@ -5,11 +5,11 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
+import { createHash, createPublicKey, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { verifyRelease } from '../../deploy/updater/release-lib.mjs';
+import { publicKeys, verifyRelease } from '../../deploy/updater/release-lib.mjs';
 
 const repoRoot = join(import.meta.dirname, '..', '..');
 
@@ -90,4 +90,10 @@ test('publish appends to the releases branch, tags the commit, and refuses the s
   makeRelease(join(repo, 'release-out/1.2.0'), '1.2.0', generateKeyPairSync('ed25519').privateKey, commit);
   assert.match(publish('1.2.0'), /refused/);
   assert.equal(g(['rev-list', '--count', 'releases'], remote), '2', 'refusals leave the branch as it was');
+});
+
+test('the trusted keys in deploy/release-keys.pem are all Ed25519 public keys', () => {
+  const keys = publicKeys(readFileSync(join(import.meta.dirname, '../../deploy/release-keys.pem'), 'utf8'));
+  assert.ok(keys.length >= 1, 'the owner key is present');
+  for (const k of keys) assert.equal(createPublicKey(k).asymmetricKeyType, 'ed25519');
 });
