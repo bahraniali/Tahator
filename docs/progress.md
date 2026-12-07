@@ -39,6 +39,7 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 4. Hosting and backup provider; domain; Bale bot token.
 
 ## Log
+- 2026-12-08 0.2 step 5: CI signing (0022): workflow, phone page section 3 for the CI key, updater refreshes keys and root tools after install. Waiting on the owner for the CI key.
 - 2026-12-08 0.2 step 4: staff record a dispute by hand (4-step wizard, channel in the record); a party's button reads «اعتراض دارم».
 - 2026-12-08 0.2 step 3: «+ جدید» on every page (round button on phone, top of side menu on desktop); cards open the owning page with ?new=1.
 - 2026-12-08 0.2 step 2: fixed category tree, two-tap picker, Settings → «دسته‌بندی‌ها» (0021).

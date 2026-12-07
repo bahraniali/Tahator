@@ -50,3 +50,34 @@ test('the signing page makes an encrypted key file and a signature that Node ver
     await browser.close();
   }
 }, 60_000);
+
+test('the CI key: the private part only reaches the clipboard (never the screen or a download); it signs what the public line verifies', async () => {
+  const browser = await chromium.launch();
+  try {
+    const ctx = await browser.newContext();
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'null' }).catch(() => {});
+    const p = await ctx.newPage();
+    let downloads = 0;
+    p.on('download', () => { downloads++; });
+    await p.goto('file://' + page);
+    // a stand-in clipboard that keeps what was copied (the browser engine here has no real one)
+    await p.evaluate(`window.clip = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.clip = t; } } });`);
+    await p.click('#makeCi');
+    await p.locator('#ciBox').waitFor({ state: 'visible' });
+    assert.ok(!(await p.locator('body').innerText()).includes('PRIVATE KEY'), 'the private key is not shown on the page');
+    await p.click('#copyCiPriv');
+    const priv = (await p.evaluate('window.clip')) as string;
+    assert.match(priv, /^-----BEGIN PRIVATE KEY-----/);
+    const pubText = (await p.textContent('#ciPub'))!;
+    assert.match(pubText, /^TAHATOR-PUBKEY ci [0-9a-f:]{23}/);
+    const pem = /-----BEGIN PUBLIC KEY-----[\s\S]+-----END PUBLIC KEY-----/.exec(pubText)![0];
+    const { sign, createPrivateKey } = await import('node:crypto');
+    const data = Buffer.from('SHA256SUMS of a release');
+    assert.equal(verify(null, data, createPublicKey(pem), sign(null, data, createPrivateKey(priv))), true);
+    await p.click('#clearCi');
+    assert.equal(await p.locator('#ciBox').isHidden(), true);
+    assert.equal(downloads, 0);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);

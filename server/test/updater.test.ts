@@ -12,9 +12,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runOnce, type Cfg, type Sys } from '../../deploy/updater/updater-core.mjs';
 
-function realRelease(dir: string, version: string, key: KeyObject): string {
+function realRelease(dir: string, version: string, key: KeyObject, fill?: (app: string) => void): string {
   const app = mkdtempSync(join(tmpdir(), 'app-'));
   writeFileSync(join(app, 'package.json'), JSON.stringify({ version }));
+  fill?.(app);
   mkdirSync(dir, { recursive: true });
   execFileSync('tar', ['-czf', join(dir, `tahator-${version}.tar.gz`), '-C', app, '.']);
   writeFileSync(join(dir, 'release-requires.json'), JSON.stringify({ version, commit: 'c'.repeat(40), migrations: ['0001_base.sql'] }));
@@ -157,4 +158,50 @@ test('releases are fetched from the releases branch of a git remote and checked 
   const cut = await runOnce(m.sys, { ...m.cfg, gitUrl: remote });
   assert.equal(cut.github?.ok, false);
   assert.deepEqual(cut.available.map((a) => a.version), ['1.0.0'], 'what was verified stays installable');
+});
+
+test('after a healthy install the trusted keys and the root tools follow the release; a second key then verifies, a dropped key no longer does', async () => {
+  const m = machine();
+  m.cfg.updaterDir = join(m.base, 'opt-updater');
+  m.cfg.binDir = join(m.base, 'opt-bin');
+  mkdirSync(m.cfg.updaterDir, { recursive: true });
+  mkdirSync(m.cfg.binDir, { recursive: true });
+  const ci = generateKeyPairSync('ed25519');
+  const pem = (k: KeyObject) => k.export({ type: 'spki', format: 'pem' }) as string;
+  const oldPub = readFileSync(m.cfg.keysFile, 'utf8');
+  const withDeploy = (keys: string) => (app: string) => {
+    mkdirSync(join(app, 'deploy/updater'), { recursive: true });
+    mkdirSync(join(app, 'deploy/bin'), { recursive: true });
+    for (const f of ['release-lib.mjs', 'updater-core.mjs', 'tahator-updater.mjs']) writeFileSync(join(app, 'deploy/updater', f), `// ${f} of the new release`);
+    writeFileSync(join(app, 'deploy/bin/tahator-backup'), '#!/bin/sh\necho new');
+    writeFileSync(join(app, 'deploy/release-keys.pem'), keys);
+  };
+  const put = (version: string, key: KeyObject, keys: string) =>
+    bundle(realRelease(mkdtempSync(join(tmpdir(), 'r-')), version, key, withDeploy(keys)), version, join(m.cfg.updateDir, 'inbox', `${version}.release`));
+
+  put('2.0.0', m.privateKey, oldPub + pem(ci.publicKey));
+  await runOnce(m.sys, m.cfg);
+  m.request('install', '2.0.0');
+  let s = await runOnce(m.sys, m.cfg);
+  assert.equal(s.history[0]!.result, 'installed');
+  assert.match(s.history[0]!.message, /کلیدهای مورد اعتماد: ۲/);
+  assert.match(readFileSync(join(m.cfg.updaterDir, 'updater-core.mjs'), 'utf8'), /new release/);
+  assert.match(readFileSync(join(m.cfg.binDir, 'tahator-backup'), 'utf8'), /new/);
+
+  put('2.1.0', ci.privateKey, pem(ci.publicKey));
+  s = await runOnce(m.sys, m.cfg);
+  assert.ok(s.available.some((a) => a.version === '2.1.0'), 'signed by the CI key, trusted after 2.0.0');
+  m.request('install', '2.1.0');
+  s = await runOnce(m.sys, m.cfg);
+  assert.equal(s.history[0]!.result, 'installed');
+  put('2.2.0', m.privateKey, oldPub);
+  s = await runOnce(m.sys, m.cfg);
+  assert.ok(!s.available.some((a) => a.version === '2.2.0'), 'the phone key was left out of 2.1.0, so it is no longer trusted');
+
+  put('2.3.0', ci.privateKey, '# no keys here\n');
+  await runOnce(m.sys, m.cfg);
+  m.request('install', '2.3.0');
+  s = await runOnce(m.sys, m.cfg);
+  assert.equal(s.history[0]!.result, 'installed');
+  assert.match(readFileSync(m.cfg.keysFile, 'utf8'), /BEGIN PUBLIC KEY/, 'a release without keys never empties the trusted keys');
 });
