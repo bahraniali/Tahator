@@ -7,6 +7,9 @@
 - auth.login ← Pages/Login.tsx
 - auth.logout ← Components/Shell.tsx
 - auth.me
+- bale.start ← Pages/Bale.tsx
+- bale.status ← Pages/Bale.tsx
+- bale.unlink ← Pages/Bale.tsx
 - board.show
 - cases.addParty ← Pages/CaseShow.tsx
 - cases.advance ← Pages/CaseShow.tsx
@@ -26,6 +29,7 @@
 - inbox.today
 - nav.counts ← Components/Shell.tsx
 - notifications.list
+- notifications.read ← Pages/Notifications.tsx
 - offerings.create ← Pages/Catalog.tsx
 - offerings.list
 - parties.create ← Components/QuickCreate.tsx
@@ -137,6 +141,7 @@
 - obligations.progress ← Components/Obligation.tsx
 - obligations.received ← Components/Obligation.tsx
 - obligations.review ← Components/Obligation.tsx
+- reports.export ← Pages/Reports.tsx
 - reports.summary
 
 ## `server/src/http/controllers/index.ts`
@@ -213,12 +218,15 @@
 - `server/src/domain/ledger/ledger.ts` ← deals.ts
 - `server/src/domain/liquidity/capital.ts` ← portal.ts
 - `server/src/domain/liquidity/liquidity.ts` ← portal.ts
+- `server/src/domain/notifications/bale.ts` ← core.ts
+- `server/src/domain/notifications/notifications.ts` ← core.ts
 - `server/src/domain/parties/parties.ts` ← core.ts
 - `server/src/domain/portal/portal.ts` ← portal.ts
 - `server/src/domain/procurement/procurement.ts` ← deals.ts
 - `server/src/domain/projects/projects.ts` ← core.ts
 - `server/src/domain/qualification/qualification.ts` ← core.ts, deals.ts
 - `server/src/domain/register.ts` ← index.ts
+- `server/src/domain/reports/export.ts` ← execution.ts
 - `server/src/domain/reports/reports.ts` ← execution.ts
 - `server/src/domain/requests/matching.ts` ← portal.ts
 - `server/src/domain/requests/requests.ts` ← core.ts, portal.ts

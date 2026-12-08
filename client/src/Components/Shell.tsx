@@ -20,7 +20,7 @@ import { cx } from './ui.tsx';
 import { NAV_GROUP_LABEL, NAV_LABEL, STAFF_ROLE_LABEL, STATUS_LABEL } from '../../../shared/glossary.ts';
 
 type Group = keyof typeof NAV_GROUP_LABEL;
-type CountKey = 'today' | 'requests' | 'review';
+type CountKey = 'today' | 'requests' | 'review' | 'notifications';
 interface Item { key: keyof typeof NAV_LABEL; icon?: IconName; to: string; group: Group; perm?: string; count?: CountKey; also?: string[] }
 
 function staffItems(me: Me): Item[] {
@@ -32,6 +32,7 @@ function staffItems(me: Me): Item[] {
     { key: 'cases', to: '/board/barter', group: 'daily', perm: 'cases.read', also: ['/board', '/cases', '/rfqs'] },
     { key: 'requests', to: '/requests', group: 'daily', perm: 'cases.read', count: 'requests' },
     { key: 'review', to: '/inspect', group: 'daily', perm: 'obligations.review', count: 'review' },
+    { key: 'notifications', to: '/notifications', group: 'daily', count: 'notifications' },
     { key: 'disputes', to: '/disputes', group: 'daily', perm: 'cases.read' },
     { key: 'parties', to: '/parties', group: 'people', perm: 'parties.read' },
     { key: 'projects', to: '/projects', group: 'people', perm: 'cases.read' },
@@ -45,6 +46,7 @@ function staffItems(me: Me): Item[] {
     { key: 'prices', to: '/settings/prices', group: 'money', perm: 'prices.write' },
     { key: 'currencies', icon: 'prices', to: '/settings/currencies', group: 'money', perm: 'prices.write' },
     { key: 'updates', to: '/settings/updates', group: 'admin', perm: 'system.update' },
+    { key: 'bale', to: '/settings/bale', group: 'admin' },
     { key: 'appearance', to: '/settings/appearance', group: 'admin' },
   ];
 }
@@ -60,6 +62,8 @@ function barOrder(me: Me): Item['key'][] {
 
 const PARTY_ITEMS: Item[] = [
   { key: 'portal', icon: 'cases', to: '/', group: 'daily', also: ['/portal'] },
+  { key: 'notifications', to: '/notifications', group: 'daily', count: 'notifications' },
+  { key: 'bale', to: '/settings/bale', group: 'admin' },
   { key: 'appearance', to: '/settings/appearance', group: 'admin' },
 ];
 
@@ -68,7 +72,7 @@ function useCounts(me: Me, path: string): Partial<Record<CountKey, number>> {
   const [counts, setCounts] = useState<Partial<Record<CountKey, number>>>({});
   const last = useRef(0);
   useEffect(() => {
-    if (me.kind !== 'staff' || Date.now() - last.current < 30_000) return;
+    if (Date.now() - last.current < 30_000) return;
     last.current = Date.now();
     get<Partial<Record<CountKey, number>>>('nav.counts').then(setCounts, () => { last.current = 0; });
   }, [me.kind, path]);

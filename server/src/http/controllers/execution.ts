@@ -8,6 +8,7 @@ import { on, b, idParam } from '../router.ts';
 import { myInspections, obligationsForCase, obligationsForDeal, reviewObligation, submitEvidence, releaseRetention } from '../../domain/execution/obligations.ts';
 import { closeDispute, disputeCandidates, escalate, evidenceBundle, listDisputes, openDispute, recordBreach, resolveDispute, showDispute, type ResolveInput } from '../../domain/disputes/disputes.ts';
 import { summary } from '../../domain/reports/reports.ts';
+import { exportReport, type ExportKind } from '../../domain/reports/export.ts';
 import { getCaseRow } from '../../domain/board/cases.ts';
 import { dealOfCase } from '../../domain/deals/deals.ts';
 import { caseHealth, confirmReceipt, monthlyReport, reportProgress } from '../../domain/execution/monitoring.ts';
@@ -47,4 +48,8 @@ on('disputes.resolve', { kind: 'staff', perm: 'disputes.write' }, async (ctx) =>
 on('disputes.close', { kind: 'staff', perm: 'disputes.write' }, async (ctx) => { await closeDispute(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
 on('disputes.bundle', { kind: 'staff', perm: 'disputes.write' }, async (ctx) => ({ $raw: { type: 'text/html; charset=utf-8', body: await evidenceBundle(ctx.deps, ctx.actor, idParam(ctx)), filename: `dispute-${idParam(ctx)}.html` } }));
 
+on('reports.export', { kind: 'staff', perm: 'reports.read' }, async (ctx) => {
+  const r = await exportReport(ctx.deps, ctx.actor, (ctx.query.get('kind') ?? 'all') as ExportKind);
+  return { $raw: { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: r.body, filename: r.filename } };
+});
 on('reports.summary', { kind: 'staff', perm: 'reports.read' }, async (ctx) => await summary(ctx.deps, ctx.actor));

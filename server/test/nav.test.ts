@@ -10,7 +10,7 @@ import { navCounts } from '../src/domain/board/navCounts.ts';
 import { todayInbox } from '../src/domain/board/inbox.ts';
 import { createRequest } from '../src/domain/requests/requests.ts';
 
-test('counts match the lists, and a party sees none', async () => {
+test('counts match the lists, and a party sees only its unread notices', async () => {
   const w = await world();
   const broker = await w.staff(['broker']);
   const party = await w.party(['builder']);
@@ -19,7 +19,7 @@ test('counts match the lists, and a party sees none', async () => {
   assert.equal(before.review, undefined, 'a broker cannot approve evidence, so no count');
   await createRequest(w.deps, broker, { partyId: party, direction: 'need', category: 'آسانسور', title: 'آسانسور برج', urgency: 'soon' });
   assert.equal((await navCounts(w.deps, broker)).requests, (before.requests ?? 0) + 1);
-  assert.deepEqual(await navCounts(w.deps, await w.portal(party)), {});
+  assert.deepEqual(await navCounts(w.deps, await w.portal(party)), { notifications: 0 }, 'a party sees only its own unread notices, no staff counts');
   const inspector = await w.staff(['inspector']);
   assert.equal(typeof (await navCounts(w.deps, inspector)).review, 'number');
 });

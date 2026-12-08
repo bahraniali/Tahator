@@ -15,6 +15,9 @@ import { compactParts, compactToman, formatToman } from '../../../shared/money.t
 import { BOARD_KIND_LABEL, CASE_STATUS_LABEL, NAV_LABEL, STATUS_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
 import { usePageData } from '../lib/page.ts';
+import { href } from '../lib/api.ts';
+import { Icon } from '../lib/icons.tsx';
+import { can, useMe } from '../main.tsx';
 
 interface Summary {
   today: string;
@@ -69,6 +72,7 @@ function HeroMoney(props: { rials: number }) {
 export function Reports() {
   const q = usePageData<Summary>();
   const [kind, setKind] = useState<'barter' | 'purchase'>('barter');
+  const me = useMe();
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={6} />;
   const s = q.data;
@@ -139,6 +143,9 @@ export function Reports() {
           </Link>
         </Card>
       )}
+      <a href={href('reports.export', { kind: 'all' })} download className="press flex min-h-11 items-center justify-center gap-2 rounded-ctl border border-line bg-surface text-sm font-medium">
+        <Icon of="excel" />خروجی اکسل (پرونده‌ها، تعهدها، کارها{can(me, 'ledger.read') ? '، حساب‌ها' : ''})
+      </a>
       {s.casesClosed.length > 0 && <p className="text-xs text-muted">{s.casesClosed.map((x) => `${CASE_STATUS_LABEL[x.status] ?? x.status} ${n(x.n)}`).join(' · ')}</p>}
     </div>
   );

@@ -18,6 +18,7 @@
 - `server/migrations/0014_todos.sql` — 0.3 phase 5 (decision 0027): free tasks beside the stage tasks of a case — assignee, deadline, priority, checklist,
 - `server/migrations/0015_contract_builder.sql` — 0.3 phase 6 (decision 0028): the contract builder's choices kept with each version, legal review for a special clause,
 - `server/migrations/0016_monitoring.sql` — 0.3 phase 6 (decision 0028): two-sided monitoring — the receiver confirms «دریافت شد», either side reports progress,
+- `server/migrations/0017_bale_link.sql` — 0.3 phase 7 (decision 0029): a person links Bale by sending a short code to the company's bot; codes are stored hashed and expire,
 
 ## Scripts
 
@@ -64,3 +65,4 @@
 - `docs/decisions/0026-currencies-and-item-options.md` — 0026 Currencies with a rate of the day, and menu item options
 - `docs/decisions/0027-free-tasks.md` — 0027 Free tasks, reminders and views
 - `docs/decisions/0028-contract-builder-and-monitoring.md` — 0028 Contract builder, verification and two-sided monitoring
+- `docs/decisions/0029-bale-link-notices-excel.md` — 0029 Linking Bale, the notifications page and Excel exports
