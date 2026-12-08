@@ -7,38 +7,40 @@
 - `client/src/Components/NewMenu.tsx` — «+ جدید» — exports: newItemsFor, NewMenu
 - `client/src/Components/Obligation.tsx` — One obligation as a card, used on the case page, the inspector's page and the portal — exports: Obligation, ObligationCard
   - calls: disputes.open, documents.download, obligations.review
+- `client/src/Components/QuickCreate.tsx` — Make a party or a project without leaving the form you are in — exports: PartyOpt, NewParty, NewProject, PartyPicker, ProjectPicker
+  - calls: parties.create, parties.list, projects.create, projects.list
 - `client/src/Components/Shell.tsx` — The frame around every page — exports: Brand, BrandMark, Shell
   - calls: auth.logout, nav.counts
-- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, triggerCls, Input, Textarea, FieldLabelCtx, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Ring
+- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, triggerCls, Input, Textarea, FieldLabelCtx, CreateOpt, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Ring
 - `client/src/Pages/Appearance.tsx` — Settings → «ظاهر» — exports: Appearance
   - calls: appearance.brand, identity.font, identity.fontRemove, identity.logoRemove, identity.name
 - `client/src/Pages/Board.tsx` — The board — exports: Board
-  - calls: cases.create, parties.list
+  - calls: cases.create
 - `client/src/Pages/CaseShow.tsx` — One case — exports: Task, CaseData, CaseShow
-  - calls: cases.addParty, cases.advance, cases.back, cases.exit, cases.hold, cases.type, parties.list, tasks.state
+  - calls: cases.addParty, cases.advance, cases.back, cases.exit, cases.hold, cases.type, tasks.state
 - `client/src/Pages/Catalog.tsx` — What suppliers offer — exports: Catalog
-  - calls: offerings.create, parties.list
+  - calls: offerings.create
 - `client/src/Pages/Categories.tsx` — Settings → «دسته‌بندی‌ها» — exports: Categories
   - calls: categories.active, categories.add
 - `client/src/Pages/Disputes.tsx` — Disputes — exports: Disputes, DisputeShow
-  - calls: disputes.bundle, disputes.candidates, disputes.close, disputes.open, disputes.resolve, parties.list
+  - calls: disputes.bundle, disputes.candidates, disputes.close, disputes.open, disputes.resolve
 - `client/src/Pages/Inspect.tsx` — The inspector's phone page — exports: Inspect
 - `client/src/Pages/Investors.tsx` — Capital and risk limits — exports: Investors
   - calls: investors.contribute, investors.limits, parties.list, positions.close, projects.list
 - `client/src/Pages/Liquidity.tsx` — The liquidity queue — exports: Liquidity
-  - calls: liquidity.offer, parties.list
+  - calls: liquidity.offer
 - `client/src/Pages/Login.tsx` — Sign-in for staff and parties — exports: Login
   - calls: auth.login
 - `client/src/Pages/NotFound.tsx` — The page for an address that does not exist or is not yours — exports: NotFound
 - `client/src/Pages/Parties.tsx` — Parties (builders, suppliers, service providers, landowners, investors, buyers) — exports: Parties, PartyShow
-  - calls: parties.create, parties.portalUser, parties.reveal, parties.score
+  - calls: parties.portalUser, parties.reveal, parties.score
 - `client/src/Pages/Portal.tsx` — The party portal (builder, supplier, investor, buyer) — exports: PortalHome, PortalCase
   - calls: liquidity.request, portal.export, portal.request, rfqs.quote, rfqs.show
 - `client/src/Pages/Projects.tsx` — Projects and assets — exports: Projects
-  - calls: assets.create, parties.list, projects.create, projects.progress
+  - calls: assets.create, projects.progress
 - `client/src/Pages/Reports.tsx` — The owner's one-screen summary — exports: Reports
 - `client/src/Pages/Requests.tsx` — New requests (from staff or the portal) — exports: Requests
-  - calls: parties.list, requests.create, requests.matches, requests.openCase
+  - calls: requests.create, requests.matches, requests.openCase
 - `client/src/Pages/Rfq.tsx` — A request for quotes — exports: RfqShow
   - calls: rfqs.award, rfqs.quote
 - `client/src/Pages/Roles.tsx` — Settings → «نقش‌ها» — exports: Roles
@@ -52,7 +54,7 @@
 - `client/src/Pages/case/ContractPanel.tsx` — The contract tab — exports: ContractPanel
   - calls: contracts.amend, contracts.draft, contracts.register, contracts.sign
 - `client/src/Pages/case/DealPanel.tsx` — The deal tab — exports: Leg, DealData, useDeal, DealPanel
-  - calls: assets.list, cases.child, deals.addLeg, deals.balance, deals.committee, deals.create, deals.forCase, deals.guarantee, deals.lockAssets, deals.removeLeg, deals.valuation, guarantees.release, intermediary.full, intermediary.guarantee, parties.list
+  - calls: assets.list, cases.child, deals.addLeg, deals.balance, deals.committee, deals.create, deals.forCase, deals.guarantee, deals.lockAssets, deals.removeLeg, deals.valuation, guarantees.release, intermediary.full, intermediary.guarantee
 - `client/src/Pages/case/ObligationsPanel.tsx` — The obligations tab of a case — exports: ObligationsPanel
   - calls: deals.retention, obligations.forCase
 - `client/src/Pages/case/RfqPanel.tsx` — The purchase case's request-for-quotes tab — exports: RfqPanel

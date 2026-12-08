@@ -74,12 +74,23 @@ export function Textarea(props: { value: string; onChange: (v: string) => void; 
 export const FieldLabelCtx = createContext<string>('');
 
 type Opt = { value: string; label: string };
+/** «+ طرف تازه» inside a picker: makes the missing record without leaving the form (0.3). */
+export type CreateOpt = { label: string; onClick: () => void };
+
+function CreateButton(props: { create: CreateOpt; wide?: boolean }) {
+  return (
+    <button type="button" data-create="true" onClick={props.create.onClick}
+      className={cx('press flex min-h-11 items-center gap-1 rounded-ctl border border-dashed border-brand px-3 text-[15px] font-medium text-brand', props.wide && 'min-h-12 w-full')}>
+      <Icon of="add" />{props.create.label}
+    </button>
+  );
+}
 
 /**
  * A choice without a native drop-down (decision 0020): up to four options are inline cards in one tap;
  * more open a bottom sheet of large rows, with search from ten. Always RTL, always 44 px targets.
  */
-export function Select(props: { value: string; onChange: (v: string) => void; options: Opt[]; id?: string; placeholder?: string; label?: string }) {
+export function Select(props: { value: string; onChange: (v: string) => void; options: Opt[]; id?: string; placeholder?: string; label?: string; create?: CreateOpt }) {
   const label = useContext(FieldLabelCtx) || props.label || props.placeholder || 'انتخاب';
   // «انتخاب کنید» only prompts; any other placeholder («همه نقش‌ها») is a real choice with the empty value.
   const prompt = props.placeholder === UI_LABEL.choose;
@@ -96,14 +107,15 @@ export function Select(props: { value: string; onChange: (v: string) => void; op
             </button>
           );
         })}
+        {props.create && <CreateButton create={props.create} />}
       </div>
     );
   }
-  return <SheetPicker id={props.id} title={label} value={props.value} options={all} onChange={props.onChange} search={all.length >= 10} prompt={props.placeholder} />;
+  return <SheetPicker id={props.id} title={label} value={props.value} options={all} onChange={props.onChange} search={all.length >= 10} prompt={props.placeholder} create={props.create} />;
 }
 
 /** A field-looking button that opens a bottom sheet of options; `cols` lays short options (numbers, months) out as a grid. */
-export function SheetPicker(props: { value: string; onChange: (v: string) => void; options: Opt[]; title: string; id?: string; search?: boolean; cols?: number; className?: string; prompt?: string }) {
+export function SheetPicker(props: { value: string; onChange: (v: string) => void; options: Opt[]; title: string; id?: string; search?: boolean; cols?: number; className?: string; prompt?: string; create?: CreateOpt }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const ref = useRef<HTMLDialogElement | null>(null);
@@ -136,6 +148,11 @@ export function SheetPicker(props: { value: string; onChange: (v: string) => voi
             {props.search && (
               <div className="p-3 pb-0">
                 <input className={inputCls} type="search" value={q} placeholder="جستجو" aria-label="جستجو" onChange={(e: { target: HTMLInputElement }) => setQ(e.target.value)} />
+              </div>
+            )}
+            {props.create && (
+              <div className="p-3 pb-0">
+                <CreateButton wide create={{ label: props.create.label, onClick: () => { setOpen(false); setQ(''); props.create!.onClick(); } }} />
               </div>
             )}
             <div role="listbox" aria-label={props.title} className={cx('overflow-y-auto p-3', props.cols ? 'grid gap-2' : 'flex flex-col gap-1')} style={props.cols ? { gridTemplateColumns: `repeat(${props.cols}, minmax(0, 1fr))` } : undefined}>
@@ -300,13 +317,18 @@ export function Dialog(props: { open: boolean; title: string; onClose: () => voi
     if (props.open && !d.open) d.showModal();
     if (!props.open && d.open) d.close();
   }, [props.open]);
-  return (
-    <dialog ref={ref} onClose={(e) => { if (e.target === e.currentTarget) props.onClose(); }} className="sheet-in m-auto w-[min(32rem,92vw)] rounded-card border border-line bg-surface p-0 text-ink">
+  // Through a portal, and its events stop here: a dialog opened from inside another form (a new party from the
+  // new-case form) must not submit or close the outer one, since React events bubble along the component tree.
+  return createPortal(
+    <dialog ref={ref} dir="rtl" aria-label={props.title} onClose={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) props.onClose(); }}
+      onSubmit={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
+      className="sheet-in m-auto w-[min(32rem,92vw)] rounded-card border border-line bg-surface p-0 text-ink">
       <div className="p-4">
         <h2 className="mb-3 text-lg font-semibold">{props.title}</h2>
         {props.children}
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 

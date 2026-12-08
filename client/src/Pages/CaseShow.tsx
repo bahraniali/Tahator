@@ -6,9 +6,9 @@
  * Never: shows tasks of other stages as actionable; hides why the case cannot move on.
  */
 import { useState, type ReactNode } from 'react';
-import { get, post } from '../lib/api.ts';
+import { post } from '../lib/api.ts';
 import { Link, useQuery, navigate } from '../lib/router.tsx';
-import { Badge, Button, Card, DateField, Dialog, ErrorBox, Field, FormError, Input, MetaRow, PageHeader, Select, Skeleton, StatusPill, Tabs, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Card, DateField, Dialog, ErrorBox, Field, FormError, Input, MetaRow, PageHeader, Select, Skeleton, StatusPill, Tabs, Textarea, useForm, useToast } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { BOARD_KIND_LABEL, CASE_STATUS_LABEL, NAV_LABEL, SIDE_LABEL, STAFF_ROLE_LABEL, STATUS_LABEL, TASK_STATE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { Icon } from '../lib/icons.tsx';
@@ -19,6 +19,7 @@ import { ContractPanel } from './case/ContractPanel.tsx';
 import { ObligationsPanel } from './case/ObligationsPanel.tsx';
 import { RfqPanel } from './case/RfqPanel.tsx';
 import { usePageData } from '../lib/page.ts';
+import { PartyPicker } from '../Components/QuickCreate.tsx';
 
 export interface Task { id: number; stageKey: string; key: string; title: string; role: string; mandatory: boolean; needsReview: boolean; state: string; blockedReason: string | null; blockedUntil: string | null; skipReason: string | null; dueDay: string | null; doneAt: string | null }
 export interface CaseData {
@@ -245,7 +246,6 @@ function TypeDialog(props: { open: boolean; onClose: () => void; c: CaseData; on
 function PartiesTab(props: { c: CaseData; onChange: () => void }) {
   const { c } = props;
   const me = useMe();
-  const parties = useLoad(() => get<{ id: number; name: string }[]>('parties.list'));
   const f = useForm({ partyId: '', side: 'supplier' });
   const add = f.submit(async (v, key) => { await post('cases.addParty', { id: c.id }, { partyId: Number(v.partyId), side: v.side }, key); f.reset(); props.onChange(); });
   return (
@@ -262,7 +262,7 @@ function PartiesTab(props: { c: CaseData; onChange: () => void }) {
         {c.status === 'active' && can(me, 'cases.write') && (
           <form onSubmit={add} className="mt-3 grid gap-2 md:grid-cols-[1fr_12rem_auto] md:items-end">
             <Field label="افزودن طرف" error={f.errors.partyId}>
-              <Select value={f.values.partyId} onChange={(v) => f.set('partyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).map((p) => ({ value: String(p.id), label: p.name }))} />
+              <PartyPicker withPlatform value={f.values.partyId} onChange={(v) => f.set('partyId', v)} />
             </Field>
             <Field label="نقش" error={f.errors.side}>
               <Select value={f.values.side} onChange={(v) => f.set('side', v)} options={Object.entries(SIDE_LABEL).map(([value, label]) => ({ value, label }))} />

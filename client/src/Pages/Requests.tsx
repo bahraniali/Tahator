@@ -13,6 +13,7 @@ import { can, useMe } from '../main.tsx';
 import { DIRECTION_LABEL, NAV_LABEL, REQUEST_STATUS_LABEL, UI_LABEL, URGENCY_LABEL } from '../../../shared/glossary.ts';
 import { showInstant } from '../../../shared/time.ts';
 import { usePageData, useQueryState } from '../lib/page.ts';
+import { PartyPicker } from '../Components/QuickCreate.tsx';
 
 interface Req { id: number; partyId: number; partyName: string; direction: string; category: string; title: string; description: string | null; estValueRials: number | null; region: string | null; urgency: string; source: string; caseId: number | null; createdAt: string }
 interface Match { requestId: number | null; offeringId: number | null; partyId: number; partyName: string; title: string; score: number; why: string[] }
@@ -102,12 +103,11 @@ function MatchesDialog(props: { r: Req | null; onClose: () => void }) {
 }
 
 function NewRequest(props: { open: boolean; onClose: () => void; onDone: () => void }) {
-  const parties = useLoad(() => (props.open ? get<{ id: number; name: string; isPlatform: boolean }[]>('parties.list') : Promise.resolve([])), [props.open]);
   const f = useForm({ partyId: '', direction: 'offer', categoryId: '', title: '', description: '', estValueRials: null as number | null, region: '', urgency: 'normal' });
   return (
     <Dialog open={props.open} onClose={props.onClose} title="درخواست تازه">
       <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('requests.create', {}, { ...v, partyId: Number(v.partyId), categoryId: Number(v.categoryId) || undefined, estValueRials: v.estValueRials ?? undefined }, key); f.reset(); props.onDone(); })}>
-        <Field label="از طرف" error={f.errors.partyId}><Select value={f.values.partyId} onChange={(v) => f.set('partyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => !p.isPlatform).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
+        <Field label="از طرف" error={f.errors.partyId}><PartyPicker active={props.open} value={f.values.partyId} onChange={(v) => f.set('partyId', v)} /></Field>
         <Field label="نوع" error={f.errors.direction}><Select value={f.values.direction} onChange={(v) => f.set('direction', v)} options={Object.entries(DIRECTION_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
         <Field label="دسته" error={f.errors.category}><CategoryPicker value={f.values.categoryId} onChange={(id) => f.set('categoryId', id)} /></Field>
         <Field label="عنوان" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} /></Field>
