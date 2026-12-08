@@ -58,10 +58,18 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: MariaDB client tools (the backup and restore-drill tests run mariadb-dump and mariadb)
+        if: steps.v.outputs.skip != '1'
+        run: |
+          sudo apt-get remove -y --purge 'mysql-client*' 'mysql-server*' 'mysql-common' || true
+          sudo apt-get update -q
+          sudo apt-get install -y -q mariadb-client
+          mariadb-dump --version
+
       - name: Database user for the tests
         if: steps.v.outputs.skip != '1'
         run: |
-          mysql -h 127.0.0.1 -uroot -pci-throwaway-root -e "
+          mariadb -h 127.0.0.1 -uroot -pci-throwaway-root -e "
             CREATE USER 'tahator'@'%' IDENTIFIED BY 'tahator-dev';
             GRANT ALL PRIVILEGES ON *.* TO 'tahator'@'%';
             FLUSH PRIVILEGES;"
