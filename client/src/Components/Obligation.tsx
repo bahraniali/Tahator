@@ -151,7 +151,7 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
       {props.canReceive && !o.receivedAt && !o.paused && (
         <Button className="mt-2" variant={done || o.state === 'submitted' ? 'primary' : 'secondary'} busy={busy} onClick={async () => {
           setBusy(true); setErr(null);
-          try { await post('obligations.received', { id: o.id }, {}); toast({ tone: 'ok', text: 'ثبت شد؛ طرف مقابل و کارگزار خبردار شدند.' }); props.onChange(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+          try { await post('obligations.received', { id: o.id }, {}); toast({ tone: 'ok', text: 'ثبت شد؛ طرف مقابل و کارشناس پرونده خبردار شدند.' }); props.onChange(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
         }}><Icon of="done" />دریافت شد</Button>
       )}
       {mode === 'progress' && (

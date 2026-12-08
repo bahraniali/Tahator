@@ -16,12 +16,12 @@ export interface PartyOpt { id: number; name: string; roles: string[]; isPlatfor
 interface ProjectOpt { id: number; name: string }
 
 export function NewParty(props: { open: boolean; onClose: () => void; onDone: (id: number) => void; roles?: string[] }) {
-  const blank = { kind: 'company', name: '', nationalId: '', phone: '', bankAccount: '', city: '', notes: '', roles: props.roles ?? ([] as string[]) };
+  const blank = { kind: 'company', name: '', nationalId: '', phone: '', bankAccount: '', city: '', address: '', activity: '', referrerPartyId: '', notes: '', roles: props.roles ?? ([] as string[]) };
   const f = useForm(blank);
   const toggle = (r: string) => f.set('roles', f.values.roles.includes(r) ? f.values.roles.filter((x) => x !== r) : [...f.values.roles, r]);
   return (
     <Dialog open={props.open} onClose={props.onClose} title="طرف تازه">
-      <form className="space-y-3" onSubmit={f.submit(async (v, key) => { const r = await post<{ id: number }>('parties.create', {}, v, key); f.setValues(blank); props.onDone(r.id); })}>
+      <form className="space-y-3" onSubmit={f.submit(async ({ referrerPartyId, ...v }, key) => { const r = await post<{ id: number }>('parties.create', {}, { ...v, referrerPartyId: referrerPartyId ? Number(referrerPartyId) : undefined }, key); f.setValues(blank); props.onDone(r.id); })}>
         <Field label="نوع"><Select value={f.values.kind} onChange={(v) => f.set('kind', v)} options={[{ value: 'company', label: 'شرکت (حقوقی)' }, { value: 'person', label: 'شخص (حقیقی)' }]} /></Field>
         <Field label="نام" error={f.errors.name}><Input id="np-name" value={f.values.name} onChange={(v) => f.set('name', v)} /></Field>
         <fieldset>
@@ -39,12 +39,21 @@ export function NewParty(props: { open: boolean; onClose: () => void; onDone: (i
         <Field label="تلفن" error={f.errors.phone}><Input value={f.values.phone} onChange={(v) => f.set('phone', v)} inputMode="tel" dir="ltr" /></Field>
         <Field label="شماره شبا" error={f.errors.bankAccount}><Input value={f.values.bankAccount} onChange={(v) => f.set('bankAccount', v)} dir="ltr" /></Field>
         <Field label="شهر"><Input value={f.values.city} onChange={(v) => f.set('city', v)} /></Field>
+        <Field label="نشانی"><Input value={f.values.address} onChange={(v) => f.set('address', v)} /></Field>
+        <Field label="زمینهٔ کار"><Input id="np-activity" value={f.values.activity} onChange={(v) => f.set('activity', v)} /></Field>
+        {!f.values.roles.includes('referrer') && <Field label={PARTY_ROLE_LABEL.referrer} error={f.errors.referrerPartyId}><ReferrerSelect active={props.open} value={f.values.referrerPartyId} onChange={(v) => f.set('referrerPartyId', v)} /></Field>}
         <Field label="یادداشت"><Textarea value={f.values.notes} onChange={(v) => f.set('notes', v)} /></Field>
         <FormError message={f.errors.form} />
         <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
       </form>
     </Dialog>
   );
+}
+
+/** A referrer choice without «+ تازه» (a NewParty inside NewParty would nest dialogs). */
+function ReferrerSelect(props: { value: string; onChange: (v: string) => void; active: boolean }) {
+  const list = useLoad(() => (props.active ? get<{ id: number; name: string }[]>('parties.list', { role: 'referrer' }) : Promise.resolve([])), [props.active]);
+  return <Select id="np-referrer" value={props.value} onChange={props.onChange} placeholder="بدون معرف" options={(list.data ?? []).map((p) => ({ value: String(p.id), label: p.name }))} />;
 }
 
 export function NewProject(props: { open: boolean; onClose: () => void; onDone: (id: number) => void }) {

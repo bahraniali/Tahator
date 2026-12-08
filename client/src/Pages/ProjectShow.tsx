@@ -1,5 +1,5 @@
 /**
- * One project: its facts, the units floor by floor (colour = how much is already in deals), the project's photos and plans, and one
+ * One project: its facts (usage, stage, areas, unit value, what is open to trade; editable), the units floor by floor (colour = how much is already in deals), the project's photos and plans, and one
  * unit's files (with the project's plans for its floor) by tapping it; more units can be added to a floor.
  *
  * Rules: the share in deals comes from the server; adding units goes through the same check as the wizard.
@@ -9,17 +9,20 @@ import { useState } from 'react';
 import { usePageData } from '../lib/page.ts';
 import { post } from '../lib/api.ts';
 import { Link } from '../lib/router.tsx';
-import { Badge, Button, Card, cx, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Skeleton, useForm } from '../Components/ui.tsx';
+import { Badge, Button, Card, cx, DateField, Dialog, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useToast } from '../Components/ui.tsx';
 import { Files } from '../Components/Files.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { can, useMe } from '../main.tsx';
-import { NAV_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
+import { CONSTRUCTION_STAGE_LABEL, NAV_LABEL, UI_LABEL, USAGE_KIND_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
 
-interface Unit { id: number; title: string; areaM2x100: number | null; floor: number | null; baseValueRials: number; committedBp: number; ownerName: string; ownerPartyId: number }
+interface Valuation { valueRials: number; validUntil: string; day: string; appraiser: string; valid: boolean }
+interface Unit { valuation: Valuation | null;  id: number; title: string; areaM2x100: number | null; floor: number | null; baseValueRials: number; committedBp: number; ownerName: string; ownerPartyId: number; tradable: boolean }
 interface Detail {
   id: number; name: string; city: string | null; address: string | null; permitNo: string | null; progressPct: number; supervisor: string | null; plannedDeliveryDay: string | null;
   builderName: string; builderPartyId: number; landownerName: string | null; floors: { floor: number; units: Unit[] }[]; unitCount: number; totalValueRials: number; committedCount: number;
+  valuation: Valuation | null;
+  usageKind: string | null; constructionStage: string | null; totalAreaM2x100: number | null; declaredUnitCount: number | null; unitAreaM2x100: number | null; unitValueRials: number | null; tradableNote: string | null;
 }
 
 const fa = (n: number) => n.toLocaleString('fa-IR', { maximumFractionDigits: 2 });
@@ -29,6 +32,8 @@ export function ProjectShow(props: { id: number }) {
   const q = usePageData<Detail>();
   const [unit, setUnit] = useState<Unit | null>(null);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const toast = useToast();
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={6} />;
   const p = q.data;
@@ -40,6 +45,18 @@ export function ProjectShow(props: { id: number }) {
         !!p.city && { icon: 'place', text: p.city }, { icon: 'share', label: 'پیشرفت', text: `${fa(p.progressPct)}٪` },
         !!p.plannedDeliveryDay && { icon: 'due', label: 'تحویل', text: showDay(p.plannedDeliveryDay) }, !!p.permitNo && { icon: 'regNo', label: 'پروانه', text: <bdi className="num">{p.permitNo}</bdi> },
       ]} />
+      <Card title="مشخصات پروژه" actions={can(me, 'projects.write') ? <Button variant="secondary" onClick={() => setEditing(true)}>{UI_LABEL.edit}</Button> : undefined}>
+        <dl className="grid grid-cols-2 gap-2 text-sm">
+          <div><dt className="text-muted">کاربری</dt><dd>{p.usageKind ? USAGE_KIND_LABEL[p.usageKind] : '—'}</dd></div>
+          <div><dt className="text-muted">مرحلهٔ ساخت</dt><dd>{p.constructionStage ? CONSTRUCTION_STAGE_LABEL[p.constructionStage] : '—'}</dd></div>
+          <div><dt className="text-muted">متراژ کل</dt><dd className="num">{p.totalAreaM2x100 ? `${fa(p.totalAreaM2x100 / 100)} م²` : '—'}</dd></div>
+          <div><dt className="text-muted">تعداد واحد</dt><dd className="num">{p.declaredUnitCount ? fa(p.declaredUnitCount) : '—'}</dd></div>
+          <div><dt className="text-muted">متراژ هر واحد</dt><dd className="num">{p.unitAreaM2x100 ? `${fa(p.unitAreaM2x100 / 100)} م²` : '—'}</dd></div>
+          <div><dt className="text-muted">ارزش هر واحد</dt><dd>{p.unitValueRials != null ? <Money rials={p.unitValueRials} /> : '—'}</dd></div>
+          <div className="col-span-2"><dt className="text-muted">قابل تهاتر</dt><dd>{p.tradableNote ?? '—'}</dd></div>
+        </dl>
+        <ValuationLine v={p.valuation} subjectType="project" subjectId={p.id} onDone={q.reload} />
+      </Card>
       <Card title={`واحدها (${fa(p.unitCount)})`} actions={can(me, 'projects.write') ? <Button variant="secondary" onClick={() => setAdding(!adding)}>افزودن واحد</Button> : undefined}>
         <p className="mb-3 text-sm text-muted">ارزش پایه {<Money rials={p.totalValueRials} />} · {fa(p.committedCount)} واحد در معامله</p>
         {adding && <AddUnits projectId={p.id} onDone={() => { setAdding(false); q.reload(); }} />}
@@ -52,13 +69,13 @@ export function ProjectShow(props: { id: number }) {
                   {f.units.map((u) => (
                     <button key={u.id} type="button" onClick={() => setUnit(unit?.id === u.id ? null : u)} aria-pressed={unit?.id === u.id}
                       className={cx('press min-h-11 rounded-ctl border px-2 text-start text-xs', unit?.id === u.id && 'ring-2 ring-brand', u.committedBp >= 10000 ? 'border-bad bg-bad-soft' : u.committedBp > 0 ? 'border-warn bg-warn-soft' : 'border-ok bg-ok-soft')}>
-                      <b className="block">{u.title}</b>{u.areaM2x100 ? `${fa(u.areaM2x100 / 100)} م²` : ''}{u.committedBp > 0 ? ` · ${fa(u.committedBp / 100)}٪` : ''}
+                      <b className="block">{u.title}{!u.tradable && <Icon of="locked" size="badge" className="ms-1 inline" />}</b>{u.areaM2x100 ? `${fa(u.areaM2x100 / 100)} م²` : ''}{u.committedBp > 0 ? ` · ${fa(u.committedBp / 100)}٪` : ''}
                     </button>
                   ))}
                 </div>
               </div>
             ))}
-            <p className="flex flex-wrap gap-1 text-xs"><Badge tone="ok">آزاد</Badge><Badge tone="warn">بخشی در معامله</Badge><Badge tone="bad">کامل</Badge></p>
+            <p className="flex flex-wrap gap-1 text-xs"><Badge tone="ok">آزاد</Badge><Badge tone="warn">بخشی در معامله</Badge><Badge tone="bad">کامل</Badge><Badge tone="neutral"><Icon of="locked" size="badge" />برای تهاتر نمی‌دهد</Badge></p>
           </div>
         )}
       </Card>
@@ -66,11 +83,78 @@ export function ProjectShow(props: { id: number }) {
         <Card title={unit.title}>
           <MetaRow items={[{ icon: 'person', label: 'مالک', text: unit.ownerName }, { icon: 'share', label: 'در معامله', text: `${fa(unit.committedBp / 100)}٪` }]} />
           <p className="mt-1 text-sm">ارزش پایه <Money rials={unit.baseValueRials} /></p>
+          <ValuationLine v={unit.valuation} subjectType="asset" subjectId={unit.id} onDone={() => { setUnit(null); q.reload(); }} />
+          {can(me, 'projects.write') && (
+            <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" checked={unit.tradable} onChange={async (e) => {
+                const to = e.target.checked;
+                await post('assets.tradable', { id: unit.id }, { tradable: to });
+                setUnit({ ...unit, tradable: to }); q.reload();
+                toast({ tone: 'ok', text: to ? 'برای تهاتر باز شد' : 'از تهاتر بیرون رفت', undo: async () => { await post('assets.tradable', { id: unit.id }, { tradable: !to }); setUnit({ ...unit, tradable: !to }); q.reload(); } });
+              }} />سازنده این واحد را برای تهاتر می‌دهد
+            </label>
+          )}
           <div className="mt-3"><Files ownerType="asset" ownerId={unit.id} title="عکس و نقشهٔ واحد" /></div>
         </Card>
       )}
       <Files ownerType="project" ownerId={p.id} title="عکس و نقشهٔ پروژه" />
+      <FactsDialog open={editing} project={p} onClose={() => setEditing(false)} onDone={() => { setEditing(false); q.reload(); }} />
     </div>
+  );
+}
+
+/** The newest appraiser's valuation and its last valid day; an appraiser records a new one in place. */
+function ValuationLine(props: { v: Valuation | null; subjectType: 'project' | 'asset'; subjectId: number; onDone: () => void }) {
+  const me = useMe();
+  const [open, setOpen] = useState(false);
+  const f = useForm({ valueRials: null as number | null, validUntil: '', note: '' });
+  return (
+    <div className="mt-3 border-t border-line pt-2 text-sm">
+      {props.v ? (
+        <p className="flex flex-wrap items-center gap-2"><span className="text-muted">کارشناسی</span><Money rials={props.v.valueRials} />
+          <Badge tone={props.v.valid ? 'ok' : 'bad'}>{props.v.valid ? `معتبر تا ${showDay(props.v.validUntil)}` : `منقضی از ${showDay(props.v.validUntil)}`}</Badge></p>
+      ) : <p className="text-warn">کارشناسی معتبر ندارد؛ بدون آن در معامله نمی‌آید.</p>}
+      {can(me, 'valuation.write') && !open && <Button variant="ghost" onClick={() => setOpen(true)}>کارشناسی تازه</Button>}
+      {open && (
+        <form className="mt-2 space-y-2 rounded-ctl bg-sunken p-3" onSubmit={f.submit(async (v, key) => {
+          await post('valuations.property', {}, { subjectType: props.subjectType, subjectId: props.subjectId, valueRials: v.valueRials ?? 0, validUntil: v.validUntil, note: v.note }, key);
+          setOpen(false); props.onDone();
+        })}>
+          <Field label="ارزش" error={f.errors.valueRials}><MoneyInput rials={f.values.valueRials} onChange={(v) => f.set('valueRials', v)} /></Field>
+          <Field label="معتبر تا" error={f.errors.validUntil}><DateField yearsAhead={2} value={f.values.validUntil} onChange={(v) => f.set('validUntil', v)} /></Field>
+          <Field label="یادداشت"><Input value={f.values.note} onChange={(v) => f.set('note', v)} /></Field>
+          <FormError message={f.errors.form} />
+          <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={() => setOpen(false)}>{UI_LABEL.close}</Button></div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function FactsDialog(props: { open: boolean; project: Detail; onClose: () => void; onDone: () => void }) {
+  const p = props.project;
+  const m2 = (v: number | null) => (v ? String(v / 100) : '');
+  const f = useForm({ usageKind: p.usageKind ?? '', constructionStage: p.constructionStage ?? '', totalAreaM2: m2(p.totalAreaM2x100), unitCount: p.declaredUnitCount ? String(p.declaredUnitCount) : '',
+    unitAreaM2: m2(p.unitAreaM2x100), unitValueRials: p.unitValueRials, tradableNote: p.tradableNote ?? '' });
+  return (
+    <Dialog open={props.open} onClose={props.onClose} title="مشخصات پروژه">
+      <form className="space-y-3" onSubmit={f.submit(async (v, key) => {
+        await post('projects.facts', { id: p.id }, { ...v, unitCount: v.unitCount ? Number(v.unitCount) : undefined, unitValueRials: v.unitValueRials ?? undefined }, key);
+        props.onDone();
+      })}>
+        <Field label="کاربری" error={f.errors.usageKind}><Select id="pf-usage" value={f.values.usageKind} onChange={(v) => f.set('usageKind', v)} placeholder="نامشخص" options={Object.entries(USAGE_KIND_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
+        <Field label="مرحلهٔ ساخت" error={f.errors.constructionStage}><Select value={f.values.constructionStage} onChange={(v) => f.set('constructionStage', v)} placeholder="نامشخص" options={Object.entries(CONSTRUCTION_STAGE_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="متراژ کل (م²)" error={f.errors.totalAreaM2}><Input value={f.values.totalAreaM2} onChange={(v) => f.set('totalAreaM2', v)} inputMode="decimal" dir="ltr" /></Field>
+          <Field label="تعداد واحد" error={f.errors.unitCount}><Input value={f.values.unitCount} onChange={(v) => f.set('unitCount', v)} inputMode="numeric" dir="ltr" /></Field>
+        </div>
+        <Field label="متراژ هر واحد (م²)" error={f.errors.unitAreaM2}><Input value={f.values.unitAreaM2} onChange={(v) => f.set('unitAreaM2', v)} inputMode="decimal" dir="ltr" /></Field>
+        <Field label="ارزش هر واحد" error={f.errors.unitValueRials}><MoneyInput rials={f.values.unitValueRials} onChange={(v) => f.set('unitValueRials', v)} /></Field>
+        <Field label="چه چیزی را برای تهاتر می‌دهد" hint="مثلاً «دو واحد طبقهٔ پنجم» یا «تا ۳۰٪ ارزش پروژه»"><Input value={f.values.tradableNote} onChange={(v) => f.set('tradableNote', v)} /></Field>
+        <FormError message={f.errors.form} />
+        <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
+      </form>
+    </Dialog>
   );
 }
 

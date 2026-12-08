@@ -5,7 +5,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
-import { B, barterCase, cast, next, qualify, toExecution } from './scenario.ts';
+import { B, barterCase, cast, mandate, next, qualify, requestOf, toExecution } from './scenario.ts';
 import type { Cast } from './scenario.ts';
 import { advanceStage, getCase, openCase } from '../src/domain/board/cases.ts';
 import { addLeg, balanceDeal, committeeDecide, createDeal, getDealForCase, addGuarantee, dealBalance } from '../src/domain/deals/deals.ts';
@@ -126,7 +126,7 @@ test('full intermediary (shape 3): one balanced deal with the platform on both s
   const inv = await c.w.party(['investor'], 'سرمایه‌گذار');
   await setLimit(c.w.deps, c.finance1, 'total', 0, 500 * B);
   await contribute(c.w.deps, c.finance1, inv, 100 * B);
-  const caseId = await openCase(c.w.deps, c.broker, { kind: 'barter', title: 'واسط کامل', barterType: 'simple', parties: [{ partyId: c.builder, side: 'builder' }] });
+  const caseId = await openCase(c.w.deps, c.broker, { kind: 'barter', title: 'واسط کامل', barterType: 'simple', parties: [{ partyId: c.builder, side: 'builder' }], ...requestOf(c) });
   const dealId = await startFullIntermediary(c.w.deps, c.finance1, caseId, { supplierPartyId: c.supplier, builderPartyId: c.builder, title: 'چیلر', valueRials: 70 * B, assetId: c.unit, shareBp: 8000 });
   assert.equal((await dealBalance(c.w.deps, dealId)).balanced, true);
   assert.equal((await getCase(c.w.deps, c.w.admin, caseId)).kind, 'intermediary');
@@ -147,7 +147,7 @@ test('fractional: one unit split between two suppliers in child cases; the cap h
   const c = await cast();
   const s2 = await c.w.party(['supplier'], 'آسانسور البرز');
   const elevator = await createOffering(c.w.deps, c.w.admin, { supplierPartyId: s2, category: 'آسانسور', title: 'دو دستگاه آسانسور', kind: 'goods', barterPriceRials: 40 * B });
-  const mother = await openCase(c.w.deps, c.broker, { kind: 'barter', title: 'واحد ۷ بین دو تأمین‌کننده', barterType: 'fractional', parties: [{ partyId: c.builder, side: 'builder' }] });
+  const mother = await openCase(c.w.deps, c.broker, { kind: 'barter', title: 'واحد ۷ بین دو تأمین‌کننده', barterType: 'fractional', parties: [{ partyId: c.builder, side: 'builder' }], ...requestOf(c) });
   assert.match((await caught(async () => await createChildCase(c.w.deps, c.broker, await barterCase(c), { supplierPartyId: s2 })))!.message, /چندطرفه/);
   const k1 = await createChildCase(c.w.deps, c.broker, mother, { supplierPartyId: c.supplier });
   const k2 = await createChildCase(c.w.deps, c.broker, mother, { supplierPartyId: s2 });
@@ -159,6 +159,8 @@ test('fractional: one unit split between two suppliers in child cases; the cap h
   assert.match((await caught(async () => await next(c, mother)))!.message, /اعتبارسنجی رد نشده/);
   for (const k of [k1, k2]) { await next(c, k); await next(c, k); }
   assert.equal((await getCase(c.w.deps, c.w.admin, k1)).stageKey, 'structuring');
+  assert.match((await caught(async () => await createDeal(c.w.deps, c.broker, k1)))!.message, /قرارداد کارگزاری/, 'a child case needs its mother\'s brokerage contract');
+  await mandate(c, mother);
   const d1 = await createDeal(c.w.deps, c.broker, k1);
   await addLeg(c.w.deps, c.broker, d1, { fromPartyId: c.supplier, toPartyId: c.builder, offeringId: c.pkg });
   await addLeg(c.w.deps, c.broker, d1, { fromPartyId: c.builder, toPartyId: c.supplier, kind: 'asset_share', assetId: c.unit, shareBp: 6000, valueRials: 80 * B });

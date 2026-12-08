@@ -9,8 +9,9 @@ import { advanceStage, getCase, setTaskState } from '../src/domain/board/cases.t
 import { createAsset, createProject } from '../src/domain/projects/projects.ts';
 import { createOffering } from '../src/domain/catalog/catalog.ts';
 import { scoreParty } from '../src/domain/qualification/qualification.ts';
-import { openCase } from '../src/domain/board/cases.ts';
+import { openCase, type OpenCaseInput } from '../src/domain/board/cases.ts';
 import { world, type World } from './helpers.ts';
+import { draftMandate, mandateOf, signMandate, valueProperty } from '../src/domain/deals/mandates.ts';
 
 export const B = 1_000_000_000; // 100 million toman in rials, a readable unit for tests
 
@@ -30,24 +31,33 @@ export async function cast(): Promise<Cast> {
       supplierPartyId: supplier, category: 'تأسیسات مکانیکی', title: 'موتورخانه و چیلر', kind: 'package',
       lines: [{ lineKind: 'goods', title: 'چیلر و پمپ‌ها', priceRials: 60 * B }, { lineKind: 'service', title: 'نصب و راه‌اندازی', priceRials: 20 * B }],
     });
+  const appraiser = await w.staff(['appraiser'], 'ارزیاب');
+  // the unit has an appraiser's valuation valid for a year, so it can go into a deal (0033)
+  await valueProperty(w.deps, appraiser, { subjectType: 'asset', subjectId: unit, valueRials: 100 * B, validUntil: '2099-12-29' });
   return {
-    w, builder, supplier, project, unit, pkg,
-    broker: await w.staff(['broker'], 'کارگزار'), risk: await w.staff(['risk'], 'اعتبارسنج'), appraiser: await w.staff(['appraiser'], 'ارزیاب'), committee: await w.staff(['committee'], 'کمیته'),
+    w, builder, supplier, project, unit, pkg, appraiser,
+    broker: await w.staff(['broker'], 'کارگزار'), risk: await w.staff(['risk'], 'اعتبارسنج'), committee: await w.staff(['committee'], 'کمیته'),
     legal1: await w.staff(['legal'], 'حقوقی ۱'), legal2: await w.staff(['legal'], 'حقوقی ۲'), finance1: await w.staff(['finance'], 'مالی ۱'), finance2: await w.staff(['finance'], 'مالی ۲'),
     inspector1: await w.staff(['inspector'], 'ناظر ۱'), inspector2: await w.staff(['inspector'], 'ناظر ۲'), admin2: await w.staff(['admin'], 'مدیر ۲'),
   };
 }
 
-/** Marks every open mandatory task of the current stage done (review tasks: admin sends, a second admin approves). */
+/** Finishes every open mandatory hand task of the current stage with a note (review tasks: admin sends, a second admin approves); `auto` tasks tick themselves. */
 export async function finishTasks(c: Cast, caseId: number): Promise<void> {
   const data = await getCase(c.w.deps, c.w.admin, caseId);
+  const note = 'انجام شد طبق روال';
   for (const t of data.tasks) {
-    if (t.state === 'done' || t.state === 'skipped' || !t.mandatory) continue;
+    if (t.state === 'done' || t.state === 'skipped' || !t.mandatory || t.auto) continue;
     if (t.needsReview) {
-      if (t.state !== 'review') await setTaskState(c.w.deps, c.w.admin, t.id, 'review');
+      if (t.state !== 'review') await setTaskState(c.w.deps, c.w.admin, t.id, 'review', { note });
       await setTaskState(c.w.deps, c.admin2, t.id, 'done');
-    } else await setTaskState(c.w.deps, c.w.admin, t.id, 'done');
+    } else await setTaskState(c.w.deps, c.w.admin, t.id, 'done', { note });
   }
+}
+
+/** What a request needs to leave «ثبت درخواست»: the project, a chosen expert and one need card. */
+export function requestOf(c: Cast, title = 'موتورخانه'): Pick<OpenCaseInput, 'projectId' | 'experts' | 'needs'> {
+  return { projectId: c.project, experts: [c.broker.userId], needs: [{ title, mode: 'barter', against: 'own_property' }] };
 }
 
 /** Finishes the stage's tasks and moves on; returns the new stage key. */
@@ -56,12 +66,30 @@ export async function next(c: Cast, caseId: number): Promise<string> {
   return await advanceStage(c.w.deps, c.broker, caseId);
 }
 
+/** The builder's brokerage contract for a barter request: drafted by the expert, its signature recorded by legal (0033). */
+export async function mandate(c: Cast, caseId: number, feeBp = 300): Promise<void> {
+  if ((await mandateOf(c.w.deps, caseId))?.status === 'signed') return;
+  await draftMandate(c.w.deps, c.broker, caseId, { feeBp });
+  await signMandate(c.w.deps, c.legal1, caseId);
+}
+
+/** Takes a new request through the request and assessment phases into the agreement phase (both parties scored, brokerage contract signed). */
+export async function toAgreement(c: Cast, caseId: number): Promise<void> {
+  if ((await c.w.deps.db.q.selectFrom('cases').select(['kind', 'parent_case_id']).where('id', '=', caseId).executeTakeFirstOrThrow()).kind === 'barter') await mandate(c, caseId);
+  await next(c, caseId);
+  await qualify(c, c.builder);
+  await qualify(c, c.supplier);
+  await next(c, caseId);
+}
+
 export async function qualify(c: Cast, partyId: number, each = 18): Promise<void> {
-  await scoreParty(c.w.deps, c.risk, partyId, { axes: { legal: each, financial: each, technical: each, history: each, project: each } });
+  await scoreParty(c.w.deps, c.risk, partyId, { axes: { legal: each, financial: each, technical: each, history: each, project: each, delivery: each, capacity: each } });
 }
 
 export async function barterCase(c: Cast, type: 'package' | 'simple' | 'fractional' = 'package'): Promise<number> {
-  return await openCase(c.w.deps, c.broker, { kind: 'barter', title: 'موتورخانه برج نارون در برابر واحد ۷', barterType: type, parties: [{ partyId: c.builder, side: 'builder' }, { partyId: c.supplier, side: 'supplier' }] });
+  const id = await openCase(c.w.deps, c.broker, { kind: 'barter', title: 'موتورخانه برج نارون در برابر واحد ۷', barterType: type, parties: [{ partyId: c.builder, side: 'builder' }, { partyId: c.supplier, side: 'supplier' }], ...requestOf(c) });
+  await mandate(c, id);
+  return id;
 }
 
 import { addGuarantee, addLeg, balanceDeal, committeeDecide, createDeal, recordValuation, legsOf } from '../src/domain/deals/deals.ts';
@@ -71,10 +99,10 @@ import { draftContract, signContract } from '../src/domain/contracts/contracts.t
 export async function toExecution(c: Cast, opts: { shareBp?: number; unitValue?: number; caseId?: number } = {}): Promise<{ caseId: number; dealId: number }> {
   const { w } = c;
   const caseId = opts.caseId ?? (await barterCase(c));
-  await next(c, caseId); // intake → screening
+  await next(c, caseId); // request → assessment
   await qualify(c, c.builder);
   await qualify(c, c.supplier);
-  await next(c, caseId); // screening → qualification is skipped (both already qualified) → structuring
+  await next(c, caseId); // assessment → agreement (structuring)
   const dealId = await createDeal(w.deps, c.broker, caseId);
   await addLeg(w.deps, c.broker, dealId, { fromPartyId: c.supplier, toPartyId: c.builder, offeringId: c.pkg });
   const [shareLeg] = await addLeg(w.deps, c.broker, dealId, { fromPartyId: c.builder, toPartyId: c.supplier, kind: 'asset_share', assetId: c.unit, shareBp: opts.shareBp ?? 10000, valueRials: opts.unitValue ?? 100 * B });

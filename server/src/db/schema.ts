@@ -33,6 +33,7 @@ export interface Assets {
   project_id: Generated<number | null>;
   status: Generated<string>;
   title: string;
+  tradable: Generated<number>;
   unique_id: Generated<string | null>;
 }
 
@@ -88,6 +89,32 @@ export interface CaseEvents {
   text: string;
 }
 
+export interface CaseExperts {
+  added_at: string;
+  added_by: Generated<number | null>;
+  case_id: number;
+  user_id: number;
+}
+
+export interface CaseNeeds {
+  against: Generated<string | null>;
+  awarded_quote_id: Generated<number | null>;
+  case_id: number;
+  category_id: Generated<number | null>;
+  created_at: string;
+  created_by: Generated<number | null>;
+  deal_case_id: Generated<number | null>;
+  est_value_rials: Generated<number | null>;
+  id: Generated<number>;
+  mode: string;
+  note: Generated<string | null>;
+  quantity: Generated<string | null>;
+  status: Generated<string>;
+  status_reason: Generated<string | null>;
+  title: string;
+  updated_at: string;
+}
+
 export interface CaseParties {
   case_id: number;
   party_id: number;
@@ -107,6 +134,7 @@ export interface Cases {
   on_hold_until: Generated<string | null>;
   owner_user_id: Generated<number | null>;
   parent_case_id: Generated<number | null>;
+  project_id: Generated<number | null>;
   request_id: Generated<number | null>;
   stage_entered_at: string;
   stage_key: string;
@@ -130,6 +158,7 @@ export interface CaseTasks {
   key: string;
   mandatory: number;
   needs_review: Generated<number>;
+  note: Generated<string | null>;
   role: string;
   skip_reason: Generated<string | null>;
   stage_key: string;
@@ -150,6 +179,7 @@ export interface Categories {
 
 export interface CommitteeDecisions {
   at: string;
+  automatic: Generated<number>;
   case_id: number;
   conditions: Generated<string | null>;
   deal_id: Generated<number | null>;
@@ -403,6 +433,19 @@ export interface LiquidityRequests {
   status: Generated<string>;
 }
 
+export interface Mandates {
+  case_id: number;
+  created_at: string;
+  created_by: number;
+  fee_bp: number;
+  id: Generated<number>;
+  party_id: number;
+  scope: Generated<string | null>;
+  signed_at: Generated<string | null>;
+  signed_by: Generated<number | null>;
+  status: Generated<string>;
+}
+
 export interface MonthlyReportsSent {
   at: string;
   case_id: number;
@@ -498,16 +541,31 @@ export interface Offerings {
 }
 
 export interface Parties {
+  activity: Generated<string | null>;
+  address: Generated<string | null>;
   bank_account_sealed: Generated<string | null>;
   city: Generated<string | null>;
+  commission_bp: Generated<number | null>;
   created_at: string;
   id: Generated<number>;
   is_platform: Generated<number>;
   kind: string;
+  manager_name: Generated<string | null>;
+  manager_phone: Generated<string | null>;
   name: string;
   national_id_index: Generated<string | null>;
   national_id_sealed: Generated<string | null>;
   notes: Generated<string | null>;
+  phone: Generated<string | null>;
+  referrer_party_id: Generated<number | null>;
+}
+
+export interface PartyContacts {
+  created_at: string;
+  id: Generated<number>;
+  job: Generated<string | null>;
+  name: string;
+  party_id: number;
   phone: Generated<string | null>;
 }
 
@@ -525,6 +583,7 @@ export interface PartyScores {
   party_id: number;
   penalty: Generated<number>;
   project_id: Generated<number | null>;
+  role: Generated<string | null>;
   score: number;
   tier: string;
   valid_until: string;
@@ -621,6 +680,7 @@ export interface Projects {
   address: Generated<string | null>;
   builder_party_id: number;
   city: Generated<string | null>;
+  construction_stage: Generated<string | null>;
   created_at: string;
   id: Generated<number>;
   landowner_party_id: Generated<number | null>;
@@ -629,17 +689,28 @@ export interface Projects {
   planned_delivery_day: Generated<string | null>;
   progress_pct: Generated<number>;
   supervisor: Generated<string | null>;
+  total_area_m2_x100: Generated<number | null>;
+  tradable_note: Generated<string | null>;
+  unit_area_m2_x100: Generated<number | null>;
+  unit_count: Generated<number | null>;
+  unit_value_rials: Generated<number | null>;
+  usage_kind: Generated<string | null>;
 }
 
 export interface Quotes {
+  accepts_barter: Generated<number>;
   created_at: string;
   delivery_days: number;
   goods_rials: Generated<number>;
   id: Generated<number>;
   notes: Generated<string | null>;
+  price_review: Generated<string | null>;
+  price_review_note: Generated<string | null>;
+  price_reviewed_by: Generated<number | null>;
   rfq_id: number;
   services_rials: Generated<number>;
   supplier_party_id: number;
+  tech_note: Generated<string | null>;
 }
 
 export interface Requests {
@@ -680,7 +751,9 @@ export interface Rfqs {
   case_id: number;
   created_at: string;
   id: Generated<number>;
+  mode: Generated<string>;
   need_by_day: Generated<string | null>;
+  need_id: Generated<number | null>;
   status: Generated<string>;
   title: string;
 }
@@ -768,6 +841,7 @@ export interface Valuations {
   note: Generated<string | null>;
   subject_id: number;
   subject_type: string;
+  valid_until: Generated<string | null>;
   value_rials: number;
 }
 
@@ -781,6 +855,8 @@ export interface DB {
   bale_links: BaleLinks;
   board_templates: BoardTemplates;
   case_events: CaseEvents;
+  case_experts: CaseExperts;
+  case_needs: CaseNeeds;
   case_parties: CaseParties;
   case_tasks: CaseTasks;
   cases: Cases;
@@ -805,6 +881,7 @@ export interface DB {
   journals: Journals;
   leader_locks: LeaderLocks;
   liquidity_requests: LiquidityRequests;
+  mandates: Mandates;
   monthly_reports_sent: MonthlyReportsSent;
   notifications: Notifications;
   obligation_reports: ObligationReports;
@@ -814,6 +891,7 @@ export interface DB {
   offering_options: OfferingOptions;
   offerings: Offerings;
   parties: Parties;
+  party_contacts: PartyContacts;
   party_roles: PartyRoles;
   party_scores: PartyScores;
   position_allocations: PositionAllocations;

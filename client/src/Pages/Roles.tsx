@@ -1,6 +1,7 @@
 /**
  * Settings → «نقش‌ها»: each role with how many people hold it and what it may do; «نقش تازه» by ticking permissions (optionally copied
- * from a ready role, whose tasks it then takes); a ready role's permissions can be changed and put back.
+ * from a ready role, whose tasks it then takes); a ready role's permissions can be changed and put back; and the risk committee's limit
+ * (a deal below it is approved without the committee, decision 0034).
  *
  * Rules: built from the server's own permission table (the same one that guards every route), so it cannot disagree; sensitive
  *        permissions carry a warning; the system manager is locked; «پیش‌فرض» offers «برگرداندن» instead of a question.
@@ -8,9 +9,10 @@
  */
 import { useState } from 'react';
 import { usePageData } from '../lib/page.ts';
-import { post } from '../lib/api.ts';
+import { get, post } from '../lib/api.ts';
+import { can, useMe } from '../main.tsx';
 import { Icon } from '../lib/icons.tsx';
-import { Badge, Button, Card, cx, Dialog, ErrorBox, Field, FormError, Input, PageHeader, Select, Skeleton, useForm, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Card, cx, Dialog, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useLoad, useToast } from '../Components/ui.tsx';
 import { Link } from '../lib/router.tsx';
 import { NAV_LABEL, PERMISSION_GROUPS, PERMISSION_LABEL, STAFF_ROLE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 
@@ -27,6 +29,33 @@ function People(props: { n: number }) {
   );
 }
 
+/** The committee limit: a deal whose biggest side is below it skips the risk committee (0 = every deal goes to the committee). */
+function CommitteeLimit() {
+  const me = useMe();
+  const toast = useToast();
+  const cur = useLoad(() => get<{ limitRials: number }>('settings.committeeLimit'));
+  const [v, setV] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!cur.data) return null;
+  const value = v ?? cur.data.limitRials;
+  const save = async () => {
+    setBusy(true);
+    try { await post('settings.setCommitteeLimit', {}, { limitRials: value ?? 0 }); toast({ tone: 'ok', text: 'سقف کمیته ثبت شد.' }); cur.reload(); }
+    catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setBusy(false); }
+  };
+  return (
+    <Card title="سقف کمیته ریسک">
+      <p className="mb-2 text-sm text-muted">معاملهٔ کوچک‌تر از این سقف بدون کمیته و خودکار تأیید می‌شود (اگر هیچ طرفی از سقف اعتبارش بیشتر نگیرد). صفر یعنی همه به کمیته می‌روند.</p>
+      {can(me, 'settings.write') ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-48 flex-1"><Field label="سقف"><MoneyInput id="committee-limit" rials={value} onChange={setV} /></Field></div>
+          <Button busy={busy} onClick={save}>{UI_LABEL.save}</Button>
+        </div>
+      ) : <p className="text-sm">{value ? <Money rials={value} /> : 'همه به کمیته می‌روند'}</p>}
+    </Card>
+  );
+}
+
 export function Roles() {
   const q = usePageData<Data>();
   const [edit, setEdit] = useState<RoleInfo | 'new' | null>(null);
@@ -37,6 +66,7 @@ export function Roles() {
         <Button onClick={() => setEdit('new')}>نقش تازه</Button>
         <Link to="/users" className="flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-brand"><Icon of="users" /> {NAV_LABEL.users}</Link>
       </>} />
+      <CommitteeLimit />
       {!q.data ? <Skeleton lines={6} /> : (
         <div className="grid gap-3 md:grid-cols-2">
           {q.data.roles.map((r) => <RoleCard key={r.role} r={r} data={q.data!} onEdit={() => setEdit(r)} onChange={q.reload} />)}

@@ -6,12 +6,13 @@
  */
 import { on, b, idParam, SESSION_COOKIE, type Ctx } from '../router.ts';
 import { createPartyUser, createStaffUser, listUsers, login, logout, setRoles, setUserActive, setUserPassword, type LoginResult } from '../../domain/auth/auth.ts';
-import { createParty, listParties, revealSealed, type PartyRole } from '../../domain/parties/parties.ts';
-import { addUnits, createAsset, createProject, createProjectWithUnits, listAssets, listProjects, projectDetail, setProgress, type AssetKind, type UnitInput } from '../../domain/projects/projects.ts';
+import { addContact, createParty, listParties, removeContact, revealSealed, updatePartyProfile, type PartyRole, type ProfileInput } from '../../domain/parties/parties.ts';
+import { addUnits, createAsset, createProject, createProjectWithUnits, listAssets, listProjects, projectDetail, setAssetTradable, setProgress, updateProjectFacts, type AssetKind, type ConstructionStage, type ProjectFacts, type UnitInput, type UsageKind } from '../../domain/projects/projects.ts';
 import { createOffering, listOfferings, type OfferingLineInput } from '../../domain/catalog/catalog.ts';
 import { addCategory, listCategories, setCategoryActive, type CategoryKind } from '../../domain/catalog/categories.ts';
 import { createRequest, listRequests, openCaseFromRequest, type Direction } from '../../domain/requests/requests.ts';
-import { addCaseParty, advanceStage, board, exitCase, getCase, moveBack, openCase, setBarterType, setHold, setTaskState, type Side, type TaskState } from '../../domain/board/cases.ts';
+import { addCaseParty, advanceStage, board, exitCase, getCase, moveBack, openCase, setBarterType, setHold, setTaskState, type NeedInput, type Side, type TaskState } from '../../domain/board/cases.ts';
+import { addNeed, expertOptions, setCaseExperts, setCaseProject, setNeedDropped, updateNeed } from '../../domain/board/requestCase.ts';
 import { BARTER_TYPES, type BarterType } from '../../domain/board/templates.ts';
 import { todayInbox } from '../../domain/board/inbox.ts';
 import { documentMeta, listDocuments, MAX_FILE_BYTES, readDocument, storeDocument, type OwnerType } from '../../domain/documents/documents.ts';
@@ -79,24 +80,38 @@ on('parties.list', { kind: 'staff', perm: 'parties.read' }, async (ctx) => await
 on('parties.create', { kind: 'staff', perm: 'parties.write' }, async (ctx) => ({
   id: await createParty(ctx.deps, ctx.actor, {
         kind: b.str(ctx, 'kind') === 'person' ? 'person' : 'company', name: b.str(ctx, 'name'), nationalId: b.optStr(ctx, 'nationalId'), phone: b.optStr(ctx, 'phone'),
-        bankAccount: b.optStr(ctx, 'bankAccount'), city: b.optStr(ctx, 'city'), notes: b.optStr(ctx, 'notes'), roles: b.arr<PartyRole>(ctx, 'roles'),
+        bankAccount: b.optStr(ctx, 'bankAccount'), roles: b.arr<PartyRole>(ctx, 'roles'), ...profileOf(ctx),
       }),
 }));
+function profileOf(ctx: Ctx): ProfileInput {
+  return { phone: b.optStr(ctx, 'phone'), city: b.optStr(ctx, 'city'), notes: b.optStr(ctx, 'notes'), address: b.optStr(ctx, 'address'), managerName: b.optStr(ctx, 'managerName'),
+    managerPhone: b.optStr(ctx, 'managerPhone'), activity: b.optStr(ctx, 'activity'), referrerPartyId: b.optNum(ctx, 'referrerPartyId') ?? null, commissionBp: b.optNum(ctx, 'commissionBp') ?? null };
+}
+on('parties.profile', { kind: 'staff', perm: 'parties.write' }, async (ctx) => { await updatePartyProfile(ctx.deps, ctx.actor, idParam(ctx), profileOf(ctx)); return { ok: true }; });
+on('parties.contactAdd', { kind: 'staff', perm: 'parties.write' }, async (ctx) => ({ id: await addContact(ctx.deps, ctx.actor, idParam(ctx), { name: b.str(ctx, 'name'), job: b.optStr(ctx, 'job'), phone: b.optStr(ctx, 'phone') }) }));
+on('parties.contactRemove', { kind: 'staff', perm: 'parties.write' }, async (ctx) => { await removeContact(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
 on('parties.show', { kind: 'staff', perm: 'parties.read' }, async (ctx) => await partyProfile(ctx.deps, ctx.actor, idParam(ctx)));
 on('parties.reveal', { kind: 'staff', perm: 'sealed.read' }, async (ctx) => ({ value: await revealSealed(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'field') === 'bankAccount' ? 'bankAccount' : 'nationalId') }), { idempotent: false });
 on('parties.portalUser', { kind: 'staff', perm: 'parties.write' }, async (ctx) => ({ id: await createPartyUser(ctx.deps, ctx.actor, { partyId: idParam(ctx), username: b.str(ctx, 'username'), displayName: b.str(ctx, 'displayName'), password: b.str(ctx, 'password') }) }));
 
 on('projects.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listProjects(ctx.deps, ctx.actor));
 on('projects.create', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({
-  id: await createProject(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), city: b.optStr(ctx, 'city'), address: b.optStr(ctx, 'address'), permitNo: b.optStr(ctx, 'permitNo'), builderPartyId: b.num(ctx, 'builderPartyId'), landownerPartyId: b.optNum(ctx, 'landownerPartyId'), progressPct: b.optNum(ctx, 'progressPct'), supervisor: b.optStr(ctx, 'supervisor'), plannedDeliveryDay: b.optStr(ctx, 'plannedDeliveryDay') }),
+  id: await createProject(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), city: b.optStr(ctx, 'city'), address: b.optStr(ctx, 'address'), permitNo: b.optStr(ctx, 'permitNo'), builderPartyId: b.num(ctx, 'builderPartyId'), landownerPartyId: b.optNum(ctx, 'landownerPartyId'), progressPct: b.optNum(ctx, 'progressPct'), supervisor: b.optStr(ctx, 'supervisor'), plannedDeliveryDay: b.optStr(ctx, 'plannedDeliveryDay'), ...factsOf(ctx) }),
 }));
+function factsOf(ctx: Ctx): ProjectFacts {
+  return { usageKind: (b.optStr(ctx, 'usageKind') as UsageKind | undefined) ?? null, constructionStage: (b.optStr(ctx, 'constructionStage') as ConstructionStage | undefined) ?? null,
+    totalAreaM2: b.optNum(ctx, 'totalAreaM2') ?? null, unitCount: b.optNum(ctx, 'unitCount') ?? null, unitAreaM2: b.optNum(ctx, 'unitAreaM2') ?? null,
+    unitValueRials: b.optNum(ctx, 'unitValueRials') ?? null, tradableNote: b.optStr(ctx, 'tradableNote') ?? null };
+}
+on('projects.facts', { kind: 'staff', perm: 'projects.write' }, async (ctx) => { await updateProjectFacts(ctx.deps, ctx.actor, idParam(ctx), factsOf(ctx)); return { ok: true }; });
+on('assets.tradable', { kind: 'staff', perm: 'projects.write' }, async (ctx) => { await setAssetTradable(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'tradable')); return { ok: true }; });
 const unitsOf = (ctx: Ctx): UnitInput[] => b.arr<Record<string, unknown>>(ctx, 'units').map((u) => ({
   floor: Number(u.floor), title: String(u.title ?? ''), areaM2: u.areaM2 == null || u.areaM2 === '' ? undefined : Number(u.areaM2),
   baseValueRials: Number(u.baseValueRials ?? 0), ownerPartyId: u.ownerPartyId ? Number(u.ownerPartyId) : undefined, uniqueId: u.uniqueId ? String(u.uniqueId) : undefined,
 }));
 on('projects.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await projectDetail(ctx.deps, ctx.actor, idParam(ctx)));
 on('projects.wizard', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({
-  id: await createProjectWithUnits(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), city: b.optStr(ctx, 'city'), address: b.optStr(ctx, 'address'), permitNo: b.optStr(ctx, 'permitNo'), builderPartyId: b.num(ctx, 'builderPartyId'), landownerPartyId: b.optNum(ctx, 'landownerPartyId'), progressPct: b.optNum(ctx, 'progressPct'), supervisor: b.optStr(ctx, 'supervisor'), plannedDeliveryDay: b.optStr(ctx, 'plannedDeliveryDay'), units: unitsOf(ctx) }),
+  id: await createProjectWithUnits(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), city: b.optStr(ctx, 'city'), address: b.optStr(ctx, 'address'), permitNo: b.optStr(ctx, 'permitNo'), builderPartyId: b.num(ctx, 'builderPartyId'), landownerPartyId: b.optNum(ctx, 'landownerPartyId'), progressPct: b.optNum(ctx, 'progressPct'), supervisor: b.optStr(ctx, 'supervisor'), plannedDeliveryDay: b.optStr(ctx, 'plannedDeliveryDay'), ...factsOf(ctx), units: unitsOf(ctx) }),
 }));
 on('projects.units', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({ ids: await addUnits(ctx.deps, ctx.actor, idParam(ctx), unitsOf(ctx)) }));
 on('projects.progress', { kind: 'staff', perm: 'projects.write' }, async (ctx) => { await setProgress(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'progressPct')); return { ok: true }; });
@@ -123,7 +138,10 @@ on('requests.openCase', { kind: 'staff', perm: 'cases.write' }, async (ctx) => (
 
 on('board.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await board(ctx.deps, ctx.actor, ctx.params.kind === 'purchase' ? 'purchase' : 'barter'));
 on('cases.create', { kind: 'staff', perm: 'cases.write' }, async (ctx) => ({
-  id: await openCase(ctx.deps, ctx.actor, { kind: (b.str(ctx, 'kind') || 'barter') as 'barter', title: b.str(ctx, 'title'), parties: b.arr<{ partyId: number; side: Side }>(ctx, 'parties'), barterType: b.optStr(ctx, 'barterType') as BarterType | undefined }),
+  id: await openCase(ctx.deps, ctx.actor, {
+    kind: b.str(ctx, 'kind') === 'purchase' ? 'purchase' : 'barter', title: b.optStr(ctx, 'title'), parties: b.arr<{ partyId: number; side: Side }>(ctx, 'parties'),
+    barterType: b.optStr(ctx, 'barterType') as BarterType | undefined, projectId: b.optNum(ctx, 'projectId'), experts: b.arr<number>(ctx, 'experts').map(Number), needs: b.arr<NeedInput>(ctx, 'needs'),
+  }),
 }));
 on('cases.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await getCase(ctx.deps, ctx.actor, idParam(ctx)));
 on('cases.type', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await setBarterType(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'barterType') as BarterType); return { ok: true }; });
@@ -132,7 +150,17 @@ on('cases.back', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await 
 on('cases.hold', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await setHold(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'hold'), b.optStr(ctx, 'reason'), b.optStr(ctx, 'until')); return { ok: true }; });
 on('cases.exit', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await exitCase(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'status') === 'cancelled' ? 'cancelled' : 'rejected', b.str(ctx, 'reason')); return { ok: true }; });
 on('cases.addParty', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await addCaseParty(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'partyId'), b.str(ctx, 'side') as Side); return { ok: true }; });
-on('tasks.state', { kind: 'auth' }, async (ctx) => ({ state: await setTaskState(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'state') as TaskState, { reason: b.optStr(ctx, 'reason'), until: b.optStr(ctx, 'until') }) }));
+on('tasks.state', { kind: 'auth' }, async (ctx) => ({ state: await setTaskState(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'state') as TaskState, { reason: b.optStr(ctx, 'reason'), until: b.optStr(ctx, 'until'), note: b.optStr(ctx, 'note') }) }));
+const needInput = (ctx: Ctx): NeedInput => ({
+  title: b.str(ctx, 'title'), mode: b.str(ctx, 'mode') as NeedInput['mode'], against: (b.optStr(ctx, 'against') ?? null) as NeedInput['against'], categoryId: b.optNum(ctx, 'categoryId') ?? null,
+  quantity: b.optStr(ctx, 'quantity') ?? null, estValueRials: b.optNum(ctx, 'estValueRials') ?? null, note: b.optStr(ctx, 'note') ?? null,
+});
+on('cases.addNeed', { kind: 'staff', perm: 'cases.write' }, async (ctx) => ({ id: await addNeed(ctx.deps, ctx.actor, idParam(ctx), needInput(ctx)) }));
+on('needs.update', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await updateNeed(ctx.deps, ctx.actor, idParam(ctx), needInput(ctx)); return { ok: true }; });
+on('needs.drop', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await setNeedDropped(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'dropped'), b.optStr(ctx, 'reason')); return { ok: true }; });
+on('cases.experts', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await setCaseExperts(ctx.deps, ctx.actor, idParam(ctx), b.arr<number>(ctx, 'experts').map(Number)); return { ok: true }; });
+on('cases.project', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await setCaseProject(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'projectId')); return { ok: true }; });
+on('experts.options', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await expertOptions(ctx.deps, ctx.actor));
 on('inbox.today', { kind: 'staff' }, async (ctx) => await todayInbox(ctx.deps, ctx.actor));
 const todoInput = (ctx: Ctx): TodoInput => ({
   title: b.str(ctx, 'title'), note: b.optStr(ctx, 'note'), assigneeUserId: b.optNum(ctx, 'assigneeUserId'), dueDay: b.optStr(ctx, 'dueDay') ?? null,

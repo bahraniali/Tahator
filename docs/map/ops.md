@@ -19,6 +19,11 @@
 - `server/migrations/0015_contract_builder.sql` — 0.3 phase 6 (decision 0028): the contract builder's choices kept with each version, legal review for a special clause,
 - `server/migrations/0016_monitoring.sql` — 0.3 phase 6 (decision 0028): two-sided monitoring — the receiver confirms «دریافت شد», either side reports progress,
 - `server/migrations/0017_bale_link.sql` — 0.3 phase 7 (decision 0029): a person links Bale by sending a short code to the company's bot; codes are stored hashed and expire,
+- `server/migrations/0018_request_model.sql` — 0.4 phase 1 (decision 0030): the case starts as a «درخواست» of one builder for one project, with need cards
+- `server/migrations/0019_people.sql` — 0.4 phase 2 (decision 0031): what the company needs to know about builders, projects, suppliers and referrers.
+- `server/migrations/0020_need_rfq.sql` — 0.4 phase 3 (decision 0032): a request for quotes per need card, in barter and in cash; a technical offer beside the price; the price reviewed by finance.
+- `server/migrations/0021_mandate_valuation.sql` — 0.4 phase 4 (decision 0033): the builder's brokerage contract with the company, a property valuation that expires, the referrer's commission.
+- `server/migrations/0022_deal_cases.sql` — 0.4 phase 5 (decision 0034): one request, several deals: each winning supplier's cards go into a deal case of their own;
 
 ## Scripts
 
@@ -66,3 +71,9 @@
 - `docs/decisions/0027-free-tasks.md` — 0027 Free tasks, reminders and views
 - `docs/decisions/0028-contract-builder-and-monitoring.md` — 0028 Contract builder, verification and two-sided monitoring
 - `docs/decisions/0029-bale-link-notices-excel.md` — 0029 Linking Bale, the notifications page and Excel exports
+- `docs/decisions/0030-request-phases-needs-experts.md` — 0030 A case starts as a request: four phases, need cards, chosen experts
+- `docs/decisions/0031-people-profiles-referrer-role-scores.md` — 0031 What we know about the people we deal with: profiles, referrers, a score per role, project facts
+- `docs/decisions/0032-rfq-per-need-card.md` — 0032 A request for quotes per need card, in barter and in cash
+- `docs/decisions/0033-brokerage-contract-valuation-commission.md` — 0033 The builder's brokerage contract, a property valuation that expires, the referrer's commission
+- `docs/decisions/0034-one-request-several-deals-committee-limit.md` — 0034 One request, several deals; a committee limit; the draft contract on the portal
+- `docs/decisions/0035-old-path-removed-staff-guide.md` — 0035 The old path is removed; portal requests feed the new request; staff guide

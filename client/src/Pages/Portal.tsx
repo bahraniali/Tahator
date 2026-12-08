@@ -15,7 +15,7 @@ import { Icon } from '../lib/icons.tsx';
 import { ObligationCard, type Obligation } from '../Components/Obligation.tsx';
 import { HealthBar, type Health } from '../Components/Health.tsx';
 import { useMe } from '../main.tsx';
-import { DIRECTION_LABEL, LEG_KIND_LABEL, LINE_KIND_LABEL, LIQUIDITY_STATUS_LABEL, NAV_LABEL, REQUEST_STATUS_LABEL, SHARE_STATUS_LABEL, SIDE_LABEL, UI_LABEL, URGENCY_LABEL, ASSET_KIND_LABEL } from '../../../shared/glossary.ts';
+import { DIRECTION_LABEL, LEG_KIND_LABEL, LINE_KIND_LABEL, LIQUIDITY_STATUS_LABEL, NAV_LABEL, PRICE_REVIEW_LABEL, REQUEST_STATUS_LABEL, SHARE_STATUS_LABEL, SIDE_LABEL, UI_LABEL, URGENCY_LABEL, ASSET_KIND_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
 import { usePageData } from '../lib/page.ts';
 
@@ -29,6 +29,9 @@ interface Home {
   rfqs: { id: number; title: string; needByDay: string | null; status: string; quoted: number }[];
   liquidity: { id: number; expectedRials: number; method: string; status: string; offerRials: number | null }[];
   notifications: { id: number; title: string; body: string; link: string | null; createdAt: string }[];
+  referrals: { id: number; name: string; requests: { number: string; status: string; phase: string }[] }[];
+  comparisons: { id: number; title: string; status: string; mode: string; caseNumber: string; needTitle: string | null;
+    quotes: { label: string; totalRials: number; deliveryDays: number; techNote: string | null; acceptsBarter: boolean; priceReview: string | null; tier: string | null; won: boolean }[] }[];
 }
 const pct = (bp: number) => `${(bp / 100).toLocaleString('fa-IR', { maximumFractionDigits: 1 })}٪`;
 const HEALTH_STATUS: Record<'green' | 'yellow' | 'red', StatusKey> = { green: 'onTrack', yellow: 'nearDue', red: 'late' };
@@ -96,11 +99,37 @@ export function PortalHome() {
       {h.liquidity.some((l) => l.status === 'offered') && (
         <Card title="پیشنهاد نقد">
           <ul className="text-sm">{h.liquidity.filter((l) => l.status === 'offered').map((l) => <li key={l.id}><strong><Money rials={l.offerRials} /></strong> <span className="text-muted">برای ارزش</span> <Money rials={l.expectedRials} /></li>)}</ul>
-          <p className="mt-1 text-xs text-muted">قبول: تماس با کارگزار</p>
+          <p className="mt-1 text-xs text-muted">قبول: تماس با کارشناس پرونده</p>
         </Card>
       )}
       {h.requests.length > 0 && (
         <Card title="درخواست‌های من"><ul className="space-y-1 text-sm">{h.requests.map((r) => <li key={r.id} className="flex flex-wrap justify-between gap-2"><span>{r.title} · {DIRECTION_LABEL[r.direction]}</span><Badge tone={r.status === 'new' ? 'warn' : 'ok'}>{REQUEST_STATUS_LABEL[r.status] ?? r.status}</Badge></li>)}</ul></Card>
+      )}
+      {h.comparisons.length > 0 && (
+        <Card title="پیشنهادها برای نیازهای شما">
+          <p className="mb-2 text-sm text-muted">نام تأمین‌کننده‌ها پس از امضای قرارداد کارگزاری دیده می‌شود.</p>
+          <ul className="space-y-3">{h.comparisons.map((r) => (
+            <li key={r.id}>
+              <p className="font-medium">{r.needTitle ?? r.title} <span className="text-sm text-muted">· <bdi className="num">{r.caseNumber}</bdi></span></p>
+              {r.quotes.length === 0 ? <p className="text-sm text-muted">هنوز پیشنهادی نرسیده</p> : (
+                <ul className="mt-1 space-y-1 text-sm">{r.quotes.map((x) => (
+                  <li key={x.label} className={`rounded-ctl border p-2 ${x.won ? 'border-ok' : 'border-line'}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-1"><span className="font-medium">{x.label}</span>
+                      <span className="flex flex-wrap gap-1">{x.tier && <Badge><Icon of="tier" size="badge" />رتبه {x.tier}</Badge>}{x.priceReview && <Badge tone={x.priceReview === 'fair' ? 'ok' : 'warn'}>{PRICE_REVIEW_LABEL[x.priceReview]}</Badge>}{x.won && <Badge tone="ok">انتخاب شد</Badge>}</span></div>
+                    <p><Money rials={x.totalRials} /> · {x.deliveryDays.toLocaleString('fa-IR')} روز{r.mode !== 'cash' && (x.acceptsBarter ? ' · ملک می‌گیرد' : ' · فقط نقدی')}</p>
+                    {x.techNote && <p className="text-muted">{x.techNote}</p>}
+                  </li>))}</ul>
+              )}
+            </li>))}</ul>
+        </Card>
+      )}
+      {h.referrals.length > 0 && (
+        <Card title="معرفی‌های شما">
+          <ul className="space-y-2 text-sm">{h.referrals.map((r) => (
+            <li key={r.id}><p className="font-medium">{r.name}</p>
+              {r.requests.length === 0 ? <p className="text-muted">هنوز درخواستی ثبت نشده</p> : r.requests.map((c) => <p key={c.number} className="text-muted"><bdi className="num">{c.number}</bdi> · {c.status === 'active' ? c.phase : 'بسته شد'}</p>)}
+            </li>))}</ul>
+        </Card>
       )}
       {h.notifications.length > 0 && (
         <Card title="پیام‌ها"><ul className="space-y-2 text-sm">{h.notifications.map((n) => <li key={n.id}><p className="font-medium">{n.title}</p><p className="text-muted">{n.body}</p><MetaRow items={[{ icon: 'when', text: showInstant(n.createdAt) }]} /></li>)}</ul></Card>
@@ -132,15 +161,18 @@ function NewRequest(props: { open: boolean; onClose: () => void; onDone: () => v
 }
 
 function QuoteDialog(props: { rfqId: number; onClose: () => void; onDone: () => void }) {
-  const r = useLoad(() => get<{ title: string; items: { id: number; title: string; lineKind: string; quantity: number }[] }>('rfqs.show', { id: props.rfqId }), [props.rfqId]);
-  const f = useForm({ goodsRials: null as number | null, servicesRials: null as number | null, deliveryDays: '', notes: '' });
+  const r = useLoad(() => get<{ title: string; mode: string; items: { id: number; title: string; lineKind: string; quantity: number }[] }>('rfqs.show', { id: props.rfqId }), [props.rfqId]);
+  const f = useForm({ goodsRials: null as number | null, servicesRials: null as number | null, deliveryDays: '', notes: '', techNote: '', acceptsBarter: false });
   return (
     <Dialog open onClose={props.onClose} title={r.data ? r.data.title : 'قیمت'}>
       {r.data && <ul className="mb-3 text-sm text-muted">{r.data.items.map((i) => <li key={i.id}>{LINE_KIND_LABEL[i.lineKind]}: {i.title} × {i.quantity.toLocaleString('fa-IR')}</li>)}</ul>}
-      <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('rfqs.quote', { id: props.rfqId }, { goodsRials: v.goodsRials ?? 0, servicesRials: v.servicesRials ?? 0, deliveryDays: Number(v.deliveryDays), notes: v.notes }, key); props.onDone(); })}>
+      <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('rfqs.quote', { id: props.rfqId }, { goodsRials: v.goodsRials ?? 0, servicesRials: v.servicesRials ?? 0, deliveryDays: Number(v.deliveryDays), notes: v.notes, techNote: v.techNote, acceptsBarter: v.acceptsBarter }, key); props.onDone(); })}>
+        {r.data?.mode === 'barter' && <p className="rounded-ctl bg-sunken p-2 text-sm">این استعلام تهاتری است: بهای کار را با ملک سازنده می‌گیرید.</p>}
         <Field label="مبلغ کالا" error={f.errors.goodsRials}><MoneyInput rials={f.values.goodsRials} onChange={(v) => f.set('goodsRials', v)} /></Field>
         <Field label="مبلغ خدمات"><MoneyInput rials={f.values.servicesRials} onChange={(v) => f.set('servicesRials', v)} /></Field>
         <Field label="مدت تحویل (روز)" error={f.errors.deliveryDays}><Input value={f.values.deliveryDays} onChange={(v) => f.set('deliveryDays', v)} inputMode="numeric" dir="ltr" /></Field>
+        <Field label="پیشنهاد فنی" hint="برند، مشخصات، ضمانت"><Input id="q-tech" value={f.values.techNote} onChange={(v) => f.set('techNote', v)} /></Field>
+        {r.data?.mode === 'both' && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={f.values.acceptsBarter} onChange={(e) => f.set('acceptsBarter', e.target.checked)} />ملک هم می‌گیرم (تهاتر)</label>}
         <Field label="توضیح"><Input value={f.values.notes} onChange={(v) => f.set('notes', v)} /></Field>
         <FormError message={f.errors.form} />
         <div className="flex gap-2"><Button type="submit" busy={f.busy}>فرستادن قیمت</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
@@ -153,6 +185,7 @@ interface PortalCaseData {
   id: number; number: string; title: string; status: string; disputed: boolean; stages: { key: string; name: string }[]; stageKey: string; dealStatus: string | null;
   legs: { id: number; kind: string; title: string; valueRials: number; dueDay: string | null; shareBp: number | null; fromName: string; toName: string; gives: number }[];
   contract: { version: number; status: string; sha256: string; body: string; signedAt: string | null; registrationCode: string | null } | null;
+  draft: { version: number; body: string; sha256: string; createdAt: string } | null;
   amendment: { id: number; version: number; body: string; sha256: string; reason: string | null; decision: string | null } | null;
   obligations: Obligation[];
   health: Health;
@@ -187,6 +220,12 @@ export function PortalCase(props: { id: number }) {
         </Card>
       )}
       {c.disputes.length > 0 && <Card title="اختلاف‌ها"><ul className="space-y-1 text-sm">{c.disputes.map((d) => <li key={d.id}>{d.summary} · {d.status === 'open' ? `گام ${d.step.toLocaleString('fa-IR')} · مهلت ${showDay(d.stepDueDay)}` : 'حل شد'}</li>)}</ul></Card>}
+      {c.draft && (
+        <Card title={`پیش‌نویس قرارداد (نسخه ${c.draft.version.toLocaleString('fa-IR')})`}>
+          <p className="text-sm text-muted">هنوز امضا نشده؛ اگر بندی را قبول ندارید به کارشناس پرونده بگویید.</p>
+          <details className="mt-2"><summary className="flex min-h-11 cursor-pointer items-center text-sm text-brand">خواندن متن</summary><pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{c.draft.body}</pre></details>
+        </Card>
+      )}
       {c.contract && (
         <Card title={`قرارداد (نسخه ${c.contract.version.toLocaleString('fa-IR')})`}>
           <MetaRow items={[{ icon: 'signed', label: 'امضا', text: showInstant(c.contract.signedAt) }, !!c.contract.registrationCode && { icon: 'regNo', label: 'شماره ثبت', text: <bdi className="num">{c.contract.registrationCode}</bdi> }]} />
@@ -207,7 +246,7 @@ function AmendmentCard(props: { a: NonNullable<PortalCaseData['amendment']>; onC
   const a = props.a;
   const decide = async (accept: boolean) => {
     setBusy(true);
-    try { await post('portal.amendDecide', { id: a.id }, { accept, reason: accept ? undefined : reason }); toast({ tone: 'ok', text: accept ? 'پذیرفتید؛ کارگزار خبردار شد.' : 'نپذیرفتید؛ کارگزار خبردار شد.' }); props.onChange(); }
+    try { await post('portal.amendDecide', { id: a.id }, { accept, reason: accept ? undefined : reason }); toast({ tone: 'ok', text: accept ? 'پذیرفتید؛ کارشناس پرونده خبردار شد.' : 'نپذیرفتید؛ کارشناس پرونده خبردار شد.' }); props.onChange(); }
     catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setBusy(false); }
   };
   return (
@@ -243,7 +282,7 @@ function PortalProforma(props: { id: number; onChange: () => void }) {
   const p = q.data;
   const decide = async (accept: boolean) => {
     setBusy(true);
-    try { await post('portal.proformaDecide', { id: p.id }, { accept, reason: accept ? undefined : reason }); toast({ tone: 'ok', text: accept ? 'پذیرفتید؛ کارگزار قرارداد را آماده می‌کند.' : 'رد شد؛ کارگزار خبردار شد.' }); q.reload(); props.onChange(); }
+    try { await post('portal.proformaDecide', { id: p.id }, { accept, reason: accept ? undefined : reason }); toast({ tone: 'ok', text: accept ? 'پذیرفتید؛ کارشناس پرونده قرارداد را آماده می‌کند.' : 'رد شد؛ کارشناس پرونده خبردار شد.' }); q.reload(); props.onChange(); }
     catch (e) { toast({ tone: 'bad', text: (e as Error).message }); }
     finally { setBusy(false); }
   };

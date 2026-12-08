@@ -1,14 +1,14 @@
 /**
- * The purchase case's request-for-quotes tab: create the request (items split into goods and services, invited suppliers),
- * then open the comparison page.
+ * The case's request-for-quotes tab (purchase and barter, decision 0032): the requests of the case, one per need card, and a new one
+ * for an open card (its title and quantity filled from the card; items split into goods and services; invited suppliers).
  *
- * Rules: at least one item and one invited supplier; the comparison lives on its own page so it can be shared by link.
+ * Rules: at least one item and one invited supplier; a barter request is always for a card; the comparison lives on its own page.
  */
 import { useState } from 'react';
 import { get, post } from '../../lib/api.ts';
 import { Link } from '../../lib/router.tsx';
-import { DateField, Button, Card, Empty, ErrorBox, Field, FormError, Input, Select, Skeleton, useForm, useLoad } from '../../Components/ui.tsx';
-import { LINE_KIND_LABEL, UI_LABEL } from '../../../../shared/glossary.ts';
+import { Badge, DateField, Button, Card, Empty, ErrorBox, Field, FormError, Input, Select, Skeleton, StatusPill, useForm, useLoad } from '../../Components/ui.tsx';
+import { LINE_KIND_LABEL, NEED_MODE_LABEL, UI_LABEL } from '../../../../shared/glossary.ts';
 import { Icon } from '../../lib/icons.tsx';
 import { can, useMe } from '../../main.tsx';
 import type { CaseData } from '../CaseShow.tsx';
@@ -19,22 +19,50 @@ interface Item { title: string; lineKind: 'goods' | 'service'; quantity: number;
 export function RfqPanel(props: { c: CaseData; onChange: () => void }) {
   const me = useMe();
   const q = useDeal(props.c.id);
+  const [making, setMaking] = useState(false);
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={3} />;
-  if (q.data.rfqId) return <Card title="استعلام قیمت"><Link to={`/rfqs/${q.data.rfqId}`} className="flex min-h-11 items-center text-brand underline">مقایسه پیشنهادها</Link></Card>;
-  if (props.c.stageKey !== 'rfq' || !can(me, 'procurement.write')) return <Empty icon="requests" title="هنوز استعلامی نیست" />;
-  return <NewRfq caseId={props.c.id} onDone={() => { q.reload(); props.onChange(); }} />;
+  const rfqs = q.data.rfqs;
+  const isBarter = props.c.kind === 'barter';
+  // a card can get a request when it is open and has none open or won
+  const free = props.c.needs.filter((n) => n.status === 'open' && !n.awardedQuoteId && !rfqs.some((r) => r.needId === n.id && r.status === 'open'));
+  const canMake = can(me, 'procurement.write') && props.c.phase !== 'monitoring' && (isBarter ? free.length > 0 : rfqs.every((r) => r.status !== 'open') || free.length > 0);
+  return (
+    <div className="space-y-3">
+      {rfqs.length === 0 && !making && <Empty icon="requests" title="هنوز استعلامی نیست" />}
+      {rfqs.length > 0 && (
+        <Card title="استعلام‌ها">
+          <ul className="divide-y divide-line">{rfqs.map((r) => (
+            <li key={r.id}><Link to={`/rfqs/${r.id}`} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <span><span className="font-medium text-brand">{r.title}</span>{r.needTitle && <span className="text-muted"> · {r.needTitle}</span>}</span>
+              <span className="flex items-center gap-1"><Badge tone="brand">{NEED_MODE_LABEL[r.mode] ?? r.mode}</Badge><span className="num text-muted">{r.quoted.toLocaleString('fa-IR')}/{r.invited.toLocaleString('fa-IR')}</span>
+                <StatusPill status={r.status === 'open' ? 'open' : 'done'} label={r.status === 'open' ? 'باز' : 'برنده انتخاب شد'} /></span>
+            </Link></li>))}</ul>
+        </Card>
+      )}
+      {canMake && !making && <Button onClick={() => setMaking(true)}>استعلام تازه</Button>}
+      {making && <NewRfq c={props.c} needs={free} onDone={() => { setMaking(false); q.reload(); props.onChange(); }} />}
+    </div>
+  );
 }
 
-function NewRfq(props: { caseId: number; onDone: () => void }) {
+function NewRfq(props: { c: CaseData; needs: CaseData['needs']; onDone: () => void }) {
   const parties = useLoad(() => get<{ id: number; name: string; roles: string[] }[]>('parties.list'));
-  const f = useForm({ title: '', needByDay: '', items: [] as Item[], supplierPartyIds: [] as number[] });
+  const first = props.needs[0];
+  const fromNeed = (n: CaseData['needs'][number] | undefined) => ({ title: n?.title ?? '', items: n ? [{ title: n.title, lineKind: 'goods' as const, quantity: Math.max(1, parseInt(n.quantity ?? '', 10) || 1), unit: n.quantity?.replace(/^[\d.\s]+/, '') || undefined }] : [] as Item[] });
+  const f = useForm({ needId: first ? String(first.id) : '', needByDay: '', supplierPartyIds: [] as number[], ...fromNeed(first) });
   const [item, setItem] = useState<Item>({ title: '', lineKind: 'goods', quantity: 1 });
   const suppliers = (parties.data ?? []).filter((p) => p.roles.includes('supplier') || p.roles.includes('service_provider'));
   const toggle = (id: number) => f.set('supplierPartyIds', f.values.supplierPartyIds.includes(id) ? f.values.supplierPartyIds.filter((x) => x !== id) : [...f.values.supplierPartyIds, id]);
   return (
     <Card title="استعلام تازه">
-      <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('rfqs.create', { id: props.caseId }, { ...v, needByDay: v.needByDay || undefined }, key); props.onDone(); })}>
+      <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('rfqs.create', { id: props.c.id }, { ...v, needId: v.needId ? Number(v.needId) : undefined, needByDay: v.needByDay || undefined }, key); props.onDone(); })}>
+        {props.needs.length > 0 && (
+          <Field label="برای کارت نیاز" error={f.errors.needId}>
+            <Select id="rfq-need" value={f.values.needId} onChange={(id) => { const n = props.needs.find((x) => String(x.id) === id); f.setValues({ ...f.values, needId: id, ...fromNeed(n) }); }}
+              placeholder={props.c.kind === 'barter' ? UI_LABEL.choose : 'بدون کارت'} options={props.needs.map((n) => ({ value: String(n.id), label: `${n.title} (${NEED_MODE_LABEL[n.mode] ?? n.mode})` }))} />
+          </Field>
+        )}
         <Field label="عنوان" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} /></Field>
         <Field label="نیاز تا"><DateField optional value={f.values.needByDay} onChange={(v) => f.set('needByDay', v)} /></Field>
         <div>

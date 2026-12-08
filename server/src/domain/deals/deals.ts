@@ -11,7 +11,7 @@
  */
 import { audit, requirePerm, nowIso, today, type Actor, type Deps } from '../context.ts';
 import { DomainError, ensure, NotFound } from '../../lib/errors.ts';
-import { autoDone, assertCaseVisible, caseEvent, endCase, getCaseRow, sendBack, onEnterStage, registerGate, CLOSED, type CaseRow } from '../board/cases.ts';
+import { autoDone, assertCaseVisible, assertPhaseAtLeast, caseEvent, endCase, getCaseRow, sendBack, onEnterStage, registerGate, registerTaskCheck, CLOSED, type CaseRow } from '../board/cases.ts';
 import { commitShare, freeShareBp } from '../projects/projects.ts';
 import { platformPartyId } from '../parties/parties.ts';
 import { limitBreaches } from '../qualification/qualification.ts';
@@ -21,6 +21,8 @@ import { filterAsync, mapAsync, everyAsync } from '../../lib/async.ts';
 import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
 import { convert } from '../ledger/currencies.ts';
+import { assertMandate, validPropertyValuation } from './mandates.ts';
+import { legsFromWinners } from './dealCases.ts';
 
 export type LegKind = 'goods' | 'service' | 'cash' | 'asset_share' | 'credit';
 export type DealKind = 'barter' | 'purchase' | 'buy_share' | 'guarantee' | 'full_intermediary';
@@ -81,6 +83,10 @@ export async function createDeal(deps: Deps, actor: Actor, caseId: number, input
     const c = await getCaseRow(deps, caseId);
     ensure(c.status === 'active', 'این پرونده بسته است.', 'form');
     ensure(!isFractionalParent(c), 'در تهاتر چندطرفه، هر تأمین‌کننده معامله خودش را در زیرپرونده دارد.', 'form');
+    ensure(!(await deps.db.q.selectFrom('case_needs').select('id').where('case_id', '=', caseId).where('deal_case_id', 'is not', null).executeTakeFirst()),
+      'این درخواست معامله‌هایش را جدا، برای هر تأمین‌کننده، دارد.', 'form');
+    await assertPhaseAtLeast(deps, c, 'agreement', 'ساختن معامله');
+    await assertMandate(deps, c);
     ensure(!(await dealOfCase(deps, caseId)), 'این پرونده معامله دارد.', 'form');
     const method = input.valuationMethod ?? 'fixed';
     ensure(['fixed', 'indexed', 'area'].includes(method), 'روش ارزش‌گذاری را انتخاب کنید.', 'valuationMethod');
@@ -90,6 +96,8 @@ export async function createDeal(deps: Deps, actor: Actor, caseId: number, input
       case_id: caseId, kind, valuation_method: method, index_name: input.indexName?.trim() ?? null, index_base: input.indexBase ?? null, created_at: nowIso(deps),
     }).executeTakeFirstOrThrow());
     await caseEvent(deps, actor, caseId, 'deal', 'ساختار معامله شروع شد.');
+    // a deal case starts with the winning quotes of its cards as legs (0034)
+    if (c.parent_case_id && !isFractionalParent(c)) await legsFromWinners(deps, actor, c, id);
     return id;
   });
 }
@@ -140,8 +148,10 @@ export async function addLeg(deps: Deps, actor: Actor, dealId: number, input: Le
     ensure(isValidRials(value) && value > 0, 'ارزش قلم را وارد کنید.', 'valueRials');
     if (kind === 'asset_share') {
       ensure(input.assetId, 'دارایی را انتخاب کنید.', 'assetId');
-      const a = await deps.db.q.selectFrom('assets').select(['owner_party_id', 'title', 'status']).where('id', '=', input.assetId!).executeTakeFirst();
+      const a = await deps.db.q.selectFrom('assets').select(['owner_party_id', 'title', 'status', 'tradable']).where('id', '=', input.assetId!).executeTakeFirst();
       if (!a) throw new NotFound('دارایی پیدا نشد.');
+      ensure(!!a.tradable, 'سازنده این دارایی را برای تهاتر نمی‌دهد.', 'assetId');
+      ensure(await validPropertyValuation(deps, input.assetId!), 'این ملک کارشناسی معتبر ندارد؛ اول ارزیاب ارزش و تاریخ اعتبار را ثبت کند.', 'assetId');
       ensure(a.owner_party_id === input.fromPartyId, 'این دارایی مال طرف دهنده نیست.', 'assetId');
       const bp = input.shareBp ?? FULL_SHARE_BP;
       ensure(Number.isInteger(bp) && bp > 0 && bp <= FULL_SHARE_BP, 'سهم باید بین ۰ و ۱۰۰ درصد باشد.', 'shareBp');
@@ -156,6 +166,7 @@ export async function addLeg(deps: Deps, actor: Actor, dealId: number, input: Le
     return [await insert(kind!, input.title!.trim(), value)];
   });
 }
+// the «legs» task ticks itself once the deal has a leg (see the task checks at the end of this file)
 
 /** Removes a leg from a draft deal. */
 export async function removeLeg(deps: Deps, actor: Actor, legId: number): Promise<void> {
@@ -392,6 +403,24 @@ export async function getDealForCase(deps: Deps, actor: Actor, caseId: number) {
 }
 
 // ---- gates and stage hooks -------------------------------------------------------------------------------
+
+/** The structuring tasks that tick themselves when their records exist. */
+registerTaskCheck('structuring', 'counterparty', async (deps, c) =>
+  !!(await deps.db.q.selectFrom('case_parties').select('party_id').where('case_id', '=', c.id).where('side', 'in', ['supplier', 'investor', 'platform']).executeTakeFirst()));
+registerTaskCheck('structuring', 'legs', async (deps, c) => {
+  const d = await dealOfCase(deps, c.id);
+  return !!d && !!(await deps.db.q.selectFrom('deal_legs').select('id').where('deal_id', '=', d.id).executeTakeFirst());
+});
+registerTaskCheck('structuring', 'valuation', async (deps, c) => {
+  const d = await dealOfCase(deps, c.id);
+  if (!d) return false;
+  const legIds = (await deps.db.q.selectFrom('deal_legs').select('id').where('deal_id', '=', d.id).execute()).map((l) => l.id);
+  return legIds.length > 0 && !!(await deps.db.q.selectFrom('valuations').select('id').where('subject_type', '=', 'leg').where('subject_id', 'in', legIds).executeTakeFirst());
+});
+registerTaskCheck('structuring', 'balance', async (deps, c) => {
+  const d = await dealOfCase(deps, c.id);
+  return !!d && (await dealBalance(deps, d.id)).balanced;
+});
 
 registerGate('structuring', async (deps, c) => {
   if (isFractionalParent(c)) {

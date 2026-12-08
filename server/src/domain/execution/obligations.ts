@@ -2,7 +2,7 @@
  * Execution and monitoring: obligations built from a contracted deal's legs, evidence (photos with time and place),
  * review by a second person, health colours, staged release of asset shares, retention, and deadline alerts.
  *
- * Rules: entering «اجرا و پایش» turns every leg into one obligation (goods → delivery approved by the inspector, service → work with
+ * Rules: entering «اجرا» (phase «پایش») turns every leg into one obligation (goods → delivery approved by the inspector, service → work with
  * 10 % retention, cash → payment approved by finance, asset share → transfer approved by legal at handover);
  * evidence carries a client key, so an offline phone that sends twice records once; the reviewer is never the person who sent the evidence;
  * an accepted obligation posts to the ledger once (ref obligation:<id>) and releases the obligor's asset share in proportion to accepted

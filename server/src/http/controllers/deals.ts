@@ -9,17 +9,19 @@ import { scoreParty, type Axis } from '../../domain/qualification/qualification.
 import { addGuarantee, addLeg, balanceDeal, committeeDecide, createDeal, getDealForCase, lockAssets, recordValuation, releaseGuarantee, removeLeg, type GuaranteeKind, type LegKind, type ValuationMethod } from '../../domain/deals/deals.ts';
 import { amendContract, builderData, contractsOfDeal, decideAmendment, draftContract, legalReview, listTemplates, previewContract, registerContract, signContract, verifyContract, type ContractChoices } from '../../domain/contracts/contracts.ts';
 import { accountsSummary, dealLedger } from '../../domain/ledger/ledger.ts';
-import { awardQuote, createRfq, getRfq, rfqOfCase, submitQuote, type RfqItemInput } from '../../domain/procurement/procurement.ts';
+import { awardQuote, createRfq, getRfq, reviewQuotePrice, rfqsOfCase, submitQuote, type RfqItemInput } from '../../domain/procurement/procurement.ts';
 import { contractLibrary, decideLibrary, proposeClause, proposeTemplate, type ClauseParam } from '../../domain/contracts/library.ts';
 import { approveQuoteDiscount, convertQuote, createQuote, decideQuote, getQuote, quoteMenu, quotesOfCase, removeQuoteLine, sendQuote, setQuoteLine, withdrawQuote, type LineInput } from '../../domain/deals/quotes.ts';
 import { priceList, setPrice } from '../../domain/catalog/prices.ts';
 import { addOption, listOptions, setOptionActive } from '../../domain/catalog/options.ts';
 import { addCurrency, listCurrencies, setCurrencyActive, setRate, settleFxLeg } from '../../domain/ledger/currencies.ts';
 import { getCaseRow } from '../../domain/board/cases.ts';
+import { draftMandate, mandateOf, signMandate, valueProperty } from '../../domain/deals/mandates.ts';
+import { committeeLimit, createDealCase, setCommitteeLimit } from '../../domain/deals/dealCases.ts';
 import { DomainError } from '../../lib/errors.ts';
 
 on('parties.score', { kind: 'staff', perm: 'qualification.write' }, async (ctx) => ({
-  id: await scoreParty(ctx.deps, ctx.actor, idParam(ctx), { axes: (ctx.body.axes ?? {}) as Partial<Record<Axis, number>>, limitRials: b.optNum(ctx, 'limitRials'), note: b.optStr(ctx, 'note') }),
+  id: await scoreParty(ctx.deps, ctx.actor, idParam(ctx), { axes: (ctx.body.axes ?? {}) as Partial<Record<Axis, number>>, limitRials: b.optNum(ctx, 'limitRials'), note: b.optStr(ctx, 'note'), role: b.optStr(ctx, 'role') === 'supplier' ? 'supplier' : b.optStr(ctx, 'role') === 'builder' ? 'builder' : undefined }),
 }));
 
 on('deals.forCase', { kind: 'staff', perm: 'cases.read' }, async (ctx) => {
@@ -29,7 +31,7 @@ on('deals.forCase', { kind: 'staff', perm: 'cases.read' }, async (ctx) => {
   return {
     ...data,
     contracts: data.deal ? (await contractsOfDeal(ctx.deps, data.deal.id)) : [],
-    rfqId: c.kind === 'purchase' ? (await rfqOfCase(ctx.deps, id))?.id ?? null : null,
+    rfqs: c.kind === 'purchase' || c.kind === 'barter' ? await rfqsOfCase(ctx.deps, id) : [],
   };
 });
 on('deals.create', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({
@@ -106,12 +108,26 @@ on('ledger.accounts', { kind: 'staff', perm: 'ledger.read' }, async (ctx) => awa
 on('ledger.deal', { kind: 'staff', perm: 'ledger.read' }, async (ctx) => await dealLedger(ctx.deps, ctx.actor, idParam(ctx)));
 
 on('rfqs.create', { kind: 'staff', perm: 'procurement.write' }, async (ctx) => ({
-  id: await createRfq(ctx.deps, ctx.actor, idParam(ctx), { title: b.str(ctx, 'title'), needByDay: b.optStr(ctx, 'needByDay'), items: b.arr<RfqItemInput>(ctx, 'items'), supplierPartyIds: b.arr<number>(ctx, 'supplierPartyIds').map(Number) }),
+  id: await createRfq(ctx.deps, ctx.actor, idParam(ctx), { title: b.str(ctx, 'title'), needId: b.optNum(ctx, 'needId'), needByDay: b.optStr(ctx, 'needByDay'), items: b.arr<RfqItemInput>(ctx, 'items'), supplierPartyIds: b.arr<number>(ctx, 'supplierPartyIds').map(Number) }),
 }));
 on('rfqs.show', { kind: 'auth' }, async (ctx) => await getRfq(ctx.deps, ctx.actor, idParam(ctx)));
 on('rfqs.quote', { kind: 'auth' }, async (ctx) => {
   const deliveryDays = b.num(ctx, 'deliveryDays');
   if (!Number.isFinite(deliveryDays)) throw new DomainError('مدت تحویل را به روز بنویسید.', 'deliveryDays');
-  return { id: await submitQuote(ctx.deps, ctx.actor, idParam(ctx), { supplierPartyId: b.optNum(ctx, 'supplierPartyId'), goodsRials: b.num(ctx, 'goodsRials') || 0, servicesRials: b.num(ctx, 'servicesRials') || 0, deliveryDays, notes: b.optStr(ctx, 'notes') }) };
+  return { id: await submitQuote(ctx.deps, ctx.actor, idParam(ctx), { supplierPartyId: b.optNum(ctx, 'supplierPartyId'), goodsRials: b.num(ctx, 'goodsRials') || 0, servicesRials: b.num(ctx, 'servicesRials') || 0, deliveryDays, notes: b.optStr(ctx, 'notes'), techNote: b.optStr(ctx, 'techNote'), acceptsBarter: b.bool(ctx, 'acceptsBarter') }) };
 });
 on('rfqs.award', { kind: 'staff', perm: 'procurement.write' }, async (ctx) => ({ dealId: await awardQuote(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'quoteId')) }));
+on('cases.dealCase', { kind: 'staff', perm: 'cases.write' }, async (ctx) => ({ id: await createDealCase(ctx.deps, ctx.actor, idParam(ctx), { needIds: b.arr<number>(ctx, 'needIds').map(Number), title: b.optStr(ctx, 'title') }) }));
+on('settings.committeeLimit', { kind: 'staff', perm: 'cases.read' }, async (ctx) => ({ limitRials: await committeeLimit(ctx.deps) }));
+on('settings.setCommitteeLimit', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await setCommitteeLimit(ctx.deps, ctx.actor, b.num(ctx, 'limitRials')); return { ok: true }; });
+on('mandates.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => ({ mandate: await mandateOf(ctx.deps, idParam(ctx)) }));
+on('mandates.draft', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({ id: await draftMandate(ctx.deps, ctx.actor, idParam(ctx), { feeBp: b.num(ctx, 'feeBp'), scope: b.optStr(ctx, 'scope') }) }));
+on('mandates.sign', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await signMandate(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('valuations.property', { kind: 'staff', perm: 'valuation.write' }, async (ctx) => ({
+  id: await valueProperty(ctx.deps, ctx.actor, { subjectType: b.str(ctx, 'subjectType') === 'project' ? 'project' : 'asset', subjectId: b.num(ctx, 'subjectId'), valueRials: b.num(ctx, 'valueRials'), validUntil: b.str(ctx, 'validUntil'), note: b.optStr(ctx, 'note') }),
+}));
+on('rfqs.reviewPrice', { kind: 'staff', perm: 'prices.write' }, async (ctx) => {
+  const v = b.str(ctx, 'verdict');
+  await reviewQuotePrice(ctx.deps, ctx.actor, idParam(ctx), { verdict: (v === 'high' || v === 'low' ? v : v === 'fair' ? 'fair' : '') as 'fair', note: b.optStr(ctx, 'note') });
+  return { ok: true };
+});

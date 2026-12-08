@@ -88,7 +88,7 @@ async function choose(page, picker, want) {
 }
 
 try {
-  // 1. broker: today, board, open a new case, tick a task, undo it
+  // 1. broker: today, board, open a new request (project, expert, first need; no counterparty), finish a task with a note, undo it
   const b = await session('broker');
   await check(b.page, '01-broker-today');
   b.reset();
@@ -96,31 +96,44 @@ try {
   await b.page.waitForURL(/\/board\/barter/); // an Inertia visit swaps the page when the server answers
   await b.page.getByText('آسانسور در برابر سهم واحد ۸').waitFor();
   await check(b.page, '02-board-mobile');
-  await b.tap(b.page.getByRole('button', { name: 'پرونده تازه' }));
-  await b.page.fill('#nc-title', 'نمای سنگی برج نارون در برابر واحد');
+  await b.tap(b.page.getByRole('button', { name: 'درخواست تازه' }));
+  await b.page.fill('#nc-title', 'نمای سنگی برج نارون');
+  await choose(b.page, b.page.locator('#nc-project'), 'برج نارون');
   // 0.3: a party that is not in the list yet is made from inside the form, and comes back selected
   const ncParty = b.page.locator('#nc-party');
   if ((await ncParty.getAttribute('data-picker')) === 'sheet') await ncParty.click();
-  await b.tap(b.page.locator('[data-create]').filter({ hasText: 'طرف تازه' }).first());
-  await b.page.fill('#np-name', 'سنگ‌بری زاگرس');
-  await b.page.getByRole('checkbox', { name: 'تأمین‌کننده' }).check();
+  await b.tap(b.page.locator('[data-create]:visible').filter({ hasText: 'طرف تازه' }).first());
+  await b.page.locator('#np-name:visible').fill('سنگ‌بری زاگرس');
+  await b.page.getByRole('checkbox', { name: 'سازنده' }).check();
   await check(b.page, '02b-new-party-inside-case');
   await b.page.getByRole('dialog', { name: 'طرف تازه', exact: true }).getByRole('button', { name: 'ثبت' }).click();
   await b.page.getByRole('dialog', { name: 'طرف تازه', exact: true }).waitFor({ state: 'detached' });
-  await b.page.locator('#nc-title').waitFor(); // the new-case form is still open with its title kept
-  if ((await b.page.locator('#nc-title').inputValue()) !== 'نمای سنگی برج نارون در برابر واحد') throw new Error('new party reset the case form');
+  await b.page.locator('#nc-title').waitFor(); // the new-request form is still open with its title kept
+  if ((await b.page.locator('#nc-title').inputValue()) !== 'نمای سنگی برج نارون') throw new Error('new party reset the request form');
   const picked = await b.page.locator('#nc-party').evaluate((el) => (el.getAttribute('data-picker') === 'sheet' ? el.textContent : el.querySelector('[aria-checked="true"]')?.textContent) ?? '');
   if (!picked.includes('سنگ‌بری زاگرس')) throw new Error(`new party not selected: ${picked}`);
-  record('کارگزار: طرف تازه از داخل فرم پرونده', b.taps(), 'طرف اول → طرف تازه → نام و نقش → ذخیره؛ همان طرف انتخاب می‌شود');
-  await choose(b.page, b.page.locator('#nc-party'), 'ساختمان‌سازی نارون');
-  await b.tap(b.page.getByRole('button', { name: 'باز کردن پرونده' }));
+  record('کارشناس: طرف تازه از داخل فرم درخواست', b.taps(), 'سازنده → طرف تازه → نام و نقش → ذخیره؛ همان طرف انتخاب می‌شود');
+  await b.tap(b.page.getByRole('button', { name: 'سارا کارشناس' }));
+  await b.page.fill('#nc-need-title', 'نمای سنگی ۸۰۰ متر');
+  await check(b.page, '02c-new-request-form');
+  await b.tap(b.page.getByRole('button', { name: 'ثبت درخواست' }));
   await b.page.waitForURL(/\/cases\/\d+/);
-  record('کارگزار: باز کردن پرونده تهاتر از تخته', b.taps(), 'پرونده‌ها → پرونده تازه → عنوان و طرف → باز کردن');
+  record('کارشناس: ثبت درخواست از تخته', b.taps(), 'پرونده‌ها → درخواست تازه → پروژه، کارشناس و نیاز اول → ثبت');
   await check(b.page, '03-new-case');
+  // a tab of a later phase is closed and says when it opens
+  await b.tap(b.page.getByRole('tab', { name: /^معامله/ }));
+  await b.page.getByText('این بخش در مرحلهٔ «توافق» باز می‌شود').waitFor();
+  await check(b.page, '03b-locked-tab');
+  await b.tap(b.page.getByRole('tab', { name: /^نیازها/ }));
+  await b.page.getByText('نمای سنگی ۸۰۰ متر').waitFor();
+  await check(b.page, '03c-needs');
+  await b.tap(b.page.getByRole('tab', { name: /^کارها/ }));
   b.reset();
-  await b.tap(b.page.getByRole('button', { name: 'انجام شد' }));
+  await b.tap(b.page.getByRole('button', { name: 'انجام شد، با یادداشت' }).first());
+  await b.page.getByLabel('چه کردید؟ (یک خط)').fill('با سازنده تماس گرفتم');
+  await b.tap(b.page.getByRole('button', { name: 'ثبت' }).first());
   await b.page.getByText('برگرداندن').waitFor();
-  record('کارگزار: تیک زدن یک کار', b.taps(), 'یک لمس؛ ۱۰ ثانیه «برگرداندن» دارد');
+  record('کارشناس: انجام یک کار با یادداشت', b.taps(), 'یک لمس، یک خط یادداشت، ثبت؛ ۱۰ ثانیه «برگرداندن» دارد');
   await b.tap(b.page.getByText('برگرداندن'));
   await b.page.waitForTimeout(300);
 
@@ -149,7 +162,7 @@ try {
   await b.page.getByText('تراز نیست').waitFor();
   await b.tap(b.page.getByRole('button', { name: 'تراز با مابه‌التفاوت نقدی' }));
   await b.page.getByText('تراز است').waitFor();
-  record('کارگزار: ساختن معامله دوقلمی و تراز کردن', b.taps(), 'شامل انتخاب‌ها در فرم نیست؛ فقط لمس دکمه‌ها');
+  record('کارشناس: ساختن معامله دوقلمی و تراز کردن', b.taps(), 'شامل انتخاب‌ها در فرم نیست؛ فقط لمس دکمه‌ها');
   await check(b.page, '04-deal-balanced');
   await b.page.goto(`${base}/cases/${seed.live}?tab=contract`);
   await check(b.page, '05-contract');
@@ -236,7 +249,7 @@ try {
   await check(b.page, '04b-proforma-menu');
   await b.tap(b.page.getByRole('button', { name: 'فرستادن' }));
   await b.page.getByText('پیش‌فاکتور برای طرف فرستاده شد.').waitFor();
-  record('کارگزار: پیش‌فاکتور از منو', b.taps(), 'پیش‌فاکتور تازه → طرف → منو → + → فرستادن');
+  record('کارشناس: پیش‌فاکتور از منو', b.taps(), 'پیش‌فاکتور تازه → طرف → منو → + → فرستادن');
   const bu = await session('builder');
   await bu.page.goto(`${base}/portal/cases/${seed.waiting}`);
   await bu.page.getByText('پیش‌فاکتورها').waitFor();
@@ -255,7 +268,7 @@ try {
   await check(b.page, '04c-my-tasks');
   await b.tap(b.page.getByRole('button', { name: 'انجام شد: تماس با تأمین‌کننده' }));
   await b.page.getByText('«تماس با تأمین‌کننده» انجام شد.').waitFor();
-  record('کارگزار: کار آزاد تازه و انجام آن', b.taps(), 'کار تازه → عنوان → ثبت → انجام شد');
+  record('کارشناس: کار آزاد تازه و انجام آن', b.taps(), 'کار تازه → عنوان → ثبت → انجام شد');
 
   step('owner pages');
   // 6. owner pages, phone and desktop
@@ -436,11 +449,82 @@ try {
   await a.page.locator('input[type=file]').last().setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 e2e plan') });
   await a.page.getByRole('link', { name: 'plan.pdf' }).waitFor();
   await check(a.page, '19c-project-page');
+  step('project facts and party profile');
+  // 0.4 phase 2: the project's facts, then a party's profile and a contact person
+  await a.tap(a.page.getByRole('button', { name: 'ویرایش' }).first());
+  await choose(a.page, a.page.locator('#pf-usage'), 'مسکونی');
+  await a.page.getByRole('dialog', { name: 'مشخصات پروژه' }).getByRole('button', { name: 'ثبت' }).click();
+  await a.page.getByRole('dialog', { name: 'مشخصات پروژه' }).waitFor({ state: 'detached' });
+  await a.page.getByText('مسکونی').first().waitFor();
+  await check(a.page, '19d-project-facts');
+  await a.page.goto(`${base}/parties`);
+  await a.tap(a.page.locator('text=ساختمان‌سازی نارون >> visible=true').first());
+  await a.page.waitForURL(/\/parties\/\d+/);
+  await a.tap(a.page.getByRole('button', { name: 'فرد تازه' }));
+  await a.page.locator('#pc-name:visible').fill('مهندس کاری');
+  await a.page.getByRole('dialog', { name: 'فرد تازه' }).getByRole('button', { name: 'ثبت' }).click();
+  await a.page.getByText('مهندس کاری').waitFor();
+  await check(a.page, '19e-party-profile');
   await d.page.goto(`${base}/`);
   await check(d.page, '34-desktop-dashboard-identity');
   await a.page.goto(`${base}/settings/appearance`);
   await a.tap(a.page.getByRole('radio', { name: /وزیرمتن/ }));
   await a.page.getByText('فونت عوض شد.').waitFor();
+
+  step('rfq per need card');
+  // 0.4 phase 3: the expert asks for quotes for a need card; the supplier answers with a technical offer; the builder compares by number
+  b.reset();
+  await b.page.goto(`${base}/cases/${seed.assessing}?tab=rfq`);
+  await b.tap(b.page.getByRole('button', { name: 'استعلام تازه' }));
+  await b.page.getByRole('checkbox', { name: 'تأسیسات پارس' }).check();
+  await check(b.page, '40-rfq-for-need');
+  await b.tap(b.page.getByRole('button', { name: 'فرستادن استعلام' }));
+  await b.page.getByRole('link', { name: /نمای کامپوزیت/ }).first().waitFor();
+  record('کارشناس: استعلام برای یک کارت نیاز', b.taps(), 'استعلام تازه → کارت و قلم از روی نیاز پر است → دعوت → فرستادن');
+  s.reset();
+  await s.page.goto(`${base}/portal`);
+  await s.tap(s.page.locator('li').filter({ hasText: 'نمای کامپوزیت' }).getByRole('button', { name: 'دادن قیمت' }));
+  await s.page.getByLabel('مبلغ کالا').fill('5000000000');
+  await s.page.getByLabel('مدت تحویل (روز)').fill('45');
+  await s.page.locator('#q-tech').fill('کامپوزیت آلمانی، ضمانت پنج ساله');
+  await s.tap(s.page.getByRole('button', { name: 'فرستادن قیمت' }));
+  await s.page.getByRole('button', { name: 'تغییر قیمت' }).first().waitFor();
+  record('تأمین‌کننده: قیمت و پیشنهاد فنی از درگاه', s.taps(), 'دادن قیمت → مبلغ، روز، پیشنهاد فنی → فرستادن');
+  await bu.page.goto(`${base}/portal`);
+  await bu.page.getByText('پیشنهادها برای نیازهای شما').waitFor();
+  await bu.page.getByText('پیشنهاد ۱').first().waitFor();
+  if (await bu.page.getByText('تأسیسات پارس').count()) throw new Error('the builder sees a supplier name before the mandate');
+  await check(bu.page, '41-builder-compares-quotes');
+  // 0.4 phase 4: the expert drafts the brokerage contract, legal records the builder's signature; then the builder sees the names
+  await b.page.goto(`${base}/cases/${seed.assessing}?tab=needs`);
+  await b.tap(b.page.getByRole('button', { name: 'تنظیم قرارداد' }));
+  await b.page.locator('#md-fee:visible').fill('3');
+  await b.page.getByRole('dialog', { name: 'قرارداد کارگزاری' }).getByRole('button', { name: 'ثبت' }).click();
+  await b.page.getByText('منتظر امضای سازنده').waitFor();
+  const lg = await session('legal1');
+  await lg.page.goto(`${base}/cases/${seed.assessing}?tab=needs`);
+  await lg.tap(lg.page.getByRole('button', { name: 'امضای سازنده ثبت شد' }));
+  await lg.page.getByText('امضا شد', { exact: true }).waitFor();
+  await check(lg.page, '42-mandate-signed');
+  await bu.page.reload();
+  await bu.page.locator('text=تأسیسات پارس >> visible=true').first().waitFor();
+
+  step('one request, several deals');
+  // 0.4 phase 5: the expert picks the winner of the card, then opens that supplier's deal case in one tap; admin sets the committee limit
+  b.reset();
+  await b.page.goto(`${base}/cases/${seed.assessing}?tab=needs`);
+  await b.tap(b.page.getByRole('link', { name: 'استعلام و پیشنهادها' }));
+  await b.page.waitForURL(/\/rfqs\/\d+/);
+  await b.tap(b.page.getByRole('button', { name: 'انتخاب' }).first());
+  await b.page.waitForURL(/tab=needs/);
+  await b.tap(b.page.getByRole('button', { name: 'معامله با تأسیسات پارس' }));
+  await b.page.waitForURL((u) => /\/cases\/\d+/.test(u.pathname) && !u.pathname.endsWith(`/${seed.assessing}`));
+  record('کارشناس: برندهٔ کارت و باز کردن معامله‌اش', b.taps(), 'استعلام و پیشنهادها → انتخاب → معامله با برنده');
+  await check(b.page, '43-deal-case-from-winner');
+  await a.page.goto(`${base}/settings/roles`);
+  await a.page.locator('#committee-limit').fill('20000000000');
+  await a.tap(a.page.getByRole('button', { name: 'ثبت' }).first());
+  await a.page.getByText('سقف کمیته ثبت شد.').waitFor();
 
   step('portal 404');
   // 7. a portal user typing a staff address sees «not found», never staff data

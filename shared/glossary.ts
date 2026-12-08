@@ -7,10 +7,18 @@
  * Open (decision 0004): «قلم» for leg, «اعتبارسنجی» for qualification and «تأمین‌کننده» for barter supplier are provisional until owner interviews.
  */
 export const PARTY_ROLE_LABEL: Record<string, string> = {
-  builder: 'سازنده', supplier: 'تأمین‌کننده', service_provider: 'پیمانکار خدمات', landowner: 'مالک زمین', investor: 'سرمایه‌گذار', buyer: 'خریدار',
+  builder: 'سازنده', supplier: 'تأمین‌کننده', service_provider: 'پیمانکار خدمات', landowner: 'مالک زمین', investor: 'سرمایه‌گذار', buyer: 'خریدار', referrer: 'معرف',
 };
+/** Score axes (0031): a builder and a supplier are judged on different things. */
+export const AXIS_LABEL: Record<string, string> = {
+  legal: 'مدارک و وضعیت حقوقی', financial: 'توان مالی و چک برگشتی', technical: 'توان فنی', history: 'سابقه کار', project: 'وضعیت پروژه و پروانه',
+  delivery: 'تحویل به‌موقع در کارهای قبلی', capacity: 'ظرفیت تأمین',
+};
+export const SCORE_ROLE_LABEL: Record<string, string> = { builder: 'به‌عنوان سازنده', supplier: 'به‌عنوان تأمین‌کننده' };
+export const USAGE_KIND_LABEL: Record<string, string> = { residential: 'مسکونی', commercial: 'تجاری', office: 'اداری', mixed: 'مختلط' };
+export const CONSTRUCTION_STAGE_LABEL: Record<string, string> = { permit: 'پروانه', excavation: 'گودبرداری', foundation: 'فونداسیون', skeleton: 'اسکلت', roof: 'سقف‌ها', finishing: 'نازک‌کاری', done: 'تمام‌شده' };
 export const STAFF_ROLE_LABEL: Record<string, string> = {
-  admin: 'مدیر سامانه', broker: 'کارگزار', risk: 'کارشناس اعتبارسنجی', appraiser: 'ارزیاب', committee: 'کمیته ریسک', legal: 'حقوقی', finance: 'مالی', inspector: 'ناظر', viewer: 'مدیرعامل (فقط دیدن)', party: 'طرف معامله',
+  admin: 'مدیر سامانه', broker: 'کارشناس پرونده', intake: 'کارشناس پذیرش', risk: 'کارشناس اعتبارسنجی', appraiser: 'ارزیاب', committee: 'کمیته ریسک', legal: 'حقوقی', finance: 'مالی', inspector: 'ناظر', viewer: 'مدیرعامل (فقط دیدن)', party: 'طرف معامله',
 };
 export const SIDE_LABEL: Record<string, string> = { builder: 'سازنده', supplier: 'تأمین‌کننده', buyer: 'خریدار', investor: 'سرمایه‌گذار', platform: 'مجموعه ما', landowner: 'مالک زمین' };
 export const ASSET_KIND_LABEL: Record<string, string> = {
@@ -43,7 +51,7 @@ export const STATUS_LABEL = {
 } as const;
 
 /** Words repeated on many screens: one spelling everywhere. */
-export const UI_LABEL = { choose: 'انتخاب کنید', close: 'بستن', save: 'ثبت', add: 'افزودن', remove: 'حذف', back: 'بازگشت' } as const;
+export const UI_LABEL = { choose: 'انتخاب کنید', close: 'بستن', save: 'ثبت', edit: 'ویرایش', add: 'افزودن', remove: 'حذف', back: 'بازگشت' } as const;
 export const CASE_STATUS_LABEL: Record<string, string> = { active: 'فعال', closed: 'بسته شد', rejected: 'رد شد', cancelled: 'فسخ شد' };
 export const SHARE_STATUS_LABEL: Record<string, string> = { provisional: 'موقت', final: 'قطعی', blocked: 'در اختلاف', transferred: 'واگذار شد' };
 export const REQUEST_STATUS_LABEL: Record<string, string> = { new: 'تازه', in_case: 'پرونده شد', closed: 'بسته' };
@@ -53,7 +61,7 @@ export const LINE_KIND_LABEL: Record<string, string> = { goods: 'کالا', serv
 
 /** Menu labels (one or two words; the icon for each is the same key in client/src/lib/icons.tsx). */
 export const NAV_LABEL = {
-  today: 'امروز', dashboard: 'داشبورد', cases: 'پرونده‌ها', requests: 'درخواست‌ها', parties: 'طرف‌ها', review: 'تأیید مدرک',
+  today: 'امروز', dashboard: 'داشبورد', cases: 'پرونده‌ها', requests: 'درخواست‌های رسیده', parties: 'طرف‌ها', review: 'تأیید مدرک',
   projects: 'پروژه‌ها', catalog: 'کالا و خدمات', disputes: 'اختلاف‌ها', liquidity: 'نقدشوندگی', investors: 'سرمایه‌گذاری',
   users: 'کاربران', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', contracts: 'قراردادها', prices: 'فهرست قیمت', currencies: 'واحدهای پول', notifications: 'اعلان‌ها', bale: 'اتصال بله', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'پرونده‌های من',
 } as const;
@@ -87,3 +95,10 @@ export const BANNED_WORDS = ['کوالیفیکیشن', 'تسک', 'بکاپ', 'د
 export const TODO_PRIORITY_LABEL: Record<number, string> = { 1: 'فوری', 2: 'عادی', 3: 'هر وقت شد' };
 export const TODO_RECUR_LABEL: Record<string, string> = { daily: 'هر روز', weekly: 'هر هفته', monthly: 'هر ماه' };
 export const TODO_VIEW_LABEL = { today: 'امروز', mine: 'کارهای من', created: 'سپرده‌ام', team: 'تیم' } as const;
+
+/** The four phases of a case (decision 0030) and the need cards of a request. */
+export const PHASE_LABEL: Record<string, string> = { request: 'درخواست', assessment: 'ارزیابی', agreement: 'توافق', monitoring: 'پایش' };
+export const PRICE_REVIEW_LABEL: Record<string, string> = { fair: 'قیمت مناسب', high: 'گران', low: 'ارزان؛ کیفیت بررسی شود' };
+export const NEED_MODE_LABEL: Record<string, string> = { barter: 'تهاتری', cash: 'نقدی', both: 'تهاتری یا نقدی' };
+export const NEED_AGAINST_LABEL: Record<string, string> = { own_property: 'در برابر ملک همین پروژه', other_asset: 'در برابر دارایی دیگر' };
+export const NEED_STATUS_LABEL: Record<string, string> = { open: 'باز', resolved: 'به معامله رسید', dropped: 'کنار رفت' };

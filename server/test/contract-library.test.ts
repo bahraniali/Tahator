@@ -5,7 +5,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
-import { B, cast, next, qualify, barterCase } from './scenario.ts';
+import { B, cast, next, qualify, barterCase, toAgreement } from './scenario.ts';
 import { approvedClauses, contractLibrary, decideLibrary, proposeClause, proposeTemplate } from '../src/domain/contracts/library.ts';
 import { draftContract } from '../src/domain/contracts/contracts.ts';
 import { addLeg, balanceDeal, committeeDecide, createDeal, recordValuation } from '../src/domain/deals/deals.ts';
@@ -82,6 +82,7 @@ test('a quote from the menu: list price, discount cap with finance approval, the
   const { legsOf, dealOfCase } = await import('../src/domain/deals/deals.ts');
   const { createOffering } = await import('../src/domain/catalog/catalog.ts');
   const caseId = await barterCase(c);
+  await toAgreement(c, caseId);
   const pipes = await createOffering(c.w.deps, c.w.admin, { supplierPartyId: c.supplier, category: 'تأسیسات مکانیکی', title: 'لوله پنج‌لایه', kind: 'goods', unit: 'متر' });
   const qid = await createQuote(c.w.deps, c.broker, caseId, { partyId: c.builder });
   assert.match((await caught(() => setQuoteLine(c.w.deps, c.broker, qid, { kind: 'offering', offeringId: pipes, qty: 10 })))!.message, /فهرست قیمت/);
@@ -113,10 +114,6 @@ test('a quote from the menu: list price, discount cap with finance approval, the
   assert.equal((await caught(() => setQuoteLine(c.w.deps, c.broker, qid, { kind: 'offering', offeringId: pipes, qty: 1 })))!.message.includes('فرستاده شده'), true);
   await decideQuote(c.w.deps, builder, qid, true);
   assert.match((await caught(() => decideQuote(c.w.deps, builder, qid, false)))!.message, /تصمیم گرفته/);
-  await next(c, caseId);
-  await qualify(c, c.builder);
-  await qualify(c, c.supplier);
-  await next(c, caseId);
   await convertQuote(c.w.deps, c.broker, qid);
   const legs = await legsOf(c.w.deps, (await dealOfCase(c.w.deps, caseId))!.id);
   assert.deepEqual(legs.map((l) => l.kind).sort(), ['asset_share', 'goods', 'goods', 'service']);

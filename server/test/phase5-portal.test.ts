@@ -21,7 +21,7 @@ test('portal: own cases only, signed contract visible, to-do list, evidence and 
 
   const home = await portalHome(c.w.deps, supplierUser);
   assert.equal(home.cases.length, 1);
-  assert.equal(home.cases[0]!.stageName, 'اجرا و پایش');
+  assert.equal(home.cases[0]!.stageName, 'اجرا');
   assert.ok(home.todo.some((t) => t.title.includes('چیلر')));
   assert.equal(home.shares.length, 1);
   assert.equal(home.score?.tier, 'A');

@@ -27,6 +27,7 @@ import { addGuarantee, addLeg, balanceDeal, committeeDecide, createDeal } from '
 import { contribute, setLimit } from '../server/src/domain/liquidity/capital.ts';
 import { createRequest } from '../server/src/domain/requests/requests.ts';
 import { NoNotifier } from '../server/src/worker/notifier.ts';
+import { draftMandate, signMandate, valueProperty } from '../server/src/domain/deals/mandates.ts';
 import '../server/src/domain/register.ts';
 
 const dataDir = process.env.DATA_DIR ?? '';
@@ -49,8 +50,10 @@ await ensureDefaultTemplates(deps);
 await ensureContractTemplates(deps);
 const admin: Actor = { userId, kind: 'staff', roles: ['admin'], partyId: null, name: 'مدیر' };
 const staff = async (username: string, name: string, roles: StaffRole[]): Promise<Actor> => ({ userId: await createStaffUser(deps, admin, { username, displayName: name, password: PASS, roles }), kind: 'staff', roles, partyId: null, name });
-const broker = await staff('broker', 'سارا کارگزار', ['broker']);
+const broker = await staff('broker', 'سارا کارشناس', ['broker']);
+await staff('intake', 'نگار پذیرش', ['intake']);
 const risk = await staff('risk', 'رضا اعتبارسنج', ['risk']);
+const appraiser = await staff('appraiser', 'کیان ارزیاب', ['appraiser']);
 const committee = await staff('committee', 'کمیته ریسک', ['committee']);
 const legal1 = await staff('legal1', 'حقوقی یک', ['legal']);
 const legal2 = await staff('legal2', 'حقوقی دو', ['legal']);
@@ -73,22 +76,28 @@ const lifts = await createOffering(deps, admin, { supplierPartyId: elevator, cat
 // finance's price list (0.3): the quote menu takes these prices
 await setPrice(deps, admin, pkg, { cashPriceRials: 75 * B, barterPriceRials: 80 * B, maxDiscountBp: 300, validFrom: '2026-01-01' });
 await setPrice(deps, admin, lifts, { barterPriceRials: 40 * B, maxDiscountBp: 500, validFrom: '2026-01-01' });
-for (const p of [builder, supplier, elevator]) await scoreParty(deps, risk, p, { axes: { legal: 17, financial: 16, technical: 18, history: 17, project: 16 } });
+for (const p of [builder, supplier, elevator]) await scoreParty(deps, risk, p, { axes: { legal: 17, financial: 16, technical: 18, history: 17, project: 16, delivery: 17, capacity: 18 } });
 await createRequest(deps, broker, { partyId: elevator, direction: 'offer', category: 'آسانسور', title: 'آسانسور در برابر واحد', estValueRials: 40 * B, region: 'تهران', urgency: 'soon' });
 await setLimit(deps, finance, 'total', 0, 300 * B);
 await contribute(deps, finance, investor, 120 * B, 'قرارداد خصوصی شماره ۱');
 
 async function finish(caseId: number) {
+  const note = 'انجام شد طبق روال';
   for (const t of (await getCase(deps, admin, caseId)).tasks) {
-    if (t.state === 'done' || t.state === 'skipped' || !t.mandatory) continue;
-    if (t.needsReview) { if (t.state !== 'review') await setTaskState(deps, admin, t.id, 'review'); await setTaskState(deps, admin2, t.id, 'done'); }
-    else await setTaskState(deps, admin, t.id, 'done');
+    if (t.state === 'done' || t.state === 'skipped' || !t.mandatory || t.auto) continue;
+    if (t.needsReview) { if (t.state !== 'review') await setTaskState(deps, admin, t.id, 'review', { note }); await setTaskState(deps, admin2, t.id, 'done'); }
+    else await setTaskState(deps, admin, t.id, 'done', { note });
   }
   return await advanceStage(deps, broker, caseId);
 }
+// 0.4 phase 4: the project's valuation (valid a year) covers its units; each barter request has its builder's signed brokerage contract
+await valueProperty(deps, appraiser, { subjectType: 'project', subjectId: project, valueRials: 2000 * B, validUntil: '2099-03-20' });
+const sealed = async (caseId: number) => { await draftMandate(deps, broker, caseId, { feeBp: 300, scope: 'تأمین کالا و خدمات در برابر واحد' }); await signMandate(deps, legal1, caseId); };
+const request = (need: string) => ({ projectId: project, experts: [broker.userId], needs: [{ title: need, mode: 'barter' as const, against: 'own_property' as const }] });
 
 // a case in execution: the HVAC package for unit 7 (the supplier pays the difference in cash)
-const live = await openCase(deps, broker, { kind: 'barter', title: 'موتورخانه برج نارون در برابر واحد ۷', barterType: 'package', parties: [{ partyId: builder, side: 'builder' }, { partyId: supplier, side: 'supplier' }] });
+const live = await openCase(deps, broker, { kind: 'barter', title: 'موتورخانه برج نارون در برابر واحد ۷', barterType: 'package', parties: [{ partyId: builder, side: 'builder' }, { partyId: supplier, side: 'supplier' }], ...request('موتورخانه و چیلر') });
+await sealed(live);
 await finish(live); await finish(live);
 const deal = await createDeal(deps, broker, live);
 await addLeg(deps, broker, deal, { fromPartyId: supplier, toPartyId: builder, offeringId: pkg, dueDay: '2026-12-25' });
@@ -101,9 +110,14 @@ await signContract(deps, legal2, await draftContract(deps, legal1, deal));
 await addGuarantee(deps, finance, deal, { partyId: supplier, kind: 'cheque', amountRials: 30 * B, reference: 'چک ۱۲۳۴' });
 await finish(live);
 
-// a case waiting in structuring: elevators for 40 % of unit 8, deal not built yet
-const waiting = await openCase(deps, broker, { kind: 'barter', title: 'آسانسور در برابر سهم واحد ۸', barterType: 'simple', parties: [{ partyId: builder, side: 'builder' }, { partyId: elevator, side: 'supplier' }] });
+// a case waiting in the agreement phase (structuring): elevators for 40 % of unit 8, deal not built yet
+const waiting = await openCase(deps, broker, { kind: 'barter', title: 'آسانسور در برابر سهم واحد ۸', barterType: 'simple', parties: [{ partyId: builder, side: 'builder' }, { partyId: elevator, side: 'supplier' }], ...request('دو دستگاه آسانسور') });
+await sealed(waiting);
 await finish(waiting); await finish(waiting);
 
-console.log(JSON.stringify({ live, waiting, password: 'set' }));
+// 0.4 phase 3: a request in assessment whose need card is ready for a request for quotes
+const assessing = await openCase(deps, broker, { kind: 'barter', title: 'نمای برج نارون', parties: [{ partyId: builder, side: 'builder' }], ...request('نمای کامپوزیت ۶۰۰ متر') });
+await finish(assessing);
+
+console.log(JSON.stringify({ live, waiting, assessing, password: 'set' }));
 await db.close();

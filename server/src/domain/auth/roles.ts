@@ -12,7 +12,7 @@ import { ensure, NotFound } from '../../lib/errors.ts';
 import { sql } from 'kysely';
 import { STAFF_ROLE_LABEL } from '../../../../shared/glossary.ts';
 
-export const READY_ROLES: StaffRole[] = ['admin', 'broker', 'risk', 'appraiser', 'committee', 'legal', 'finance', 'inspector', 'viewer'];
+export const READY_ROLES: StaffRole[] = ['admin', 'broker', 'intake', 'risk', 'appraiser', 'committee', 'legal', 'finance', 'inspector', 'viewer'];
 
 interface RoleRow { key: string; name: string; base_role: string | null; permissions: string; builtin: number; active: number }
 
