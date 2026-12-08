@@ -443,6 +443,8 @@ export interface Mandates {
   scope: Generated<string | null>;
   signed_at: Generated<string | null>;
   signed_by: Generated<number | null>;
+  signed_document_id: Generated<number | null>;
+  signed_on: Generated<string | null>;
   status: Generated<string>;
 }
 

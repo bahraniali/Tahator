@@ -13,7 +13,8 @@ import mysql from 'mysql2/promise';
 import { Db, dbConfigFromEnv, poolOptions } from '../server/src/db/db.ts';
 import { migrate } from '../server/src/db/migrate.ts';
 import { deriveKeys, loadOrCreateAppKey } from '../server/src/lib/crypto.ts';
-import type { Actor, Deps, StaffRole } from '../server/src/domain/context.ts';
+import { today, type Actor, type Deps, type StaffRole } from '../server/src/domain/context.ts';
+import { storeDocument } from '../server/src/domain/documents/documents.ts';
 import { bootstrapCompany, createPartyUser, createStaffUser } from '../server/src/domain/auth/auth.ts';
 import { ensureDefaultTemplates } from '../server/src/domain/board/templates.ts';
 import { ensureContractTemplates, draftContract, signContract } from '../server/src/domain/contracts/contracts.ts';
@@ -92,7 +93,9 @@ async function finish(caseId: number) {
 }
 // 0.4 phase 4: the project's valuation (valid a year) covers its units; each barter request has its builder's signed brokerage contract
 await valueProperty(deps, appraiser, { subjectType: 'project', subjectId: project, valueRials: 2000 * B, validUntil: '2099-03-20' });
-const sealed = async (caseId: number) => { await draftMandate(deps, broker, caseId, { feeBp: 300, scope: 'تأمین کالا و خدمات در برابر واحد' }); await signMandate(deps, legal1, caseId); };
+const sealed = async (caseId: number) => { await draftMandate(deps, broker, caseId, { feeBp: 300, scope: 'تأمین کالا و خدمات در برابر واحد' }); await signMandate(deps, legal1, caseId, {
+  documentId: await storeDocument(deps, legal1, { type: 'case', id: caseId }, { name: 'قرارداد کارگزاری.pdf', kind: 'contract', data: Buffer.from('%PDF-1.4 signed mandate') }), signedOn: today(deps),
+}); };
 const request = (need: string) => ({ projectId: project, experts: [broker.userId], needs: [{ title: need, mode: 'barter' as const, against: 'own_property' as const }] });
 
 // a case in execution: the HVAC package for unit 7 (the supplier pays the difference in cash)

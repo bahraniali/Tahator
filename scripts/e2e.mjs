@@ -503,8 +503,11 @@ try {
   await b.page.getByText('منتظر امضای سازنده').waitFor();
   const lg = await session('legal1');
   await lg.page.goto(`${base}/cases/${seed.assessing}?tab=needs`);
-  await lg.tap(lg.page.getByRole('button', { name: 'امضای سازنده ثبت شد' }));
+  await lg.tap(lg.page.getByRole('button', { name: 'ثبت امضای سازنده' }));
+  await lg.page.locator('#ms-file:visible').setInputFiles({ name: 'mandate.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 signed mandate') });
+  await lg.tap(lg.page.getByRole('dialog', { name: 'ثبت امضای سازنده' }).getByRole('button', { name: 'ثبت امضا' }));
   await lg.page.getByText('امضا شد', { exact: true }).waitFor();
+  await lg.page.getByRole('link', { name: 'فایل امضاشده' }).waitFor();
   await check(lg.page, '42-mandate-signed');
   await bu.page.reload();
   await bu.page.locator('text=تأسیسات پارس >> visible=true').first().waitFor();

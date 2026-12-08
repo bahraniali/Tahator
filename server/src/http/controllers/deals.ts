@@ -122,7 +122,7 @@ on('settings.committeeLimit', { kind: 'staff', perm: 'cases.read' }, async (ctx)
 on('settings.setCommitteeLimit', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await setCommitteeLimit(ctx.deps, ctx.actor, b.num(ctx, 'limitRials')); return { ok: true }; });
 on('mandates.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => ({ mandate: await mandateOf(ctx.deps, idParam(ctx)) }));
 on('mandates.draft', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({ id: await draftMandate(ctx.deps, ctx.actor, idParam(ctx), { feeBp: b.num(ctx, 'feeBp'), scope: b.optStr(ctx, 'scope') }) }));
-on('mandates.sign', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await signMandate(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('mandates.sign', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await signMandate(ctx.deps, ctx.actor, idParam(ctx), { documentId: b.num(ctx, 'documentId'), signedOn: b.str(ctx, 'signedOn') }); return { ok: true }; });
 on('valuations.property', { kind: 'staff', perm: 'valuation.write' }, async (ctx) => ({
   id: await valueProperty(ctx.deps, ctx.actor, { subjectType: b.str(ctx, 'subjectType') === 'project' ? 'project' : 'asset', subjectId: b.num(ctx, 'subjectId'), valueRials: b.num(ctx, 'valueRials'), validUntil: b.str(ctx, 'validUntil'), note: b.optStr(ctx, 'note') }),
 }));

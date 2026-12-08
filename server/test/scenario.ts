@@ -4,7 +4,7 @@
  *
  * Rules: helpers call the same domain functions the pages call; nothing writes rows directly except where a test says why.
  */
-import type { Actor } from '../src/domain/context.ts';
+import { today, type Actor } from '../src/domain/context.ts';
 import { advanceStage, getCase, setTaskState } from '../src/domain/board/cases.ts';
 import { createAsset, createProject } from '../src/domain/projects/projects.ts';
 import { createOffering } from '../src/domain/catalog/catalog.ts';
@@ -12,6 +12,7 @@ import { scoreParty } from '../src/domain/qualification/qualification.ts';
 import { openCase, type OpenCaseInput } from '../src/domain/board/cases.ts';
 import { world, type World } from './helpers.ts';
 import { draftMandate, mandateOf, signMandate, valueProperty } from '../src/domain/deals/mandates.ts';
+import { storeDocument } from '../src/domain/documents/documents.ts';
 
 export const B = 1_000_000_000; // 100 million toman in rials, a readable unit for tests
 
@@ -70,7 +71,13 @@ export async function next(c: Cast, caseId: number): Promise<string> {
 export async function mandate(c: Cast, caseId: number, feeBp = 300): Promise<void> {
   if ((await mandateOf(c.w.deps, caseId))?.status === 'signed') return;
   await draftMandate(c.w.deps, c.broker, caseId, { feeBp });
-  await signMandate(c.w.deps, c.legal1, caseId);
+  await signMandate(c.w.deps, c.legal1, caseId, await signedScan(c, caseId));
+}
+
+/** The builder's signed brokerage contract, scanned and attached to the request, with today as the day it was signed. */
+export async function signedScan(c: Cast, caseId: number): Promise<{ documentId: number; signedOn: string }> {
+  const documentId = await storeDocument(c.w.deps, c.legal1, { type: 'case', id: caseId }, { name: 'mandate.pdf', kind: 'contract', data: Buffer.from('%PDF-1.4 signed mandate') });
+  return { documentId, signedOn: today(c.w.deps) };
 }
 
 /** Takes a new request through the request and assessment phases into the agreement phase (both parties scored, brokerage contract signed). */

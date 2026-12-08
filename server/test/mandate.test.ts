@@ -5,7 +5,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
-import { B, cast, next, qualify, requestOf, toExecution } from './scenario.ts';
+import { B, cast, next, qualify, requestOf, signedScan, toExecution } from './scenario.ts';
 import { openCase, getCase } from '../src/domain/board/cases.ts';
 import { draftMandate, mandateOf, signMandate, validPropertyValuation, valueProperty } from '../src/domain/deals/mandates.ts';
 import { addLeg, createDeal } from '../src/domain/deals/deals.ts';
@@ -38,8 +38,17 @@ test('the brokerage contract: drafted by one, signed by another; no deal before 
   assert.equal(drafter, c.broker.userId);
   const legalWhoDrafted = c.legal1;
   await draftMandate(c.w.deps, c.w.admin, id, { feeBp: 250 });
-  assert.match((await caught(() => signMandate(c.w.deps, c.w.admin, id)))!.message, /نفر دوم/);
-  await signMandate(c.w.deps, legalWhoDrafted, id);
+  const scan = await signedScan(c, id);
+  assert.match((await caught(() => signMandate(c.w.deps, c.w.admin, id, scan)))!.message, /نفر دوم/);
+  assert.match((await caught(() => signMandate(c.w.deps, legalWhoDrafted, id, { ...scan, documentId: 0 })))!.message, /فایل قرارداد/, 'no file, no signature');
+  assert.match((await caught(() => signMandate(c.w.deps, legalWhoDrafted, id, { ...scan, signedOn: '2099-01-01' })))!.message, /بعد از امروز/);
+  const elsewhere = await openCase(c.w.deps, c.broker, { kind: 'barter', parties: [{ partyId: c.builder, side: 'builder' }], ...requestOf(c) });
+  const otherScan = await signedScan(c, elsewhere);
+  assert.match((await caught(() => signMandate(c.w.deps, legalWhoDrafted, id, otherScan)))!.message, /فایل قرارداد/, 'a file of another case');
+  await signMandate(c.w.deps, legalWhoDrafted, id, scan);
+  const signed = (await mandateOf(c.w.deps, id))!;
+  assert.equal(signed.signedDocumentId, scan.documentId);
+  assert.equal(signed.signedOn, scan.signedOn);
   assert.match((await caught(() => draftMandate(c.w.deps, c.broker, id, { feeBp: 100 })))!.message, /امضا شده/);
   assert.equal((await portalHome(c.w.deps, builderPortal)).comparisons[0]!.quotes[0]!.label, 'تأسیسات پارس', 'names after the signature');
   assert.ok(await createDeal(c.w.deps, c.broker, id));
@@ -58,7 +67,7 @@ test('an asset share needs a valuation still valid today: its own or its project
   assert.equal(await validPropertyValuation(c.w.deps, flat), null, 'expired');
   const { dealId } = await (async () => {
     const id = await openCase(c.w.deps, c.broker, { kind: 'barter', parties: [{ partyId: c.builder, side: 'builder' }, { partyId: c.supplier, side: 'supplier' }], ...requestOf(c) });
-    await draftMandate(c.w.deps, c.broker, id, { feeBp: 300 }); await signMandate(c.w.deps, c.legal1, id);
+    await draftMandate(c.w.deps, c.broker, id, { feeBp: 300 }); await signMandate(c.w.deps, c.legal1, id, await signedScan(c, id));
     await next(c, id); await qualify(c, c.builder); await qualify(c, c.supplier); await next(c, id);
     return { dealId: await createDeal(c.w.deps, c.broker, id) };
   })();

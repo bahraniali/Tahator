@@ -26,7 +26,7 @@
 - categories.active ← Pages/Categories.tsx
 - categories.add ← Pages/Categories.tsx
 - categories.list ← Components/CategoryPicker.tsx
-- documents.download ← Components/Files.tsx, Components/Obligation.tsx, Pages/case/ProformaPanel.tsx
+- documents.download ← Components/Files.tsx, Components/Mandate.tsx, Components/Obligation.tsx, Pages/case/ProformaPanel.tsx
 - documents.list ← Components/Files.tsx
 - documents.put
 - documents.upload ← lib/offline.ts

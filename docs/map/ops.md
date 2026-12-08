@@ -24,6 +24,7 @@
 - `server/migrations/0020_need_rfq.sql` — 0.4 phase 3 (decision 0032): a request for quotes per need card, in barter and in cash; a technical offer beside the price; the price reviewed by finance.
 - `server/migrations/0021_mandate_valuation.sql` — 0.4 phase 4 (decision 0033): the builder's brokerage contract with the company, a property valuation that expires, the referrer's commission.
 - `server/migrations/0022_deal_cases.sql` — 0.4 phase 5 (decision 0034): one request, several deals: each winning supplier's cards go into a deal case of their own;
+- `server/migrations/0023_mandate_signature.sql` — 0.5 (process review, owner's note on «امضای سازنده ثبت شد»): recording the builder's signature on the brokerage contract
 
 ## Scripts
 
