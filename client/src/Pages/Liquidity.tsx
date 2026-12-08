@@ -6,13 +6,14 @@
  * the platform's purchase checks limits and free capital on the server and says which limit stopped it.
  */
 import { useState } from 'react';
-import { get, post } from '../lib/api.ts';
+import { post } from '../lib/api.ts';
 import { Link } from '../lib/router.tsx';
-import { Badge, Button, Empty, ErrorBox, Field, FormError, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useLoad, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Empty, ErrorBox, Field, FormError, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useToast } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, NAV_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showInstant } from '../../../shared/time.ts';
 import { usePageData } from '../lib/page.ts';
+import { PartyPicker } from '../Components/QuickCreate.tsx';
 
 interface Row { id: number; partyName: string; assetTitle: string; shareBp: number; releasedBp: number; shareStatus: string; builderName: string; caseId: number | null; expectedRials: number; method: string; status: string; offerRials: number | null; discountBp: number | null; buyerName: string | null; createdAt: string; suggestedDiscountBp: number; suggestedOfferRials: number }
 
@@ -73,13 +74,12 @@ function LiqCard(props: { r: Row; onChange: () => void }) {
 }
 
 function OfferForm(props: { r: Row; onDone: () => void }) {
-  const parties = useLoad(() => get<{ id: number; name: string; roles: string[] }[]>('parties.list'));
   const f = useForm({ method: props.r.method, offerRials: props.r.offerRials ?? props.r.suggestedOfferRials as number | null, buyerPartyId: '' });
   return (
     <form className="mt-2 space-y-2 rounded-ctl bg-sunken p-2" onSubmit={f.submit(async (v, key) => { await post('liquidity.offer', { id: props.r.id }, { method: v.method, offerRials: v.offerRials, buyerPartyId: v.buyerPartyId ? Number(v.buyerPartyId) : undefined }, key); props.onDone(); })}>
       <Field label="روش"><Select value={f.values.method} onChange={(v) => f.set('method', v)} options={Object.entries(LIQUIDITY_METHOD_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
       <Field label="مبلغ" error={f.errors.offerRials}><MoneyInput rials={f.values.offerRials} onChange={(v) => f.set('offerRials', v)} /></Field>
-      {f.values.method === 'transfer' && <Field label="خریدار" error={f.errors.buyerPartyId}><Select value={f.values.buyerPartyId} onChange={(v) => f.set('buyerPartyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => p.roles.includes('buyer') || p.roles.includes('investor')).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>}
+      {f.values.method === 'transfer' && <Field label="خریدار" error={f.errors.buyerPartyId}><PartyPicker roles={['buyer', 'investor']} value={f.values.buyerPartyId} onChange={(v) => f.set('buyerPartyId', v)} /></Field>}
       <FormError message={f.errors.form} />
       <Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button>
     </form>

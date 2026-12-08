@@ -27,13 +27,13 @@
 - notifications.list
 - offerings.create ← Pages/Catalog.tsx
 - offerings.list
-- parties.create ← Pages/Parties.tsx
-- parties.list ← Pages/Board.tsx, Pages/CaseShow.tsx, Pages/Catalog.tsx, Pages/Disputes.tsx, Pages/Investors.tsx, Pages/Liquidity.tsx, Pages/Projects.tsx, Pages/Requests.tsx, Pages/case/DealPanel.tsx, Pages/case/RfqPanel.tsx
+- parties.create ← Components/QuickCreate.tsx
+- parties.list ← Components/QuickCreate.tsx, Pages/Investors.tsx, Pages/case/RfqPanel.tsx
 - parties.portalUser ← Pages/Parties.tsx
 - parties.reveal ← Pages/Parties.tsx
 - parties.show
-- projects.create ← Pages/Projects.tsx
-- projects.list ← Pages/Investors.tsx
+- projects.create ← Components/QuickCreate.tsx
+- projects.list ← Components/QuickCreate.tsx, Pages/Investors.tsx
 - projects.progress ← Pages/Projects.tsx
 - requests.create ← Pages/Requests.tsx
 - requests.list

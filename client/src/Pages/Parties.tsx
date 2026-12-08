@@ -15,6 +15,7 @@ import { can, useMe } from '../main.tsx';
 import { NAV_LABEL, PARTY_ROLE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
 import { Files } from '../Components/Files.tsx';
+import { NewParty } from '../Components/QuickCreate.tsx';
 import { usePageData, useQueryState } from '../lib/page.ts';
 
 interface Party { id: number; kind: string; name: string; phone: string | null; city: string | null; notes: string | null; isPlatform: boolean; roles: string[]; hasNationalId: boolean; hasBankAccount: boolean }
@@ -49,37 +50,6 @@ export function Parties(props: { role: string; q: string }) {
       )}
       <NewParty open={open} onClose={() => setOpen(false)} onDone={(id) => navigate(`/parties/${id}`)} />
     </div>
-  );
-}
-
-function NewParty(props: { open: boolean; onClose: () => void; onDone: (id: number) => void }) {
-  const f = useForm({ kind: 'company', name: '', nationalId: '', phone: '', bankAccount: '', city: '', notes: '', roles: [] as string[] });
-  const toggle = (r: string) => f.set('roles', f.values.roles.includes(r) ? f.values.roles.filter((x) => x !== r) : [...f.values.roles, r]);
-  return (
-    <Dialog open={props.open} onClose={props.onClose} title="طرف تازه">
-      <form className="space-y-3" onSubmit={f.submit(async (v, key) => { const r = await post<{ id: number }>('parties.create', {}, v, key); props.onDone(r.id); })}>
-        <Field label="نوع"><Select value={f.values.kind} onChange={(v) => f.set('kind', v)} options={[{ value: 'company', label: 'شرکت (حقوقی)' }, { value: 'person', label: 'شخص (حقیقی)' }]} /></Field>
-        <Field label="نام" error={f.errors.name}><Input value={f.values.name} onChange={(v) => f.set('name', v)} /></Field>
-        <fieldset>
-          <legend className="mb-1 text-sm font-medium">{NAV_LABEL.roles}</legend>
-          <div className="flex flex-wrap gap-2">
-            {Object.entries(PARTY_ROLE_LABEL).map(([r, label]) => (
-              <label key={r} className="flex min-h-11 items-center gap-2 rounded-ctl border border-line px-3 text-sm">
-                <input type="checkbox" checked={f.values.roles.includes(r)} onChange={() => toggle(r)} />{label}
-              </label>
-            ))}
-          </div>
-          {f.errors.roles && <p className="mt-1 text-sm text-bad">{f.errors.roles}</p>}
-        </fieldset>
-        <Field label={f.values.kind === 'person' ? 'کد ملی' : 'شناسه ملی'} error={f.errors.nationalId}><Input value={f.values.nationalId} onChange={(v) => f.set('nationalId', v)} inputMode="numeric" dir="ltr" /></Field>
-        <Field label="تلفن" error={f.errors.phone}><Input value={f.values.phone} onChange={(v) => f.set('phone', v)} inputMode="tel" dir="ltr" /></Field>
-        <Field label="شماره شبا" error={f.errors.bankAccount}><Input value={f.values.bankAccount} onChange={(v) => f.set('bankAccount', v)} dir="ltr" /></Field>
-        <Field label="شهر"><Input value={f.values.city} onChange={(v) => f.set('city', v)} /></Field>
-        <Field label="یادداشت"><Textarea value={f.values.notes} onChange={(v) => f.set('notes', v)} /></Field>
-        <FormError message={f.errors.form} />
-        <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
-      </form>
-    </Dialog>
   );
 }
 

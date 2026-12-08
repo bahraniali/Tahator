@@ -7,17 +7,17 @@
  * Never: lets an asset be bartered beyond its free share (the server refuses; the page shows the free share first).
  */
 import { useState } from 'react';
-import { get, post } from '../lib/api.ts';
-import { DateField, Badge, Button, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, useForm, useLoad } from '../Components/ui.tsx';
+import { post } from '../lib/api.ts';
+import { Badge, Button, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, useForm } from '../Components/ui.tsx';
 import { useQuery } from '../lib/router.tsx';
 import { can, useMe } from '../main.tsx';
 import { ASSET_KIND_LABEL, ASSET_STATUS_LABEL, NAV_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
 import { usePageData } from '../lib/page.ts';
+import { NewProject, PartyPicker, ProjectPicker } from '../Components/QuickCreate.tsx';
 
 interface Project { id: number; name: string; city: string | null; permitNo: string | null; progressPct: number; plannedDeliveryDay: string | null; builderName: string; builderPartyId: number; assetCount: number; committedCount: number }
 interface Asset { id: number; projectId: number | null; ownerPartyId: number; ownerName: string; kind: string; title: string; uniqueId: string | null; areaM2x100: number | null; floor: number | null; baseValueRials: number; status: string; committedBp: number }
-interface PartyOpt { id: number; name: string; roles: string[]; isPlatform: boolean }
 
 const pct = (bp: number) => `${(bp / 100).toLocaleString('fa-IR', { maximumFractionDigits: 2 })}٪`;
 
@@ -60,7 +60,7 @@ export function Projects() {
           ]} />
       ))}
       <NewProject open={newProject} onClose={() => setNewProject(false)} onDone={() => { setNewProject(false); projects.reload(); }} />
-      <NewAsset open={newAsset} projects={projects.data ?? []} onClose={() => setNewAsset(false)} onDone={() => { setNewAsset(false); assets.reload(); projects.reload(); }} />
+      <NewAsset open={newAsset} onClose={() => setNewAsset(false)} onDone={() => { setNewAsset(false); assets.reload(); projects.reload(); }} />
     </div>
   );
 }
@@ -80,33 +80,7 @@ function ProgressCell(props: { p: Project; onDone: () => void }) {
   );
 }
 
-function useParties(open: boolean) {
-  return useLoad(() => (open ? get<PartyOpt[]>('parties.list') : Promise.resolve([] as PartyOpt[])), [open]);
-}
-
-function NewProject(props: { open: boolean; onClose: () => void; onDone: () => void }) {
-  const parties = useParties(props.open);
-  const f = useForm({ name: '', city: '', address: '', permitNo: '', builderPartyId: '', progressPct: '0', supervisor: '', plannedDeliveryDay: '' });
-  return (
-    <Dialog open={props.open} onClose={props.onClose} title="پروژه تازه">
-      <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('projects.create', {}, { ...v, builderPartyId: Number(v.builderPartyId), progressPct: Number(v.progressPct || 0), plannedDeliveryDay: v.plannedDeliveryDay || undefined }, key); f.reset(); props.onDone(); })}>
-        <Field label="نام" error={f.errors.name}><Input value={f.values.name} onChange={(v) => f.set('name', v)} /></Field>
-        <Field label="سازنده" error={f.errors.builderPartyId}><Select value={f.values.builderPartyId} onChange={(v) => f.set('builderPartyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => p.roles.includes('builder')).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
-        <Field label="شهر"><Input value={f.values.city} onChange={(v) => f.set('city', v)} /></Field>
-        <Field label="نشانی"><Input value={f.values.address} onChange={(v) => f.set('address', v)} /></Field>
-        <Field label="شماره پروانه" error={f.errors.permitNo}><Input value={f.values.permitNo} onChange={(v) => f.set('permitNo', v)} dir="ltr" /></Field>
-        <Field label="ناظر"><Input value={f.values.supervisor} onChange={(v) => f.set('supervisor', v)} /></Field>
-        <Field label="پیشرفت (٪)" error={f.errors.progressPct}><Input value={f.values.progressPct} onChange={(v) => f.set('progressPct', v)} inputMode="numeric" dir="ltr" /></Field>
-        <Field label="تحویل" error={f.errors.plannedDeliveryDay}><DateField optional yearsAhead={8} value={f.values.plannedDeliveryDay} onChange={(v) => f.set('plannedDeliveryDay', v)} /></Field>
-        <FormError message={f.errors.form} />
-        <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
-      </form>
-    </Dialog>
-  );
-}
-
-function NewAsset(props: { open: boolean; projects: Project[]; onClose: () => void; onDone: () => void }) {
-  const parties = useParties(props.open);
+function NewAsset(props: { open: boolean; onClose: () => void; onDone: () => void }) {
   const f = useForm({ kind: 'unit_under_construction', projectId: '', ownerPartyId: '', title: '', uniqueId: '', areaM2: '', floor: '', baseValueRials: null as number | null });
   const needsProject = f.values.kind === 'unit_under_construction';
   return (
@@ -116,8 +90,8 @@ function NewAsset(props: { open: boolean; projects: Project[]; onClose: () => vo
         f.reset(); props.onDone();
       })}>
         <Field label="نوع" error={f.errors.kind}><Select value={f.values.kind} onChange={(v) => f.set('kind', v)} options={Object.entries(ASSET_KIND_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
-        <Field label={needsProject ? 'پروژه' : 'پروژه (اختیاری)'} error={f.errors.projectId}><Select value={f.values.projectId} onChange={(v) => f.set('projectId', v)} placeholder={needsProject ? 'انتخاب کنید' : 'بدون پروژه'} options={props.projects.map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
-        <Field label="مالک" error={f.errors.ownerPartyId}><Select value={f.values.ownerPartyId} onChange={(v) => f.set('ownerPartyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => !p.isPlatform).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
+        <Field label={needsProject ? 'پروژه' : 'پروژه (اختیاری)'} error={f.errors.projectId}><ProjectPicker active={props.open} value={f.values.projectId} onChange={(v) => f.set('projectId', v)} placeholder={needsProject ? UI_LABEL.choose : 'بدون پروژه'} /></Field>
+        <Field label="مالک" error={f.errors.ownerPartyId}><PartyPicker active={props.open} value={f.values.ownerPartyId} onChange={(v) => f.set('ownerPartyId', v)} /></Field>
         <Field label="عنوان" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} placeholder="واحد ۷، طبقه ۳" /></Field>
         <Field label="پلاک ثبتی یا کد واحد" error={f.errors.uniqueId}><Input value={f.values.uniqueId} onChange={(v) => f.set('uniqueId', v)} dir="ltr" /></Field>
         <div className="grid grid-cols-2 gap-2">

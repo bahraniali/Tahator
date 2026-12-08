@@ -6,17 +6,17 @@
  * Never: lets a card be dragged past a gate (moving happens on the case page, where the gate's reasons are shown).
  */
 import { useState } from 'react';
-import { get, post } from '../lib/api.ts';
+import { post } from '../lib/api.ts';
 import { Link, navigate, useQuery } from '../lib/router.tsx';
-import { Badge, Button, Dialog, Segmented, Empty, ErrorBox, Field, FormError, Input, MetaRow, PageHeader, Select, Skeleton, StatusPill, useForm, useLoad } from '../Components/ui.tsx';
+import { Badge, Button, Dialog, Segmented, Empty, ErrorBox, Field, FormError, Input, MetaRow, PageHeader, Select, Skeleton, StatusPill, useForm } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { BOARD_KIND_LABEL, NAV_LABEL, SIDE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { Icon } from '../lib/icons.tsx';
 import { usePageData } from '../lib/page.ts';
+import { PartyPicker } from '../Components/QuickCreate.tsx';
 
 interface Card { id: number; number: string; title: string; stageKey: string; kind: string; barterType: string | null; progress: { done: number; total: number }; onHold: boolean; disputed: boolean; blocked: boolean; overdue: boolean; ownerName: string | null; parties: { partyId: number; name: string; side: string }[] }
 interface BoardData { stages: { key: string; name: string }[]; cards: Card[] }
-interface PartyOpt { id: number; name: string; roles: string[] }
 
 export function Board(props: { kind: 'barter' | 'purchase' }) {
   const me = useMe();
@@ -75,7 +75,6 @@ export function Board(props: { kind: 'barter' | 'purchase' }) {
 
 function NewCaseDialog(props: { open: boolean; onClose: () => void; kind: 'barter' | 'purchase' }) {
   const me = useMe();
-  const parties = useLoad(() => (props.open ? get<PartyOpt[]>('parties.list') : Promise.resolve([] as PartyOpt[])), [props.open]);
   const f = useForm({ title: '', partyId: '', side: props.kind === 'purchase' ? 'buyer' : 'builder', barterType: '' });
   const submit = f.submit(async (v, key) => {
     const r = await post<{ id: number }>('cases.create', {}, {
@@ -91,7 +90,7 @@ function NewCaseDialog(props: { open: boolean; onClose: () => void; kind: 'barte
           <Input id="nc-title" value={f.values.title} onChange={(v) => f.set('title', v)} placeholder="آسانسور برج نارون در برابر یک واحد" />
         </Field>
         <Field label="طرف اول" error={f.errors.parties} id="nc-party">
-          <Select id="nc-party" value={f.values.partyId} onChange={(v) => f.set('partyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => !('isPlatform' in p && (p as { isPlatform: boolean }).isPlatform)).map((p) => ({ value: String(p.id), label: p.name }))} />
+          <PartyPicker id="nc-party" active={props.open} value={f.values.partyId} onChange={(v) => f.set('partyId', v)} />
         </Field>
         <Field label="نقش" id="nc-side">
           <Select id="nc-side" value={f.values.side} onChange={(v) => f.set('side', v)} options={sides.map((s) => ({ value: s, label: SIDE_LABEL[s]! }))} />

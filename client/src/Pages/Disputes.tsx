@@ -15,6 +15,7 @@ import { Icon } from '../lib/icons.tsx';
 import { DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, DISPUTE_STEP_LABEL, NAV_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
 import { usePageData, useQueryState } from '../lib/page.ts';
+import { PartyPicker } from '../Components/QuickCreate.tsx';
 
 interface Row { id: number; caseId: number; caseNumber: string; caseTitle: string; step: number; stepDueDay: string; status: string; outcome: string | null; summary: string; breachCount: number; suspendedRials: number; againstName: string; raisedByName: string | null }
 interface Dispute {
@@ -198,7 +199,6 @@ function NoteForm(props: { title: string; action: 'escalate' | 'breach'; id: num
 function ResolveForm(props: { d: Dispute; onDone: () => void; onCancel: () => void }) {
   const o = props.d.obligation;
   const f = useForm({ outcome: 'settlement', note: '', faultPartyId: String(props.d.againstPartyId), newDueDay: '', correctiveTitle: '', compensationRials: null as number | null, replacementPartyId: '' });
-  const parties = useLoad(() => get<{ id: number; name: string; roles: string[] }[]>('parties.list'));
   const out = f.values.outcome;
   return (
     <Card title="نتیجه">
@@ -211,7 +211,7 @@ function ResolveForm(props: { d: Dispute; onDone: () => void; onCancel: () => vo
         {(out === 'settlement' || out === 'compensation' || out === 'replacement') && <Field label="مهلت تازه" hint="خالی = دو هفته" error={f.errors.newDueDay}><DateField optional value={f.values.newDueDay} onChange={(v) => f.set('newDueDay', v)} /></Field>}
         {out === 'settlement' && <Field label="کار اصلاحی (اختیاری)"><Input value={f.values.correctiveTitle} onChange={(v) => f.set('correctiveTitle', v)} placeholder="تعویض پمپ معیوب" /></Field>}
         {out === 'compensation' && <Field label="مبلغ جبران" error={f.errors.compensationRials}><MoneyInput rials={f.values.compensationRials} onChange={(v) => f.set('compensationRials', v)} /></Field>}
-        {out === 'replacement' && <Field label="تأمین‌کننده جایگزین" error={f.errors.replacementPartyId}><Select value={f.values.replacementPartyId} onChange={(v) => f.set('replacementPartyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => (p.roles.includes('supplier') || p.roles.includes('service_provider')) && p.id !== props.d.againstPartyId).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>}
+        {out === 'replacement' && <Field label="تأمین‌کننده جایگزین" error={f.errors.replacementPartyId}><PartyPicker roles={['supplier', 'service_provider']} exclude={[props.d.againstPartyId]} value={f.values.replacementPartyId} onChange={(v) => f.set('replacementPartyId', v)} /></Field>}
         {out === 'termination' && <p className="flex items-start gap-1 rounded-ctl bg-bad-soft p-2 text-sm text-bad"><Icon of="warning" size="badge" />سهم کسب‌نشده برمی‌گردد، ضمانت مقصر ضبط و پرونده فسخ می‌شود.</p>}
         <Field label="توافق یا رأی" error={f.errors.note}><Textarea value={f.values.note} onChange={(v) => f.set('note', v)} /></Field>
         <FormError message={f.errors.form ?? f.errors.outcome} />

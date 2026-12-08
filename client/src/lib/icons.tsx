@@ -8,6 +8,7 @@
  */
 import type { ComponentType } from 'react';
 import IconAlertTriangle from '@tabler/icons-react/icons/IconAlertTriangle';
+import IconPlus from '@tabler/icons-react/icons/IconPlus';
 import IconArrowBackUp from '@tabler/icons-react/icons/IconArrowBackUp';
 import IconBuildingBank from '@tabler/icons-react/icons/IconBuildingBank';
 import IconBuildingSkyscraper from '@tabler/icons-react/icons/IconBuildingSkyscraper';
@@ -116,6 +117,7 @@ const ICONS = {
   themeLight: IconSun,
   themeDark: IconMoon,
   selected: IconCheck,
+  add: IconPlus,
   upload: IconUpload,
   remove: IconTrash,
   font: IconTypography,

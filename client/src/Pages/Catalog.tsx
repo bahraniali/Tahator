@@ -6,14 +6,15 @@
  * Never: hides that a package contains services.
  */
 import { useState } from 'react';
-import { get, post } from '../lib/api.ts';
-import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useLoad } from '../Components/ui.tsx';
+import { post } from '../lib/api.ts';
+import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, useForm } from '../Components/ui.tsx';
 import { useQuery } from '../lib/router.tsx';
 import { CategoryPicker } from '../Components/CategoryPicker.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { can, useMe } from '../main.tsx';
 import { LINE_KIND_LABEL, NAV_LABEL, OFFERING_KIND_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { usePageData } from '../lib/page.ts';
+import { PartyPicker } from '../Components/QuickCreate.tsx';
 
 interface Line { id?: number; lineKind: 'goods' | 'service'; title: string; priceRials: number }
 interface Offering { id: number; supplierPartyId: number; supplierName: string; category: string; title: string; kind: string; unit: string | null; cashPriceRials: number | null; barterPriceRials: number | null; monthlyCapacity: number | null; region: string | null; lines: Line[] }
@@ -52,7 +53,6 @@ export function Catalog() {
 }
 
 function NewOffering(props: { open: boolean; onClose: () => void; onDone: () => void }) {
-  const parties = useLoad(() => (props.open ? get<{ id: number; name: string; roles: string[] }[]>('parties.list') : Promise.resolve([])), [props.open]);
   const f = useForm({ supplierPartyId: '', categoryId: '', title: '', kind: 'goods', unit: '', cashPriceRials: null as number | null, barterPriceRials: null as number | null, region: '', lines: [] as Line[] });
   const [line, setLine] = useState<{ lineKind: 'goods' | 'service'; title: string; priceRials: number | null }>({ lineKind: 'goods', title: '', priceRials: null });
   const addLine = () => {
@@ -67,7 +67,7 @@ function NewOffering(props: { open: boolean; onClose: () => void; onDone: () => 
         await post('offerings.create', {}, { ...v, supplierPartyId: Number(v.supplierPartyId), categoryId: Number(v.categoryId) || undefined, cashPriceRials: v.cashPriceRials ?? undefined, barterPriceRials: v.barterPriceRials ?? undefined, lines: isPackage ? v.lines : [] }, key);
         f.reset(); props.onDone();
       })}>
-        <Field label="تأمین‌کننده یا پیمانکار" error={f.errors.supplierPartyId}><Select value={f.values.supplierPartyId} onChange={(v) => f.set('supplierPartyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => p.roles.includes('supplier') || p.roles.includes('service_provider')).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
+        <Field label="تأمین‌کننده یا پیمانکار" error={f.errors.supplierPartyId}><PartyPicker active={props.open} roles={['supplier', 'service_provider']} value={f.values.supplierPartyId} onChange={(v) => f.set('supplierPartyId', v)} /></Field>
         <Field label="نوع" error={f.errors.kind}><Select value={f.values.kind} onChange={(v) => f.set('kind', v)} options={Object.entries(OFFERING_KIND_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
         <Field label="دسته" error={f.errors.category}><CategoryPicker value={f.values.categoryId} kind={f.values.kind === 'package' ? undefined : f.values.kind as 'goods'} onChange={(id, node) => { f.set('categoryId', id); if (!f.values.unit && node?.units[0]) f.set('unit', node.units[0]); }} /></Field>
         <Field label="عنوان" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} /></Field>

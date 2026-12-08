@@ -98,6 +98,20 @@ try {
   await check(b.page, '02-board-mobile');
   await b.tap(b.page.getByRole('button', { name: 'پرونده تازه' }));
   await b.page.fill('#nc-title', 'نمای سنگی برج نارون در برابر واحد');
+  // 0.3: a party that is not in the list yet is made from inside the form, and comes back selected
+  const ncParty = b.page.locator('#nc-party');
+  if ((await ncParty.getAttribute('data-picker')) === 'sheet') await ncParty.click();
+  await b.tap(b.page.locator('[data-create]').filter({ hasText: 'طرف تازه' }).first());
+  await b.page.fill('#np-name', 'سنگ‌بری زاگرس');
+  await b.page.getByRole('checkbox', { name: 'تأمین‌کننده' }).check();
+  await check(b.page, '02b-new-party-inside-case');
+  await b.page.getByRole('dialog', { name: 'طرف تازه', exact: true }).getByRole('button', { name: 'ثبت' }).click();
+  await b.page.getByRole('dialog', { name: 'طرف تازه', exact: true }).waitFor({ state: 'detached' });
+  await b.page.locator('#nc-title').waitFor(); // the new-case form is still open with its title kept
+  if ((await b.page.locator('#nc-title').inputValue()) !== 'نمای سنگی برج نارون در برابر واحد') throw new Error('new party reset the case form');
+  const picked = await b.page.locator('#nc-party').evaluate((el) => (el.getAttribute('data-picker') === 'sheet' ? el.textContent : el.querySelector('[aria-checked="true"]')?.textContent) ?? '');
+  if (!picked.includes('سنگ‌بری زاگرس')) throw new Error(`new party not selected: ${picked}`);
+  record('کارگزار: طرف تازه از داخل فرم پرونده', b.taps(), 'طرف اول → طرف تازه → نام و نقش → ذخیره؛ همان طرف انتخاب می‌شود');
   await choose(b.page, b.page.locator('#nc-party'), 'ساختمان‌سازی نارون');
   await b.tap(b.page.getByRole('button', { name: 'باز کردن پرونده' }));
   await b.page.waitForURL(/\/cases\/\d+/);

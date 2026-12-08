@@ -15,6 +15,7 @@ import { COMMITTEE_DECISION_LABEL, DEAL_STATUS_LABEL, GUARANTEE_KIND_LABEL, LEG_
 import { showDay } from '../../../../shared/time.ts';
 import type { CaseData } from '../CaseShow.tsx';
 import { Icon } from '../../lib/icons.tsx';
+import { PartyPicker } from '../../Components/QuickCreate.tsx';
 
 export interface Leg { id: number; fromPartyId: number; fromName: string; toPartyId: number; toName: string; kind: string; title: string; assetId: number | null; assetTitle: string | null; shareBp: number | null; valueRials: number; dueDay: string | null; condition: string | null; autoBalance: boolean }
 export interface DealData {
@@ -314,7 +315,6 @@ function PlatformGuarantee(props: { d: DealData; onDone: () => void }) {
 
 function FullIntermediary(props: { d: DealData; onDone: () => void }) {
   const [open, setOpen] = useState(false);
-  const parties = useLoad(() => (open ? get<{ id: number; name: string; roles: string[] }[]>('parties.list') : Promise.resolve([])), [open]);
   const assets = useLoad(() => (open ? get<{ id: number; title: string; ownerPartyId: number; committedBp: number }[]>('assets.list') : Promise.resolve([])), [open]);
   const f = useForm({ supplierPartyId: '', builderPartyId: '', title: '', valueRials: null as number | null, assetId: '', sharePct: '', dueDay: '' });
   if (!open) return <Button variant="ghost" onClick={() => setOpen(true)}>واسط کامل</Button>;
@@ -326,8 +326,8 @@ function FullIntermediary(props: { d: DealData; onDone: () => void }) {
         setOpen(false); props.onDone();
       })}>
         <p className="text-sm text-muted">مجموعه نقد می‌خرد و در برابر سهم ملک می‌دهد؛ از صندوق.</p>
-        <Field label="تأمین‌کننده" error={f.errors.supplierPartyId}><Select value={f.values.supplierPartyId} onChange={(v) => f.set('supplierPartyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => p.roles.includes('supplier') || p.roles.includes('service_provider')).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
-        <Field label="سازنده" error={f.errors.builderPartyId}><Select value={f.values.builderPartyId} onChange={(v) => f.set('builderPartyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => p.roles.includes('builder')).map((p) => ({ value: String(p.id), label: p.name }))} /></Field>
+        <Field label="تأمین‌کننده" error={f.errors.supplierPartyId}><PartyPicker roles={['supplier', 'service_provider']} value={f.values.supplierPartyId} onChange={(v) => f.set('supplierPartyId', v)} /></Field>
+        <Field label="سازنده" error={f.errors.builderPartyId}><PartyPicker roles={['builder']} value={f.values.builderPartyId} onChange={(v) => f.set('builderPartyId', v)} /></Field>
         <Field label="کالا یا خدمت" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} /></Field>
         <Field label="ارزش" error={f.errors.valueRials}><MoneyInput rials={f.values.valueRials} onChange={(v) => f.set('valueRials', v)} /></Field>
         <Field label="دارایی سازنده" error={f.errors.assetId}><Select value={f.values.assetId} onChange={(v) => f.set('assetId', v)} placeholder={UI_LABEL.choose} options={(assets.data ?? []).filter((a) => a.ownerPartyId === builder).map((a) => ({ value: String(a.id), label: `${a.title} — آزاد ${pct(10000 - a.committedBp)}` }))} /></Field>
@@ -341,7 +341,6 @@ function FullIntermediary(props: { d: DealData; onDone: () => void }) {
 
 function Children(props: { d: DealData; active: boolean; onChange: () => void }) {
   const me = useMe();
-  const parties = useLoad(() => get<{ id: number; name: string; roles: string[] }[]>('parties.list'));
   const f = useForm({ supplierPartyId: '' });
   const total = props.d.children.reduce((s, ch) => s + (ch.shareBp ?? 0), 0);
   return (
@@ -359,7 +358,7 @@ function Children(props: { d: DealData; active: boolean; onChange: () => void })
         )}
         {props.active && can(me, 'cases.write') && ['intake', 'screening', 'qualification', 'structuring'].includes(props.d.stageKey) && (
           <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={f.submit(async (v, key) => { await post('cases.child', { id: props.d.caseId }, { supplierPartyId: Number(v.supplierPartyId) }, key); f.reset(); props.onChange(); })}>
-            <div className="min-w-60 flex-1"><Field label="تأمین‌کننده" error={f.errors.supplierPartyId ?? f.errors.form}><Select value={f.values.supplierPartyId} onChange={(v) => f.set('supplierPartyId', v)} placeholder={UI_LABEL.choose} options={(parties.data ?? []).filter((p) => p.roles.includes('supplier') || p.roles.includes('service_provider')).map((p) => ({ value: String(p.id), label: p.name }))} /></Field></div>
+            <div className="min-w-60 flex-1"><Field label="تأمین‌کننده" error={f.errors.supplierPartyId ?? f.errors.form}><PartyPicker roles={['supplier', 'service_provider']} value={f.values.supplierPartyId} onChange={(v) => f.set('supplierPartyId', v)} /></Field></div>
             <Button type="submit" busy={f.busy}>زیرپرونده تازه</Button>
           </form>
         )}
