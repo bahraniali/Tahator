@@ -288,6 +288,15 @@ try {
   await a.page.goto(`${base}/settings/roles`);
   await a.page.getByText('مدیرعامل (فقط دیدن)').waitFor();
   await check(a.page, '27-roles');
+  // 0.3: a new role by copying a ready one and ticking permissions
+  await a.page.getByRole('button', { name: 'نقش تازه' }).click();
+  const rd = a.page.getByRole('dialog', { name: 'نقش تازه' });
+  await rd.locator('#role-name').fill('حقوقی ارشد');
+  await choose(a.page, rd.locator('[data-picker]').first(), 'حقوقی');
+  await rd.getByRole('checkbox', { name: /دیدن کد ملی/ }).waitFor();
+  await check(a.page, '27e-new-role');
+  await rd.getByRole('button', { name: 'ثبت' }).click();
+  await a.page.getByRole('heading', { name: 'حقوقی ارشد' }).waitFor();
   // the fixed category tree: switch a subcategory off and back with undo, then pick one in two taps on «کالا و خدمات»
   await a.page.goto(`${base}/settings/categories`);
   await a.page.getByRole('heading', { name: 'آهن‌آلات' }).waitFor();

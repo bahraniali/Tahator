@@ -12,6 +12,7 @@
 - `server/migrations/0008_categories.sql` — Fixed two-level category tree for goods and services (product meeting 1, owner request 2026-12-07).
 - `server/migrations/0009_contract_library.sql` — 0.3 phase 2 (owner 2026-12-08): Settings → «قراردادها» and «فهرست قیمت».
 - `server/migrations/0010_proformas.sql` — 0.3 phase 2 (owner 2026-12-08, meeting 2 §8–9): the quote («پیش‌فاکتور») built like ordering from a menu.
+- `server/migrations/0011_roles.sql` — 0.3 phase 3 (owner 2026-12-08): new roles with chosen permissions, and changed permissions for the ready roles.
 
 ## Scripts
 
@@ -53,3 +54,4 @@
 - `docs/decisions/0021-fixed-categories.md` — 0021 A fixed category tree for goods and services
 - `docs/decisions/0022-ci-signing.md` — 0022 Releases are signed in GitHub with a second key
 - `docs/decisions/0023-contract-library-and-proforma.md` — 0023 Contract library, price list and the menu quote
+- `docs/decisions/0024-custom-roles.md` — 0024 New roles and changed permissions

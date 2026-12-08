@@ -1,5 +1,5 @@
 /**
- * Sign-in, sessions, users and roles.
+ * Sign-in, sessions and users; what roles may do lives in roles.ts.
  *
  * Rules: sign-in never reveals whether a username exists (same work and same answer); five failures lock the account for 15 minutes;
  * session tokens are stored only as hashes; the system serves one company, created once at install; there is always at least one active admin;
@@ -7,8 +7,9 @@
  * ends all their sessions at once.
  * Never: stores or logs a password or a raw session token.
  */
-import type { Actor, Deps, Permission, Role, StaffRole } from '../context.ts';
-import { ALL_PERMISSIONS, audit, nowIso, requirePerm, ROLE_PERMISSIONS } from '../context.ts';
+import type { Actor, Deps, Role, StaffRole } from '../context.ts';
+import { audit, nowIso, requirePerm } from '../context.ts';
+import { assignableRoles, resolveRoles } from './roles.ts';
 import { DUMMY_HASH, hashPassword, sha256, token, verifyPassword } from '../../lib/crypto.ts';
 import { DomainError, ensure, Forbidden, NotFound, Unauthenticated } from '../../lib/errors.ts';
 import { mapAsync } from '../../lib/async.ts';
@@ -19,8 +20,6 @@ const SESSION_DAYS = 14;
 const LOCK_AFTER = 5;
 const LOCK_MINUTES = 15;
 const SEEN_WRITE_MS = 5 * 60_000;
-
-export const STAFF_ROLES: StaffRole[] = ['admin', 'broker', 'risk', 'appraiser', 'committee', 'legal', 'finance', 'inspector', 'viewer'];
 
 interface UserRow { id: number; username: string; display_name: string; password_hash: string; kind: 'staff' | 'party'; party_id: number | null; active: number; failed_count: number; locked_until: string | null }
 
@@ -63,7 +62,8 @@ async function addRoles(deps: Deps, userId: number, roles: Role[]): Promise<void
 /** Adds a staff member with roles. */
 export async function createStaffUser(deps: Deps, actor: Actor, input: { username: string; displayName: string; password: string; roles: StaffRole[] }): Promise<number> {
   requirePerm(actor, 'users.manage');
-  ensure(input.roles.length > 0 && input.roles.every((r) => STAFF_ROLES.includes(r)), 'دست‌کم یک نقش درست انتخاب کنید.', 'roles');
+  const ok = await assignableRoles(deps);
+  ensure(input.roles.length > 0 && input.roles.every((r) => ok.includes(r)), 'دست‌کم یک نقش درست انتخاب کنید.', 'roles');
   return await deps.db.tx(async () => {
       const id = await insertUser(deps, input.username, input.displayName, input.password, 'staff', null);
       await addRoles(deps, id, input.roles);
@@ -91,7 +91,8 @@ export async function setRoles(deps: Deps, actor: Actor, userId: number, roles: 
   if (userId === actor.userId) throw new Forbidden('نقش خودتان را نمی‌توانید عوض کنید؛ از مدیر دیگری بخواهید.');
   const u = await deps.db.q.selectFrom('users').select('id').where('id', '=', userId).where('kind', '=', 'staff').executeTakeFirst();
   if (!u) throw new NotFound();
-  ensure(roles.length > 0 && roles.every((r) => STAFF_ROLES.includes(r)), 'دست‌کم یک نقش درست انتخاب کنید.', 'roles');
+  const ok = await assignableRoles(deps);
+  ensure(roles.length > 0 && roles.every((r) => ok.includes(r)), 'دست‌کم یک نقش درست انتخاب کنید.', 'roles');
   await deps.db.tx(async () => {
         await deps.db.q.deleteFrom('user_roles').where('user_id', '=', userId).execute();
         await addRoles(deps, userId, roles);
@@ -136,23 +137,6 @@ export async function setUserPassword(deps: Deps, actor: Actor, userId: number, 
     await deps.db.q.deleteFrom('sessions').where('user_id', '=', userId).execute();
     await audit(deps, actor, 'user.password', 'user', userId);
   });
-}
-
-/** Settings → «نقش‌ها»: every staff role, what it may do, and how many active people hold it; plus the portal. */
-export async function rolesOverview(deps: Deps, actor: Actor) {
-  requirePerm(actor, 'users.manage');
-  const counts = await deps.db.q.selectFrom('user_roles as r').innerJoin('users as u', 'u.id', 'r.user_id')
-    .select(['r.role', sql<number>`COUNT(*)`.as('n')]).where('u.active', '=', 1).groupBy('r.role').execute();
-  const count = (role: string) => Number(counts.find((c) => c.role === role)?.n ?? 0);
-  return {
-    roles: STAFF_ROLES.map((role) => ({
-      role,
-      people: count(role),
-      permissions: (role === 'admin' ? ALL_PERMISSIONS : ROLE_PERMISSIONS[role]) as Permission[],
-    })),
-    portal: { people: count('party') },
-    all: ALL_PERMISSIONS,
-  };
 }
 
 export interface LoginResult { token: string; csrf: string }
@@ -202,8 +186,10 @@ export async function actorFromSession(deps: Deps, raw: string | undefined): Pro
   if (now.getTime() - Date.parse(s.last_seen_at) > SEEN_WRITE_MS) {
     await deps.db.q.updateTable('sessions').set({ last_seen_at: now.toISOString() }).where('id_hash', '=', sha256(raw)).execute();
   }
-  const roles = (await deps.db.q.selectFrom('user_roles').select('role').where('user_id', '=', u.id).execute()).map((r) => r.role as Role);
-  return { actor: { userId: u.id, kind: u.kind, roles, partyId: u.party_id, name: u.display_name }, csrf: s.csrf };
+  const keys = (await deps.db.q.selectFrom('user_roles').select('role').where('user_id', '=', u.id).execute()).map((r) => r.role as Role);
+  if (u.kind !== 'staff') return { actor: { userId: u.id, kind: u.kind, roles: keys, partyId: u.party_id, name: u.display_name }, csrf: s.csrf };
+  const { permissions, roles, names } = await resolveRoles(deps, keys);
+  return { actor: { userId: u.id, kind: u.kind, roles, partyId: u.party_id, name: u.display_name, permissions, roleNames: names }, csrf: s.csrf };
 }
 
 /** Ends a session. */

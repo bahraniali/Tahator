@@ -39,6 +39,7 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 4. Hosting and backup provider; domain; Bale bot token.
 
 ## Log
+- 2026-12-08 0.3 phase 3 (0024): Settings → «نقش‌ها» makes new roles (copy from a ready role, tick permissions, sensitive ones marked) and changes or resets a ready role's permissions; resolved per request.
 - 2026-12-08 0.3 phase 2 (0023): Settings → «قراردادها» (templates and clauses, versions approved by a second person), «فهرست قیمت» (prices.write), case tab «پیش‌فاکتور» as a menu with cart and balance; the party accepts or rejects in the portal; accepted → deal legs.
 - 2026-12-08 owner: every remaining feature goes into the next version (0.3), in phases; tell the owner when it is ready for «نسخه بساز». 0.3 phase 1: «+ طرف تازه» / «+ پروژه تازه» inside every party and project picker (QuickCreate.tsx), also when the list is empty; dialogs render through a portal so a nested form never submits the outer one.
 - 2026-12-08 owner said «نسخه بساز»: 0.2.0, phone-signed (servers trust only the phone key until the one-time root step after installing it).

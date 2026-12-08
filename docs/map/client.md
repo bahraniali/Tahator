@@ -47,14 +47,15 @@
   - calls: requests.create, requests.matches, requests.openCase
 - `client/src/Pages/Rfq.tsx` — A request for quotes — exports: RfqShow
   - calls: rfqs.award, rfqs.quote
-- `client/src/Pages/Roles.tsx` — Settings → «نقش‌ها» — exports: Roles
+- `client/src/Pages/Roles.tsx` — Settings → «نقش‌ها» — exports: RoleInfo, roleLabel, Roles
+  - calls: roles.active, roles.create, roles.reset, roles.save
 - `client/src/Pages/Setup.tsx` — First run on a new server (/setup) — exports: Setup
   - calls: setup.complete
 - `client/src/Pages/Today.tsx` — «امروز» — exports: Today
 - `client/src/Pages/Updates.tsx` — Settings → «به‌روزرسانی» — exports: Updates
   - calls: updates.cancel, updates.install, updates.rollback
 - `client/src/Pages/Users.tsx` — Staff and portal users — exports: Users
-  - calls: users.active, users.create, users.password, users.roles
+  - calls: roles.show, users.active, users.create, users.password, users.roles
 - `client/src/Pages/case/ContractPanel.tsx` — The contract tab — exports: ContractPanel
   - calls: contracts.amend, contracts.draft, contracts.register, contracts.sign
 - `client/src/Pages/case/DealPanel.tsx` — The deal tab — exports: Leg, DealData, useDeal, DealPanel

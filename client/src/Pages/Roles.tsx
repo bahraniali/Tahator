@@ -1,17 +1,23 @@
 /**
- * Settings → «نقش‌ها»: each staff role with how many people hold it and what it may do, grouped; the portal last.
+ * Settings → «نقش‌ها»: each role with how many people hold it and what it may do; «نقش تازه» by ticking permissions (optionally copied
+ * from a ready role, whose tasks it then takes); a ready role's permissions can be changed and put back.
  *
- * Rules: read-only and built from the server's own permission table (the same one that guards every route), so it cannot disagree;
- *        roles are given to people on «کاربران».
+ * Rules: built from the server's own permission table (the same one that guards every route), so it cannot disagree; sensitive
+ *        permissions carry a warning; the system manager is locked; «پیش‌فرض» offers «برگرداندن» instead of a question.
  * Never: decides a permission here; shows permissions a role does not have as if it had them.
  */
+import { useState } from 'react';
 import { usePageData } from '../lib/page.ts';
+import { post } from '../lib/api.ts';
 import { Icon } from '../lib/icons.tsx';
-import { Card, cx, ErrorBox, PageHeader, Skeleton } from '../Components/ui.tsx';
+import { Badge, Button, Card, cx, Dialog, ErrorBox, Field, FormError, Input, PageHeader, Select, Skeleton, useForm, useToast } from '../Components/ui.tsx';
 import { Link } from '../lib/router.tsx';
-import { NAV_LABEL, PERMISSION_GROUPS, PERMISSION_LABEL, STAFF_ROLE_LABEL } from '../../../shared/glossary.ts';
+import { NAV_LABEL, PERMISSION_GROUPS, PERMISSION_LABEL, STAFF_ROLE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 
-interface Data { roles: { role: string; people: number; permissions: string[] }[]; portal: { people: number } }
+export interface RoleInfo { role: string; name: string | null; builtin: boolean; changed: boolean; baseRole: string | null; active: boolean; locked: boolean; people: number; permissions: string[] }
+interface Data { roles: RoleInfo[]; portal: { people: number }; all: string[]; sensitive: string[]; defaults: Record<string, string[]> }
+
+export const roleLabel = (r: Pick<RoleInfo, 'role' | 'name'>) => r.name ?? STAFF_ROLE_LABEL[r.role] ?? r.role;
 
 function People(props: { n: number }) {
   return (
@@ -23,36 +29,17 @@ function People(props: { n: number }) {
 
 export function Roles() {
   const q = usePageData<Data>();
+  const [edit, setEdit] = useState<RoleInfo | 'new' | null>(null);
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   return (
     <div className="space-y-3">
-      <PageHeader title={NAV_LABEL.roles} actions={<Link to="/users" className="flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-brand"><Icon of="users" /> {NAV_LABEL.users}</Link>} />
+      <PageHeader title={NAV_LABEL.roles} actions={<>
+        <Button onClick={() => setEdit('new')}>نقش تازه</Button>
+        <Link to="/users" className="flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-brand"><Icon of="users" /> {NAV_LABEL.users}</Link>
+      </>} />
       {!q.data ? <Skeleton lines={6} /> : (
         <div className="grid gap-3 md:grid-cols-2">
-          {q.data.roles.map((r) => (
-            <Card key={r.role}>
-              <div className="mb-2 flex items-center justify-between">
-                <h2 className="font-bold">{STAFF_ROLE_LABEL[r.role] ?? r.role}</h2>
-                <People n={r.people} />
-              </div>
-              {r.role === 'admin' ? <p className="flex items-center gap-2 text-sm"><Icon of="selected" size="badge" /> همهٔ کارها</p> : (
-              <div className="space-y-2">
-                {PERMISSION_GROUPS.map((g) => {
-                  const has = g.perms.filter((p) => r.permissions.includes(p));
-                  if (!has.length) return null;
-                  return (
-                    <div key={g.label} className="flex gap-2 text-sm">
-                      <span className="w-24 shrink-0 text-muted">{g.label}</span>
-                      <span className="flex flex-wrap content-start items-start gap-1">
-                        {has.map((p) => <span key={p} className="rounded-full bg-sunken px-2 py-0.5 text-xs">{PERMISSION_LABEL[p] ?? p}</span>)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-              )}
-            </Card>
-          ))}
+          {q.data.roles.map((r) => <RoleCard key={r.role} r={r} data={q.data!} onEdit={() => setEdit(r)} onChange={q.reload} />)}
           <Card>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="font-bold">درگاه طرف‌ها</h2>
@@ -63,6 +50,107 @@ export function Roles() {
           </Card>
         </div>
       )}
+      {q.data && edit && <RoleEditor data={q.data} r={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); q.reload(); }} />}
     </div>
+  );
+}
+
+function RoleCard(props: { r: RoleInfo; data: Data; onEdit: () => void; onChange: () => void }) {
+  const toast = useToast();
+  const r = props.r;
+  const reset = async () => {
+    const before = r.permissions;
+    await post('roles.reset', { key: r.role }, {});
+    toast({ tone: 'ok', text: `«${roleLabel(r)}» به پیش‌فرض برگشت.`, undo: () => void post('roles.save', { key: r.role }, { permissions: before }).then(props.onChange) });
+    props.onChange();
+  };
+  const toggle = async () => {
+    try { await post('roles.active', { key: r.role }, { active: !r.active }); props.onChange(); }
+    catch (e) { toast({ tone: 'bad', text: (e as Error).message }); }
+  };
+  return (
+    <Card>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className={cx('font-bold', !r.active && 'text-muted line-through')}>{roleLabel(r)}</h2>
+          <div className="flex flex-wrap gap-1">
+            {!r.builtin && <Badge tone="brand">نقش تازه</Badge>}
+            {r.changed && <Badge tone="warn">تغییر داده‌شده</Badge>}
+            {r.baseRole && <Badge>کارهای {STAFF_ROLE_LABEL[r.baseRole]}</Badge>}
+          </div>
+        </div>
+        <People n={r.people} />
+      </div>
+      {r.locked ? <p className="flex items-center gap-2 text-sm"><Icon of="locked" size="badge" /> همهٔ کارها (قفل)</p> : (
+        <div className="space-y-2">
+          {PERMISSION_GROUPS.map((g) => {
+            const has = g.perms.filter((p) => r.permissions.includes(p));
+            if (!has.length) return null;
+            return (
+              <div key={g.label} className="flex gap-2 text-sm">
+                <span className="w-24 shrink-0 text-muted">{g.label}</span>
+                <span className="flex flex-wrap content-start items-start gap-1">
+                  {has.map((p) => <span key={p} className={cx('rounded-full px-2 py-0.5 text-xs', props.data.sensitive.includes(p) ? 'bg-warn-soft text-warn' : 'bg-sunken')}>{PERMISSION_LABEL[p] ?? p}</span>)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {!r.locked && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={props.onEdit}>ویرایش</Button>
+          {r.changed && <Button variant="ghost" onClick={() => void reset()}>پیش‌فرض</Button>}
+          {!r.builtin && <Button variant="ghost" onClick={() => void toggle()}>{r.active ? 'خاموش کردن' : 'روشن کردن'}</Button>}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function RoleEditor(props: { data: Data; r: RoleInfo | null; onClose: () => void; onDone: () => void }) {
+  const r = props.r;
+  const f = useForm({ name: r?.name ?? '', baseRole: r?.baseRole ?? '', permissions: r?.permissions ?? ([] as string[]) });
+  const toggle = (p: string) => f.set('permissions', f.values.permissions.includes(p) ? f.values.permissions.filter((x) => x !== p) : [...f.values.permissions, p]);
+  const custom = !r || !r.builtin;
+  const ready = props.data.roles.filter((x) => x.builtin && !x.locked);
+  return (
+    <Dialog open onClose={props.onClose} title={r ? `ویرایش «${roleLabel(r)}»` : 'نقش تازه'}>
+      <form className="space-y-3" onSubmit={f.submit(async (v, key) => {
+        const body = { name: custom ? v.name : undefined, baseRole: custom ? v.baseRole || null : undefined, permissions: v.permissions };
+        if (r) await post('roles.save', { key: r.role }, body, key); else await post('roles.create', {}, body, key);
+        props.onDone();
+      })}>
+        {custom && <Field label="نام" error={f.errors.name}><Input id="role-name" value={f.values.name} onChange={(v) => f.set('name', v)} placeholder="مثل: حقوقی ارشد" /></Field>}
+        {custom && (
+          <Field label="کپی از (کارها و تأییدهای همین نقش را هم می‌گیرد)" error={f.errors.baseRole}>
+            <Select value={f.values.baseRole} placeholder="هیچ‌کدام" onChange={(v) => { f.set('baseRole', v); if (v) f.set('permissions', [...(props.data.defaults[v] ?? [])]); }}
+              options={ready.map((x) => ({ value: x.role, label: roleLabel(x) }))} />
+          </Field>
+        )}
+        <fieldset className="space-y-3">
+          <legend className="mb-1 text-sm font-medium">دسترسی‌ها</legend>
+          {PERMISSION_GROUPS.map((g) => (
+            <div key={g.label}>
+              <p className="mb-1 text-xs font-bold text-muted">{g.label}</p>
+              <div className="flex flex-wrap gap-2">
+                {g.perms.map((p) => {
+                  const warn = props.data.sensitive.includes(p);
+                  return (
+                    <label key={p} className={cx('flex min-h-11 items-center gap-2 rounded-ctl border px-3 text-sm', warn ? 'border-warn' : 'border-line')}>
+                      <input type="checkbox" checked={f.values.permissions.includes(p)} onChange={() => toggle(p)} />
+                      {PERMISSION_LABEL[p] ?? p}{warn && <span className="text-xs text-warn">حساس</span>}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          {f.errors.permissions && <p className="text-sm text-bad" role="alert">{f.errors.permissions}</p>}
+        </fieldset>
+        <FormError message={f.errors.form} />
+        <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
+      </form>
+    </Dialog>
   );
 }

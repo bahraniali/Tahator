@@ -34,6 +34,9 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   viewer: ['parties.read', 'cases.read', 'ledger.read', 'reports.read', 'documents.read'],
 };
 
+/** Permissions shown with a warning on the roles page (private data, money, the system). */
+export const SENSITIVE_PERMISSIONS: Permission[] = ['sealed.read', 'ledger.write', 'liquidity.write', 'investors.write', 'prices.write', 'users.manage', 'system.update', 'settings.write'];
+
 /** Admin-only permissions (no other role carries them): managing users, software updates and company settings such as the main colour. */
 export const ALL_PERMISSIONS: Permission[] = [...new Set(Object.values(ROLE_PERMISSIONS).flat()), 'users.manage', 'system.update', 'settings.write'];
 
@@ -44,6 +47,10 @@ export interface Actor {
   roles: Role[];
   partyId: number | null;
   name: string;
+  /** The permissions resolved from the roles table at sign-in (decision 0024); when absent, the ready roles' defaults apply. */
+  permissions?: Permission[];
+  /** The names of the person's own roles, for the menu («حقوقی ارشد»); absent for ready roles only (labels come from the glossary). */
+  roleNames?: string[];
 }
 
 /** A notification channel (the owner reads Bale); tests use a fake. */
@@ -66,7 +73,8 @@ export interface Deps {
 export function can(actor: Actor, perm: Permission): boolean {
   if (actor.kind !== 'staff') return false;
   if (actor.roles.includes('admin')) return true;
-  return actor.roles.some((r) => r !== 'party' && ROLE_PERMISSIONS[r as StaffRole].includes(perm));
+  if (actor.permissions) return actor.permissions.includes(perm);
+  return actor.roles.some((r) => r !== 'party' && !!ROLE_PERMISSIONS[r as StaffRole]?.includes(perm));
 }
 
 /** Throws Forbidden unless the actor holds the permission. */
