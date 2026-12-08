@@ -14,7 +14,9 @@ import { DomainError, ensure, Forbidden, NotFound } from '../../lib/errors.ts';
 import { addDays } from '../../../../shared/time.ts';
 import { BARTER_TYPES, latestTemplateId, PHASES, phaseOf, templateDef, type BarterType, type Phase, type StageDef } from './templates.ts';
 import { assertParty } from '../parties/parties.ts';
-import { PHASE_LABEL } from '../../../../shared/glossary.ts';
+import { CASE_TIMELINE_LABEL, PHASE_LABEL } from '../../../../shared/glossary.ts';
+import { markCurrent, needFlow, type TimelineStep } from './needFlow.ts';
+import { caseDocuments } from '../documents/caseDocuments.ts';
 import { resolveRoles } from '../auth/roles.ts';
 import { mapAsync } from '../../lib/async.ts';
 import { idOf, changed } from '../../db/db.ts';
@@ -27,7 +29,7 @@ export type Side = 'builder' | 'supplier' | 'buyer' | 'investor' | 'platform' | 
 export interface CaseRow {
   id: number; number: string; kind: CaseKind; barter_type: BarterType | null; title: string; template_id: number; stage_key: string; stage_entered_at: string;
   status: 'active' | 'closed' | 'rejected' | 'cancelled'; status_reason: string | null; on_hold: number; on_hold_reason: string | null; on_hold_until: string | null; disputed: number;
-  owner_user_id: number | null; parent_case_id: number | null; request_id: number | null; project_id: number | null; created_at: string; closed_at: string | null;
+  owner_user_id: number | null; parent_case_id: number | null; contract_group: number | null; request_id: number | null; project_id: number | null; created_at: string; closed_at: string | null;
 }
 export interface TaskRow {
   id: number; case_id: number; stage_key: string; key: string; title: string; role: Role; mandatory: number; needs_review: number; state: TaskState;
@@ -459,16 +461,57 @@ export async function caseExperts(deps: Deps, caseId: number) {
 
 /** The need cards of a case (open first). */
 export async function caseNeeds(deps: Deps, caseId: number) {
-  return (await deps.db.q.selectFrom('case_needs as n').leftJoin('categories as k', 'k.id', 'n.category_id')
+  const own = await deps.db.q.selectFrom('cases').select(['kind', 'stage_key', 'status']).where('id', '=', caseId).executeTakeFirst();
+  const rows = (await deps.db.q.selectFrom('case_needs as n').leftJoin('categories as k', 'k.id', 'n.category_id')
     .leftJoin('quotes as wq', 'wq.id', 'n.awarded_quote_id').leftJoin('parties as wp', 'wp.id', 'wq.supplier_party_id')
+    .leftJoin('cases as dc', 'dc.id', 'n.deal_case_id')
     .select(['n.id', 'n.title', 'n.category_id as categoryId', 'k.name as categoryName', 'n.mode', 'n.against', 'n.quantity', 'n.est_value_rials as estValueRials', 'n.note', 'n.status', 'n.status_reason as statusReason',
       'n.awarded_quote_id as awardedQuoteId', 'wp.name as winnerName', 'wq.supplier_party_id as winnerPartyId', 'n.deal_case_id as dealCaseId',
-      sql<number | null>`(SELECT MAX(r.id) FROM rfqs r WHERE r.need_id = n.id AND r.status <> 'cancelled')`.as('rfqId')])
+      'dc.number as dealNumber', 'dc.stage_key as dealStage', 'dc.status as dealStatus', 'dc.contract_group as dealGroup',
+      sql<number | null>`(SELECT MAX(r.id) FROM rfqs r WHERE r.need_id = n.id AND r.status <> 'cancelled')`.as('rfqId'),
+      sql<number>`(SELECT COUNT(*) FROM quotes x JOIN rfqs r ON r.id = x.rfq_id WHERE r.need_id = n.id AND r.status <> 'cancelled')`.as('quoteCount')])
     .where('n.case_id', '=', caseId).orderBy(sql`n.status = 'open'`, 'desc').orderBy('n.id').execute()) as {
       id: number; title: string; categoryId: number | null; categoryName: string | null; mode: NeedMode; against: NeedAgainst | null; quantity: string | null;
       estValueRials: number | null; note: string | null; status: 'open' | 'resolved' | 'dropped'; statusReason: string | null;
-      awardedQuoteId: number | null; winnerName: string | null; winnerPartyId: number | null; dealCaseId: number | null; rfqId: number | null;
+      awardedQuoteId: number | null; winnerName: string | null; winnerPartyId: number | null; dealCaseId: number | null; dealNumber: string | null;
+      dealStage: string | null; dealStatus: string | null; dealGroup: number | null; rfqId: number | null; quoteCount: number | string;
     }[];
+  // a purchase carries its cards' contract itself
+  const ownStage = own?.kind === 'purchase' ? own.stage_key : null;
+  return rows.map(({ quoteCount, dealStage, dealStatus, ...n }) => ({
+    ...n, quoteCount: Number(quoteCount),
+    flow: needFlow({ ...n, quoteCount: Number(quoteCount), contractStage: dealStage ?? ownStage, contractStatus: dealStage ? dealStatus : own?.status ?? null }),
+  }));
+}
+
+/** The other contracts linked with a contract (same group), with whether each one's contract is signed. */
+export async function linkedContracts(deps: Deps, c: CaseRow) {
+  if (!c.contract_group) return [];
+  const rows = await deps.db.q.selectFrom('cases as k').select(['k.id', 'k.number', 'k.title', 'k.status', 'k.stage_key as stageKey',
+    sql<number>`EXISTS (SELECT 1 FROM deals d JOIN contracts t ON t.deal_id = d.id WHERE d.case_id = k.id AND t.status IN ('signed', 'registered'))`.as('signed')])
+    .where('k.contract_group', '=', c.contract_group).where('k.id', '<>', c.id).orderBy('k.id').execute();
+  return rows.map((r) => ({ id: r.id, number: r.number, title: r.title, status: r.status, stageKey: r.stageKey, signed: !!Number(r.signed) }));
+}
+
+/** The one timeline of a case: a request's four steps, a purchase's three, or a contract's own stages after the request's intake. */
+async function caseTimeline(deps: Deps, c: CaseRow, all: StageDef[], needs: Awaited<ReturnType<typeof caseNeeds>>): Promise<TimelineStep[]> {
+  const index = all.findIndex((s) => s.key === c.stage_key);
+  const past = (key: string) => { const i = all.findIndex((s) => s.key === key); return i >= 0 && index > i; };
+  const ended = c.status === 'closed';
+  if (c.parent_case_id) {
+    return markCurrent(all.filter((s) => s.key !== 'intake').map((s) => ({ key: s.key, name: s.name, done: all.indexOf(s) < index })), ended);
+  }
+  const live = needs.filter((n) => n.status !== 'dropped');
+  const done = live.filter((n) => n.flow.step === 'done' || n.flow.step === 'delivery' || n.status === 'resolved').length;
+  const supply = { key: 'supply', name: CASE_TIMELINE_LABEL.supply, done: live.length > 0 && live.every((n) => n.status !== 'open'),
+    detail: live.length ? `${done.toLocaleString('fa-IR')} از ${live.length.toLocaleString('fa-IR')} نیاز به قرارداد رسید` : 'هنوز نیازی ثبت نشده' };
+  const request = { key: 'request', name: CASE_TIMELINE_LABEL.request, done: past('intake') };
+  const close = { key: 'close', name: CASE_TIMELINE_LABEL.close, done: ended };
+  if (c.kind === 'purchase') return markCurrent([request, supply, close], ended);
+  const m = await deps.db.q.selectFrom('mandates').select('status').where('case_id', '=', c.id).executeTakeFirst();
+  const mandate = { key: 'mandate', name: CASE_TIMELINE_LABEL.mandate, done: m?.status === 'signed' && past('qualification'),
+    detail: m?.status === 'signed' ? (past('qualification') ? null : 'قرارداد امضا شد؛ ارزیابی سازنده مانده') : m ? 'منتظر امضای سازنده' : 'قرارداد کارگزاری تنظیم نشده' };
+  return markCurrent([request, mandate, supply, close], ended);
 }
 
 /** Which tabs of the case page are open in the current phase (the same rule the deal, quote and contract functions apply). */
@@ -500,6 +543,8 @@ export async function getCase(deps: Deps, actor: Actor, caseId: number) {
   const phase = phaseOf(stage);
   const index = all.findIndex((s) => s.key === c.stage_key);
   const project = c.project_id ? await deps.db.q.selectFrom('projects').select(['id', 'name']).where('id', '=', c.project_id).executeTakeFirst() : undefined;
+  const needs = await caseNeeds(deps, c.id);
+  const parent = c.parent_case_id ? await deps.db.q.selectFrom('cases').select(['id', 'number', 'title']).where('id', '=', c.parent_case_id).executeTakeFirst() : undefined;
   return {
     id: c.id, number: c.number, kind: c.kind, barterType: c.barter_type, title: c.title, status: c.status, statusReason: c.status_reason,
     stageKey: c.stage_key, stageName: stage.name, phase, onHold: !!c.on_hold, onHoldReason: c.on_hold_reason, disputed: !!c.disputed, parentCaseId: c.parent_case_id,
@@ -511,7 +556,12 @@ export async function getCase(deps: Deps, actor: Actor, caseId: number) {
       steps: all.filter((s) => phaseOf(s) === p).map((s) => ({ key: s.key, name: s.name, state: all.indexOf(s) < index || c.status === 'closed' ? 'done' : s.key === c.stage_key ? 'current' : 'todo' })),
     })),
     tabs: openTabs(phase, c.kind),
-    needs: await caseNeeds(deps, c.id),
+    needs,
+    timeline: await caseTimeline(deps, c, all, needs),
+    parent: parent ?? null,
+    documents: c.parent_case_id ? [] : await caseDocuments(deps, c),
+    linked: await linkedContracts(deps, c),
+    contractNeeds: c.parent_case_id ? (await deps.db.q.selectFrom('case_needs').select(['id', 'title']).where('deal_case_id', '=', c.id).orderBy('id').execute()) : [],
     experts: await caseExperts(deps, c.id),
     tasks: tasks.filter((t) => t.stage_key === c.stage_key).map((t) => taskDto(t, all)),
     history: tasks.filter((t) => t.stage_key !== c.stage_key).map((t) => taskDto(t, all)),

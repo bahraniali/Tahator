@@ -10,7 +10,8 @@
  */
 import { today, type Actor, type Deps } from '../context.ts';
 import { Forbidden } from '../../lib/errors.ts';
-import { assertCaseVisible, getCaseRow } from '../board/cases.ts';
+import { assertCaseVisible, caseNeeds, getCaseRow } from '../board/cases.ts';
+import type { FlowStep } from '../board/needFlow.ts';
 import { phaseOf, templateDef } from '../board/templates.ts';
 import { PHASE_LABEL } from '../../../../shared/glossary.ts';
 import { dealOfCase } from '../deals/deals.ts';
@@ -63,6 +64,7 @@ export async function portalHome(deps: Deps, actor: Actor) {
       .select(['id', 'asset_share_id as assetShareId', 'expected_rials as expectedRials', 'method', 'status', 'offer_rials as offerRials', 'created_at as createdAt'])
       .where('party_id', '=', pid).orderBy('id', 'desc').execute(),
     comparisons: await builderComparisons(deps, pid),
+    needs: await builderNeeds(deps, cases.filter((c) => c.side === 'builder' && c.status === 'active').map((c) => c.id)),
     referrals: await (async () => {
       const ps = await q.selectFrom('parties').select(['id', 'name']).where('referrer_party_id', '=', pid).orderBy('id', 'desc').execute();
       return await mapAsync(ps, async (p) => {
@@ -154,4 +156,22 @@ export async function portalExport(deps: Deps, actor: Actor) {
   const home = await portalHome(deps, actor);
   const cases = (await mapAsync(home.cases, async (c) => await portalCase(deps, actor, c.id)));
   return { exportedAt: new Date(deps.clock()).toISOString(), party: home.party, shares: home.shares, requests: home.requests, liquidity: home.liquidity, notifications: home.notifications, cases, partyId: pid };
+}
+
+const PORTAL_FLOW_TEXT: Record<FlowStep, string> = {
+  rfq: 'کارشناس از تأمین‌کننده‌ها استعلام می‌گیرد.', quotes: 'پیشنهادها می‌رسند و قیمتشان بررسی می‌شود.', winner: 'برنده انتخاب شد؛ قرارداد در راه است.',
+  contract: 'قرارداد تنظیم و امضا می‌شود.', delivery: 'تحویل و پایش تعهدها.', done: 'انجام شد.',
+};
+
+/** A builder's open need cards on its top-level requests, each with its flowchart step in plain words (no supplier names, 0036). */
+async function builderNeeds(deps: Deps, caseIds: number[]) {
+  const tops = caseIds.length ? await deps.db.q.selectFrom('cases').select(['id', 'number']).where('id', 'in', caseIds).where('parent_case_id', 'is', null).execute() : [];
+  const out: { id: number; caseId: number; caseNumber: string; title: string; flow: { step: FlowStep | null; waitingOn: null; next: string | null } }[] = [];
+  for (const c of tops) {
+    for (const n of await caseNeeds(deps, c.id)) {
+      if (n.status === 'dropped' || !n.flow.step) continue;
+      out.push({ id: n.id, caseId: c.id, caseNumber: c.number, title: n.title, flow: { step: n.flow.step, waitingOn: null, next: PORTAL_FLOW_TEXT[n.flow.step] } });
+    }
+  }
+  return out;
 }

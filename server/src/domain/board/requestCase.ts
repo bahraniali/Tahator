@@ -67,7 +67,7 @@ export async function setNeedDropped(deps: Deps, actor: Actor, needId: number, d
   await deps.db.tx(async () => {
     const n = await needRow(deps, needId);
     await activeCase(deps, n.case_id);
-    ensure(n.status !== 'resolved', 'این نیاز به معامله رسیده است.', 'form');
+    ensure(n.status !== 'resolved', 'این نیاز به قرارداد رسیده است.', 'form');
     await deps.db.q.updateTable('case_needs').set({ status: dropped ? 'dropped' : 'open', status_reason: dropped ? reason!.trim().slice(0, 300) : null, updated_at: nowIso(deps) }).where('id', '=', n.id).execute();
     await caseEvent(deps, actor, n.case_id, 'need', dropped ? `کارت نیاز «${n.title}» کنار رفت: ${reason!.trim()}` : `کارت نیاز «${n.title}» دوباره باز شد.`);
     if (dropped) await closeRequestIfDone(deps, actor, n.case_id);
@@ -85,8 +85,8 @@ export async function closeRequestIfDone(deps: Deps, actor: Actor, requestId: nu
   const kids = await q.selectFrom('cases').select('status').where('parent_case_id', '=', r.id).execute();
   if (!kids.length || kids.some((k) => k.status === 'active')) return false;
   if (await openNeeds(deps, r.id)) return false;
-  await q.updateTable('cases').set({ status: 'closed', status_reason: 'همهٔ نیازها به معامله رسید یا کنار رفت.', closed_at: nowIso(deps) }).where('id', '=', r.id).execute();
-  await caseEvent(deps, actor, r.id, 'close', 'درخواست بسته شد: همهٔ نیازها به معامله رسید یا کنار رفت.');
+  await q.updateTable('cases').set({ status: 'closed', status_reason: 'همهٔ نیازها به قرارداد رسید یا کنار رفت.', closed_at: nowIso(deps) }).where('id', '=', r.id).execute();
+  await caseEvent(deps, actor, r.id, 'close', 'درخواست بسته شد: همهٔ نیازها به قرارداد رسید یا کنار رفت.');
   await audit(deps, actor, 'case.close', 'case', r.id);
   return true;
 }

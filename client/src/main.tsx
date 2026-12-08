@@ -52,6 +52,7 @@ const load = {
   currencies: () => import('./Pages/Currencies.tsx'),
   projectShow: () => import('./Pages/ProjectShow.tsx'),
   projectWizard: () => import('./Pages/ProjectWizard.tsx'),
+  caseWizard: () => import('./Pages/CaseWizard.tsx'),
 };
 
 registerPrefetch('/requests', load.requests);
@@ -106,6 +107,7 @@ const PAGES: Record<string, () => AnyPage | Promise<AnyPage>> = {
   Currencies: () => load.currencies().then((m) => m.Currencies),
   ProjectShow: () => load.projectShow().then((m) => m.ProjectShow),
   ProjectWizard: () => load.projectWizard().then((m) => m.ProjectWizard),
+  CaseWizard: () => load.caseWizard().then((m) => m.CaseWizard),
 };
 
 function LoginPage(props: { brand?: Brand | null; firstRun?: boolean }) {

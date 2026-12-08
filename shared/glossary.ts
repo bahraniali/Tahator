@@ -84,7 +84,7 @@ export const PERMISSION_GROUPS: { label: string; perms: string[] }[] = [
   { label: 'مدیریت', perms: ['reports.read', 'users.manage', 'system.update', 'settings.write'] },
 ];
 /** File labels (0.3, meeting 2): photos and renders show as a gallery; plans may name a floor. */
-export const DOC_KIND_LABEL: Record<string, string> = { photo: 'عکس', render: 'رندر', plan_arch: 'نقشهٔ معماری', plan_struct: 'نقشهٔ سازه', plan_mep: 'نقشهٔ تأسیسات', receipt: 'رسید', permit: 'مجوز', deed: 'سند', contract: 'قرارداد امضاشده', other: 'سایر' };
+export const DOC_KIND_LABEL: Record<string, string> = { photo: 'عکس', render: 'رندر', plan_arch: 'نقشهٔ معماری', plan_struct: 'نقشهٔ سازه', plan_mep: 'نقشهٔ تأسیسات', receipt: 'رسید', permit: 'مجوز', deed: 'سند یا قولنامه', id_card: 'کارت ملی', contract: 'قرارداد امضاشده', other: 'سایر' };
 /** A quote («پیش‌فاکتور») through its life (0.3). */
 export const PROFORMA_STATUS_LABEL: Record<string, string> = { draft: 'در حال چیدن', needs_approval: 'منتظر تأیید تخفیف', sent: 'فرستاده شد', accepted: 'پذیرفته شد', rejected: 'رد شد', withdrawn: 'پس گرفته شد', converted: 'به معامله رفت' };
 export const BOARD_KIND_LABEL: Record<string, string> = { barter: 'تهاتر', purchase: 'خرید نقدی' };
@@ -101,4 +101,17 @@ export const PHASE_LABEL: Record<string, string> = { request: 'درخواست', 
 export const PRICE_REVIEW_LABEL: Record<string, string> = { fair: 'قیمت مناسب', high: 'گران', low: 'ارزان؛ کیفیت بررسی شود' };
 export const NEED_MODE_LABEL: Record<string, string> = { barter: 'تهاتری', cash: 'نقدی', both: 'تهاتری یا نقدی' };
 export const NEED_AGAINST_LABEL: Record<string, string> = { own_property: 'در برابر ملک همین پروژه', other_asset: 'در برابر دارایی دیگر' };
-export const NEED_STATUS_LABEL: Record<string, string> = { open: 'باز', resolved: 'به معامله رسید', dropped: 'کنار رفت' };
+export const NEED_STATUS_LABEL: Record<string, string> = { open: 'باز', resolved: 'به قرارداد رسید', dropped: 'کنار رفت' };
+
+/** 0.5 process review (decision 0036): the flowchart of one need card, and the one timeline of a case. */
+export const NEED_FLOW_LABEL = { rfq: 'استعلام', quotes: 'پیشنهادها', winner: 'برنده', contract: 'قرارداد', delivery: 'تحویل', done: 'انجام شد' } as const;
+export const CASE_TIMELINE_LABEL = { request: 'ثبت پرونده', mandate: 'قرارداد کارگزاری و ارزیابی', supply: 'تأمین نیازها', close: 'بستن پرونده' } as const;
+/** The documents a new case asks for in the last step of its wizard, by case kind (owner's choice, 0.5): where each one is kept. */
+export const CASE_DOCUMENTS: Record<string, { kind: 'deed' | 'permit' | 'id_card'; label: string; owner: 'project' | 'builder' }[]> = {
+  barter: [
+    { kind: 'deed', label: 'سند یا قولنامهٔ زمین', owner: 'project' },
+    { kind: 'permit', label: 'پروانهٔ ساخت', owner: 'project' },
+    { kind: 'id_card', label: 'کارت ملی مدیر سازنده', owner: 'builder' },
+  ],
+  purchase: [{ kind: 'id_card', label: 'کارت ملی درخواست‌دهنده', owner: 'builder' }],
+};

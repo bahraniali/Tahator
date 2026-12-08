@@ -124,6 +124,7 @@ export interface CaseParties {
 export interface Cases {
   barter_type: Generated<string | null>;
   closed_at: Generated<string | null>;
+  contract_group: Generated<number | null>;
   created_at: string;
   disputed: Generated<number>;
   id: Generated<number>;

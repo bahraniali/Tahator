@@ -30,6 +30,7 @@ page('page.party', staff, 'PartyShow', async (ctx) => ({ id: id(ctx.params), dat
 page('page.projects', staff, 'Projects', async (ctx) => ({ projects: await callRoute('projects.list', ctx), assets: await callRoute('assets.list', ctx) }));
 page('page.project', staff, 'ProjectShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('projects.show', ctx) }));
 page('page.projectWizard', staff, 'ProjectWizard', async () => ({}));
+page('page.caseWizard', staff, 'CaseWizard', async () => ({}));
 page('page.catalog', staff, 'Catalog', async (ctx) => ({ data: await callRoute('offerings.list', ctx) }));
 page('page.users', staff, 'Users', async (ctx) => ({ data: await callRoute('users.list', ctx) }));
 page('page.categories', staff, 'Categories', async (ctx) => { ctx.query.set('all', '1'); return { data: await callRoute('categories.list', ctx) }; });

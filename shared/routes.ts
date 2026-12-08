@@ -39,6 +39,7 @@ export const PAGES = {
   'page.categories': ['GET', '/settings/categories'],
   'page.project': ['GET', '/projects/:id'],
   'page.projectWizard': ['GET', '/project-wizard'],
+  'page.caseWizard': ['GET', '/case-wizard'],
   'page.contractLibrary': ['GET', '/settings/contracts'],
   'page.prices': ['GET', '/settings/prices'],
 } as const;
