@@ -8,6 +8,7 @@
  */
 import { useState } from 'react';
 import { get, post } from '../../lib/api.ts';
+import { AmountField, RIAL, toMinor, useCurrencies } from '../../Components/Currency.tsx';
 import { Link } from '../../lib/router.tsx';
 import { DateField, Badge, Button, Card, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, Select, Skeleton, StatusPill, Textarea, useForm, useLoad, useToast } from '../../Components/ui.tsx';
 import { can, useMe } from '../../main.tsx';
@@ -17,7 +18,7 @@ import type { CaseData } from '../CaseShow.tsx';
 import { Icon } from '../../lib/icons.tsx';
 import { PartyPicker } from '../../Components/QuickCreate.tsx';
 
-export interface Leg { id: number; fromPartyId: number; fromName: string; toPartyId: number; toName: string; kind: string; title: string; assetId: number | null; assetTitle: string | null; shareBp: number | null; valueRials: number; dueDay: string | null; condition: string | null; autoBalance: boolean }
+export interface Leg { id: number; fromPartyId: number; fromName: string; toPartyId: number; toName: string; kind: string; title: string; assetId: number | null; assetTitle: string | null; shareBp: number | null; valueRials: number; dueDay: string | null; condition: string | null; autoBalance: boolean; currency?: string | null; amountMinor?: number | null; rateRials?: number | null; settleRateRials?: number | null }
 export interface DealData {
   caseId: number; caseKind: string; stageKey: string; fractionalParent: boolean;
   children: { caseId: number; number: string; title: string; stageKey: string; dealId: number | null; dealStatus: string | null; shareBp: number | null }[];
@@ -114,7 +115,24 @@ function NewDeal(props: { caseId: number; onDone: () => void }) {
 
 function Legs(props: { d: DealData; editable: boolean; onChange: () => void }) {
   const toast = useToast();
+  const me = useMe();
+  const currencies = useCurrencies();
+  const [settling, setSettling] = useState<number | null>(null);
   if (!props.d.legs.length) return <p className="text-sm text-muted">قلمی نیست</p>;
+  const fxText = (l: Leg) => {
+    const c = currencies.find((x) => x.code === l.currency);
+    const dec = c?.decimals ?? 2;
+    return `${(l.amountMinor! / 10 ** dec).toLocaleString('fa-IR', { maximumFractionDigits: dec })} ${c?.name ?? l.currency} به نرخ ${(l.rateRials! / 10).toLocaleString('fa-IR')} تومان`;
+  };
+  const canSettle = can(me, 'ledger.write') && ['approved', 'contracted', 'executing', 'delivered', 'settled'].includes(props.d.deal?.status ?? '');
+  const settle = async (id: number) => {
+    setSettling(id);
+    try {
+      const r = await post<{ diffRials: number }>('legs.fxSettle', { id }, {});
+      toast({ tone: 'ok', text: r.diffRials ? `تسویهٔ ارزی ثبت شد؛ اختلاف ${Math.abs(r.diffRials / 10).toLocaleString('fa-IR')} تومان.` : 'تسویهٔ ارزی ثبت شد؛ نرخ تغییری نکرده.' });
+      props.onChange();
+    } catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setSettling(null); }
+  };
   const remove = async (id: number) => { try { await post('deals.removeLeg', { id }, {}); props.onChange(); } catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } };
   return (
     <ul className="divide-y divide-line text-sm">
@@ -130,6 +148,8 @@ function Legs(props: { d: DealData; editable: boolean; onChange: () => void }) {
                 !!l.dueDay && { icon: 'due', label: 'سررسید', text: showDay(l.dueDay) },
               ]} />
               {l.condition && <p className="text-xs text-muted">شرط: {l.condition}</p>}
+              {l.currency && l.amountMinor && l.rateRials && <p className="text-xs text-muted">{fxText(l)}{l.settleRateRials ? ` · تسویه به نرخ ${(l.settleRateRials / 10).toLocaleString('fa-IR')} تومان` : ''}</p>}
+              {l.currency && !l.settleRateRials && canSettle && <Button variant="secondary" className="mt-1" busy={settling === l.id} onClick={() => settle(l.id)}>تسویهٔ ارزی با نرخ امروز</Button>}
             </div>
             <div className="flex items-center gap-2"><Money rials={l.valueRials} />{props.editable && !l.autoBalance && <button className="flex min-h-11 items-center gap-1 px-1 text-xs text-bad" onClick={() => remove(l.id)}><Icon of="remove" size="badge" />{UI_LABEL.remove}</button>}</div>
           </div>
@@ -141,7 +161,9 @@ function Legs(props: { d: DealData; editable: boolean; onChange: () => void }) {
 
 function AddLeg(props: { d: DealData; onDone: () => void }) {
   const d = props.d;
-  const f = useForm({ fromPartyId: '', toPartyId: '', source: 'offering', offeringId: '', kind: 'goods', title: '', assetId: '', sharePct: '100', areaM2: '', valueRials: null as number | null, dueDay: '', condition: '' });
+  const f = useForm({ fromPartyId: '', toPartyId: '', source: 'offering', offeringId: '', kind: 'goods', title: '', assetId: '', sharePct: '100', areaM2: '', valueRials: null as number | null, dueDay: '', condition: '', currency: RIAL, fx: '' });
+  const currencies = useCurrencies();
+  const cur = currencies.find((c) => c.code === f.values.currency);
   const from = Number(f.values.fromPartyId);
   const offerings = d.offerings.filter((o) => o.supplierPartyId === from);
   const assets = d.assets.filter((a) => a.ownerPartyId === from);
@@ -152,8 +174,9 @@ function AddLeg(props: { d: DealData; onDone: () => void }) {
     if (v.source === 'offering') Object.assign(body, { offeringId: Number(v.offeringId), valueRials: v.valueRials ?? undefined });
     else if (v.source === 'asset') Object.assign(body, { kind: 'asset_share', assetId: Number(v.assetId), shareBp: Math.round(Number(v.sharePct) * 100), areaM2: v.areaM2 ? Number(v.areaM2) : undefined, valueRials: v.valueRials ?? undefined });
     else Object.assign(body, { kind: v.kind, title: v.title, valueRials: v.valueRials ?? undefined });
+    if (cur) Object.assign(body, { valueRials: undefined, currency: cur.code, amountMinor: toMinor(v.fx, cur.decimals) ?? undefined });
     await post('deals.addLeg', { id: d.deal!.id }, body, key);
-    f.setValues({ ...v, offeringId: '', title: '', assetId: '', valueRials: null, condition: '' });
+    f.setValues({ ...v, offeringId: '', title: '', assetId: '', valueRials: null, condition: '', fx: '' });
     props.onDone();
   });
   return (
@@ -184,7 +207,9 @@ function AddLeg(props: { d: DealData; onDone: () => void }) {
           <Field label="عنوان" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} /></Field>
         </div>
       )}
-      <Field label="ارزش" hint={f.values.source === 'offering' ? 'خالی = قیمت تهاتری فهرست' : undefined} error={f.errors.valueRials}><MoneyInput rials={f.values.valueRials} onChange={(v) => f.set('valueRials', v)} /></Field>
+      <AmountField label="ارزش" error={f.errors.valueRials ?? f.errors.amountMinor ?? f.errors.currency} currencies={currencies} currency={f.values.currency} onCurrency={(v) => f.set('currency', v)}
+        rials={f.values.valueRials} onRials={(v) => f.set('valueRials', v)} foreign={f.values.fx} onForeign={(v) => f.set('fx', v)} />
+      {f.values.source === 'offering' && !cur && <p className="-mt-2 text-xs text-muted">خالی = قیمت تهاتری فهرست</p>}
       <div className="grid gap-2 md:grid-cols-2">
         <Field label="سررسید" error={f.errors.dueDay}><DateField optional yearsAhead={8} value={f.values.dueDay} onChange={(v) => f.set('dueDay', v)} /></Field>
         <Field label="شرط (اختیاری)"><Input value={f.values.condition} onChange={(v) => f.set('condition', v)} placeholder="پس از اتمام اسکلت" /></Field>

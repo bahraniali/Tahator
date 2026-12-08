@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import { Files } from '../Components/Files.tsx';
+import { OptionsFold } from '../Components/OfferingOptions.tsx';
 import { post } from '../lib/api.ts';
 import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, useForm } from '../Components/ui.tsx';
 import { useQuery } from '../lib/router.tsx';
@@ -48,6 +49,7 @@ export function Catalog() {
                 <summary className="min-h-11 cursor-pointer py-2 text-sm text-brand">عکس و پیوست</summary>
                 <Files ownerType="offering" ownerId={o.id} title="عکس‌های این قلم" canUpload={can(me, 'catalog.write')} />
               </details>
+              <OptionsFold offeringId={o.id} canEdit={can(me, 'catalog.write')} />
             </li>
           ))}
         </ul>

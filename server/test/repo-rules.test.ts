@@ -33,10 +33,11 @@ test('wording: no banned or technical word in text the client shows or the serve
 test('money columns carry their unit (_rials) and every amount column is a BIGINT', () => {
   const sql = walk(join(root, 'server/migrations')).map((f) => readFileSync(f, 'utf8')).join('\n');
   const suspicious = [...sql.matchAll(/^\s+(\w*(amount|price|value|fee|limit|exposure|offer|expected)\w*)\s+(\w+)/gim)]
-    .filter((m) => !m[1]!.endsWith('_id') && !m[1]!.endsWith('_rials') && !m[1]!.endsWith('_bp') && !m[1]!.endsWith('_x100') && !['value'].includes(m[1]!))
+    .filter((m) => !m[1]!.endsWith('_id') && !m[1]!.endsWith('_rials') && !m[1]!.endsWith('_bp') && !m[1]!.endsWith('_x100') && !m[1]!.endsWith('_minor') /* a foreign amount in its smallest unit (0026) */ && !['value'].includes(m[1]!))
     .map((m) => m[1]);
   assert.deepEqual(suspicious, []);
   assert.ok(![...sql.matchAll(/_rials\s+(\w+)/g)].some((m) => m[1] !== 'BIGINT'), 'every _rials column is BIGINT');
+  assert.ok(![...sql.matchAll(/_minor\s+(\w+)/g)].some((m) => m[1] !== 'BIGINT'), 'every _minor column is BIGINT');
 });
 
 test('one company: no org_id or orgs table is left anywhere (decision 0013)', () => {

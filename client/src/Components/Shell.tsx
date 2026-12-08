@@ -43,6 +43,7 @@ function staffItems(me: Me): Item[] {
     { key: 'categories', icon: 'category', to: '/settings/categories', group: 'admin', perm: 'settings.write' },
     { key: 'contracts', to: '/settings/contracts', group: 'admin', perm: 'contracts.write' },
     { key: 'prices', to: '/settings/prices', group: 'money', perm: 'prices.write' },
+    { key: 'currencies', icon: 'prices', to: '/settings/currencies', group: 'money', perm: 'prices.write' },
     { key: 'updates', to: '/settings/updates', group: 'admin', perm: 'system.update' },
     { key: 'appearance', to: '/settings/appearance', group: 'admin' },
   ];

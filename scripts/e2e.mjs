@@ -285,6 +285,28 @@ try {
   await a.page.goto(`${base}/settings/prices`);
   await a.page.getByRole('heading', { name: 'موتورخانه و چیلر' }).waitFor();
   await check(a.page, '27d-prices');
+  // 0.3: switch the dollar on, enter today's rate, then give an item a colour option
+  await a.page.goto(`${base}/settings/currencies`);
+  const usd = a.page.locator('[data-currency="USD"]');
+  await a.tap(usd.getByRole('button', { name: 'روشن کن' }));
+  await a.page.getByText('«دلار آمریکا» روشن شد.').waitFor();
+  await a.tap(usd.getByRole('button', { name: 'نرخ امروز' }));
+  const rf = a.page.getByRole('form', { name: 'نرخ دلار آمریکا' });
+  await rf.locator('input[inputmode="numeric"]').fill('70000');
+  await a.tap(rf.getByRole('button', { name: 'ثبت' }));
+  await usd.getByText(/۷۰٬۰۰۰ تومان/).first().waitFor();
+  await check(a.page, '27f-currencies');
+  record('مالی: روشن کردن دلار و نرخ امروز', a.taps(), 'روشن کن → نرخ امروز → ثبت');
+  await a.page.goto(`${base}/catalog`);
+  const fold = a.page.getByText('گزینه‌ها (رنگ، ابعاد…)').first();
+  await fold.click();
+  const of = a.page.getByRole('form', { name: 'گزینهٔ تازه' });
+  await of.getByPlaceholder('رنگ').fill('رنگ');
+  await of.getByPlaceholder('سفید').fill('مشکی');
+  await of.locator('input[dir="ltr"]').fill('10');
+  await of.getByRole('button', { name: 'افزودن' }).click();
+  await a.page.getByText('رنگ: مشکی').waitFor();
+  await check(a.page, '27g-item-options');
   await a.page.goto(`${base}/settings/roles`);
   await a.page.getByText('مدیرعامل (فقط دیدن)').waitFor();
   await check(a.page, '27-roles');

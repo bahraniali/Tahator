@@ -13,6 +13,8 @@ import { awardQuote, createRfq, getRfq, rfqOfCase, submitQuote, type RfqItemInpu
 import { contractLibrary, decideLibrary, proposeClause, proposeTemplate, type ClauseParam } from '../../domain/contracts/library.ts';
 import { approveQuoteDiscount, convertQuote, createQuote, decideQuote, getQuote, quoteMenu, quotesOfCase, removeQuoteLine, sendQuote, setQuoteLine, withdrawQuote, type LineInput } from '../../domain/deals/quotes.ts';
 import { priceList, setPrice } from '../../domain/catalog/prices.ts';
+import { addOption, listOptions, setOptionActive } from '../../domain/catalog/options.ts';
+import { addCurrency, listCurrencies, setCurrencyActive, setRate, settleFxLeg } from '../../domain/ledger/currencies.ts';
 import { getCaseRow } from '../../domain/board/cases.ts';
 import { DomainError } from '../../lib/errors.ts';
 
@@ -38,6 +40,7 @@ on('deals.addLeg', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({
         fromPartyId: b.num(ctx, 'fromPartyId'), toPartyId: b.num(ctx, 'toPartyId'), kind: b.optStr(ctx, 'kind') as LegKind | undefined, title: b.optStr(ctx, 'title'),
         offeringId: b.optNum(ctx, 'offeringId'), assetId: b.optNum(ctx, 'assetId'), shareBp: b.optNum(ctx, 'shareBp'), quantity: b.optNum(ctx, 'quantity'), unit: b.optStr(ctx, 'unit'),
         areaM2: b.optNum(ctx, 'areaM2'), valueRials: b.optNum(ctx, 'valueRials'), dueDay: b.optStr(ctx, 'dueDay'), condition: b.optStr(ctx, 'condition'),
+        currency: b.optStr(ctx, 'currency'), amountMinor: b.optNum(ctx, 'amountMinor'),
       }),
 }));
 on('deals.removeLeg', { kind: 'staff', perm: 'deals.write' }, async (ctx) => { await removeLeg(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
@@ -68,7 +71,7 @@ on('proformas.show', { kind: 'auth' }, async (ctx) => await getQuote(ctx.deps, c
 on('proformas.menu', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await quoteMenu(ctx.deps, ctx.actor, idParam(ctx)));
 on('proformas.line', { kind: 'staff', perm: 'deals.write' }, async (ctx) => {
   const kind = b.str(ctx, 'kind') as LineInput['kind'];
-  return { id: await setQuoteLine(ctx.deps, ctx.actor, idParam(ctx), { kind, side: b.str(ctx, 'side') === 'give' ? 'give' : 'take', offeringId: b.optNum(ctx, 'offeringId'), assetId: b.optNum(ctx, 'assetId'), shareBp: b.optNum(ctx, 'shareBp'), qty: b.optNum(ctx, 'qty'), discountBp: b.optNum(ctx, 'discountBp'), amountRials: b.optNum(ctx, 'amountRials'), title: b.optStr(ctx, 'title') }) };
+  return { id: await setQuoteLine(ctx.deps, ctx.actor, idParam(ctx), { kind, side: b.str(ctx, 'side') === 'give' ? 'give' : 'take', offeringId: b.optNum(ctx, 'offeringId'), assetId: b.optNum(ctx, 'assetId'), shareBp: b.optNum(ctx, 'shareBp'), qty: b.optNum(ctx, 'qty'), discountBp: b.optNum(ctx, 'discountBp'), amountRials: b.optNum(ctx, 'amountRials'), title: b.optStr(ctx, 'title'), optionIds: b.arr<number>(ctx, 'optionIds').map(Number) }) };
 });
 on('proformas.removeLine', { kind: 'staff', perm: 'deals.write' }, async (ctx) => { await removeQuoteLine(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
 on('proformas.send', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({ status: await sendQuote(ctx.deps, ctx.actor, idParam(ctx)) }));
@@ -78,8 +81,16 @@ on('proformas.convert', { kind: 'staff', perm: 'deals.write' }, async (ctx) => (
 on('portal.proformaDecide', { kind: 'party' }, async (ctx) => { await decideQuote(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'accept'), b.optStr(ctx, 'reason')); return { ok: true }; });
 on('prices.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await priceList(ctx.deps, ctx.actor));
 on('prices.set', { kind: 'staff', perm: 'prices.write' }, async (ctx) => ({
-  id: await setPrice(ctx.deps, ctx.actor, idParam(ctx), { cashPriceRials: b.optNum(ctx, 'cashPriceRials') ?? null, barterPriceRials: b.optNum(ctx, 'barterPriceRials') ?? null, maxDiscountBp: b.num(ctx, 'maxDiscountBp'), validFrom: b.optStr(ctx, 'validFrom'), validUntil: b.optStr(ctx, 'validUntil') ?? null }),
+  id: await setPrice(ctx.deps, ctx.actor, idParam(ctx), { cashPriceRials: b.optNum(ctx, 'cashPriceRials') ?? null, barterPriceRials: b.optNum(ctx, 'barterPriceRials') ?? null, maxDiscountBp: b.num(ctx, 'maxDiscountBp'), validFrom: b.optStr(ctx, 'validFrom'), validUntil: b.optStr(ctx, 'validUntil') ?? null, currency: b.optStr(ctx, 'currency') ?? null }),
 }));
+on('currencies.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listCurrencies(ctx.deps, ctx.actor));
+on('currencies.add', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await addCurrency(ctx.deps, ctx.actor, { code: b.str(ctx, 'code'), name: b.str(ctx, 'name'), symbol: b.optStr(ctx, 'symbol'), decimals: b.optNum(ctx, 'decimals') }); return { ok: true }; });
+on('currencies.active', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await setCurrencyActive(ctx.deps, ctx.actor, ctx.params.code ?? '', b.bool(ctx, 'active')); return { ok: true }; });
+on('currencies.rate', { kind: 'staff', perm: 'prices.write' }, async (ctx) => { await setRate(ctx.deps, ctx.actor, ctx.params.code ?? '', b.num(ctx, 'rateRials'), b.optStr(ctx, 'day')); return { ok: true }; });
+on('legs.fxSettle', { kind: 'staff', perm: 'ledger.write' }, async (ctx) => ({ diffRials: await settleFxLeg(ctx.deps, ctx.actor, idParam(ctx), b.optNum(ctx, 'rateRials')) }));
+on('options.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listOptions(ctx.deps, ctx.actor, idParam(ctx)));
+on('options.add', { kind: 'staff', perm: 'catalog.write' }, async (ctx) => ({ id: await addOption(ctx.deps, ctx.actor, idParam(ctx), { groupName: b.str(ctx, 'groupName'), label: b.str(ctx, 'label'), deltaBp: b.optNum(ctx, 'deltaBp') }) }));
+on('options.active', { kind: 'staff', perm: 'catalog.write' }, async (ctx) => { await setOptionActive(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'active')); return { ok: true }; });
 on('contracts.draft', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => ({ id: await draftContract(ctx.deps, ctx.actor, idParam(ctx)) }));
 on('contracts.sign', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await signContract(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
 on('contracts.register', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await registerContract(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'code')); return { ok: true }; });

@@ -45,6 +45,7 @@ const load = {
   categories: () => import('./Pages/Categories.tsx'),
   contractLibrary: () => import('./Pages/ContractLibrary.tsx'),
   prices: () => import('./Pages/Prices.tsx'),
+  currencies: () => import('./Pages/Currencies.tsx'),
   projectShow: () => import('./Pages/ProjectShow.tsx'),
   projectWizard: () => import('./Pages/ProjectWizard.tsx'),
 };
@@ -94,6 +95,7 @@ const PAGES: Record<string, () => AnyPage | Promise<AnyPage>> = {
   Categories: () => load.categories().then((m) => m.Categories),
   ContractLibrary: () => load.contractLibrary().then((m) => m.ContractLibrary),
   Prices: () => load.prices().then((m) => m.Prices),
+  Currencies: () => load.currencies().then((m) => m.Currencies),
   ProjectShow: () => load.projectShow().then((m) => m.ProjectShow),
   ProjectWizard: () => load.projectWizard().then((m) => m.ProjectWizard),
 };

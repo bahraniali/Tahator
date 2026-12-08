@@ -13,7 +13,7 @@ import { migrate, migrationsHash } from '../src/db/migrate.ts';
 export const TEST_PREFIX = process.env.TEST_DB_DATABASE ?? 'tahator_test';
 
 /** Tables whose rows come from a migration (reference data); a copy or a reset brings them back from the template. */
-export const SEED_TABLES = ['categories'];
+export const SEED_TABLES = ['currencies', 'categories'];
 
 /** Connection settings for tests: the dev user unless DB_* says otherwise. */
 export function testConfig(database: string): DbConfig {
