@@ -20,7 +20,7 @@ import { Board } from './Pages/Board.tsx';
 import { CaseShow } from './Pages/CaseShow.tsx';
 import { NotFound } from './Pages/NotFound.tsx';
 
-export interface Me { userId: number; name: string; kind: 'staff' | 'party'; roles: string[]; partyId: number | null; permissions: string[]; barterTypes: { key: string; label: string }[]; csrf?: string }
+export interface Me { userId: number; name: string; kind: 'staff' | 'party'; roles: string[]; roleNames?: string[]; partyId: number | null; permissions: string[]; barterTypes: { key: string; label: string }[]; csrf?: string }
 const MeCtx = createContext<Me | null>(null);
 export const useMe = () => useContext(MeCtx)!;
 export const can = (me: Me, perm: string) => me.permissions.includes(perm);

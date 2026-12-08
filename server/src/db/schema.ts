@@ -597,6 +597,17 @@ export interface Rfqs {
   title: string;
 }
 
+export interface Roles {
+  active: Generated<number>;
+  base_role: Generated<string | null>;
+  builtin: Generated<number>;
+  key: string;
+  name: string;
+  permissions: string;
+  updated_at: string;
+  updated_by: Generated<number | null>;
+}
+
 export interface Sessions {
   created_at: string;
   csrf: string;
@@ -688,6 +699,7 @@ export interface DB {
   rfq_invites: RfqInvites;
   rfq_items: RfqItems;
   rfqs: Rfqs;
+  roles: Roles;
   sessions: Sessions;
   user_roles: UserRoles;
   users: Users;

@@ -123,7 +123,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
   const logout = async () => {
     try { await post('auth.logout', {}, {}); } finally { navigate('/login'); }
   };
-  const roleText = props.me.roles.map((r) => STAFF_ROLE_LABEL[r] ?? r).join('، ');
+  const roleText = (props.me.roleNames?.length ? props.me.roleNames : props.me.roles.map((r) => STAFF_ROLE_LABEL[r] ?? r)).join('، ');
   const groups = (Object.keys(NAV_GROUP_LABEL) as Group[]).map((g) => ({ g, list: items.filter((i) => i.group === g) })).filter((x) => x.list.length);
   const label = (i: Item) => NAV_LABEL[i.key];
 

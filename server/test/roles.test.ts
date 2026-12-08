@@ -6,7 +6,8 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught, world } from './helpers.ts';
-import { actorFromSession, login, rolesOverview, setUserActive, setUserPassword } from '../src/domain/auth/auth.ts';
+import { actorFromSession, login, setUserActive, setUserPassword } from '../src/domain/auth/auth.ts';
+import { rolesOverview } from '../src/domain/auth/roles.ts';
 import { ALL_PERMISSIONS, can, ROLE_PERMISSIONS } from '../src/domain/context.ts';
 import { PERMISSION_GROUPS, PERMISSION_LABEL, STAFF_ROLE_LABEL } from '../../shared/glossary.ts';
 
@@ -76,4 +77,41 @@ test('a new password works at once and signs the person out everywhere; not your
   assert.equal((await caught(() => actorFromSession(w.deps, s.token)))?.name, 'Unauthenticated');
   await login(w.deps, username, 'new-password-77');
   assert.match((await caught(() => setUserPassword(w.deps, w.admin, w.admin.userId, 'whatever-12345')))!.message, /خودتان/);
+});
+
+test('a new role from ticked permissions, based on a ready role for its tasks; changes apply at the next request', async () => {
+  const { saveRole, resetRole, setRoleActive } = await import('../src/domain/auth/roles.ts');
+  const { createStaffUser } = await import('../src/domain/auth/auth.ts');
+  const w = await world();
+  const broker = await w.staff(['broker']);
+  assert.equal((await caught(() => saveRole(w.deps, broker, null, { name: 'حقوقی ارشد', permissions: ['cases.read'] })))?.name, 'Forbidden');
+  assert.match((await caught(() => saveRole(w.deps, w.admin, null, { name: 'نقش بد', permissions: ['cases.read', 'rockets.launch'] })))!.message, /نمی‌شناسیم/);
+  assert.match((await caught(() => saveRole(w.deps, w.admin, null, { name: 'مدیر دوم', permissions: ['cases.read'], baseRole: 'admin' })))!.message, /نقش پایه/);
+  assert.match((await caught(() => saveRole(w.deps, w.admin, 'admin', { permissions: ['cases.read'] })))!.message, /قفل/);
+  const key = await saveRole(w.deps, w.admin, null, { name: 'حقوقی ارشد', permissions: ['cases.read', 'contracts.write', 'sealed.read'], baseRole: 'legal' });
+  assert.match((await caught(() => saveRole(w.deps, w.admin, null, { name: 'حقوقی ارشد', permissions: ['cases.read'] })))!.message, /این نام/);
+  const id = await createStaffUser(w.deps, w.admin, { username: 'senior', displayName: 'حقوقی ارشد', password: 'password-12345', roles: [key as 'legal'] });
+  let me = (await actorFromSession(w.deps, (await login(w.deps, 'senior', 'password-12345')).token)).actor;
+  const token = (await login(w.deps, 'senior', 'password-12345')).token;
+  assert.ok(can(me, 'contracts.write') && can(me, 'sealed.read'));
+  assert.ok(!can(me, 'disputes.write'), 'only what was ticked, not everything the base role has');
+  assert.ok(me.roles.includes('legal'), 'takes the legal tasks');
+  await saveRole(w.deps, w.admin, key, { name: 'حقوقی ارشد', permissions: ['cases.read'], baseRole: 'legal' });
+  me = (await actorFromSession(w.deps, token)).actor;
+  assert.ok(!can(me, 'contracts.write'), 'a change applies at the next request');
+  assert.match((await caught(() => setRoleActive(w.deps, w.admin, key, false)))!.message, /کسی دارد/);
+  void id;
+  // a ready role's permissions can be changed and put back
+  await saveRole(w.deps, w.admin, 'inspector', { permissions: ['cases.read', 'obligations.review'] });
+  const { username } = await w.deps.db.q.selectFrom('users').select('username').where('id', '=', (await w.staff(['inspector'])).userId).executeTakeFirstOrThrow();
+  const insp = (await actorFromSession(w.deps, (await login(w.deps, username, 'password-12345')).token)).actor;
+  assert.ok(!can(insp, 'evidence.write'));
+  let r = await rolesOverview(w.deps, w.admin);
+  assert.equal(r.roles.find((x) => x.role === 'inspector')!.changed, true);
+  assert.equal(r.roles.find((x) => x.role === key)!.name, 'حقوقی ارشد');
+  await resetRole(w.deps, w.admin, 'inspector');
+  r = await rolesOverview(w.deps, w.admin);
+  assert.deepEqual(r.roles.find((x) => x.role === 'inspector')!.permissions, ROLE_PERMISSIONS.inspector);
+  const audit = await w.deps.db.q.selectFrom('audit_log').select('action').where('action', 'like', 'role.%').execute();
+  assert.deepEqual(audit.map((a) => a.action), ['role.create', 'role.change', 'role.change', 'role.reset']);
 });

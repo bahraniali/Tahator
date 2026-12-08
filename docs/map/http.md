@@ -38,7 +38,11 @@
 - requests.create ← Pages/Requests.tsx
 - requests.list
 - requests.openCase ← Pages/Requests.tsx
-- roles.show
+- roles.active ← Pages/Roles.tsx
+- roles.create ← Pages/Roles.tsx
+- roles.reset ← Pages/Roles.tsx
+- roles.save ← Pages/Roles.tsx
+- roles.show ← Pages/Users.tsx
 - tasks.state ← Pages/CaseShow.tsx
 - users.active ← Pages/Users.tsx
 - users.create ← Pages/Users.tsx
@@ -158,6 +162,7 @@
 ## Domain modules used by controllers
 
 - `server/src/domain/auth/auth.ts` ← core.ts
+- `server/src/domain/auth/roles.ts` ← core.ts
 - `server/src/domain/board/cases.ts` ← core.ts, deals.ts, execution.ts
 - `server/src/domain/board/fractional.ts` ← portal.ts
 - `server/src/domain/board/inbox.ts` ← core.ts

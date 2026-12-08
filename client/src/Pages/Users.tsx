@@ -6,8 +6,8 @@
  * Never: shows a password or lets one be read back.
  */
 import { useState } from 'react';
-import { post } from '../lib/api.ts';
-import { Badge, Button, cx, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, PageHeader, Skeleton, useForm, useToast } from '../Components/ui.tsx';
+import { get, post } from '../lib/api.ts';
+import { Badge, Button, cx, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, PageHeader, Skeleton, useForm, useLoad, useToast } from '../Components/ui.tsx';
 import { NAV_LABEL, STAFF_ROLE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { useMe } from '../main.tsx';
 import { usePageData } from '../lib/page.ts';
@@ -15,13 +15,21 @@ import { usePageData } from '../lib/page.ts';
 interface U { id: number; username: string; display_name: string; kind: string; party_id: number | null; active: number; roles: string[] }
 const STAFF = ['admin', 'broker', 'risk', 'appraiser', 'committee', 'legal', 'finance', 'inspector', 'viewer'];
 
+/** Ready roles and the active new roles from Settings → «نقش‌ها». */
+function useRoleOptions() {
+  const q = useLoad(() => get<{ roles: { role: string; name: string | null; builtin: boolean; active: boolean }[] }>('roles.show'));
+  const custom = (q.data?.roles ?? []).filter((r) => !r.builtin && r.active);
+  return { keys: [...STAFF, ...custom.map((r) => r.role)], label: (k: string) => custom.find((r) => r.role === k)?.name ?? STAFF_ROLE_LABEL[k] ?? k };
+}
+
 function RolePicker(props: { value: string[]; onChange: (v: string[]) => void }) {
+  const roles = useRoleOptions();
   return (
     <div className="flex flex-wrap gap-2">
-      {STAFF.map((r) => (
+      {roles.keys.map((r) => (
         <label key={r} className="flex min-h-11 items-center gap-2 rounded-ctl border border-line px-3 text-sm">
           <input type="checkbox" checked={props.value.includes(r)} onChange={() => props.onChange(props.value.includes(r) ? props.value.filter((x) => x !== r) : [...props.value, r])} />
-          {STAFF_ROLE_LABEL[r]}
+          {roles.label(r)}
         </label>
       ))}
     </div>
@@ -30,6 +38,7 @@ function RolePicker(props: { value: string[]; onChange: (v: string[]) => void })
 
 export function Users() {
   const me = useMe();
+  const roles = useRoleOptions();
   const q = usePageData<U[]>();
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState<U | null>(null);
@@ -43,7 +52,7 @@ export function Users() {
           columns={[
             { label: 'نام', primary: true, cell: (u) => <span className={cx(!u.active && 'text-muted line-through')}>{u.display_name}</span> },
             { label: 'نام کاربری', cell: (u) => <span className="num">{u.username}</span> },
-            { label: NAV_LABEL.roles, cell: (u) => <>{!u.active && <Badge tone="bad">خاموش</Badge>} {u.kind === 'party' ? <Badge>درگاه طرف</Badge> : u.roles.map((r) => STAFF_ROLE_LABEL[r] ?? r).join('، ')}</> },
+            { label: NAV_LABEL.roles, cell: (u) => <>{!u.active && <Badge tone="bad">خاموش</Badge>} {u.kind === 'party' ? <Badge>درگاه طرف</Badge> : u.roles.map(roles.label).join('، ')}</> },
           ]} />
       )}
       <NewUser open={open} onClose={() => setOpen(false)} onDone={() => { setOpen(false); q.reload(); }} />
