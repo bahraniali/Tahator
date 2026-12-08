@@ -109,6 +109,9 @@
 - library.decide ← Pages/ContractLibrary.tsx
 - library.show
 - library.template ← Pages/ContractLibrary.tsx
+- mandates.draft ← Components/Mandate.tsx
+- mandates.show ← Components/Mandate.tsx
+- mandates.sign ← Components/Mandate.tsx
 - options.active ← Components/OfferingOptions.tsx
 - options.add ← Components/OfferingOptions.tsx
 - options.list ← Components/OfferingOptions.tsx
@@ -132,6 +135,7 @@
 - rfqs.quote ← Pages/Portal.tsx, Pages/Rfq.tsx
 - rfqs.reviewPrice ← Pages/Rfq.tsx
 - rfqs.show ← Pages/Portal.tsx
+- valuations.property ← Pages/ProjectShow.tsx
 
 ## `server/src/http/controllers/execution.ts`
 
@@ -221,6 +225,7 @@
 - `server/src/domain/contracts/contracts.ts` ← deals.ts
 - `server/src/domain/contracts/library.ts` ← deals.ts
 - `server/src/domain/deals/deals.ts` ← deals.ts, execution.ts
+- `server/src/domain/deals/mandates.ts` ← deals.ts
 - `server/src/domain/deals/quotes.ts` ← deals.ts
 - `server/src/domain/disputes/disputes.ts` ← execution.ts
 - `server/src/domain/documents/access.ts` ← core.ts

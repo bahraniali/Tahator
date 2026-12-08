@@ -11,6 +11,7 @@ import { createOffering } from '../src/domain/catalog/catalog.ts';
 import { scoreParty } from '../src/domain/qualification/qualification.ts';
 import { openCase, type OpenCaseInput } from '../src/domain/board/cases.ts';
 import { world, type World } from './helpers.ts';
+import { draftMandate, mandateOf, signMandate, valueProperty } from '../src/domain/deals/mandates.ts';
 
 export const B = 1_000_000_000; // 100 million toman in rials, a readable unit for tests
 
@@ -30,9 +31,12 @@ export async function cast(): Promise<Cast> {
       supplierPartyId: supplier, category: 'تأسیسات مکانیکی', title: 'موتورخانه و چیلر', kind: 'package',
       lines: [{ lineKind: 'goods', title: 'چیلر و پمپ‌ها', priceRials: 60 * B }, { lineKind: 'service', title: 'نصب و راه‌اندازی', priceRials: 20 * B }],
     });
+  const appraiser = await w.staff(['appraiser'], 'ارزیاب');
+  // the unit has an appraiser's valuation valid for a year, so it can go into a deal (0033)
+  await valueProperty(w.deps, appraiser, { subjectType: 'asset', subjectId: unit, valueRials: 100 * B, validUntil: '2099-12-29' });
   return {
-    w, builder, supplier, project, unit, pkg,
-    broker: await w.staff(['broker'], 'کارگزار'), risk: await w.staff(['risk'], 'اعتبارسنج'), appraiser: await w.staff(['appraiser'], 'ارزیاب'), committee: await w.staff(['committee'], 'کمیته'),
+    w, builder, supplier, project, unit, pkg, appraiser,
+    broker: await w.staff(['broker'], 'کارگزار'), risk: await w.staff(['risk'], 'اعتبارسنج'), committee: await w.staff(['committee'], 'کمیته'),
     legal1: await w.staff(['legal'], 'حقوقی ۱'), legal2: await w.staff(['legal'], 'حقوقی ۲'), finance1: await w.staff(['finance'], 'مالی ۱'), finance2: await w.staff(['finance'], 'مالی ۲'),
     inspector1: await w.staff(['inspector'], 'ناظر ۱'), inspector2: await w.staff(['inspector'], 'ناظر ۲'), admin2: await w.staff(['admin'], 'مدیر ۲'),
   };
@@ -62,8 +66,16 @@ export async function next(c: Cast, caseId: number): Promise<string> {
   return await advanceStage(c.w.deps, c.broker, caseId);
 }
 
-/** Takes a new request through the request and assessment phases into the agreement phase (both parties scored). */
+/** The builder's brokerage contract for a barter request: drafted by the expert, its signature recorded by legal (0033). */
+export async function mandate(c: Cast, caseId: number, feeBp = 300): Promise<void> {
+  if ((await mandateOf(c.w.deps, caseId))?.status === 'signed') return;
+  await draftMandate(c.w.deps, c.broker, caseId, { feeBp });
+  await signMandate(c.w.deps, c.legal1, caseId);
+}
+
+/** Takes a new request through the request and assessment phases into the agreement phase (both parties scored, brokerage contract signed). */
 export async function toAgreement(c: Cast, caseId: number): Promise<void> {
+  if ((await c.w.deps.db.q.selectFrom('cases').select(['kind', 'parent_case_id']).where('id', '=', caseId).executeTakeFirstOrThrow()).kind === 'barter') await mandate(c, caseId);
   await next(c, caseId);
   await qualify(c, c.builder);
   await qualify(c, c.supplier);
@@ -75,7 +87,9 @@ export async function qualify(c: Cast, partyId: number, each = 18): Promise<void
 }
 
 export async function barterCase(c: Cast, type: 'package' | 'simple' | 'fractional' = 'package'): Promise<number> {
-  return await openCase(c.w.deps, c.broker, { kind: 'barter', title: 'موتورخانه برج نارون در برابر واحد ۷', barterType: type, parties: [{ partyId: c.builder, side: 'builder' }, { partyId: c.supplier, side: 'supplier' }], ...requestOf(c) });
+  const id = await openCase(c.w.deps, c.broker, { kind: 'barter', title: 'موتورخانه برج نارون در برابر واحد ۷', barterType: type, parties: [{ partyId: c.builder, side: 'builder' }, { partyId: c.supplier, side: 'supplier' }], ...requestOf(c) });
+  await mandate(c, id);
+  return id;
 }
 
 import { addGuarantee, addLeg, balanceDeal, committeeDecide, createDeal, recordValuation, legsOf } from '../src/domain/deals/deals.ts';

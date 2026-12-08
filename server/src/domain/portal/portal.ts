@@ -18,6 +18,7 @@ import { health, obligationsForCase, type ObligationRow } from '../execution/obl
 import { caseHealth } from '../execution/monitoring.ts';
 import { currentScore } from '../qualification/qualification.ts';
 import { getParty } from '../parties/parties.ts';
+import { hasSignedMandate } from '../deals/mandates.ts';
 import { mapAsync } from '../../lib/async.ts';
 import { sql } from 'kysely';
 
@@ -79,9 +80,9 @@ export async function portalHome(deps: Deps, actor: Actor) {
   };
 }
 
-/** Whether the builder may see who quoted in this case (after its mandate is signed; see decision 0033). */
-export async function supplierNamesVisible(_deps: Deps, _caseId: number): Promise<boolean> {
-  return false;
+/** Whether the builder may see who quoted in this case: only once its brokerage contract is signed (decision 0033). */
+export async function supplierNamesVisible(deps: Deps, caseId: number): Promise<boolean> {
+  return await hasSignedMandate(deps, caseId);
 }
 
 /** The quotes for the builder's own need cards side by side: price, days, technical offer, finance's word; suppliers by number only. */

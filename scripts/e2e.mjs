@@ -495,6 +495,19 @@ try {
   await bu.page.getByText('پیشنهاد ۱').first().waitFor();
   if (await bu.page.getByText('تأسیسات پارس').count()) throw new Error('the builder sees a supplier name before the mandate');
   await check(bu.page, '41-builder-compares-quotes');
+  // 0.4 phase 4: the expert drafts the brokerage contract, legal records the builder's signature; then the builder sees the names
+  await b.page.goto(`${base}/cases/${seed.assessing}?tab=needs`);
+  await b.tap(b.page.getByRole('button', { name: 'تنظیم قرارداد' }));
+  await b.page.locator('#md-fee:visible').fill('3');
+  await b.page.getByRole('dialog', { name: 'قرارداد کارگزاری' }).getByRole('button', { name: 'ثبت' }).click();
+  await b.page.getByText('منتظر امضای سازنده').waitFor();
+  const lg = await session('legal1');
+  await lg.page.goto(`${base}/cases/${seed.assessing}?tab=needs`);
+  await lg.tap(lg.page.getByRole('button', { name: 'امضای سازنده ثبت شد' }));
+  await lg.page.getByText('امضا شد', { exact: true }).waitFor();
+  await check(lg.page, '42-mandate-signed');
+  await bu.page.reload();
+  await bu.page.locator('text=تأسیسات پارس >> visible=true').first().waitFor();
 
   step('portal 404');
   // 7. a portal user typing a staff address sees «not found», never staff data

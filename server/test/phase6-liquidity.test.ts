@@ -5,7 +5,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
-import { B, barterCase, cast, next, qualify, requestOf, toExecution } from './scenario.ts';
+import { B, barterCase, cast, mandate, next, qualify, requestOf, toExecution } from './scenario.ts';
 import type { Cast } from './scenario.ts';
 import { advanceStage, getCase, openCase } from '../src/domain/board/cases.ts';
 import { addLeg, balanceDeal, committeeDecide, createDeal, getDealForCase, addGuarantee, dealBalance } from '../src/domain/deals/deals.ts';
@@ -159,6 +159,8 @@ test('fractional: one unit split between two suppliers in child cases; the cap h
   assert.match((await caught(async () => await next(c, mother)))!.message, /اعتبارسنجی رد نشده/);
   for (const k of [k1, k2]) { await next(c, k); await next(c, k); }
   assert.equal((await getCase(c.w.deps, c.w.admin, k1)).stageKey, 'structuring');
+  assert.match((await caught(async () => await createDeal(c.w.deps, c.broker, k1)))!.message, /قرارداد کارگزاری/, 'a child case needs its mother\'s brokerage contract');
+  await mandate(c, mother);
   const d1 = await createDeal(c.w.deps, c.broker, k1);
   await addLeg(c.w.deps, c.broker, d1, { fromPartyId: c.supplier, toPartyId: c.builder, offeringId: c.pkg });
   await addLeg(c.w.deps, c.broker, d1, { fromPartyId: c.builder, toPartyId: c.supplier, kind: 'asset_share', assetId: c.unit, shareBp: 6000, valueRials: 80 * B });

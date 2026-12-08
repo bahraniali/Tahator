@@ -39,6 +39,7 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 4. Hosting and backup provider; domain; Bale bot token.
 
 ## Log
+- 2026-12-08 0.4 phase 4 (0033): builder's brokerage contract (four eyes; gates the deal and the suppliers' names), property valuation with a last valid day (gates asset shares), referrer commission journal at the first contract signature.
 - 2026-12-08 0.4 phase 3 (0032): request for quotes per need card (barter and cash), technical offer, finance price review, builder compares quotes by number on the portal, award marks the card's winner.
 - 2026-12-08 0.4 phase 2 (0031): party profile and contacts, referrer role with commission and portal view, score per role (builder/supplier axes), project facts, unit open to trade.
 - 2026-12-08 0.4 phase 1 (0030), branch claude/project-thread-83zrtr: a case starts as a request (project, need cards, chosen experts, no counterparty); board in four phases; template v2 with auto/note tasks; deal, quote and RFQ wait for their phase; role «کارشناس پذیرش»; migration 0018 empties the test data (owner's word: everything so far is test data). Gate and e2e green. Not released: waits for the owner's test and «نسخه بساز».

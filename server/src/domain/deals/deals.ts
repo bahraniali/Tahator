@@ -21,6 +21,7 @@ import { filterAsync, mapAsync, everyAsync } from '../../lib/async.ts';
 import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
 import { convert } from '../ledger/currencies.ts';
+import { assertMandate, validPropertyValuation } from './mandates.ts';
 
 export type LegKind = 'goods' | 'service' | 'cash' | 'asset_share' | 'credit';
 export type DealKind = 'barter' | 'purchase' | 'buy_share' | 'guarantee' | 'full_intermediary';
@@ -82,6 +83,7 @@ export async function createDeal(deps: Deps, actor: Actor, caseId: number, input
     ensure(c.status === 'active', 'این پرونده بسته است.', 'form');
     ensure(!isFractionalParent(c), 'در تهاتر چندطرفه، هر تأمین‌کننده معامله خودش را در زیرپرونده دارد.', 'form');
     await assertPhaseAtLeast(deps, c, 'agreement', 'ساختن معامله');
+    await assertMandate(deps, c);
     ensure(!(await dealOfCase(deps, caseId)), 'این پرونده معامله دارد.', 'form');
     const method = input.valuationMethod ?? 'fixed';
     ensure(['fixed', 'indexed', 'area'].includes(method), 'روش ارزش‌گذاری را انتخاب کنید.', 'valuationMethod');
@@ -144,6 +146,7 @@ export async function addLeg(deps: Deps, actor: Actor, dealId: number, input: Le
       const a = await deps.db.q.selectFrom('assets').select(['owner_party_id', 'title', 'status', 'tradable']).where('id', '=', input.assetId!).executeTakeFirst();
       if (!a) throw new NotFound('دارایی پیدا نشد.');
       ensure(!!a.tradable, 'سازنده این دارایی را برای تهاتر نمی‌دهد.', 'assetId');
+      ensure(await validPropertyValuation(deps, input.assetId!), 'این ملک کارشناسی معتبر ندارد؛ اول ارزیاب ارزش و تاریخ اعتبار را ثبت کند.', 'assetId');
       ensure(a.owner_party_id === input.fromPartyId, 'این دارایی مال طرف دهنده نیست.', 'assetId');
       const bp = input.shareBp ?? FULL_SHARE_BP;
       ensure(Number.isInteger(bp) && bp > 0 && bp <= FULL_SHARE_BP, 'سهم باید بین ۰ و ۱۰۰ درصد باشد.', 'shareBp');

@@ -8,6 +8,8 @@
   - calls: documents.download, documents.list
 - `client/src/Components/Health.tsx` — The health score of a contract as one bar with its number and word («خوب», «نیازمند توجه», «در خطر»), plus late and received counts — exports: Health, HealthBar
 - `client/src/Components/InlineReason.tsx` — A one-line reason asked in place (under the row that needs it), instead of a dialog — exports: InlineReason
+- `client/src/Components/Mandate.tsx` — The builder's brokerage contract on a barter request (decision 0033) — exports: MandateCard
+  - calls: mandates.draft, mandates.show, mandates.sign
 - `client/src/Components/NewMenu.tsx` — «+ جدید» — exports: newItemsFor, NewMenu
 - `client/src/Components/Obligation.tsx` — One obligation as a card, used on the case page, the inspector's page and the portal — exports: Obligation, ObligationCard
   - calls: disputes.open, documents.download, obligations.progress, obligations.received, obligations.review
@@ -58,7 +60,7 @@
 - `client/src/Pages/Prices.tsx` — Settings → «فهرست قیمت» — exports: Prices
   - calls: prices.set
 - `client/src/Pages/ProjectShow.tsx` — One project — exports: ProjectShow
-  - calls: assets.tradable, projects.facts, projects.units
+  - calls: assets.tradable, projects.facts, projects.units, valuations.property
 - `client/src/Pages/ProjectWizard.tsx` — «پروژه تازه» as a step-by-step guide on the phone — exports: ProjectWizard, FloorTable
   - calls: projects.wizard
 - `client/src/Pages/Projects.tsx` — Projects and assets — exports: Projects

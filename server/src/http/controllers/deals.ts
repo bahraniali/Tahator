@@ -16,6 +16,7 @@ import { priceList, setPrice } from '../../domain/catalog/prices.ts';
 import { addOption, listOptions, setOptionActive } from '../../domain/catalog/options.ts';
 import { addCurrency, listCurrencies, setCurrencyActive, setRate, settleFxLeg } from '../../domain/ledger/currencies.ts';
 import { getCaseRow } from '../../domain/board/cases.ts';
+import { draftMandate, mandateOf, signMandate, valueProperty } from '../../domain/deals/mandates.ts';
 import { DomainError } from '../../lib/errors.ts';
 
 on('parties.score', { kind: 'staff', perm: 'qualification.write' }, async (ctx) => ({
@@ -115,6 +116,12 @@ on('rfqs.quote', { kind: 'auth' }, async (ctx) => {
   return { id: await submitQuote(ctx.deps, ctx.actor, idParam(ctx), { supplierPartyId: b.optNum(ctx, 'supplierPartyId'), goodsRials: b.num(ctx, 'goodsRials') || 0, servicesRials: b.num(ctx, 'servicesRials') || 0, deliveryDays, notes: b.optStr(ctx, 'notes'), techNote: b.optStr(ctx, 'techNote'), acceptsBarter: b.bool(ctx, 'acceptsBarter') }) };
 });
 on('rfqs.award', { kind: 'staff', perm: 'procurement.write' }, async (ctx) => ({ dealId: await awardQuote(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'quoteId')) }));
+on('mandates.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => ({ mandate: await mandateOf(ctx.deps, idParam(ctx)) }));
+on('mandates.draft', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({ id: await draftMandate(ctx.deps, ctx.actor, idParam(ctx), { feeBp: b.num(ctx, 'feeBp'), scope: b.optStr(ctx, 'scope') }) }));
+on('mandates.sign', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await signMandate(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('valuations.property', { kind: 'staff', perm: 'valuation.write' }, async (ctx) => ({
+  id: await valueProperty(ctx.deps, ctx.actor, { subjectType: b.str(ctx, 'subjectType') === 'project' ? 'project' : 'asset', subjectId: b.num(ctx, 'subjectId'), valueRials: b.num(ctx, 'valueRials'), validUntil: b.str(ctx, 'validUntil'), note: b.optStr(ctx, 'note') }),
+}));
 on('rfqs.reviewPrice', { kind: 'staff', perm: 'prices.write' }, async (ctx) => {
   const v = b.str(ctx, 'verdict');
   await reviewQuotePrice(ctx.deps, ctx.actor, idParam(ctx), { verdict: (v === 'high' || v === 'low' ? v : v === 'fair' ? 'fair' : '') as 'fair', note: b.optStr(ctx, 'note') });

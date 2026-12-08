@@ -11,6 +11,7 @@
  * after every party of the case accepts it in the portal.
  * Never: rewrites a signed contract; lets a contract exist for an unapproved deal; signs an amendment a party has not accepted.
  */
+import { postReferrerCommission } from '../ledger/commission.ts';
 import { audit, requirePerm, nowIso, today, type Actor, type Deps } from '../context.ts';
 import { ensure, Forbidden, NotFound } from '../../lib/errors.ts';
 import { randomBytes } from 'node:crypto';
@@ -276,7 +277,10 @@ export async function signContract(deps: Deps, actor: Actor, contractId: number)
         await commitDealShares(deps, actor, d.id);
         await deps.db.q.updateTable('contracts').set({ status: 'signed', signed_at: nowIso(deps), signed_by: actor.userId }).where('id', '=', k.id).execute();
         if (k.previous_id) await deps.db.q.updateTable('contracts').set({ status: 'void' }).where('id', '=', k.previous_id).execute();
-        if (d.status === 'approved') await deps.db.q.updateTable('deals').set({ status: 'contracted' }).where('id', '=', d.id).execute();
+        if (d.status === 'approved') {
+          await deps.db.q.updateTable('deals').set({ status: 'contracted' }).where('id', '=', d.id).execute();
+          await postReferrerCommission(deps, actor, d.id);
+        }
         await autoDone(deps, actor, d.case_id, 'contract', 'sign');
         await audit(deps, actor, 'contract.sign', 'contract', k.id, { sha256: k.sha256 });
         await caseEvent(deps, actor, d.case_id, 'contract', `قرارداد نسخه ${k.version.toLocaleString('fa-IR')} امضا شد.`);

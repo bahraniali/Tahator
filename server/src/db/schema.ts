@@ -431,6 +431,19 @@ export interface LiquidityRequests {
   status: Generated<string>;
 }
 
+export interface Mandates {
+  case_id: number;
+  created_at: string;
+  created_by: number;
+  fee_bp: number;
+  id: Generated<number>;
+  party_id: number;
+  scope: Generated<string | null>;
+  signed_at: Generated<string | null>;
+  signed_by: Generated<number | null>;
+  status: Generated<string>;
+}
+
 export interface MonthlyReportsSent {
   at: string;
   case_id: number;
@@ -826,6 +839,7 @@ export interface Valuations {
   note: Generated<string | null>;
   subject_id: number;
   subject_type: string;
+  valid_until: Generated<string | null>;
   value_rials: number;
 }
 
@@ -865,6 +879,7 @@ export interface DB {
   journals: Journals;
   leader_locks: LeaderLocks;
   liquidity_requests: LiquidityRequests;
+  mandates: Mandates;
   monthly_reports_sent: MonthlyReportsSent;
   notifications: Notifications;
   obligation_reports: ObligationReports;

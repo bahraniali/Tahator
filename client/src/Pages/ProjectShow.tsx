@@ -9,17 +9,19 @@ import { useState } from 'react';
 import { usePageData } from '../lib/page.ts';
 import { post } from '../lib/api.ts';
 import { Link } from '../lib/router.tsx';
-import { Badge, Button, Card, cx, Dialog, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Card, cx, DateField, Dialog, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useToast } from '../Components/ui.tsx';
 import { Files } from '../Components/Files.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { can, useMe } from '../main.tsx';
 import { CONSTRUCTION_STAGE_LABEL, NAV_LABEL, UI_LABEL, USAGE_KIND_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
 
-interface Unit { id: number; title: string; areaM2x100: number | null; floor: number | null; baseValueRials: number; committedBp: number; ownerName: string; ownerPartyId: number; tradable: boolean }
+interface Valuation { valueRials: number; validUntil: string; day: string; appraiser: string; valid: boolean }
+interface Unit { valuation: Valuation | null;  id: number; title: string; areaM2x100: number | null; floor: number | null; baseValueRials: number; committedBp: number; ownerName: string; ownerPartyId: number; tradable: boolean }
 interface Detail {
   id: number; name: string; city: string | null; address: string | null; permitNo: string | null; progressPct: number; supervisor: string | null; plannedDeliveryDay: string | null;
   builderName: string; builderPartyId: number; landownerName: string | null; floors: { floor: number; units: Unit[] }[]; unitCount: number; totalValueRials: number; committedCount: number;
+  valuation: Valuation | null;
   usageKind: string | null; constructionStage: string | null; totalAreaM2x100: number | null; declaredUnitCount: number | null; unitAreaM2x100: number | null; unitValueRials: number | null; tradableNote: string | null;
 }
 
@@ -53,6 +55,7 @@ export function ProjectShow(props: { id: number }) {
           <div><dt className="text-muted">ارزش هر واحد</dt><dd>{p.unitValueRials != null ? <Money rials={p.unitValueRials} /> : '—'}</dd></div>
           <div className="col-span-2"><dt className="text-muted">قابل تهاتر</dt><dd>{p.tradableNote ?? '—'}</dd></div>
         </dl>
+        <ValuationLine v={p.valuation} subjectType="project" subjectId={p.id} onDone={q.reload} />
       </Card>
       <Card title={`واحدها (${fa(p.unitCount)})`} actions={can(me, 'projects.write') ? <Button variant="secondary" onClick={() => setAdding(!adding)}>افزودن واحد</Button> : undefined}>
         <p className="mb-3 text-sm text-muted">ارزش پایه {<Money rials={p.totalValueRials} />} · {fa(p.committedCount)} واحد در معامله</p>
@@ -80,6 +83,7 @@ export function ProjectShow(props: { id: number }) {
         <Card title={unit.title}>
           <MetaRow items={[{ icon: 'person', label: 'مالک', text: unit.ownerName }, { icon: 'share', label: 'در معامله', text: `${fa(unit.committedBp / 100)}٪` }]} />
           <p className="mt-1 text-sm">ارزش پایه <Money rials={unit.baseValueRials} /></p>
+          <ValuationLine v={unit.valuation} subjectType="asset" subjectId={unit.id} onDone={() => { setUnit(null); q.reload(); }} />
           {can(me, 'projects.write') && (
             <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" checked={unit.tradable} onChange={async (e) => {
@@ -95,6 +99,34 @@ export function ProjectShow(props: { id: number }) {
       )}
       <Files ownerType="project" ownerId={p.id} title="عکس و نقشهٔ پروژه" />
       <FactsDialog open={editing} project={p} onClose={() => setEditing(false)} onDone={() => { setEditing(false); q.reload(); }} />
+    </div>
+  );
+}
+
+/** The newest appraiser's valuation and its last valid day; an appraiser records a new one in place. */
+function ValuationLine(props: { v: Valuation | null; subjectType: 'project' | 'asset'; subjectId: number; onDone: () => void }) {
+  const me = useMe();
+  const [open, setOpen] = useState(false);
+  const f = useForm({ valueRials: null as number | null, validUntil: '', note: '' });
+  return (
+    <div className="mt-3 border-t border-line pt-2 text-sm">
+      {props.v ? (
+        <p className="flex flex-wrap items-center gap-2"><span className="text-muted">کارشناسی</span><Money rials={props.v.valueRials} />
+          <Badge tone={props.v.valid ? 'ok' : 'bad'}>{props.v.valid ? `معتبر تا ${showDay(props.v.validUntil)}` : `منقضی از ${showDay(props.v.validUntil)}`}</Badge></p>
+      ) : <p className="text-warn">کارشناسی معتبر ندارد؛ بدون آن در معامله نمی‌آید.</p>}
+      {can(me, 'valuation.write') && !open && <Button variant="ghost" onClick={() => setOpen(true)}>کارشناسی تازه</Button>}
+      {open && (
+        <form className="mt-2 space-y-2 rounded-ctl bg-sunken p-3" onSubmit={f.submit(async (v, key) => {
+          await post('valuations.property', {}, { subjectType: props.subjectType, subjectId: props.subjectId, valueRials: v.valueRials ?? 0, validUntil: v.validUntil, note: v.note }, key);
+          setOpen(false); props.onDone();
+        })}>
+          <Field label="ارزش" error={f.errors.valueRials}><MoneyInput rials={f.values.valueRials} onChange={(v) => f.set('valueRials', v)} /></Field>
+          <Field label="معتبر تا" error={f.errors.validUntil}><DateField yearsAhead={2} value={f.values.validUntil} onChange={(v) => f.set('validUntil', v)} /></Field>
+          <Field label="یادداشت"><Input value={f.values.note} onChange={(v) => f.set('note', v)} /></Field>
+          <FormError message={f.errors.form} />
+          <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={() => setOpen(false)}>{UI_LABEL.close}</Button></div>
+        </form>
+      )}
     </div>
   );
 }

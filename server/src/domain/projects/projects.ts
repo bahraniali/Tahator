@@ -13,6 +13,7 @@ import { assertParty, assertRole } from '../parties/parties.ts';
 import { FULL_SHARE_BP, isValidRials } from '../../../../shared/money.ts';
 import { changed, idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
+import { latestPropertyValuation } from '../deals/mandates.ts';
 
 export type AssetKind = 'unit_under_construction' | 'ready_property' | 'land' | 'participation_share' | 'other';
 export const ASSET_KINDS: AssetKind[] = ['unit_under_construction', 'ready_property', 'land', 'participation_share', 'other'];
@@ -216,8 +217,8 @@ export async function projectDetail(deps: Deps, actor: Actor, id: number) {
       'p.unit_area_m2_x100 as unitAreaM2x100', 'p.unit_value_rials as unitValueRials', 'p.tradable_note as tradableNote'])
     .where('p.id', '=', id).executeTakeFirst();
   if (!p) throw new NotFound('پروژه پیدا نشد.');
-  const units = await listAssets(deps, actor, { projectId: id });
+  const units = await Promise.all((await listAssets(deps, actor, { projectId: id })).map(async (u) => ({ ...u, valuation: await latestPropertyValuation(deps, 'asset', u.id) })));
   const floors = [...new Set(units.map((u) => u.floor ?? 0))].sort((a, b) => b - a);
-  return { ...p, floors: floors.map((f) => ({ floor: f, units: units.filter((u) => (u.floor ?? 0) === f) })), unitCount: units.length,
+  return { ...p, valuation: await latestPropertyValuation(deps, 'project', id), floors: floors.map((f) => ({ floor: f, units: units.filter((u) => (u.floor ?? 0) === f) })), unitCount: units.length,
     totalValueRials: units.reduce((s, u) => s + u.baseValueRials, 0), committedCount: units.filter((u) => u.committedBp > 0).length };
 }

@@ -18,6 +18,7 @@ import { BOARD_KIND_LABEL, CASE_STATUS_LABEL, NAV_LABEL, NEED_AGAINST_LABEL, NEE
 import { TodoForm, TodoList } from '../Components/Todos.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { InlineReason } from '../Components/InlineReason.tsx';
+import { MandateCard } from '../Components/Mandate.tsx';
 import { showDay, showInstant } from '../../../shared/time.ts';
 import { Files } from '../Components/Files.tsx';
 import { DealPanel } from './case/DealPanel.tsx';
@@ -169,6 +170,7 @@ function NeedsTab(props: { c: CaseData; onChange: () => void }) {
           <ProjectDialog open={setProject} c={c} onClose={() => setSetProject(false)} onDone={props.onChange} />
         </Card>
       )}
+      {c.kind === 'barter' && !c.parentCaseId && <MandateCard caseId={c.id} active={c.status === 'active'} />}
       <Card title="نیازهای باز" actions={write ? <Button variant="ghost" onClick={() => setEdit('new')}><Icon of="add" size="badge" />نیاز تازه</Button> : undefined}>
         {open.length === 0 ? <Empty icon="cart" title="هنوز نیازی ثبت نشده" text="هر قلمی که سازنده لازم دارد یک کارت نیاز است." /> : (
           <ul className="space-y-2">{open.map((n) => <NeedRow key={n.id} n={n} write={write} onEdit={() => setEdit(n)} onChange={props.onChange} />)}</ul>

@@ -27,6 +27,7 @@ import { addGuarantee, addLeg, balanceDeal, committeeDecide, createDeal } from '
 import { contribute, setLimit } from '../server/src/domain/liquidity/capital.ts';
 import { createRequest } from '../server/src/domain/requests/requests.ts';
 import { NoNotifier } from '../server/src/worker/notifier.ts';
+import { draftMandate, signMandate, valueProperty } from '../server/src/domain/deals/mandates.ts';
 import '../server/src/domain/register.ts';
 
 const dataDir = process.env.DATA_DIR ?? '';
@@ -52,6 +53,7 @@ const staff = async (username: string, name: string, roles: StaffRole[]): Promis
 const broker = await staff('broker', 'سارا کارشناس', ['broker']);
 await staff('intake', 'نگار پذیرش', ['intake']);
 const risk = await staff('risk', 'رضا اعتبارسنج', ['risk']);
+const appraiser = await staff('appraiser', 'کیان ارزیاب', ['appraiser']);
 const committee = await staff('committee', 'کمیته ریسک', ['committee']);
 const legal1 = await staff('legal1', 'حقوقی یک', ['legal']);
 const legal2 = await staff('legal2', 'حقوقی دو', ['legal']);
@@ -88,10 +90,14 @@ async function finish(caseId: number) {
   }
   return await advanceStage(deps, broker, caseId);
 }
+// 0.4 phase 4: the project's valuation (valid a year) covers its units; each barter request has its builder's signed brokerage contract
+await valueProperty(deps, appraiser, { subjectType: 'project', subjectId: project, valueRials: 2000 * B, validUntil: '2099-03-20' });
+const sealed = async (caseId: number) => { await draftMandate(deps, broker, caseId, { feeBp: 300, scope: 'تأمین کالا و خدمات در برابر واحد' }); await signMandate(deps, legal1, caseId); };
 const request = (need: string) => ({ projectId: project, experts: [broker.userId], needs: [{ title: need, mode: 'barter' as const, against: 'own_property' as const }] });
 
 // a case in execution: the HVAC package for unit 7 (the supplier pays the difference in cash)
 const live = await openCase(deps, broker, { kind: 'barter', title: 'موتورخانه برج نارون در برابر واحد ۷', barterType: 'package', parties: [{ partyId: builder, side: 'builder' }, { partyId: supplier, side: 'supplier' }], ...request('موتورخانه و چیلر') });
+await sealed(live);
 await finish(live); await finish(live);
 const deal = await createDeal(deps, broker, live);
 await addLeg(deps, broker, deal, { fromPartyId: supplier, toPartyId: builder, offeringId: pkg, dueDay: '2026-12-25' });
@@ -106,6 +112,7 @@ await finish(live);
 
 // a case waiting in the agreement phase (structuring): elevators for 40 % of unit 8, deal not built yet
 const waiting = await openCase(deps, broker, { kind: 'barter', title: 'آسانسور در برابر سهم واحد ۸', barterType: 'simple', parties: [{ partyId: builder, side: 'builder' }, { partyId: elevator, side: 'supplier' }], ...request('دو دستگاه آسانسور') });
+await sealed(waiting);
 await finish(waiting); await finish(waiting);
 
 // 0.4 phase 3: a request in assessment whose need card is ready for a request for quotes
