@@ -11,6 +11,7 @@ import { Link, useQuery, navigate } from '../lib/router.tsx';
 import { Badge, Button, Card, DateField, Dialog, ErrorBox, Field, FormError, Input, MetaRow, PageHeader, Select, Skeleton, StatusPill, Tabs, Textarea, useForm, useToast } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { BOARD_KIND_LABEL, CASE_STATUS_LABEL, NAV_LABEL, SIDE_LABEL, STAFF_ROLE_LABEL, STATUS_LABEL, TASK_STATE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
+import { TodoForm, TodoList } from '../Components/Todos.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { showDay, showInstant } from '../../../shared/time.ts';
 import { Files } from '../Components/Files.tsx';
@@ -93,6 +94,19 @@ function Stepper(props: { c: CaseData }) {
   );
 }
 
+/** Free tasks linked to this case (beside the stage tasks). */
+function CaseTodos(props: { c: CaseData }) {
+  const me = useMe();
+  const [adding, setAdding] = useState(false);
+  const [n, setN] = useState(0);
+  return (
+    <Card title="کارهای آزاد این پرونده" actions={can(me, 'tasks.write') ? <Button variant="ghost" onClick={() => setAdding(true)}>کار تازه</Button> : undefined}>
+      <TodoList view="link" linkType="case" linkId={props.c.id} reloadKey={n} empty="کار آزادی برای این پرونده نیست" />
+      {adding && <TodoForm open link={{ type: 'case', id: props.c.id, label: `${props.c.number} — ${props.c.title}` }} onClose={() => setAdding(false)} onDone={() => { setAdding(false); setN((x) => x + 1); }} />}
+    </Card>
+  );
+}
+
 function TasksTab(props: { c: CaseData; onChange: () => void }) {
   const { c } = props;
   const me = useMe();
@@ -119,6 +133,7 @@ function TasksTab(props: { c: CaseData; onChange: () => void }) {
       <ul className="space-y-2">
         {c.tasks.map((t) => <TaskRow key={t.id} t={t} active={active} onChange={props.onChange} />)}
       </ul>
+      <CaseTodos c={c} />
       {active && c.canWrite && (
         <Card>
           {c.gate.length > 0 ? (

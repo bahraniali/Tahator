@@ -15,6 +15,8 @@
   - calls: parties.create, parties.list, projects.create, projects.list
 - `client/src/Components/Shell.tsx` — The frame around every page — exports: Brand, BrandMark, Shell
   - calls: auth.logout, nav.counts
+- `client/src/Components/Todos.tsx` — Free tasks on a phone — exports: Todo, TodoList, TodoForm
+  - calls: todos.check, todos.create, todos.list, todos.people, todos.state, todos.tick, todos.update
 - `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, triggerCls, Input, Textarea, FieldLabelCtx, CreateOpt, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Ring
 - `client/src/Pages/Appearance.tsx` — Settings → «ظاهر» — exports: Appearance
   - calls: appearance.brand, identity.font, identity.fontRemove, identity.logoRemove, identity.name
@@ -85,7 +87,7 @@
 - `client/src/lib/page.ts` — Page props from Inertia — exports: usePageData, useQueryState
 - `client/src/lib/router.tsx` — Navigation over Inertia — exports: navigate, usePath, matchPath, registerPrefetch, Link, useQuery
 - `client/src/main.tsx` — The app entry — exports: Me, useMe, can
-- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS
+- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL
 - `shared/money.ts` — Money rules shared by server and client — exports: MAX_RIALS, isValidRials, formatToman, compactToman, compactParts, parseTomanToRials, FULL_SHARE_BP, applyBp
 - `shared/routes.ts` — Named routes shared by server and client — exports: PAGES, API, ROUTES, PageName, ApiName, RouteName, route
 - `shared/theme.ts` — Appearance — exports: BrandPreset, BRAND_PRESETS, DEFAULT_BRAND, THEME_MODES, ThemeMode, THEME_COOKIE, DEFAULT_MODE, SURFACES, mix, brandVars, presetOf, FONT_WEIGHTS, FontWeight, FontPreset, FONT_PRESETS, DEFAULT_FONT, CUSTOM_FONT_FAMILY, FONT_FALLBACK

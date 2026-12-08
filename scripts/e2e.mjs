@@ -225,6 +225,19 @@ try {
   await bu.page.getByRole('button', { name: 'می‌پذیرم', exact: true }).click();
   await bu.page.getByText('پذیرفتید؛', { exact: false }).first().waitFor();
 
+  step('free task');
+  await b.page.goto(`${base}/today`);
+  await b.tap(b.page.getByRole('button', { name: 'کار تازه' }));
+  const td = b.page.getByRole('dialog', { name: 'کار تازه' });
+  await td.locator('#todo-title').fill('تماس با تأمین‌کننده');
+  await td.locator('textarea').first().fill('گرفتن پیش‌فاکتور\nفرستادن برای مالی');
+  await b.tap(td.getByRole('button', { name: 'ثبت' }));
+  await b.page.locator('[data-todo="تماس با تأمین‌کننده"]').waitFor();
+  await check(b.page, '04c-my-tasks');
+  await b.tap(b.page.getByRole('button', { name: 'انجام شد: تماس با تأمین‌کننده' }));
+  await b.page.getByText('«تماس با تأمین‌کننده» انجام شد.').waitFor();
+  record('کارگزار: کار آزاد تازه و انجام آن', b.taps(), 'کار تازه → عنوان → ثبت → انجام شد');
+
   step('owner pages');
   // 6. owner pages, phone and desktop
   const a = await session('admin');

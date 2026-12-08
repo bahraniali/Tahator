@@ -22,6 +22,7 @@ import { resetRole, rolesOverview, saveRole, setRoleActive } from '../../domain/
 import { DomainError } from '../../lib/errors.ts';
 import { log } from '../../lib/log.ts';
 import { navCounts } from '../../domain/board/navCounts.ts';
+import { addCheck, assignablePeople, createTodo, listTodos, setCheck, setTodoState, updateTodo, type LinkType, type Recur, type TodoInput, type TodoView } from '../../domain/tasks/todos.ts';
 
 const secure = () => process.env.COOKIE_SECURE !== '0' && process.env.NODE_ENV === 'production';
 
@@ -131,6 +132,20 @@ on('cases.exit', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await 
 on('cases.addParty', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await addCaseParty(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'partyId'), b.str(ctx, 'side') as Side); return { ok: true }; });
 on('tasks.state', { kind: 'auth' }, async (ctx) => ({ state: await setTaskState(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'state') as TaskState, { reason: b.optStr(ctx, 'reason'), until: b.optStr(ctx, 'until') }) }));
 on('inbox.today', { kind: 'staff' }, async (ctx) => await todayInbox(ctx.deps, ctx.actor));
+const todoInput = (ctx: Ctx): TodoInput => ({
+  title: b.str(ctx, 'title'), note: b.optStr(ctx, 'note'), assigneeUserId: b.optNum(ctx, 'assigneeUserId'), dueDay: b.optStr(ctx, 'dueDay') ?? null,
+  priority: b.optNum(ctx, 'priority'), linkType: (b.optStr(ctx, 'linkType') ?? null) as LinkType | null, linkId: b.optNum(ctx, 'linkId') ?? null,
+  recur: (b.optStr(ctx, 'recur') ?? null) as Recur | null, checks: b.arr<string>(ctx, 'checks').map(String),
+});
+on('todos.list', { kind: 'staff' }, async (ctx) => await listTodos(ctx.deps, ctx.actor, (ctx.query.get('view') ?? 'mine') as TodoView, {
+  linkType: (ctx.query.get('linkType') ?? undefined) as LinkType | undefined, linkId: Number(ctx.query.get('linkId')) || undefined, done: ctx.query.get('done') === '1',
+}));
+on('todos.people', { kind: 'staff', perm: 'tasks.write' }, async (ctx) => await assignablePeople(ctx.deps, ctx.actor));
+on('todos.create', { kind: 'staff', perm: 'tasks.write' }, async (ctx) => ({ id: await createTodo(ctx.deps, ctx.actor, todoInput(ctx)) }));
+on('todos.update', { kind: 'staff' }, async (ctx) => { await updateTodo(ctx.deps, ctx.actor, idParam(ctx), todoInput(ctx)); return { ok: true }; });
+on('todos.state', { kind: 'staff' }, async (ctx) => ({ nextId: await setTodoState(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'state') as 'open' | 'done' | 'cancelled') }));
+on('todos.check', { kind: 'staff' }, async (ctx) => ({ id: await addCheck(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'label')) }));
+on('todos.tick', { kind: 'staff' }, async (ctx) => { await setCheck(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'done')); return { ok: true }; });
 on('nav.counts', { kind: 'auth' }, async (ctx) => await navCounts(ctx.deps, ctx.actor));
 
 const OWNER_TYPES: OwnerType[] = ['party', 'project', 'asset', 'case', 'obligation', 'dispute', 'contract', 'offering'];

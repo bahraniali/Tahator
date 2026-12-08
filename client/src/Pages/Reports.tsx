@@ -26,6 +26,7 @@ interface Summary {
   purchases: { count: number; valueRials: number };
   platform: { openPositions: number; exposureRials: number; poolCashRials: number };
   liquidityQueue: { count: number; expectedRials: number };
+  lateTodos?: { count: number; people: { name: string; n: number }[] };
 }
 const STAGE: Record<string, string> = { intake: 'ورودی', screening: 'ارزیابی اولیه', qualification: 'اعتبارسنجی', structuring: 'ساختاردهی', committee: 'کمیته ریسک', contract: 'قرارداد', execution: 'اجرا و پایش', handover: 'تحویل', settlement: 'تسویه', rfq: 'استعلام', award: 'انتخاب تأمین‌کننده' };
 const n = (x: number) => x.toLocaleString('fa-IR');
@@ -106,6 +107,14 @@ export function Reports() {
         <StatCard icon="investors" label="ریسک ما" small value={<ShortMoney rials={s.platform.exposureRials} />} sub={<>نقد صندوق <ShortMoney rials={s.platform.poolCashRials} /></>} to="/investors" />
         <StatCard icon="liquidity" label={NAV_LABEL.liquidity} value={n(s.liquidityQueue.count)} sub={<ShortMoney rials={s.liquidityQueue.expectedRials} />} to="/liquidity" />
       </div>
+
+      {!!s.lateTodos?.count && (
+        <Card title="کارهای عقب‌افتاده">
+          <Link to="/today?view=team" className="block space-y-1 text-sm">
+            {s.lateTodos.people.map((p) => <div key={p.name} className="flex min-h-8 items-center justify-between"><span>{p.name}</span><span className="num-tab font-bold text-bad">{n(p.n)}</span></div>)}
+          </Link>
+        </Card>
+      )}
 
       <Card title="تعهدها">
         {o.total === 0 ? <Empty icon="open" title="هنوز تعهدی نیست" /> : (
