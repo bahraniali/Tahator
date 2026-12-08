@@ -53,15 +53,26 @@ export async function listRequests(deps: Deps, actor: Actor, status: 'new' | 'in
     .execute();
 }
 
-/** Opens a case from a request; the requester joins on the side that matches the request. */
+/**
+ * Opens a case from a request; the requester joins on the side that matches the request. A builder's need or a purchase becomes a request
+ * case with its first need card (0.4); a builder with exactly one project gets that project.
+ */
 export async function openCaseFromRequest(deps: Deps, actor: Actor, requestId: number): Promise<number> {
   requirePerm(actor, 'cases.write');
   return deps.db.tx(async () => {
-    const r = await deps.db.q.selectFrom('requests').select(['id', 'party_id', 'direction', 'title', 'status']).where('id', '=', requestId).forUpdate().executeTakeFirst();
+    const r = await deps.db.q.selectFrom('requests').select(['id', 'party_id', 'direction', 'title', 'status', 'category_id', 'description', 'est_value_rials']).where('id', '=', requestId).forUpdate().executeTakeFirst();
     if (!r) throw new NotFound('درخواست پیدا نشد.');
     ensure(r.status === 'new', 'برای این درخواست قبلاً پرونده باز شده است.', 'form');
     const side: Side = r.direction === 'offer' ? 'supplier' : r.direction === 'need' ? 'builder' : 'buyer';
-    const caseId = await openCase(deps, actor, { kind: r.direction === 'purchase' ? 'purchase' : 'barter', title: r.title, parties: [{ partyId: r.party_id, side }], requestId: r.id });
+    const projects = r.direction === 'need' ? await deps.db.q.selectFrom('projects').select('id').where('builder_party_id', '=', r.party_id).limit(2).execute() : [];
+    const needs = r.direction === 'offer' ? [] : [{
+      title: r.title, mode: r.direction === 'purchase' ? 'cash' as const : 'barter' as const, against: r.direction === 'purchase' ? undefined : 'own_property' as const,
+      categoryId: r.category_id ?? undefined, estValueRials: r.est_value_rials ?? undefined, note: r.description ?? undefined,
+    }];
+    const caseId = await openCase(deps, actor, {
+      kind: r.direction === 'purchase' ? 'purchase' : 'barter', parties: [{ partyId: r.party_id, side }], requestId: r.id, needs,
+      projectId: projects.length === 1 ? projects[0]!.id : undefined, title: r.direction === 'offer' ? r.title : undefined,
+    });
     await deps.db.q.updateTable('requests').set({ status: 'in_case', case_id: caseId }).where('id', '=', r.id).execute();
     return caseId;
   });

@@ -61,7 +61,7 @@ export const LINE_KIND_LABEL: Record<string, string> = { goods: 'کالا', serv
 
 /** Menu labels (one or two words; the icon for each is the same key in client/src/lib/icons.tsx). */
 export const NAV_LABEL = {
-  today: 'امروز', dashboard: 'داشبورد', cases: 'پرونده‌ها', requests: 'درخواست‌ها', parties: 'طرف‌ها', review: 'تأیید مدرک',
+  today: 'امروز', dashboard: 'داشبورد', cases: 'پرونده‌ها', requests: 'درخواست‌های رسیده', parties: 'طرف‌ها', review: 'تأیید مدرک',
   projects: 'پروژه‌ها', catalog: 'کالا و خدمات', disputes: 'اختلاف‌ها', liquidity: 'نقدشوندگی', investors: 'سرمایه‌گذاری',
   users: 'کاربران', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', contracts: 'قراردادها', prices: 'فهرست قیمت', currencies: 'واحدهای پول', notifications: 'اعلان‌ها', bale: 'اتصال بله', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'پرونده‌های من',
 } as const;

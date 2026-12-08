@@ -10,7 +10,7 @@
 - `server/src/domain/board/inbox.ts` — The «today» list — exports: InboxItem, InboxProvider, registerInboxProvider, todayInbox
 - `server/src/domain/board/navCounts.ts` — The small numbers on the menu — exports: NavCounts, navCounts
 - `server/src/domain/board/requestCase.ts` — The request phase of a case (decision 0030) — exports: addNeed, updateNeed, setNeedDropped, closeRequestIfDone, setCaseExperts, setCaseProject, expertOptions
-- `server/src/domain/board/templates.ts` — Versioned board templates — exports: BarterType, BARTER_TYPES, TaskDef, Phase, PHASES, StageDef, TemplateDef, BARTER_V1, BARTER_V2, PURCHASE_V2, phaseOf, PURCHASE_V1, DEFAULT_TEMPLATES, ensureDefaultTemplates, addTemplateVersion, latestTemplateId, templateDef
+- `server/src/domain/board/templates.ts` — Versioned board templates — exports: BarterType, BARTER_TYPES, TaskDef, Phase, PHASES, StageDef, TemplateDef, BARTER_BOARD, PURCHASE_BOARD, phaseOf, DEFAULT_TEMPLATES, ensureDefaultTemplates, addTemplateVersion, latestTemplateId, templateDef
 - `server/src/domain/catalog/catalog.ts` — Supplier catalog — exports: OfferingLineInput, createOffering, listOfferings, offeringLines
 - `server/src/domain/catalog/categories.ts` — The fixed two-level category tree of goods and services — exports: CategoryKind, CategoryNode, listCategories, resolveCategory, topOf, addCategory, setCategoryActive
 - `server/src/domain/catalog/options.ts` — Menu item options (decision 0026) — exports: OfferingOption, optionsOf, listOptions, addOption, setOptionActive, pickOptions

@@ -34,55 +34,14 @@ export const PHASES: Phase[] = ['request', 'assessment', 'agreement', 'monitorin
 export interface StageDef { key: string; name: string; ownerRole: Role; phase?: Phase; slaDays?: number; tasks: TaskDef[]; backTo?: string[]; skipWhen?: 'all_parties_qualified' | 'below_committee_limit' }
 export interface TemplateDef { stages: StageDef[] }
 
-const t = (key: string, title: string, role: Role, mandatory = true, extra: Partial<TaskDef> = {}): TaskDef => ({ key, title, role, mandatory, ...extra });
-
-/** The barter board: nine stages, from intake to settlement. */
-export const BARTER_V1: TemplateDef = {
-  stages: [
-    { key: 'intake', name: 'ورودی', ownerRole: 'broker', slaDays: 2, tasks: [
-      t('register', 'ثبت درخواست', 'broker'), t('type', 'تعیین نوع تهاتر', 'broker'), t('assign', 'تخصیص کارگزار', 'broker'), t('duplicate', 'بررسی پرونده تکراری', 'broker', false),
-    ] },
-    { key: 'screening', name: 'ارزیابی اولیه', ownerRole: 'broker', slaDays: 3, tasks: [
-      t('call', 'تماس و شناخت نیاز', 'broker'), t('fit', 'بررسی تناسب منطقه، دسته و ارزش', 'broker'), t('rough_value', 'ارزش تقریبی', 'broker'), t('sample', 'نمونه محصول یا عکس پروژه', 'broker', false),
-    ] },
-    { key: 'qualification', name: 'اعتبارسنجی', ownerRole: 'risk', slaDays: 10, skipWhen: 'all_parties_qualified', tasks: [
-      t('documents', 'دریافت مدارک', 'risk'), t('checks', 'استعلام هویتی و چک', 'risk'), t('visit', 'بازدید کارخانه یا پروژه', 'risk', true, { review: true }), t('score', 'امتیاز و رده', 'risk'),
-    ] },
-    { key: 'structuring', name: 'ساختاردهی', ownerRole: 'broker', slaDays: 14, tasks: [
-      t('counterparty', 'یافتن طرف مقابل', 'broker'), t('legs', 'تعریف اقلام معامله', 'broker'), t('valuation', 'ارزش‌گذاری کارشناسی', 'appraiser'),
-      t('balance', 'تراز و مابه‌التفاوت', 'broker'), t('terms', 'فرستادن برگه شرایط به طرفین', 'broker'),
-      t('cash_schedule', 'زمان‌بندی پرداخت نقدی', 'finance', true, { onlyFor: ['combined', 'difference'] }),
-      t('service_schedule', 'زمان‌بندی اجرای خدمات', 'broker', true, { onlyFor: ['package', 'service'] }),
-      t('asset_documents', 'مدارک و استعلام دارایی', 'legal', true, { onlyFor: ['other_asset'] }),
-    ] },
-    { key: 'committee', name: 'کمیته ریسک', ownerRole: 'committee', slaDays: 5, backTo: ['structuring'], tasks: [
-      t('review', 'بررسی پرونده', 'committee'), t('guarantees', 'تعیین ضمانت‌ها', 'committee'), t('decision', 'ثبت مصوبه', 'committee'),
-    ] },
-    { key: 'contract', name: 'قرارداد و ثبت', ownerRole: 'legal', slaDays: 10, backTo: ['structuring'], tasks: [
-      t('draft', 'تنظیم قرارداد از قالب', 'legal'), t('parties_review', 'بازبینی طرفین', 'legal'), t('guarantee_received', 'دریافت ضمانت', 'finance'),
-      t('sign', 'امضا', 'legal', true, { review: true }), t('register', 'ثبت در دفترخانه', 'legal'), t('lock', 'قفل دارایی', 'legal'),
-      t('co_ownership', 'توافق‌نامه مشاعی', 'legal', true, { onlyFor: ['fractional'] }),
-    ] },
-    { key: 'execution', name: 'اجرا و پایش', ownerRole: 'inspector', tasks: [
-      t('obligations', 'ساختن تعهدات از اقلام', 'broker'), t('all_done', 'همه اقلام انجام شد', 'inspector'),
-    ] },
-    { key: 'handover', name: 'تحویل و انتقال', ownerRole: 'legal', slaDays: 30, tasks: [
-      t('minutes', 'صورت‌جلسه تحویل', 'legal'), t('transfer', 'انتقال سند یا سهم', 'legal'), t('release_guarantees', 'آزادسازی ضمانت‌ها', 'finance'),
-    ] },
-    { key: 'settlement', name: 'تسویه و بستن', ownerRole: 'finance', tasks: [
-      t('reconcile', 'تطبیق دفتر کل', 'finance'), t('retention', 'آزادسازی حسن انجام کار', 'finance'), t('survey', 'نظرسنجی از طرفین', 'broker', false), t('score_update', 'به‌روزرسانی امتیاز', 'risk'),
-    ] },
-  ],
-};
-
 const auto = (key: string, title: string, role: Role, finishedBy: string, mandatory = false, extra: Partial<TaskDef> = {}): TaskDef => ({ key, title, role, mandatory, auto: finishedBy, ...extra });
 const byNote = (key: string, title: string, role: Role, mandatory = true, extra: Partial<TaskDef> = {}): TaskDef => ({ key, title, role, mandatory, note: true, ...extra });
 
 /**
- * The barter board, version 2 (decision 0030): four phases. Each stage moves on only when its records exist (the gates);
+ * The barter board (decisions 0030, 0034): four phases. Each stage moves on only when its records exist (the gates);
  * the tasks are a checklist: most tick themselves when the record is made, the rest are finished with a note.
  */
-export const BARTER_V2: TemplateDef = {
+export const BARTER_BOARD: TemplateDef = {
   stages: [
     { key: 'intake', name: 'ثبت درخواست', phase: 'request', ownerRole: 'broker', slaDays: 2, tasks: [
       auto('register', 'ثبت درخواست', 'broker', 'باز شدن پرونده'),
@@ -136,8 +95,8 @@ export const BARTER_V2: TemplateDef = {
   ],
 };
 
-/** The cash purchase board, version 2: the same four phases (a purchase needs no builder assessment). */
-export const PURCHASE_V2: TemplateDef = {
+/** The cash purchase board: the same four phases (a purchase needs no builder assessment). */
+export const PURCHASE_BOARD: TemplateDef = {
   stages: [
     { key: 'intake', name: 'ثبت نیاز خرید', phase: 'request', ownerRole: 'broker', slaDays: 2, tasks: [
       auto('register', 'ثبت نیاز خرید', 'broker', 'باز شدن پرونده'),
@@ -161,33 +120,16 @@ export const PURCHASE_V2: TemplateDef = {
   ],
 };
 
-/** Phase of a stage in an older stored template that did not name its phase. */
-const V1_PHASE: Record<string, Phase> = {
-  intake: 'request', screening: 'assessment', qualification: 'assessment', rfq: 'assessment',
-  structuring: 'agreement', committee: 'agreement', contract: 'agreement', award: 'agreement',
-  execution: 'monitoring', handover: 'monitoring', settlement: 'monitoring',
-};
+/** The phase of a stage (every stored template since 0.4 names it; 0018 removed the cases of older ones). */
 export function phaseOf(stage: StageDef): Phase {
-  return stage.phase ?? V1_PHASE[stage.key] ?? 'request';
+  return stage.phase ?? 'request';
 }
-
-/** The cash purchase board: request for quotes, award, contract, delivery, payment. */
-export const PURCHASE_V1: TemplateDef = {
-  stages: [
-    { key: 'intake', name: 'ورودی', ownerRole: 'broker', slaDays: 2, tasks: [t('register', 'ثبت نیاز خرید', 'broker'), t('assign', 'تخصیص کارگزار', 'broker')] },
-    { key: 'rfq', name: 'استعلام قیمت', ownerRole: 'broker', slaDays: 7, tasks: [t('invite', 'دعوت از تأمین‌کنندگان', 'broker'), t('quotes', 'دریافت پیشنهادها', 'broker'), t('compare', 'مقایسه پیشنهادها', 'broker')] },
-    { key: 'award', name: 'انتخاب تأمین‌کننده', ownerRole: 'broker', slaDays: 3, backTo: ['rfq'], tasks: [t('award', 'انتخاب پیشنهاد', 'broker'), t('buyer_ok', 'تأیید خریدار', 'broker')] },
-    { key: 'contract', name: 'قرارداد', ownerRole: 'legal', slaDays: 5, backTo: ['award'], tasks: [t('draft', 'تنظیم قرارداد از قالب', 'legal'), t('sign', 'امضا', 'legal', true, { review: true })] },
-    { key: 'execution', name: 'تحویل و پایش', ownerRole: 'inspector', tasks: [t('obligations', 'ساختن تعهدات از اقلام', 'broker'), t('all_done', 'همه اقلام انجام شد', 'inspector')] },
-    { key: 'settlement', name: 'تسویه و بستن', ownerRole: 'finance', tasks: [t('reconcile', 'تطبیق دفتر کل', 'finance'), t('score_update', 'به‌روزرسانی امتیاز', 'risk', false)] },
-  ],
-};
 
 /** The templates new cases start with; an older stored version stays for the cases that began on it. */
 export const DEFAULT_TEMPLATES: { key: string; name: string; version: number; def: TemplateDef }[] = [
   // v3 (0034): the committee stage is skipped for a deal below the committee limit
-  { key: 'barter', name: 'تهاتر', version: 3, def: BARTER_V2 },
-  { key: 'purchase', name: 'خرید نقدی', version: 2, def: PURCHASE_V2 },
+  { key: 'barter', name: 'تهاتر', version: 3, def: BARTER_BOARD },
+  { key: 'purchase', name: 'خرید نقدی', version: 2, def: PURCHASE_BOARD },
 ];
 
 /** Stores each default template when the database has no version that new (runs at every start; idempotent). */

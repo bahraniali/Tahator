@@ -12,7 +12,7 @@ import { advanceStage, board, exitCase, getCase, moveBack, openCase, setBarterTy
 import { addNeed, setCaseExperts, setCaseProject, setNeedDropped } from '../src/domain/board/requestCase.ts';
 import { createDeal } from '../src/domain/deals/deals.ts';
 import { todayInbox } from '../src/domain/board/inbox.ts';
-import { addTemplateVersion, BARTER_V2, latestTemplateId } from '../src/domain/board/templates.ts';
+import { addTemplateVersion, BARTER_BOARD, latestTemplateId } from '../src/domain/board/templates.ts';
 import { login, actorFromSession, setRoles } from '../src/domain/auth/auth.ts';
 
 test('national id check digit', () => {
@@ -148,18 +148,21 @@ test('a request opens without a counterparty; it leaves «ثبت درخواست�
   assert.equal(b.cards[0]!.blocked, true);
 });
 
-test('a request from the portal list becomes a case that waits for its project, expert and need card', async () => {
+test('a request from the portal list becomes a request case with its need card; it waits for its project and expert', async () => {
   const w = await world();
   const broker = await w.staff(['broker']);
   const builder = await w.party(['builder'], 'سازنده نمونه');
   const project = await createProject(w.deps, w.admin, { name: 'برج نمونه', builderPartyId: builder });
+  await createProject(w.deps, w.admin, { name: 'برج دوم', builderPartyId: builder });
   const rid = await createRequest(w.deps, broker, { partyId: builder, direction: 'need', category: 'آسانسور', title: 'دو دستگاه آسانسور', estValueRials: 40_000_000_000 });
   assert.equal((await listRequests(w.deps, broker)).length, 1);
   const caseId = await openCaseFromRequest(w.deps, broker, rid);
+  const opened = await getCase(w.deps, broker, caseId);
+  assert.deepEqual(opened.needs.map((n) => [n.title, n.mode, n.estValueRials]), [['دو دستگاه آسانسور', 'barter', 40_000_000_000]], 'the request is the first need card');
+  assert.equal(opened.project, null, 'two projects: the expert chooses');
   assert.match((await caught(async () => await advanceStage(w.deps, broker, caseId)))!.message, /پروژه/);
   await setCaseProject(w.deps, broker, caseId, project);
   await setCaseExperts(w.deps, broker, caseId, [broker.userId]);
-  await addNeed(w.deps, broker, caseId, { title: 'آسانسور', mode: 'both' });
   const call = (await getCase(w.deps, broker, caseId)).tasks.find((t) => t.key === 'call')!;
   await setTaskState(w.deps, broker, call.id, 'done', { note: 'تماس گرفته شد' });
   assert.equal(await advanceStage(w.deps, broker, caseId), 'qualification');
@@ -183,7 +186,7 @@ test('a case keeps the template version it started with', async () => {
   const s = await w.party(['supplier']);
   const id = await openCaseFromRequest(w.deps, broker, await createRequest(w.deps, broker, { partyId: s, direction: 'offer', category: 'نما و سنگ', title: 'نمای سنگی' }));
   const v1 = await latestTemplateId(w.deps, 'barter');
-  const changed = structuredClone(BARTER_V2);
+  const changed = structuredClone(BARTER_BOARD);
   changed.stages[0]!.tasks.push({ key: 'extra', title: 'کار تازه', role: 'broker', mandatory: true });
   const v2 = await addTemplateVersion(w.deps, 'barter', changed);
   assert.notEqual(v1, v2);

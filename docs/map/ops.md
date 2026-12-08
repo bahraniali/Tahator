@@ -76,3 +76,4 @@
 - `docs/decisions/0032-rfq-per-need-card.md` — 0032 A request for quotes per need card, in barter and in cash
 - `docs/decisions/0033-brokerage-contract-valuation-commission.md` — 0033 The builder's brokerage contract, a property valuation that expires, the referrer's commission
 - `docs/decisions/0034-one-request-several-deals-committee-limit.md` — 0034 One request, several deals; a committee limit; the draft contract on the portal
+- `docs/decisions/0035-old-path-removed-staff-guide.md` — 0035 The old path is removed; portal requests feed the new request; staff guide
