@@ -58,12 +58,15 @@ export async function quoteMenu(deps: Deps, actor: Actor, quoteId: number) {
   const prices = await pricesOn(deps, items.map((i) => i.id));
   const tops = new Map((await deps.db.q.selectFrom('categories').select(['id', 'name']).where('parent_id', 'is', null).execute()).map((t) => [t.id, t.name]));
   const assets = await deps.db.q.selectFrom('assets').select(['id', 'title', 'kind', 'base_value_rials as baseValueRials']).where('owner_party_id', '=', q.party_id).orderBy('id').execute();
+  const photos = new Map(items.length ? (await deps.db.q.selectFrom('documents').select(['owner_id', sql<number>`MIN(id)`.as('id')])
+    .where('owner_type', '=', 'offering').where('owner_id', 'in', items.map((i) => i.id)).where('mime', 'in', ['image/jpeg', 'image/png', 'image/webp'])
+    .groupBy('owner_id').execute()).map((d) => [d.owner_id, Number(d.id)]) : []);
   return {
     priceMode: q.pricing,
     items: items.map((i) => {
       const p = prices.get(i.id);
       const price = p ? (q.pricing === 'cash' ? p.cashPriceRials ?? p.barterPriceRials : p.barterPriceRials ?? p.cashPriceRials) : null;
-      return { id: i.id, title: i.title, kind: i.kind, unit: i.unit, section: (i.topId && tops.get(i.topId)) || i.category, supplierName: i.supplierName, priceRials: price, maxDiscountBp: p?.maxDiscountBp ?? 0 };
+      return { id: i.id, title: i.title, kind: i.kind, unit: i.unit, section: (i.topId && tops.get(i.topId)) || i.category, supplierName: i.supplierName, priceRials: price, maxDiscountBp: p?.maxDiscountBp ?? 0, photoId: photos.get(i.id) ?? null };
     }),
     assets: await Promise.all(assets.map(async (a) => ({ ...a, freeBp: await freeShareBp(deps, a.id) }))),
   };

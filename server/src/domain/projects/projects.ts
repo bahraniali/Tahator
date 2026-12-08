@@ -118,3 +118,52 @@ export async function commitShare(deps: Deps, input: { assetId: number; partyId:
   return id;
 }
 
+
+export interface UnitInput { floor: number; title: string; areaM2?: number; baseValueRials: number; ownerPartyId?: number; uniqueId?: string }
+
+/** Adds units to a project in one go (the floor table); each belongs to the builder unless another owner (the landowner) is named. */
+export async function addUnits(deps: Deps, actor: Actor, projectId: number, units: UnitInput[]): Promise<number[]> {
+  requirePerm(actor, 'projects.write');
+  ensure(units.length > 0 && units.length <= 500, 'دست‌کم یک واحد و حداکثر ۵۰۰ واحد.', 'units');
+  return deps.db.tx(async () => {
+    const p = await deps.db.q.selectFrom('projects').select(['id', 'builder_party_id', 'landowner_party_id']).where('id', '=', projectId).executeTakeFirst();
+    if (!p) throw new NotFound('پروژه پیدا نشد.');
+    const ids: number[] = [];
+    for (const [i, u] of units.entries()) {
+      ensure(Number.isInteger(u.floor) && u.floor >= -10 && u.floor <= 200, `طبقهٔ ردیف ${(i + 1).toLocaleString('fa-IR')} درست نیست.`, 'units');
+      const owner = u.ownerPartyId ?? p.builder_party_id;
+      ensure(owner === p.builder_party_id || owner === p.landowner_party_id, 'مالک واحد سازنده یا مالک زمین همین پروژه است.', 'units');
+      try {
+        ids.push(await createAsset(deps, actor, { projectId, ownerPartyId: owner, kind: 'unit_under_construction', title: u.title, uniqueId: u.uniqueId, areaM2: u.areaM2, floor: u.floor, baseValueRials: u.baseValueRials }));
+      } catch (e) {
+        if (e instanceof DomainError) throw new DomainError(`واحد «${u.title}»: ${e.message}`, 'units');
+        throw e;
+      }
+    }
+    return ids;
+  });
+}
+
+/** The project wizard's last step: the project and its floor table in one transaction. */
+export async function createProjectWithUnits(deps: Deps, actor: Actor, input: Parameters<typeof createProject>[2] & { units: UnitInput[] }): Promise<number> {
+  requirePerm(actor, 'projects.write');
+  return deps.db.tx(async () => {
+    const id = await createProject(deps, actor, input);
+    if (input.units.length) await addUnits(deps, actor, id, input.units);
+    return id;
+  });
+}
+
+/** One project: its facts and its units floor by floor, top floor first, each with the share already committed. */
+export async function projectDetail(deps: Deps, actor: Actor, id: number) {
+  requirePerm(actor, 'cases.read');
+  const p = await deps.db.q.selectFrom('projects as p').innerJoin('parties as b', 'b.id', 'p.builder_party_id').leftJoin('parties as l', 'l.id', 'p.landowner_party_id')
+    .select(['p.id', 'p.name', 'p.city', 'p.address', 'p.permit_no as permitNo', 'p.progress_pct as progressPct', 'p.supervisor', 'p.planned_delivery_day as plannedDeliveryDay',
+      'p.builder_party_id as builderPartyId', 'b.name as builderName', 'p.landowner_party_id as landownerPartyId', 'l.name as landownerName'])
+    .where('p.id', '=', id).executeTakeFirst();
+  if (!p) throw new NotFound('پروژه پیدا نشد.');
+  const units = await listAssets(deps, actor, { projectId: id });
+  const floors = [...new Set(units.map((u) => u.floor ?? 0))].sort((a, b) => b - a);
+  return { ...p, floors: floors.map((f) => ({ floor: f, units: units.filter((u) => (u.floor ?? 0) === f) })), unitCount: units.length,
+    totalValueRials: units.reduce((s, u) => s + u.baseValueRials, 0), committedCount: units.filter((u) => u.committedBp > 0).length };
+}

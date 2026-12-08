@@ -75,6 +75,8 @@ export const PERMISSION_GROUPS: { label: string; perms: string[] }[] = [
   { label: 'بررسی', perms: ['valuation.write', 'qualification.write', 'committee.decide', 'obligations.review', 'evidence.write'] },
   { label: 'مدیریت', perms: ['reports.read', 'users.manage', 'system.update', 'settings.write'] },
 ];
+/** File labels (0.3, meeting 2): photos and renders show as a gallery; plans may name a floor. */
+export const DOC_KIND_LABEL: Record<string, string> = { photo: 'عکس', render: 'رندر', plan_arch: 'نقشهٔ معماری', plan_struct: 'نقشهٔ سازه', plan_mep: 'نقشهٔ تأسیسات', receipt: 'رسید', permit: 'مجوز', deed: 'سند', other: 'سایر' };
 /** A quote («پیش‌فاکتور») through its life (0.3). */
 export const PROFORMA_STATUS_LABEL: Record<string, string> = { draft: 'در حال چیدن', needs_approval: 'منتظر تأیید تخفیف', sent: 'فرستاده شد', accepted: 'پذیرفته شد', rejected: 'رد شد', withdrawn: 'پس گرفته شد', converted: 'به معامله رفت' };
 export const BOARD_KIND_LABEL: Record<string, string> = { barter: 'تهاتر', purchase: 'خرید نقدی' };

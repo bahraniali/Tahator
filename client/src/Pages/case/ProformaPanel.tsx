@@ -7,7 +7,7 @@
  * Never: computes a price the server did not give; decides permissions beyond showing buttons.
  */
 import { useEffect, useState } from 'react';
-import { get, post } from '../../lib/api.ts';
+import { get, href, post } from '../../lib/api.ts';
 import { Badge, Button, Card, cx, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, Segmented, Select, Skeleton, useForm, useLoad, useToast } from '../../Components/ui.tsx';
 import { Icon } from '../../lib/icons.tsx';
 import { can, useMe } from '../../main.tsx';
@@ -19,7 +19,7 @@ import type { CaseData } from '../CaseShow.tsx';
 
 interface Line { id: number; kind: 'offering' | 'asset' | 'cash'; side: 'give' | 'take'; offeringId: number | null; assetId: number | null; shareBp: number | null; title: string; unit: string | null; qtyX100: number; listPriceRials: number; discountBp: number; maxDiscountBp: number; totalRials: number; overCap: boolean }
 export interface Proforma { id: number; caseId: number; partyId: number; partyName: string; priceMode: string; status: string; validUntil: string | null; body: string | null; sha256: string | null; rejectReason: string | null; mine: boolean; lines: Line[]; giveRials: number; takeRials: number; balanceRials: number }
-interface MenuItem { id: number; title: string; kind: string; unit: string | null; section: string; supplierName: string; priceRials: number | null; maxDiscountBp: number }
+interface MenuItem { id: number; title: string; kind: string; unit: string | null; section: string; supplierName: string; priceRials: number | null; maxDiscountBp: number; photoId: number | null }
 interface Menu { priceMode: string; items: MenuItem[]; assets: { id: number; title: string; kind: string; baseValueRials: number; freeBp: number }[] }
 interface Row { id: number; status: string; partyName: string; giveRials: number; takeRials: number; validUntil: string | null }
 
@@ -142,6 +142,7 @@ function MenuCard(props: { i: MenuItem; line?: Line; onQty: (qty: number) => voi
   const priced = props.i.priceRials != null;
   return (
     <div data-menu-item={props.i.title} className={cx('flex items-center gap-3 rounded-card border bg-surface p-3', qty ? 'border-brand' : 'border-line')}>
+      {props.i.photoId ? <img src={href('documents.download', { id: props.i.photoId })} alt="" loading="lazy" className="size-16 shrink-0 rounded-ctl object-cover" /> : <span className="grid size-16 shrink-0 place-items-center rounded-ctl bg-sunken text-muted"><Icon of="catalog" /></span>}
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{props.i.title}{props.i.kind === 'package' && <Badge tone="brand">بسته</Badge>}</p>
         <p className="text-xs text-muted">{props.i.supplierName}</p>

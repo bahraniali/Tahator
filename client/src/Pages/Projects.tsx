@@ -6,15 +6,15 @@
  * a unit under construction belongs to a project, other assets may not.
  * Never: lets an asset be bartered beyond its free share (the server refuses; the page shows the free share first).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { post } from '../lib/api.ts';
 import { Badge, Button, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, Tabs, useForm } from '../Components/ui.tsx';
-import { useQuery } from '../lib/router.tsx';
+import { navigate, useQuery } from '../lib/router.tsx';
 import { can, useMe } from '../main.tsx';
 import { ASSET_KIND_LABEL, ASSET_STATUS_LABEL, NAV_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
 import { usePageData } from '../lib/page.ts';
-import { NewProject, PartyPicker, ProjectPicker } from '../Components/QuickCreate.tsx';
+import { PartyPicker, ProjectPicker } from '../Components/QuickCreate.tsx';
 
 interface Project { id: number; name: string; city: string | null; permitNo: string | null; progressPct: number; plannedDeliveryDay: string | null; builderName: string; builderPartyId: number; assetCount: number; committedCount: number }
 interface Asset { id: number; projectId: number | null; ownerPartyId: number; ownerName: string; kind: string; title: string; uniqueId: string | null; areaM2x100: number | null; floor: number | null; baseValueRials: number; status: string; committedBp: number }
@@ -26,18 +26,19 @@ export function Projects() {
   const [tab, setTab] = useState('projects');
   const projects = usePageData<Project[]>('projects');
   const assets = usePageData<Asset[]>('assets');
-  const [newProject, setNewProject] = useState(useQuery('new') === '1');
+  const wantNew = useQuery('new') === '1';
+  useEffect(() => { if (wantNew) navigate('/project-wizard', true); }, [wantNew]);
   const [newAsset, setNewAsset] = useState(false);
   return (
     <div>
       <PageHeader title={NAV_LABEL.projects}
         actions={can(me, 'projects.write') ? <>
-          <Button variant="secondary" onClick={() => setNewProject(true)}>پروژه تازه</Button>
+          <Button variant="secondary" onClick={() => navigate('/project-wizard')}>پروژه تازه</Button>
           <Button onClick={() => setNewAsset(true)}>دارایی تازه</Button>
         </> : undefined} />
       <Tabs tabs={[{ key: 'projects', label: 'پروژه‌ها', count: projects.data?.length }, { key: 'assets', label: 'دارایی‌ها', count: assets.data?.length }]} active={tab} onChange={setTab} />
       {tab === 'projects' && (projects.error ? <ErrorBox message={projects.error} retry={projects.reload} /> : !projects.data ? <Skeleton /> : (
-        <DataList rows={projects.data} rowKey={(p) => p.id}
+        <DataList rows={projects.data} rowKey={(p) => p.id} onRow={(p) => navigate(`/projects/${p.id}`)}
           empty={<Empty icon="projects" title="پروژه‌ای نیست" />}
           columns={[
             { label: 'پروژه', primary: true, cell: (p) => p.name },
@@ -59,7 +60,6 @@ export function Projects() {
             { label: 'وضعیت', cell: (a) => <Badge tone={a.status === 'free' ? 'ok' : 'warn'}>{ASSET_STATUS_LABEL[a.status]}</Badge> },
           ]} />
       ))}
-      <NewProject open={newProject} onClose={() => setNewProject(false)} onDone={() => { setNewProject(false); projects.reload(); }} />
       <NewAsset open={newAsset} onClose={() => setNewAsset(false)} onDone={() => { setNewAsset(false); assets.reload(); projects.reload(); }} />
     </div>
   );
