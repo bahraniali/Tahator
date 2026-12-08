@@ -55,26 +55,28 @@ export const LINE_KIND_LABEL: Record<string, string> = { goods: 'کالا', serv
 export const NAV_LABEL = {
   today: 'امروز', dashboard: 'داشبورد', cases: 'پرونده‌ها', requests: 'درخواست‌ها', parties: 'طرف‌ها', review: 'تأیید مدرک',
   projects: 'پروژه‌ها', catalog: 'کالا و خدمات', disputes: 'اختلاف‌ها', liquidity: 'نقدشوندگی', investors: 'سرمایه‌گذاری',
-  users: 'کاربران', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'پرونده‌های من',
+  users: 'کاربران', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', contracts: 'قراردادها', prices: 'فهرست قیمت', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'پرونده‌های من',
 } as const;
 export const NAV_GROUP_LABEL = { daily: 'کار روزانه', people: 'طرف‌ها و دارایی‌ها', money: 'پول', admin: 'تنظیمات' } as const;
 /** What each permission lets a person do, in a few words; grouped for the roles page. */
 export const PERMISSION_LABEL: Record<string, string> = {
   'cases.read': 'دیدن پرونده‌ها', 'cases.write': 'ساختن و پیش بردن پرونده', 'tasks.write': 'انجام کارهای پرونده', 'deals.write': 'ساختن معامله',
-  'requests.write': 'درخواست‌ها', 'procurement.write': 'خرید نقدی و استعلام', 'contracts.write': 'قرارداد و امضا', 'disputes.write': 'اختلاف‌ها',
+  'requests.write': 'درخواست‌ها', 'procurement.write': 'خرید نقدی و استعلام', 'contracts.write': 'قرارداد، امضا و قالب‌ها', 'disputes.write': 'اختلاف‌ها',
   'parties.read': 'دیدن طرف‌ها', 'parties.write': 'ثبت طرف و حساب درگاه', 'sealed.read': 'دیدن کد ملی و حساب بانکی', 'projects.write': 'پروژه و دارایی',
   'catalog.write': 'کالا و خدمات', 'documents.read': 'دیدن فایل‌ها',
-  'ledger.read': 'دیدن دفتر مالی', 'ledger.write': 'ثبت در دفتر مالی', 'guarantees.write': 'ضمانت‌ها', 'liquidity.write': 'نقدشوندگی', 'investors.write': 'سرمایه‌گذاران',
+  'ledger.read': 'دیدن دفتر مالی', 'ledger.write': 'ثبت در دفتر مالی', 'guarantees.write': 'ضمانت‌ها', 'liquidity.write': 'نقدشوندگی', 'investors.write': 'سرمایه‌گذاران', 'prices.write': 'فهرست قیمت',
   'valuation.write': 'ارزیابی دارایی', 'qualification.write': 'اعتبارسنجی', 'committee.decide': 'رأی کمیته', 'obligations.review': 'تأیید مدرک', 'evidence.write': 'فرستادن مدرک',
   'reports.read': 'داشبورد و گزارش', 'users.manage': 'کاربران و نقش‌ها', 'system.update': 'به‌روزرسانی سامانه', 'settings.write': 'نام، لوگو، رنگ و فونت',
 };
 export const PERMISSION_GROUPS: { label: string; perms: string[] }[] = [
   { label: 'پرونده', perms: ['cases.read', 'cases.write', 'tasks.write', 'deals.write', 'requests.write', 'procurement.write', 'contracts.write', 'disputes.write'] },
   { label: 'طرف‌ها و دارایی', perms: ['parties.read', 'parties.write', 'sealed.read', 'projects.write', 'catalog.write', 'documents.read'] },
-  { label: 'پول', perms: ['ledger.read', 'ledger.write', 'guarantees.write', 'liquidity.write', 'investors.write'] },
+  { label: 'پول', perms: ['ledger.read', 'ledger.write', 'guarantees.write', 'liquidity.write', 'investors.write', 'prices.write'] },
   { label: 'بررسی', perms: ['valuation.write', 'qualification.write', 'committee.decide', 'obligations.review', 'evidence.write'] },
   { label: 'مدیریت', perms: ['reports.read', 'users.manage', 'system.update', 'settings.write'] },
 ];
+/** A quote («پیش‌فاکتور») through its life (0.3). */
+export const PROFORMA_STATUS_LABEL: Record<string, string> = { draft: 'در حال چیدن', needs_approval: 'منتظر تأیید تخفیف', sent: 'فرستاده شد', accepted: 'پذیرفته شد', rejected: 'رد شد', withdrawn: 'پس گرفته شد', converted: 'به معامله رفت' };
 export const BOARD_KIND_LABEL: Record<string, string> = { barter: 'تهاتر', purchase: 'خرید نقدی' };
 
 export const BANNED_WORDS = ['کوالیفیکیشن', 'تسک', 'بکاپ', 'دیتابیس', 'Error:', 'undefined', 'null', 'HTTP ', 'status code', 'enum'];

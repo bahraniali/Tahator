@@ -8,6 +8,10 @@
  */
 import type { ComponentType } from 'react';
 import IconAlertTriangle from '@tabler/icons-react/icons/IconAlertTriangle';
+import IconLibrary from '@tabler/icons-react/icons/IconLibrary';
+import IconReportMoney from '@tabler/icons-react/icons/IconReportMoney';
+import IconMinus from '@tabler/icons-react/icons/IconMinus';
+import IconShoppingCart from '@tabler/icons-react/icons/IconShoppingCart';
 import IconPlus from '@tabler/icons-react/icons/IconPlus';
 import IconArrowBackUp from '@tabler/icons-react/icons/IconArrowBackUp';
 import IconBuildingBank from '@tabler/icons-react/icons/IconBuildingBank';
@@ -118,6 +122,10 @@ const ICONS = {
   themeDark: IconMoon,
   selected: IconCheck,
   add: IconPlus,
+  minus: IconMinus,
+  cart: IconShoppingCart,
+  contracts: IconLibrary,
+  prices: IconReportMoney,
   upload: IconUpload,
   remove: IconTrash,
   font: IconTypography,

@@ -5,6 +5,7 @@
  * the person who signs is not the person who drafted (four eyes); signing commits the deal's asset shares in the same transaction,
  * so a unit taken meanwhile stops the signature with a clear message; a signed text never changes (a database trigger refuses).
  * Open (decision 0008): the template text is a working sample until the lawyer approves it; the draft says so on its first line.
+ * Templates and clauses are edited in Settings → «قراردادها» as new versions a second person approves (library.ts); drafts use the newest approved one.
  * Never: rewrites a signed contract; lets a contract exist for an unapproved deal.
  */
 import { audit, requirePerm, nowIso, today, type Actor, type Deps } from '../context.ts';
@@ -16,13 +17,9 @@ import { formatToman } from '../../../../shared/money.ts';
 import { showDay } from '../../../../shared/time.ts';
 import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
+import { clausesBlock } from './library.ts';
 
 const LAWYER_NOTE = 'پیش‌نویس از قالب نمونه — متن نهایی پیش از استفاده واقعی باید به تأیید وکیل مجموعه برسد.';
-
-const COMMON_CLAUSES = `ماده — تحویل مرحله‌ای: هر قلم پس از تأیید ناظر یا مسئول مربوط در سامانه «انجام‌شده» محسوب می‌شود و سهم دارایی گیرنده به نسبت ارزش تأییدشده آزاد می‌شود.
-ماده — حسن انجام کار: از ارزش خدمات، درصدی که در جدول اقلام آمده تا پایان دوره تضمین نگه داشته می‌شود.
-ماده — حل اختلاف: ۱) اخطار رسمی با مهلت ۷ روز؛ ۲) مذاکره با میانجی‌گری کارگزار تا ۱۴ روز؛ ۳) کارشناسی مستقل تا ۲۱ روز؛ ۴) داوری مرضی‌الطرفین؛ ۵) اجرای رأی و ضمانت‌ها.
-ماده — در دوره اختلاف، ارزش قلم مورد اختلاف معلق می‌ماند و آزادسازی سهم مربوط متوقف می‌شود.`;
 
 export const DEFAULT_CONTRACT_TEMPLATES: { key: string; name: string; body: string }[] = [
   {
@@ -40,7 +37,7 @@ export const DEFAULT_CONTRACT_TEMPLATES: { key: string; name: string; body: stri
 ضمانت‌ها:
 {{guarantees}}
 
-${COMMON_CLAUSES}`,
+{{clauses}}`,
   },
   {
     key: 'purchase', name: 'قرارداد خرید',
@@ -57,7 +54,36 @@ ${COMMON_CLAUSES}`,
 ضمانت‌ها:
 {{guarantees}}
 
-${COMMON_CLAUSES}`,
+{{clauses}}`,
+  },
+  {
+    key: 'pre_contract', name: 'پیش‌قرارداد',
+    body: `{{note}}
+
+پیش‌قرارداد شماره {{case_number}} — تاریخ {{today}}
+
+طرفین:
+{{parties}}
+
+طرفین توافق کردند که قرارداد اصلی را بر پایهٔ اقلام زیر ببندند:
+{{legs}}
+
+این پیش‌قرارداد تا امضای قرارداد اصلی معتبر است و تعهدی برای انتقال دارایی نمی‌سازد.
+
+{{clauses}}`,
+  },
+  {
+    key: 'quote', name: 'پیش‌فاکتور',
+    body: `پیش‌فاکتور شماره {{case_number}} — تاریخ {{today}}
+
+برای:
+{{parties}}
+
+اقلام:
+{{quote_lines}}
+
+جمع: {{quote_total}}
+اعتبار تا: {{valid_until}}`,
   },
 ];
 
@@ -95,10 +121,14 @@ async function render(deps: Deps, dealId: number, templateBody: string): Promise
   }).join('\n');
   const guarantees = (await deps.db.q.selectFrom('guarantees').select(['party_id', 'kind', 'amount_rials']).where('deal_id', '=', dealId).where('status', '=', 'held').execute())
     .map((g) => `- ${GUARANTEE_TEXT[g.kind]} از ${names.get(g.party_id)} به مبلغ ${formatToman(g.amount_rials)}`).join('\n') || '- (هنوز ثبت نشده)';
+  const clauseByKey = new Map<string, string>();
+  for (const k of [...templateBody.matchAll(/\{\{clause:([a-z_0-9]+)\}\}/g)].map((m) => m[1]!)) clauseByKey.set(k, await clausesBlock(deps, [k]));
   const valuation = VALUATION_TEXT[d.valuation_method] + (d.index_name ? ` (${d.index_name})` : '');
   return templateBody
     .replaceAll('{{note}}', LAWYER_NOTE).replaceAll('{{case_number}}', c.number).replaceAll('{{today}}', showDay(today(deps)))
-    .replaceAll('{{parties}}', parties).replaceAll('{{legs}}', legs).replaceAll('{{guarantees}}', guarantees).replaceAll('{{valuation}}', valuation);
+    .replaceAll('{{parties}}', parties).replaceAll('{{legs}}', legs).replaceAll('{{guarantees}}', guarantees).replaceAll('{{valuation}}', valuation)
+    .replaceAll('{{clauses}}', await clausesBlock(deps)).replace(/\{\{clause:([a-z_0-9]+)\}\}/g, (_, k: string) => clauseByKey.get(k) ?? '')
+    .replaceAll('{{quote_lines}}', '').replaceAll('{{quote_total}}', '').replaceAll('{{valid_until}}', '');
 }
 
 interface ContractRow { id: number; deal_id: number; template_id: number; version: number; body: string; sha256: string; status: string; created_by: number; previous_id: number | null }
@@ -116,7 +146,7 @@ async function newVersion(deps: Deps, actor: Actor, dealId: number, previousId: 
   await ensureContractTemplates(deps);
   const key = d.kind === 'purchase' ? 'purchase' : 'barter';
   const tpl = await deps.db.q.selectFrom('contract_templates').select(['id', 'body'])
-    .where('key', '=', key).orderBy('version', 'desc').limit(1).executeTakeFirstOrThrow();
+    .where('key', '=', key).where('status', '=', 'approved').orderBy('version', 'desc').limit(1).executeTakeFirstOrThrow();
   const body = await render(deps, dealId, tpl.body);
   const { v } = await deps.db.q.selectFrom('contracts')
     .select(sql<number>`COALESCE(MAX(version), 0) + 1`.as('v')).where('deal_id', '=', dealId).executeTakeFirstOrThrow();

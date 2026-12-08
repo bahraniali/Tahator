@@ -18,7 +18,7 @@ export type Permission =
   | 'requests.write' | 'cases.read' | 'cases.write' | 'tasks.write' | 'deals.write' | 'valuation.write'
   | 'qualification.write' | 'committee.decide' | 'contracts.write' | 'ledger.read' | 'ledger.write'
   | 'guarantees.write' | 'obligations.review' | 'evidence.write' | 'disputes.write' | 'procurement.write'
-  | 'liquidity.write' | 'investors.write' | 'reports.read' | 'documents.read' | 'system.update' | 'settings.write';
+  | 'liquidity.write' | 'investors.write' | 'reports.read' | 'documents.read' | 'system.update' | 'settings.write' | 'prices.write';
 
 /** Which permissions each staff role carries. Admin carries all of them. */
 export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
@@ -28,7 +28,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   appraiser: ['parties.read', 'valuation.write', 'cases.read', 'tasks.write', 'documents.read'],
   committee: ['parties.read', 'committee.decide', 'cases.read', 'tasks.write', 'ledger.read', 'reports.read', 'documents.read'],
   legal: ['parties.read', 'sealed.read', 'contracts.write', 'evidence.write', 'obligations.review', 'disputes.write', 'cases.read', 'cases.write', 'tasks.write', 'guarantees.write', 'documents.read'],
-  finance: ['parties.read', 'sealed.read', 'ledger.read', 'ledger.write', 'guarantees.write', 'obligations.review', 'evidence.write', 'investors.write', 'liquidity.write', 'cases.read', 'tasks.write', 'reports.read', 'documents.read'],
+  finance: ['parties.read', 'sealed.read', 'ledger.read', 'ledger.write', 'guarantees.write', 'obligations.review', 'evidence.write', 'investors.write', 'liquidity.write', 'prices.write', 'cases.read', 'tasks.write', 'reports.read', 'documents.read'],
   inspector: ['cases.read', 'obligations.review', 'evidence.write', 'tasks.write', 'documents.read'],
   /** The managing director or a partner who follows everything and changes nothing (decision 0017). */
   viewer: ['parties.read', 'cases.read', 'ledger.read', 'reports.read', 'documents.read'],

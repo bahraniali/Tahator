@@ -169,6 +169,7 @@ export function PortalCase(props: { id: number }) {
       <PageHeader title={c.title} actions={<Link to="/portal" className="flex min-h-11 items-center gap-1 text-sm text-brand"><Icon of="cases" size="badge" />{NAV_LABEL.portal}</Link>} />
       <MetaRow className="-mt-2" items={[{ icon: 'regNo', label: 'شماره', text: <bdi className="num">{c.number}</bdi> }, c.disputed && { icon: 'disputes', text: 'در اختلاف' }]} />
       <ol className="flex gap-1 overflow-x-auto pb-1 text-xs">{c.stages.map((s, i) => <li key={s.key} className={`whitespace-nowrap rounded-full px-3 py-1 ${i < idx || c.status === 'closed' ? 'bg-ok-soft text-ok' : i === idx ? 'bg-brand text-on-brand' : 'bg-sunken text-muted'}`}>{s.name}</li>)}</ol>
+      <PortalProformas caseId={c.id} />
       {c.legs.length > 0 && (
         <Card title="می‌دهید و می‌گیرید">
           <ul className="space-y-1 text-sm">{c.legs.map((l) => <li key={l.id} className="flex flex-wrap justify-between gap-2"><span><Badge tone={l.gives ? 'warn' : 'ok'}>{l.gives ? 'می‌دهید' : 'می‌گیرید'}</Badge> {l.title}<MetaRow items={[{ icon: 'category', text: LEG_KIND_LABEL[l.kind] }, !!l.shareBp && { icon: 'share', label: 'سهم', text: pct(l.shareBp!) }, !!l.dueDay && { icon: 'due', label: 'تا', text: showDay(l.dueDay) }]} /></span><Money rials={l.valueRials} /></li>)}</ul>
@@ -188,5 +189,46 @@ export function PortalCase(props: { id: number }) {
       )}
       <Card title="سابقه"><ul className="space-y-1 text-sm">{c.events.map((e, i) => <li key={i}><span className="text-xs text-muted">{showInstant(e.at)}</span> · {e.text}</li>)}</ul></Card>
     </div>
+  );
+}
+
+interface ProformaRow { id: number; status: string; giveRials: number; takeRials: number; validUntil: string | null }
+
+/** Quotes sent to this party: the frozen text, and «می‌پذیرم» / «نمی‌پذیرم» while it is open (owner decision: accept or reject only). */
+function PortalProformas(props: { caseId: number }) {
+  const list = useLoad(() => get<ProformaRow[]>('proformas.ofCase', { id: props.caseId }), [props.caseId]);
+  if (!list.data?.length) return null;
+  return <Card title="پیش‌فاکتورها"><ul className="space-y-3">{list.data.map((r) => <PortalProforma key={r.id} id={r.id} onChange={list.reload} />)}</ul></Card>;
+}
+
+function PortalProforma(props: { id: number; onChange: () => void }) {
+  const toast = useToast();
+  const q = useLoad(() => get<{ id: number; status: string; body: string | null; validUntil: string | null; giveRials: number; takeRials: number }>('proformas.show', { id: props.id }), [props.id]);
+  const [reject, setReject] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!q.data) return <Skeleton lines={2} />;
+  const p = q.data;
+  const decide = async (accept: boolean) => {
+    setBusy(true);
+    try { await post('portal.proformaDecide', { id: p.id }, { accept, reason: accept ? undefined : reason }); toast({ tone: 'ok', text: accept ? 'پذیرفتید؛ کارگزار قرارداد را آماده می‌کند.' : 'رد شد؛ کارگزار خبردار شد.' }); q.reload(); props.onChange(); }
+    catch (e) { toast({ tone: 'bad', text: (e as Error).message }); }
+    finally { setBusy(false); }
+  };
+  const label: Record<string, string> = { sent: 'منتظر پاسخ شما', accepted: 'پذیرفتید', rejected: 'رد کردید', converted: 'پذیرفتید' };
+  return (
+    <li className="rounded-ctl border border-line p-3">
+      <div className="flex items-center justify-between gap-2"><b><Money rials={p.giveRials} /></b><Badge tone={p.status === 'sent' ? 'brand' : p.status === 'rejected' ? 'bad' : 'ok'}>{label[p.status] ?? p.status}</Badge></div>
+      {p.validUntil && p.status === 'sent' && <p className="text-xs text-muted">اعتبار تا {showDay(p.validUntil)}</p>}
+      {p.body && <pre className="mt-2 max-h-[50dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 font-sans text-sm leading-7">{p.body}</pre>}
+      {p.status === 'sent' && (reject ? (
+        <div className="mt-2 space-y-2">
+          <Field label="چرا؟ (اختیاری)"><Textarea value={reason} onChange={setReason} rows={2} /></Field>
+          <div className="flex gap-2"><Button variant="danger" busy={busy} onClick={() => void decide(false)}>رد پیش‌فاکتور</Button><Button variant="secondary" onClick={() => setReject(false)}>{UI_LABEL.back}</Button></div>
+        </div>
+      ) : (
+        <div className="mt-2 flex gap-2"><Button busy={busy} onClick={() => void decide(true)}>می‌پذیرم</Button><Button variant="secondary" disabled={busy} onClick={() => setReject(true)}>نمی‌پذیرم</Button></div>
+      ))}
+    </li>
   );
 }

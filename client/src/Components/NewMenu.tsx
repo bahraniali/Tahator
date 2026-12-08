@@ -47,7 +47,7 @@ export function NewMenu(props: { me: Me; variant: 'fab' | 'side' }) {
     <>
       {props.variant === 'fab'
         ? <button type="button" aria-label="جدید" aria-haspopup="dialog" onClick={() => setOpen(true)}
-            className="press fixed bottom-[calc(6.25rem+env(safe-area-inset-bottom))] end-4 z-40 grid size-14 place-items-center rounded-full bg-brand text-3xl font-black leading-none text-on-brand shadow-xl md:hidden">+</button>
+            className="press fixed bottom-[calc(6.25rem+env(safe-area-inset-bottom))] end-4 z-40 grid size-14 place-items-center rounded-full bg-brand text-3xl font-black leading-none text-on-brand shadow-xl md:hidden [html[data-cartbar]_&]:hidden">+</button>
         : <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}
             className="press mb-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-ctl bg-brand px-3 text-[15px] font-bold text-on-brand">+ جدید</button>}
       {createPortal(

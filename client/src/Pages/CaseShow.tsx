@@ -18,6 +18,7 @@ import { DealPanel } from './case/DealPanel.tsx';
 import { ContractPanel } from './case/ContractPanel.tsx';
 import { ObligationsPanel } from './case/ObligationsPanel.tsx';
 import { RfqPanel } from './case/RfqPanel.tsx';
+import { ProformaPanel } from './case/ProformaPanel.tsx';
 import { usePageData } from '../lib/page.ts';
 import { PartyPicker } from '../Components/QuickCreate.tsx';
 
@@ -43,6 +44,7 @@ export function CaseShow(props: { id: number }) {
   const tabs = [
     { key: 'tasks', label: 'کارها', count: c.tasks.filter((t) => t.state !== 'done' && t.state !== 'skipped').length },
     ...(isPurchase ? [{ key: 'rfq', label: 'استعلام' }] : []),
+    { key: 'proforma', label: 'پیش‌فاکتور' },
     { key: 'deal', label: 'معامله' },
     { key: 'contract', label: 'قرارداد' },
     { key: 'obligations', label: 'تعهدها' },
@@ -53,6 +55,7 @@ export function CaseShow(props: { id: number }) {
   if (tab === 'deal') body = <DealPanel c={c} onChange={q.reload} />;
   else if (tab === 'contract') body = <ContractPanel c={c} onChange={q.reload} />;
   else if (tab === 'obligations') body = <ObligationsPanel c={c} onChange={q.reload} />;
+  else if (tab === 'proforma') body = <ProformaPanel c={c} onChange={q.reload} />;
   else if (tab === 'rfq') body = <RfqPanel c={c} onChange={q.reload} />;
   else if (tab === 'parties') body = <PartiesTab c={c} onChange={q.reload} />;
   else if (tab === 'history') body = <HistoryTab c={c} />;

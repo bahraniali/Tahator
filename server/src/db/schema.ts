@@ -145,6 +145,23 @@ export interface CommitteeDecisions {
   id: Generated<number>;
 }
 
+export interface ContractClauses {
+  body: string;
+  created_at: string;
+  created_by: Generated<number | null>;
+  decided_at: Generated<string | null>;
+  decided_by: Generated<number | null>;
+  default_on: Generated<number>;
+  id: Generated<number>;
+  key: string;
+  note: Generated<string | null>;
+  params: string;
+  sort: Generated<number>;
+  status: Generated<string>;
+  title: string;
+  version: number;
+}
+
 export interface Contracts {
   body: string;
   created_at: string;
@@ -164,9 +181,14 @@ export interface Contracts {
 export interface ContractTemplates {
   body: string;
   created_at: string;
+  created_by: Generated<number | null>;
+  decided_at: Generated<string | null>;
+  decided_by: Generated<number | null>;
   id: Generated<number>;
   key: string;
   name: string;
+  note: Generated<string | null>;
+  status: Generated<string>;
   version: number;
 }
 
@@ -455,6 +477,58 @@ export interface Postings {
   journal_id: number;
 }
 
+export interface PriceList {
+  barter_price_rials: Generated<number | null>;
+  cash_price_rials: Generated<number | null>;
+  created_at: string;
+  created_by: number;
+  id: Generated<number>;
+  max_discount_bp: Generated<number>;
+  offering_id: number;
+  valid_from: string;
+  valid_until: Generated<string | null>;
+}
+
+export interface ProformaLines {
+  asset_id: Generated<number | null>;
+  created_at: string;
+  discount_bp: Generated<number>;
+  id: Generated<number>;
+  kind: string;
+  list_price_rials: number;
+  max_discount_bp: Generated<number>;
+  offering_id: Generated<number | null>;
+  price_id: Generated<number | null>;
+  qty_x100: Generated<number>;
+  quote_id: number;
+  share_bp: Generated<number | null>;
+  side: string;
+  title: string;
+  total_rials: number;
+  unit: Generated<string | null>;
+}
+
+export interface Proformas {
+  body: Generated<string | null>;
+  case_id: number;
+  created_at: string;
+  created_by: number;
+  decided_at: Generated<string | null>;
+  decided_by: Generated<number | null>;
+  discount_approved_by: Generated<number | null>;
+  give_rials: Generated<number>;
+  id: Generated<number>;
+  note: Generated<string | null>;
+  party_id: number;
+  pricing: Generated<string>;
+  reject_reason: Generated<string | null>;
+  sent_at: Generated<string | null>;
+  sha256: Generated<string | null>;
+  status: Generated<string>;
+  take_rials: Generated<number>;
+  valid_until: Generated<string | null>;
+}
+
 export interface Projects {
   address: Generated<string | null>;
   builder_party_id: number;
@@ -578,6 +652,7 @@ export interface DB {
   cases: Cases;
   categories: Categories;
   committee_decisions: CommitteeDecisions;
+  contract_clauses: ContractClauses;
   contract_templates: ContractTemplates;
   contracts: Contracts;
   deal_legs: DealLegs;
@@ -604,6 +679,9 @@ export interface DB {
   position_allocations: PositionAllocations;
   positions: Positions;
   postings: Postings;
+  price_list: PriceList;
+  proforma_lines: ProformaLines;
+  proformas: Proformas;
   projects: Projects;
   quotes: Quotes;
   requests: Requests;

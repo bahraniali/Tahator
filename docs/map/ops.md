@@ -10,6 +10,8 @@
 - `server/migrations/0006_liquidity_intermediary.sql` — Phase 6: liquidity requests, intermediary positions with investor allocations, exposure limits.
 - `server/migrations/0007_app_settings.sql` — Company-wide settings that the system manager changes from the settings pages (first: the main colour).
 - `server/migrations/0008_categories.sql` — Fixed two-level category tree for goods and services (product meeting 1, owner request 2026-12-07).
+- `server/migrations/0009_contract_library.sql` — 0.3 phase 2 (owner 2026-12-08): Settings → «قراردادها» and «فهرست قیمت».
+- `server/migrations/0010_proformas.sql` — 0.3 phase 2 (owner 2026-12-08, meeting 2 §8–9): the quote («پیش‌فاکتور») built like ordering from a menu.
 
 ## Scripts
 
@@ -50,3 +52,4 @@
 - `docs/decisions/0020-cards-not-dropdowns.md` — 0020 Cards and sheets instead of drop-downs
 - `docs/decisions/0021-fixed-categories.md` — 0021 A fixed category tree for goods and services
 - `docs/decisions/0022-ci-signing.md` — 0022 Releases are signed in GitHub with a second key
+- `docs/decisions/0023-contract-library-and-proforma.md` — 0023 Contract library, price list and the menu quote
