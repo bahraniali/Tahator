@@ -205,6 +205,26 @@ try {
   await s.page.getByText('آزادشده:').first().waitFor();
   await check(s.page, '13-portal-share-released');
 
+  step('proforma');
+  // 0.3: a quote from the menu (tap + on a card, the cart bar shows the total), sent; the builder accepts it in the portal
+  b.reset();
+  await b.page.goto(`${base}/cases/${seed.waiting}?tab=proforma`);
+  await b.tap(b.page.getByRole('button', { name: 'پیش‌فاکتور تازه' }));
+  await choose(b.page, b.page.locator('form').filter({ hasText: 'باز کردن منو' }).locator('[data-picker]').first(), 'ساختمان‌سازی نارون (سازنده)');
+  await b.tap(b.page.getByRole('button', { name: 'باز کردن منو' }));
+  await b.tap(b.page.getByRole('button', { name: 'افزودن دو دستگاه آسانسور ۸ نفره' }));
+  await b.page.locator('[data-menu-item="دو دستگاه آسانسور ۸ نفره"]').getByRole('button', { name: 'یکی بیشتر' }).waitFor();
+  await check(b.page, '04b-proforma-menu');
+  await b.tap(b.page.getByRole('button', { name: 'فرستادن' }));
+  await b.page.getByText('پیش‌فاکتور برای طرف فرستاده شد.').waitFor();
+  record('کارگزار: پیش‌فاکتور از منو', b.taps(), 'پیش‌فاکتور تازه → طرف → منو → + → فرستادن');
+  const bu = await session('builder');
+  await bu.page.goto(`${base}/portal/cases/${seed.waiting}`);
+  await bu.page.getByText('پیش‌فاکتورها').waitFor();
+  await check(bu.page, '08b-portal-proforma');
+  await bu.page.getByRole('button', { name: 'می‌پذیرم', exact: true }).click();
+  await bu.page.getByText('پذیرفتید؛', { exact: false }).first().waitFor();
+
   step('owner pages');
   // 6. owner pages, phone and desktop
   const a = await session('admin');
@@ -256,6 +276,15 @@ try {
   await a.page.getByText('لوگو گذاشته شد.').waitFor();
   await a.page.getByRole('img', { name: 'لوگوی فعلی' }).waitFor();
   await check(a.page, '26-identity-font-logo');
+  await a.page.goto(`${base}/settings/contracts`);
+  await a.page.getByRole('heading', { name: 'قرارداد تهاتر' }).waitFor();
+  await check(a.page, '27b-contract-library');
+  await a.page.getByRole('radio', { name: 'بندها' }).or(a.page.getByRole('tab', { name: 'بندها' })).or(a.page.getByRole('link', { name: 'بندها' })).or(a.page.getByRole('button', { name: 'بندها' })).first().click();
+  await a.page.getByRole('heading', { name: 'حسن انجام کار' }).waitFor();
+  await check(a.page, '27c-clauses');
+  await a.page.goto(`${base}/settings/prices`);
+  await a.page.getByRole('heading', { name: 'موتورخانه و چیلر' }).waitFor();
+  await check(a.page, '27d-prices');
   await a.page.goto(`${base}/settings/roles`);
   await a.page.getByText('مدیرعامل (فقط دیدن)').waitFor();
   await check(a.page, '27-roles');

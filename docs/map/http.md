@@ -65,7 +65,25 @@
 - guarantees.release ← Pages/case/DealPanel.tsx
 - ledger.accounts
 - ledger.deal
+- library.clause ← Pages/ContractLibrary.tsx
+- library.clauseVersion ← Pages/ContractLibrary.tsx
+- library.decide ← Pages/ContractLibrary.tsx
+- library.show
+- library.template ← Pages/ContractLibrary.tsx
 - parties.score ← Pages/Parties.tsx
+- portal.proformaDecide ← Pages/Portal.tsx
+- prices.list
+- prices.set ← Pages/Prices.tsx
+- proformas.approve
+- proformas.convert
+- proformas.create ← Pages/case/ProformaPanel.tsx
+- proformas.line ← Pages/case/ProformaPanel.tsx
+- proformas.menu ← Pages/case/ProformaPanel.tsx
+- proformas.ofCase ← Pages/Portal.tsx, Pages/case/ProformaPanel.tsx
+- proformas.removeLine ← Pages/case/ProformaPanel.tsx
+- proformas.send
+- proformas.show ← Pages/Portal.tsx, Pages/case/ProformaPanel.tsx
+- proformas.withdraw
 - rfqs.award ← Pages/Rfq.tsx
 - rfqs.create ← Pages/case/RfqPanel.tsx
 - rfqs.quote ← Pages/Portal.tsx, Pages/Rfq.tsx
@@ -147,9 +165,12 @@
 - `server/src/domain/board/templates.ts` ← core.ts
 - `server/src/domain/catalog/catalog.ts` ← core.ts
 - `server/src/domain/catalog/categories.ts` ← core.ts
+- `server/src/domain/catalog/prices.ts` ← deals.ts
 - `server/src/domain/context.ts` ← core.ts, pages.ts
 - `server/src/domain/contracts/contracts.ts` ← deals.ts
+- `server/src/domain/contracts/library.ts` ← deals.ts
 - `server/src/domain/deals/deals.ts` ← deals.ts, execution.ts
+- `server/src/domain/deals/quotes.ts` ← deals.ts
 - `server/src/domain/disputes/disputes.ts` ← execution.ts
 - `server/src/domain/documents/access.ts` ← core.ts
 - `server/src/domain/documents/documents.ts` ← core.ts

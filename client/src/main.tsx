@@ -43,6 +43,8 @@ const load = {
   appearance: () => import('./Pages/Appearance.tsx'),
   roles: () => import('./Pages/Roles.tsx'),
   categories: () => import('./Pages/Categories.tsx'),
+  contractLibrary: () => import('./Pages/ContractLibrary.tsx'),
+  prices: () => import('./Pages/Prices.tsx'),
 };
 
 registerPrefetch('/requests', load.requests);
@@ -88,6 +90,8 @@ const PAGES: Record<string, () => AnyPage | Promise<AnyPage>> = {
   Appearance: () => load.appearance().then((m) => m.Appearance),
   Roles: () => load.roles().then((m) => m.Roles),
   Categories: () => load.categories().then((m) => m.Categories),
+  ContractLibrary: () => load.contractLibrary().then((m) => m.ContractLibrary),
+  Prices: () => load.prices().then((m) => m.Prices),
 };
 
 function LoginPage(props: { brand?: Brand | null; firstRun?: boolean }) {

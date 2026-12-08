@@ -4,12 +4,15 @@
  * Rules: each handler reads input, calls one domain function with ctx.actor, and shapes the answer.
  * Never: decides a rule here.
  */
-import { on, b, idParam } from '../router.ts';
+import { on, b, idParam, type Ctx } from '../router.ts';
 import { scoreParty, type Axis } from '../../domain/qualification/qualification.ts';
 import { addGuarantee, addLeg, balanceDeal, committeeDecide, createDeal, getDealForCase, lockAssets, recordValuation, releaseGuarantee, removeLeg, type GuaranteeKind, type LegKind, type ValuationMethod } from '../../domain/deals/deals.ts';
 import { amendContract, contractsOfDeal, draftContract, listTemplates, registerContract, signContract } from '../../domain/contracts/contracts.ts';
 import { accountsSummary, dealLedger } from '../../domain/ledger/ledger.ts';
 import { awardQuote, createRfq, getRfq, rfqOfCase, submitQuote, type RfqItemInput } from '../../domain/procurement/procurement.ts';
+import { contractLibrary, decideLibrary, proposeClause, proposeTemplate, type ClauseParam } from '../../domain/contracts/library.ts';
+import { approveQuoteDiscount, convertQuote, createQuote, decideQuote, getQuote, quoteMenu, quotesOfCase, removeQuoteLine, sendQuote, setQuoteLine, withdrawQuote, type LineInput } from '../../domain/deals/quotes.ts';
+import { priceList, setPrice } from '../../domain/catalog/prices.ts';
 import { getCaseRow } from '../../domain/board/cases.ts';
 import { DomainError } from '../../lib/errors.ts';
 
@@ -53,6 +56,30 @@ on('deals.guarantee', { kind: 'staff', perm: 'guarantees.write' }, async (ctx) =
 on('guarantees.release', { kind: 'staff', perm: 'guarantees.write' }, async (ctx) => { await releaseGuarantee(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
 
 on('contracts.templates', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listTemplates(ctx.deps, ctx.actor));
+on('library.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await contractLibrary(ctx.deps, ctx.actor));
+on('library.template', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => ({ id: await proposeTemplate(ctx.deps, ctx.actor, ctx.params.key ?? '', { name: b.str(ctx, 'name'), body: b.str(ctx, 'body'), note: b.optStr(ctx, 'note') }) }));
+const clauseInput = (ctx: Ctx) => ({ title: b.str(ctx, 'title'), body: b.str(ctx, 'body'), params: b.arr<ClauseParam>(ctx, 'params').map((p) => ({ name: String(p?.name ?? ''), label: String(p?.label ?? ''), value: String(p?.value ?? '') })), defaultOn: b.bool(ctx, 'defaultOn'), note: b.optStr(ctx, 'note') });
+on('library.clause', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => ({ id: await proposeClause(ctx.deps, ctx.actor, null, clauseInput(ctx)) }));
+on('library.clauseVersion', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => ({ id: await proposeClause(ctx.deps, ctx.actor, ctx.params.key ?? '', clauseInput(ctx)) }));
+on('library.decide', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await decideLibrary(ctx.deps, ctx.actor, ctx.params.kind === 'clause' ? 'clause' : 'template', idParam(ctx), b.bool(ctx, 'approve')); return { ok: true }; });
+on('proformas.ofCase', { kind: 'auth' }, async (ctx) => await quotesOfCase(ctx.deps, ctx.actor, idParam(ctx)));
+on('proformas.create', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({ id: await createQuote(ctx.deps, ctx.actor, idParam(ctx), { partyId: b.num(ctx, 'partyId'), priceMode: b.str(ctx, 'priceMode') === 'cash' ? 'cash' : 'barter', validDays: b.optNum(ctx, 'validDays') }) }));
+on('proformas.show', { kind: 'auth' }, async (ctx) => await getQuote(ctx.deps, ctx.actor, idParam(ctx)));
+on('proformas.menu', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await quoteMenu(ctx.deps, ctx.actor, idParam(ctx)));
+on('proformas.line', { kind: 'staff', perm: 'deals.write' }, async (ctx) => {
+  const kind = b.str(ctx, 'kind') as LineInput['kind'];
+  return { id: await setQuoteLine(ctx.deps, ctx.actor, idParam(ctx), { kind, side: b.str(ctx, 'side') === 'give' ? 'give' : 'take', offeringId: b.optNum(ctx, 'offeringId'), assetId: b.optNum(ctx, 'assetId'), shareBp: b.optNum(ctx, 'shareBp'), qty: b.optNum(ctx, 'qty'), discountBp: b.optNum(ctx, 'discountBp'), amountRials: b.optNum(ctx, 'amountRials'), title: b.optStr(ctx, 'title') }) };
+});
+on('proformas.removeLine', { kind: 'staff', perm: 'deals.write' }, async (ctx) => { await removeQuoteLine(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('proformas.send', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({ status: await sendQuote(ctx.deps, ctx.actor, idParam(ctx)) }));
+on('proformas.approve', { kind: 'staff', perm: 'prices.write' }, async (ctx) => { await approveQuoteDiscount(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('proformas.withdraw', { kind: 'staff', perm: 'deals.write' }, async (ctx) => { await withdrawQuote(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('proformas.convert', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({ dealId: await convertQuote(ctx.deps, ctx.actor, idParam(ctx)) }));
+on('portal.proformaDecide', { kind: 'party' }, async (ctx) => { await decideQuote(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'accept'), b.optStr(ctx, 'reason')); return { ok: true }; });
+on('prices.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await priceList(ctx.deps, ctx.actor));
+on('prices.set', { kind: 'staff', perm: 'prices.write' }, async (ctx) => ({
+  id: await setPrice(ctx.deps, ctx.actor, idParam(ctx), { cashPriceRials: b.optNum(ctx, 'cashPriceRials') ?? null, barterPriceRials: b.optNum(ctx, 'barterPriceRials') ?? null, maxDiscountBp: b.num(ctx, 'maxDiscountBp'), validFrom: b.optStr(ctx, 'validFrom'), validUntil: b.optStr(ctx, 'validUntil') ?? null }),
+}));
 on('contracts.draft', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => ({ id: await draftContract(ctx.deps, ctx.actor, idParam(ctx)) }));
 on('contracts.sign', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await signContract(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
 on('contracts.register', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await registerContract(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'code')); return { ok: true }; });

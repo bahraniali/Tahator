@@ -20,6 +20,7 @@ import { ensureContractTemplates, draftContract, signContract } from '../server/
 import { createParty } from '../server/src/domain/parties/parties.ts';
 import { createAsset, createProject } from '../server/src/domain/projects/projects.ts';
 import { createOffering } from '../server/src/domain/catalog/catalog.ts';
+import { setPrice } from '../server/src/domain/catalog/prices.ts';
 import { advanceStage, getCase, openCase, setTaskState } from '../server/src/domain/board/cases.ts';
 import { scoreParty } from '../server/src/domain/qualification/qualification.ts';
 import { addGuarantee, addLeg, balanceDeal, committeeDecide, createDeal } from '../server/src/domain/deals/deals.ts';
@@ -68,7 +69,10 @@ const project = await createProject(deps, admin, { name: 'برج نارون', ci
 const unit7 = await createAsset(deps, admin, { projectId: project, ownerPartyId: builder, kind: 'unit_under_construction', title: 'واحد ۷', uniqueId: 'NAR-07', areaM2: 120, floor: 3, baseValueRials: 100 * B });
 await createAsset(deps, admin, { projectId: project, ownerPartyId: builder, kind: 'unit_under_construction', title: 'واحد ۸', uniqueId: 'NAR-08', areaM2: 95, floor: 4, baseValueRials: 80 * B });
 const pkg = await createOffering(deps, admin, { supplierPartyId: supplier, category: 'تأسیسات مکانیکی', title: 'موتورخانه و چیلر', kind: 'package', region: 'تهران', lines: [{ lineKind: 'goods', title: 'چیلر و پمپ‌ها', priceRials: 60 * B }, { lineKind: 'service', title: 'نصب و راه‌اندازی', priceRials: 20 * B }] });
-await createOffering(deps, admin, { supplierPartyId: elevator, category: 'آسانسور', title: 'دو دستگاه آسانسور ۸ نفره', kind: 'goods', barterPriceRials: 40 * B, region: 'کرج' });
+const lifts = await createOffering(deps, admin, { supplierPartyId: elevator, category: 'آسانسور', title: 'دو دستگاه آسانسور ۸ نفره', kind: 'goods', barterPriceRials: 40 * B, region: 'کرج' });
+// finance's price list (0.3): the quote menu takes these prices
+await setPrice(deps, admin, pkg, { cashPriceRials: 75 * B, barterPriceRials: 80 * B, maxDiscountBp: 300, validFrom: '2026-01-01' });
+await setPrice(deps, admin, lifts, { barterPriceRials: 40 * B, maxDiscountBp: 500, validFrom: '2026-01-01' });
 for (const p of [builder, supplier, elevator]) await scoreParty(deps, risk, p, { axes: { legal: 17, financial: 16, technical: 18, history: 17, project: 16 } });
 await createRequest(deps, broker, { partyId: elevator, direction: 'offer', category: 'آسانسور', title: 'آسانسور در برابر واحد', estValueRials: 40 * B, region: 'تهران', urgency: 'soon' });
 await setLimit(deps, finance, 'total', 0, 300 * B);
