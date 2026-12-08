@@ -13,6 +13,9 @@ Once the CI key exists (phone signing page, section 3: the private part goes str
 
 After a healthy install the updater copies the release's deploy/release-keys.pem, deploy/updater/*.mjs and deploy/bin/tahator-* into place, so a server trusts the keys of the newest installed release. A server whose updater is older than 0.2.0 needs this once, as root, after installing 0.2.0 (it re-runs the installer from the live slot; settings and keys are kept):
 `sudo bash /opt/tahator/slots/$(grep -q 8302 /etc/nginx/tahator-upstream.conf && echo green || echo blue)/deploy/install.sh --no-install`
+An updater older than 0.3.1 never re-checks a release it refused, so a release signed with a key the server learned later stays hidden; clear the GitHub refusals once after the line above:
+`sudo node -e 'const f="/var/lib/tahator/updates/state.json",fs=require("fs"),s=JSON.parse(fs.readFileSync(f,"utf8"));s.rejected=(s.rejected||[]).filter(r=>!r.name.startsWith("github:"));fs.writeFileSync(f,JSON.stringify(s,null,2))'`
+From 0.3.1 a refusal remembers the trusted keys it was checked against and is checked again when they change.
 
 ## First server from the phone (step ج, playbook 5.10)
 1. The owner makes a Bale bot with @botfather and keeps the token on the phone.

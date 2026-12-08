@@ -7,7 +7,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, createHash, sign, type KeyObject } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, existsSync, appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runOnce, type Cfg, type Sys } from '../../deploy/updater/updater-core.mjs';
@@ -143,7 +143,8 @@ test('releases are fetched from the releases branch of a git remote and checked 
   const work = join(m.base, 'work');
   execFileSync('git', ['clone', '--quiet', remote, work], { stdio: 'pipe' });
   realRelease(join(work, '1.0.0'), '1.0.0', m.privateKey);
-  realRelease(join(work, '1.0.1'), '1.0.1', generateKeyPairSync('ed25519').privateKey);
+  const second = generateKeyPairSync('ed25519');
+  realRelease(join(work, '1.0.1'), '1.0.1', second.privateKey);
   execFileSync('git', ['-C', work, 'checkout', '--quiet', '-b', 'releases']);
   execFileSync('git', ['-C', work, 'add', '-A']);
   execFileSync('git', ['-C', work, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'r']);
@@ -154,10 +155,14 @@ test('releases are fetched from the releases branch of a git remote and checked 
   assert.ok(s.rejected.some((r) => r.name === 'github:1.0.1'));
   const again = await runOnce(m.sys, { ...m.cfg, gitUrl: remote });
   assert.equal(again.available.length, 1, 'a second run adds nothing twice');
+  appendFileSync(m.cfg.keysFile, second.publicKey.export({ type: 'spki', format: 'pem' })); // the server learns a new key
+  const learned = await runOnce(m.sys, { ...m.cfg, gitUrl: remote });
+  assert.deepEqual(learned.available.map((a) => a.version), ['1.0.1', '1.0.0'], 'a release refused under the old keys is checked again');
+  assert.equal(learned.rejected.some((r) => r.name === 'github:1.0.1'), false);
   execFileSync('rm', ['-rf', remote]); // GitHub cut off
   const cut = await runOnce(m.sys, { ...m.cfg, gitUrl: remote });
   assert.equal(cut.github?.ok, false);
-  assert.deepEqual(cut.available.map((a) => a.version), ['1.0.0'], 'what was verified stays installable');
+  assert.deepEqual(cut.available.map((a) => a.version), ['1.0.1', '1.0.0'], 'what was verified stays installable');
 });
 
 test('after a healthy install the trusted keys and the root tools follow the release; a second key then verifies, a dropped key no longer does', async () => {

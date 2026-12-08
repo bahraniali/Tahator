@@ -11,7 +11,7 @@ export interface UpdaterState {
   running: { version: string; slot: 'blue' | 'green'; since: string } | null;
   previous: { version: string; slot: 'blue' | 'green'; since: string } | null;
   available: { version: string; notes: string; source: 'github' | 'upload'; verifiedAt: string; migrations: string[] }[];
-  rejected: { name: string; reason: string; at: string }[];
+  rejected: { name: string; reason: string; at: string; keys?: string }[];
   current: { id: string; action: string; version: string | null; by: string | null; step: string; startedAt: string } | null;
   history: { id: string; action: string; version: string | null; by: string | null; result: 'installed' | 'rolled_back' | 'failed'; message: string; at: string }[];
   github: { ok: boolean; at: string; error?: string } | null;
