@@ -329,6 +329,24 @@ try {
   await wiz.getByRole('button', { name: 'ثبت و فرستادن اخطار' }).click();
   await a.page.waitForURL(/\/disputes\/\d+/);
   await a.page.getByText(/ثبت دستی \(از راه تماس تلفنی\)/).first().waitFor();
+  // 0.3: the project wizard (one question per screen, floor table by tap) and the project page with a plan upload
+  await a.page.goto(`${base}/project-wizard`);
+  await a.page.locator('#pw-name').fill('برج سرو');
+  await a.page.getByRole('button', { name: 'بعدی' }).click();
+  await choose(a.page, a.page.locator('#pw-builder'), 'ساختمان‌سازی نارون');
+  await a.page.getByRole('button', { name: 'بعدی' }).click();
+  await a.page.getByRole('button', { name: 'بعدی' }).click();
+  await a.page.locator('#pw-to').fill('3');
+  await a.page.getByRole('button', { name: 'بعدی' }).click();
+  await a.page.getByRole('button', { name: /^واحد ۳/ }).first().click();
+  await check(a.page, '19b-project-wizard-floors');
+  await a.page.getByRole('button', { name: 'بعدی' }).click();
+  await a.page.getByRole('button', { name: 'ثبت پروژه' }).click();
+  await a.page.waitForURL(/\/projects\/\d+/);
+  await a.page.getByText('طبقهٔ ۳').first().waitFor();
+  await a.page.locator('input[type=file]').last().setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 e2e plan') });
+  await a.page.getByRole('link', { name: 'plan.pdf' }).waitFor();
+  await check(a.page, '19c-project-page');
   await d.page.goto(`${base}/`);
   await check(d.page, '34-desktop-dashboard-identity');
   await a.page.goto(`${base}/settings/appearance`);

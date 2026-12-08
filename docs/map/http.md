@@ -19,9 +19,10 @@
 - categories.active ← Pages/Categories.tsx
 - categories.add ← Pages/Categories.tsx
 - categories.list ← Components/CategoryPicker.tsx
-- documents.download ← Components/Files.tsx, Components/Obligation.tsx
+- documents.download ← Components/Files.tsx, Components/Obligation.tsx, Pages/case/ProformaPanel.tsx
 - documents.list ← Components/Files.tsx
-- documents.upload ← Components/Files.tsx, lib/offline.ts
+- documents.put
+- documents.upload ← lib/offline.ts
 - inbox.today
 - nav.counts ← Components/Shell.tsx
 - notifications.list
@@ -35,6 +36,9 @@
 - projects.create ← Components/QuickCreate.tsx
 - projects.list ← Components/QuickCreate.tsx, Pages/Investors.tsx
 - projects.progress ← Pages/Projects.tsx
+- projects.show
+- projects.units ← Pages/ProjectShow.tsx
+- projects.wizard ← Pages/ProjectWizard.tsx
 - requests.create ← Pages/Requests.tsx
 - requests.list
 - requests.openCase ← Pages/Requests.tsx

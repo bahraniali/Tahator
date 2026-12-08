@@ -7,14 +7,14 @@
 import { on, b, idParam, SESSION_COOKIE, type Ctx } from '../router.ts';
 import { createPartyUser, createStaffUser, listUsers, login, logout, setRoles, setUserActive, setUserPassword, type LoginResult } from '../../domain/auth/auth.ts';
 import { createParty, listParties, revealSealed, type PartyRole } from '../../domain/parties/parties.ts';
-import { createAsset, createProject, listAssets, listProjects, setProgress, type AssetKind } from '../../domain/projects/projects.ts';
+import { addUnits, createAsset, createProject, createProjectWithUnits, listAssets, listProjects, projectDetail, setProgress, type AssetKind, type UnitInput } from '../../domain/projects/projects.ts';
 import { createOffering, listOfferings, type OfferingLineInput } from '../../domain/catalog/catalog.ts';
 import { addCategory, listCategories, setCategoryActive, type CategoryKind } from '../../domain/catalog/categories.ts';
 import { createRequest, listRequests, openCaseFromRequest, type Direction } from '../../domain/requests/requests.ts';
 import { addCaseParty, advanceStage, board, exitCase, getCase, moveBack, openCase, setBarterType, setHold, setTaskState, type Side, type TaskState } from '../../domain/board/cases.ts';
 import { BARTER_TYPES, type BarterType } from '../../domain/board/templates.ts';
 import { todayInbox } from '../../domain/board/inbox.ts';
-import { documentMeta, listDocuments, readDocument, storeDocument, type OwnerType } from '../../domain/documents/documents.ts';
+import { documentMeta, listDocuments, MAX_FILE_BYTES, readDocument, storeDocument, type OwnerType } from '../../domain/documents/documents.ts';
 import { assertOwnerAccess } from '../../domain/documents/access.ts';
 import { partyProfile } from '../../domain/qualification/qualification.ts';
 import { ALL_PERMISSIONS, can, type StaffRole } from '../../domain/context.ts';
@@ -87,6 +87,15 @@ on('projects.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await 
 on('projects.create', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({
   id: await createProject(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), city: b.optStr(ctx, 'city'), address: b.optStr(ctx, 'address'), permitNo: b.optStr(ctx, 'permitNo'), builderPartyId: b.num(ctx, 'builderPartyId'), landownerPartyId: b.optNum(ctx, 'landownerPartyId'), progressPct: b.optNum(ctx, 'progressPct'), supervisor: b.optStr(ctx, 'supervisor'), plannedDeliveryDay: b.optStr(ctx, 'plannedDeliveryDay') }),
 }));
+const unitsOf = (ctx: Ctx): UnitInput[] => b.arr<Record<string, unknown>>(ctx, 'units').map((u) => ({
+  floor: Number(u.floor), title: String(u.title ?? ''), areaM2: u.areaM2 == null || u.areaM2 === '' ? undefined : Number(u.areaM2),
+  baseValueRials: Number(u.baseValueRials ?? 0), ownerPartyId: u.ownerPartyId ? Number(u.ownerPartyId) : undefined, uniqueId: u.uniqueId ? String(u.uniqueId) : undefined,
+}));
+on('projects.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await projectDetail(ctx.deps, ctx.actor, idParam(ctx)));
+on('projects.wizard', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({
+  id: await createProjectWithUnits(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), city: b.optStr(ctx, 'city'), address: b.optStr(ctx, 'address'), permitNo: b.optStr(ctx, 'permitNo'), builderPartyId: b.num(ctx, 'builderPartyId'), landownerPartyId: b.optNum(ctx, 'landownerPartyId'), progressPct: b.optNum(ctx, 'progressPct'), supervisor: b.optStr(ctx, 'supervisor'), plannedDeliveryDay: b.optStr(ctx, 'plannedDeliveryDay'), units: unitsOf(ctx) }),
+}));
+on('projects.units', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({ ids: await addUnits(ctx.deps, ctx.actor, idParam(ctx), unitsOf(ctx)) }));
 on('projects.progress', { kind: 'staff', perm: 'projects.write' }, async (ctx) => { await setProgress(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'progressPct')); return { ok: true }; });
 on('assets.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listAssets(ctx.deps, ctx.actor, { projectId: Number(ctx.query.get('projectId')) || undefined, ownerPartyId: Number(ctx.query.get('ownerPartyId')) || undefined }));
 on('assets.create', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({
@@ -124,7 +133,7 @@ on('tasks.state', { kind: 'auth' }, async (ctx) => ({ state: await setTaskState(
 on('inbox.today', { kind: 'staff' }, async (ctx) => await todayInbox(ctx.deps, ctx.actor));
 on('nav.counts', { kind: 'auth' }, async (ctx) => await navCounts(ctx.deps, ctx.actor));
 
-const OWNER_TYPES: OwnerType[] = ['party', 'project', 'asset', 'case', 'obligation', 'dispute', 'contract'];
+const OWNER_TYPES: OwnerType[] = ['party', 'project', 'asset', 'case', 'obligation', 'dispute', 'contract', 'offering'];
 function owner(ctx: Ctx, from: 'body' | 'query'): { type: OwnerType; id: number } {
   const type = (from === 'body' ? b.str(ctx, 'ownerType') : ctx.query.get('ownerType') ?? '') as OwnerType;
   const id = Number(from === 'body' ? b.num(ctx, 'ownerId') : ctx.query.get('ownerId'));
@@ -135,8 +144,14 @@ on('documents.upload', { kind: 'auth' }, async (ctx) => {
   const o = owner(ctx, 'body');
   await assertOwnerAccess(ctx.deps, ctx.actor, o.type, o.id);
   const data = Buffer.from(b.str(ctx, 'base64'), 'base64');
-  return { id: await storeDocument(ctx.deps, ctx.actor, o, { name: b.str(ctx, 'name'), mime: b.str(ctx, 'mime'), data }) };
+  return { id: await storeDocument(ctx.deps, ctx.actor, o, { name: b.str(ctx, 'name'), kind: b.optStr(ctx, 'kind'), data }) };
 }, { maxBody: 21_000_000 });
+on('documents.put', { kind: 'auth' }, async (ctx) => {
+  const o = owner(ctx, 'query');
+  await assertOwnerAccess(ctx.deps, ctx.actor, o.type, o.id);
+  const floor = ctx.query.get('floor');
+  return { id: await storeDocument(ctx.deps, ctx.actor, o, { name: ctx.query.get('name') ?? 'file', kind: ctx.query.get('kind') ?? undefined, floor: floor ? Number(floor) : null, data: ctx.raw ?? Buffer.alloc(0) }) };
+}, { raw: true, maxBody: MAX_FILE_BYTES + 1 });
 on('documents.list', { kind: 'auth' }, async (ctx) => {
   const o = owner(ctx, 'query');
   await assertOwnerAccess(ctx.deps, ctx.actor, o.type, o.id);

@@ -20,7 +20,7 @@ const ITEMS: NewItem[] = [
   { key: 'purchase', label: 'خرید نقدی', text: 'استعلام و خرید برای پروژه', icon: 'value', to: '/board/purchase?new=1', perm: 'cases.write' },
   { key: 'request', label: 'درخواست', text: 'پیشنهاد یا نیاز یک طرف', icon: 'requests', to: '/requests?new=1', perm: 'requests.write' },
   { key: 'party', label: 'طرف', text: 'سازنده، تأمین‌کننده، مالک زمین…', icon: 'parties', to: '/parties?new=1', perm: 'parties.write' },
-  { key: 'project', label: 'پروژه', text: 'پروژه با واحدها و دارایی‌ها', icon: 'projects', to: '/projects?new=1', perm: 'projects.write' },
+  { key: 'project', label: 'پروژه', text: 'پروژه با واحدها و دارایی‌ها', icon: 'projects', to: '/project-wizard', perm: 'projects.write' },
   { key: 'offering', label: 'کالا یا خدمت', text: 'به فهرست تأمین‌کننده', icon: 'catalog', to: '/catalog?new=1', perm: 'catalog.write' },
   { key: 'dispute', label: 'اختلاف', text: 'ثبت دستی از تماس، بازدید یا نامه', icon: 'disputes', to: '/disputes?new=1', perm: 'disputes.write' },
   { key: 'myRequest', label: 'درخواست تازه', text: 'پیشنهاد یا نیاز خودتان', icon: 'requests', to: '/?new=1', party: true },

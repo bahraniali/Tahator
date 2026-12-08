@@ -257,7 +257,9 @@ export interface Disputes {
 
 export interface Documents {
   created_at: string;
+  floor: Generated<number | null>;
   id: Generated<number>;
+  kind: Generated<string>;
   mime: string;
   name: string;
   owner_id: number;

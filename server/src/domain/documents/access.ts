@@ -1,5 +1,5 @@
 /**
- * Decides whether an actor may read or attach files of an owner (party, project, asset, case, obligation, dispute, contract).
+ * Decides whether an actor may read or attach files of an owner (party, project, asset, case, obligation, dispute, contract, catalog item).
  *
  * Rules: staff need documents.read; a party actor may only reach owners that belong to them or to a case they take part in.
  * Never: answers 403 for a row of someone else (it is 404, so existence does not leak).
@@ -9,7 +9,7 @@ import { requirePerm } from '../context.ts';
 import { NotFound } from '../../lib/errors.ts';
 import type { OwnerType } from './documents.ts';
 
-const TABLE = { party: 'parties', project: 'projects', asset: 'assets', case: 'cases', obligation: 'obligations', dispute: 'disputes', contract: 'contracts' } as const satisfies Record<OwnerType, string>;
+const TABLE = { party: 'parties', project: 'projects', asset: 'assets', case: 'cases', obligation: 'obligations', dispute: 'disputes', contract: 'contracts', offering: 'offerings' } as const satisfies Record<OwnerType, string>;
 
 /** Throws NotFound unless the owner exists in the actor's organisation and the actor may reach it. */
 export async function assertOwnerAccess(deps: Deps, actor: Actor, type: OwnerType, id: number): Promise<void> {
@@ -34,6 +34,7 @@ export async function assertOwnerAccess(deps: Deps, actor: Actor, type: OwnerTyp
         case 'contract': return !!(await q.selectFrom('contracts as k').innerJoin('deals as d', 'd.id', 'k.deal_id').innerJoin('case_parties as cp', 'cp.case_id', 'd.case_id')
           .select('k.id').where('k.id', '=', id).where('cp.party_id', '=', p).executeTakeFirst());
         case 'asset': return !!(await q.selectFrom('assets').select('id').where('id', '=', id).where('owner_party_id', '=', p).executeTakeFirst());
+        case 'offering': return !!(await q.selectFrom('offerings').select('id').where('id', '=', id).where('supplier_party_id', '=', p).executeTakeFirst());
         case 'project': return !!(await q.selectFrom('projects').select('id').where('id', '=', id).where('builder_party_id', '=', p).executeTakeFirst());
       }
     })();
