@@ -81,3 +81,25 @@ test('the CI key: the private part only reaches the clipboard (never the screen 
     await browser.close();
   }
 }, 60_000);
+
+test('the CI key copies on a page opened from a file (no clipboard API, as on Android Chrome), and falls back to a long-press box', async () => {
+  const browser = await chromium.launch();
+  try {
+    const p = await (await browser.newContext()).newPage();
+    await p.goto('file://' + page);
+    // no clipboard API; the old copy command copies the selected text into window.clip
+    await p.evaluate(`Object.defineProperty(navigator, 'clipboard', { value: undefined }); window.clip = ''; document.execCommand = (c) => { if (c !== 'copy' || window.noCopy) return false; window.clip = String(getSelection()) || document.activeElement.value; return true; };`);
+    await p.click('#makeCi');
+    await p.click('#copyCiPriv');
+    assert.match((await p.evaluate('window.clip')) as string, /^-----BEGIN PRIVATE KEY-----/);
+    assert.equal(await p.locator('#ciPrivBox').isHidden(), true);
+    await p.evaluate('window.noCopy = true');
+    await p.click('#copyCiPriv');
+    await p.locator('#ciPrivBox').waitFor({ state: 'visible' });
+    assert.match(await p.inputValue('#ciPriv'), /^-----BEGIN PRIVATE KEY-----/);
+    await p.click('#clearCi');
+    assert.equal(await p.inputValue('#ciPriv'), '');
+  } finally {
+    await browser.close();
+  }
+}, 60_000);

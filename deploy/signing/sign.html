@@ -72,6 +72,7 @@
   <div id="ciBox" hidden>
     <p><b>گام الف — کلید خصوصی (فقط در GitHub، هرگز در گفتگو):</b> دکمهٔ زیر را بزنید، بعد صفحهٔ «New secret» مخزن را باز کنید، در Name بنویسید <b dir="ltr">RELEASE_SIGNING_KEY</b>، در Secret بچسبانید و «Add secret» را بزنید.</p>
     <button id="copyCiPriv">کپی کلید خصوصی برای GitHub</button>
+    <div id="ciPrivBox" hidden><textarea id="ciPriv" readonly spellcheck="false" aria-label="کلید خصوصی برای GitHub"></textarea></div>
     <p><a id="ciLink" href="https://github.com/bahraniali/tahator/settings/secrets/actions/new" target="_blank" rel="noreferrer">باز کردن صفحهٔ New secret در GitHub</a></p>
     <p><b>گام ب — کلید عمومی (پخش آن بی‌خطر است):</b> این را کپی کنید و در گفتگو بچسبانید.</p>
     <div id="ciPub" class="out"></div>
@@ -200,15 +201,36 @@ $('makeCi').onclick = async () => {
   $('ciBox').hidden = false;
   say(m, 'کلید ساخته شد. اول گام الف، بعد گام ب.', 'ok');
 };
+// Chrome on Android has no navigator.clipboard for a page opened from a file, so fall back to the old copy command,
+// and as a last resort show the key in a box the owner long-presses to copy (on their own phone only; never in chat).
+function copyText(text) {
+  const t = document.createElement('textarea');
+  t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.top = '-1000px';
+  document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  t.remove();
+  return ok;
+}
 $('copyCiPriv').onclick = async () => {
   if (!ciPrivPem) return;
-  try { await navigator.clipboard.writeText(ciPrivPem); say($('ciMsg'), 'کلید خصوصی کپی شد؛ فقط در GitHub بچسبانید.', 'ok'); }
-  catch { say($('ciMsg'), 'کپی نشد؛ صفحه را در کروم یا سافاری باز کنید.', 'bad'); }
+  let ok = false;
+  try { await navigator.clipboard.writeText(ciPrivPem); ok = true; } catch { ok = copyText(ciPrivPem); }
+  if (ok) { $('ciPrivBox').hidden = true; return say($('ciMsg'), 'کلید خصوصی کپی شد؛ فقط در GitHub بچسبانید.', 'ok'); }
+  $('ciPriv').value = ciPrivPem;
+  $('ciPrivBox').hidden = false;
+  $('ciPriv').focus(); $('ciPriv').select();
+  say($('ciMsg'), 'کپی خودکار نشد. روی کادر زیر انگشت را نگه دارید، «همه» و بعد «کپی» را بزنید.', 'bad');
 };
-$('clearCi').onclick = () => { ciPrivPem = ''; $('ciBox').hidden = true; $('ciPub').textContent = ''; say($('ciMsg'), 'کلید از این صفحه پاک شد.', 'ok'); };
-$('copyCiPub').onclick = async () => { try { await navigator.clipboard.writeText($('ciPub').textContent); } catch { getSelection().selectAllChildren($('ciPub')); } };
+$('clearCi').onclick = () => { ciPrivPem = ''; $('ciPriv').value = ''; $('ciPrivBox').hidden = true; $('ciBox').hidden = true; $('ciPub').textContent = ''; say($('ciMsg'), 'کلید از این صفحه پاک شد.', 'ok'); };
+$('copyCiPub').onclick = async () => {
+  const text = $('ciPub').textContent;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch { ok = copyText(text); }
+  if (ok) say($('ciMsg'), 'کلید عمومی کپی شد؛ در گفتگو بچسبانید.', 'ok'); else getSelection().selectAllChildren($('ciPub'));
+};
 
-const copy = (id) => async () => { try { await navigator.clipboard.writeText($(id).textContent); } catch { getSelection().selectAllChildren($(id)); } };
+const copy = (id) => async () => { try { await navigator.clipboard.writeText($(id).textContent); } catch { if (!copyText($(id).textContent)) getSelection().selectAllChildren($(id)); } };
 $('copyPub').onclick = copy('pub');
 $('copySig').onclick = copy('sig');
 </script>
