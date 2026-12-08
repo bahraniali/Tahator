@@ -56,6 +56,8 @@ export interface Actor {
 /** A notification channel (the owner reads Bale); tests use a fake. */
 export interface Notifier {
   send(msg: { chatId: string; text: string }): Promise<void>;
+  /** New messages sent to the bot after an update id (for linking a chat); absent when the messenger cannot be polled. */
+  updates?(offset: number): Promise<{ updateId: number; chatId: string; text: string }[]>;
 }
 
 /** Everything a domain function needs besides its arguments. */

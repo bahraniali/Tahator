@@ -22,6 +22,8 @@ import { resetRole, rolesOverview, saveRole, setRoleActive } from '../../domain/
 import { DomainError } from '../../lib/errors.ts';
 import { log } from '../../lib/log.ts';
 import { navCounts } from '../../domain/board/navCounts.ts';
+import { listNotifications, markRead } from '../../domain/notifications/notifications.ts';
+import { baleStatus, startLink, unlink } from '../../domain/notifications/bale.ts';
 import { addCheck, assignablePeople, createTodo, listTodos, setCheck, setTodoState, updateTodo, type LinkType, type Recur, type TodoInput, type TodoView } from '../../domain/tasks/todos.ts';
 
 const secure = () => process.env.COOKIE_SECURE !== '0' && process.env.NODE_ENV === 'production';
@@ -177,10 +179,8 @@ on('documents.download', { kind: 'auth' }, async (ctx) => {
   await assertOwnerAccess(ctx.deps, ctx.actor, d.owner_type, d.owner_id);
   return { $raw: { type: d.mime, body: await readDocument(ctx.deps, ctx.actor, d), filename: d.name } };
 });
-on('notifications.list', { kind: 'auth' }, async (ctx) => {
-  const a = ctx.actor;
-  return await ctx.deps.db.q.selectFrom('notifications')
-    .select(['id', 'title', 'body', 'link', 'read_at as readAt', 'created_at as createdAt'])
-    .where((e) => a.partyId ? e.or([e('user_id', '=', a.userId), e('party_id', '=', a.partyId)]) : e('user_id', '=', a.userId))
-    .orderBy('id', 'desc').limit(50).execute();
-});
+on('notifications.list', { kind: 'auth' }, async (ctx) => await listNotifications(ctx.deps, ctx.actor));
+on('notifications.read', { kind: 'auth' }, async (ctx) => ({ marked: await markRead(ctx.deps, ctx.actor, b.optNum(ctx, 'id')) }));
+on('bale.status', { kind: 'auth' }, async (ctx) => await baleStatus(ctx.deps, ctx.actor));
+on('bale.start', { kind: 'auth' }, async (ctx) => await startLink(ctx.deps, ctx.actor));
+on('bale.unlink', { kind: 'auth' }, async (ctx) => { await unlink(ctx.deps, ctx.actor); return { ok: true }; });

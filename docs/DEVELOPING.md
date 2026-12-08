@@ -29,7 +29,7 @@ TAHATOR_ADMIN_PASSWORD='<typed by you>' DATA_DIR=./data npm run cli -- bootstrap
 npm run build && DATA_DIR=./data npm start        # http://127.0.0.1:8300
 npm run dev:client                                # rebuilds the client on change (no hot reload: the CSP refuses inline scripts)
 ```
-Environment: DATA_DIR, PORT (8300), DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_DATABASE, DB_SOCKET, STATIC_DIR, NO_WORKER=1, SERVER_TIMING=1, BALE_BOT_TOKEN, COOKIE_SECURE, NODE_ENV=production.
+Environment: DATA_DIR, PORT (8300), DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_DATABASE, DB_SOCKET, STATIC_DIR, NO_WORKER=1, SERVER_TIMING=1, BALE_BOT_TOKEN, BALE_BOT_USERNAME (optional: link on «اتصال بله»), COOKIE_SECURE, NODE_ENV=production.
 
 How a page works: `shared/routes.ts` names it (`page.case` → `/cases/:id`); `server/src/http/controllers/pages.ts` names its React component and loads its props (reusing the JSON handler of the same data); `client/src/main.tsx` maps the component name to the page file; the page reads `usePageData()` and calls `reload()` after an action. Actions are JSON POSTs to `/api/...` with an Idempotency-Key (client/src/lib/api.ts).
 

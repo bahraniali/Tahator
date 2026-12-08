@@ -57,6 +57,19 @@ export interface AuditLog {
   meta: Generated<string | null>;
 }
 
+export interface BaleLinks {
+  code_hash: string;
+  created_at: string;
+  expires_at: string;
+  user_id: number;
+}
+
+export interface BaleLinkTries {
+  at: string;
+  chat_id: string;
+  id: Generated<number>;
+}
+
 export interface BoardTemplates {
   created_at: string;
   definition: string;
@@ -764,6 +777,8 @@ export interface DB {
   asset_shares: AssetShares;
   assets: Assets;
   audit_log: AuditLog;
+  bale_link_tries: BaleLinkTries;
+  bale_links: BaleLinks;
   board_templates: BoardTemplates;
   case_events: CaseEvents;
   case_parties: CaseParties;

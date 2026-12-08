@@ -361,6 +361,19 @@ try {
   await of.getByRole('button', { name: 'افزودن' }).click();
   await a.page.getByText('رنگ: مشکی').waitFor();
   await check(a.page, '27g-item-options');
+  // 0.3 phase 7: notices, Bale linking page, Excel export from the dashboard
+  await a.page.goto(`${base}/notifications`);
+  await a.page.getByRole('heading', { name: 'اعلان‌ها' }).waitFor();
+  await check(a.page, '27h-notifications');
+  await a.page.goto(`${base}/settings/bale`);
+  await a.page.getByRole('heading', { name: 'اتصال بله' }).waitFor();
+  await check(a.page, '27i-bale');
+  await a.page.goto(`${base}/`);
+  const dl = a.page.waitForEvent('download');
+  await a.page.getByRole('link', { name: /خروجی اکسل/ }).click();
+  const file = await (await dl).path();
+  const head = (await import('node:fs')).readFileSync(file).subarray(0, 2).toString('latin1');
+  if (head !== 'PK') problems.push('excel export: not a workbook');
   await a.page.goto(`${base}/settings/roles`);
   await a.page.getByText('مدیرعامل (فقط دیدن)').waitFor();
   await check(a.page, '27-roles');

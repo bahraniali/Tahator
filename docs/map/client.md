@@ -21,6 +21,8 @@
 - `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, triggerCls, Input, Textarea, FieldLabelCtx, CreateOpt, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Ring
 - `client/src/Pages/Appearance.tsx` — Settings → «ظاهر» — exports: Appearance
   - calls: appearance.brand, identity.font, identity.fontRemove, identity.logoRemove, identity.name
+- `client/src/Pages/Bale.tsx` — Settings → «اتصال بله» — exports: Bale
+  - calls: bale.start, bale.status, bale.unlink
 - `client/src/Pages/Board.tsx` — The board — exports: Board
   - calls: cases.create
 - `client/src/Pages/CaseShow.tsx` — One case — exports: Task, CaseData, CaseShow
@@ -44,6 +46,8 @@
   - calls: auth.login
 - `client/src/Pages/MonthlyReport.tsx` — The monthly report of a case (Persian calendar month) — exports: MonthlyReport
 - `client/src/Pages/NotFound.tsx` — The page for an address that does not exist or is not yours — exports: NotFound
+- `client/src/Pages/Notifications.tsx` — «اعلان‌ها» — exports: Notifications
+  - calls: notifications.read
 - `client/src/Pages/Parties.tsx` — Parties (builders, suppliers, service providers, landowners, investors, buyers) — exports: Parties, PartyShow
   - calls: parties.portalUser, parties.reveal, parties.score
 - `client/src/Pages/Portal.tsx` — The party portal (builder, supplier, investor, buyer) — exports: PortalHome, PortalCase
@@ -57,6 +61,7 @@
 - `client/src/Pages/Projects.tsx` — Projects and assets — exports: Projects
   - calls: assets.create, projects.progress
 - `client/src/Pages/Reports.tsx` — The owner's one-screen summary — exports: Reports
+  - calls: reports.export
 - `client/src/Pages/Requests.tsx` — New requests (from staff or the portal) — exports: Requests
   - calls: requests.create, requests.matches, requests.openCase
 - `client/src/Pages/Rfq.tsx` — A request for quotes — exports: RfqShow
