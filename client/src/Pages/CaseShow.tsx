@@ -1,15 +1,16 @@
 /**
- * One case: its phase (درخواست، ارزیابی، توافق، پایش), what must happen now, the request's need cards and experts,
- * and the tabs for the deal, the contract, the obligations and the files.
+ * One case: its one timeline (a request: ثبت، قرارداد کارگزاری، تأمین نیازها، بستن; a contract: its own steps), what must happen now,
+ * the need cards each with its own flowchart (استعلام → پیشنهادها → برنده → قرارداد → تحویل), and the tabs for the deal,
+ * the contract, the obligations and the files (decision 0036).
  *
  * Rules: the current stage's tasks and the case's own tasks are one list; a task the system finishes shows what finishes it, not a button;
  * a note task is finished with a written note; the gate's reasons are always shown beside «مرحله بعد»;
  * a tab of a later phase stays closed and says when it opens (the server refuses that work too);
  * a done task can be undone from the toast for ten minutes; blocking and skipping ask for a reason inline.
- * Never: shows tasks of other stages as actionable; hides why the case cannot move on.
+ * Never: shows tasks of other stages as actionable; hides why the case cannot move on; shows a request's and its contracts' stages as two timelines.
  */
 import { useState, type ReactNode } from 'react';
-import { post } from '../lib/api.ts';
+import { href, post } from '../lib/api.ts';
 import { Link, useQuery, navigate } from '../lib/router.tsx';
 import { Badge, Button, Card, DateField, Dialog, Empty, ErrorBox, Field, FormError, MetaRow, Money, PageHeader, Select, Skeleton, StatusPill, Tabs, Textarea, useForm, useToast } from '../Components/ui.tsx';
 import { emptyNeed, ExpertsPicker, needBody, NeedFields } from '../Components/RequestParts.tsx';
@@ -19,6 +20,7 @@ import { TodoForm, TodoList } from '../Components/Todos.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { InlineReason } from '../Components/InlineReason.tsx';
 import { MandateCard } from '../Components/Mandate.tsx';
+import { FlowStrip, type Flow } from '../Components/FlowStrip.tsx';
 import { showDay, showInstant } from '../../../shared/time.ts';
 import { Files } from '../Components/Files.tsx';
 import { DealPanel } from './case/DealPanel.tsx';
@@ -33,7 +35,8 @@ export interface Task {
   id: number; stageKey: string; key: string; title: string; role: string; mandatory: boolean; needsReview: boolean; state: string; blockedReason: string | null; blockedUntil: string | null;
   skipReason: string | null; note: string | null; dueDay: string | null; doneAt: string | null; auto: string | null; noteRequired: boolean;
 }
-export interface Need { id: number; title: string; categoryId: number | null; categoryName: string | null; mode: string; against: string | null; quantity: string | null; estValueRials: number | null; note: string | null; status: string; statusReason: string | null; rfqId: number | null; awardedQuoteId: number | null; winnerName: string | null; winnerPartyId: number | null; dealCaseId: number | null }
+export interface Need { id: number; title: string; categoryId: number | null; categoryName: string | null; mode: string; against: string | null; quantity: string | null; estValueRials: number | null; note: string | null; status: string; statusReason: string | null; rfqId: number | null; awardedQuoteId: number | null; winnerName: string | null; winnerPartyId: number | null; dealCaseId: number | null; dealNumber: string | null; dealGroup: number | null; quoteCount: number; flow: Flow }
+interface Step { key: string; name: string; state: 'done' | 'current' | 'todo'; detail: string | null }
 type TabKey = 'needs' | 'rfq' | 'proforma' | 'deal' | 'contract' | 'obligations';
 export interface CaseData {
   id: number; number: string; kind: string; barterType: string | null; title: string; status: string; statusReason: string | null; stageKey: string; stageName: string; phase: string;
@@ -44,6 +47,9 @@ export interface CaseData {
   tasks: Task[]; history: Task[]; gate: string[];
   parties: { partyId: number; name: string; side: string }[]; children: { id: number; number: string; title: string; stageKey: string }[];
   events: { kind: string; text: string; at: string }[]; canWrite: boolean;
+  timeline: Step[]; parent: { id: number; number: string; title: string } | null; contractNeeds: { id: number; title: string }[];
+  linked: { id: number; number: string; title: string; status: string; stageKey: string; signed: boolean }[];
+  documents: { kind: string; label: string; documentId: number | null }[];
 }
 
 const STATE_TONE: Record<string, 'neutral' | 'ok' | 'warn' | 'bad' | 'brand'> = { todo: 'neutral', doing: 'brand', review: 'warn', done: 'ok', blocked: 'bad', skipped: 'neutral' };
@@ -55,6 +61,10 @@ export function CaseShow(props: { id: number }) {
   if (!q.data) return <Skeleton lines={6} />;
   const c = q.data;
   const isPurchase = c.kind === 'purchase';
+  // a request whose cards went into contracts keeps no deal of its own; a contract has no cards or requests of its own
+  const isContract = !!c.parentCaseId;
+  const viaContracts = c.kind === 'barter' && !isContract && c.barterType !== 'fractional' && c.children.length > 0;
+  const hidden = new Set(isContract ? ['needs', 'rfq', 'proforma'] : viaContracts ? ['proforma', 'deal', 'contract', 'obligations'] : []);
   const setTab = (k: string) => navigate(`/cases/${c.id}?tab=${k}`, true);
   const tabs = [
     { key: 'tasks', label: 'کارها', count: c.tasks.filter((t) => t.state !== 'done' && t.state !== 'skipped').length },
@@ -66,7 +76,7 @@ export function CaseShow(props: { id: number }) {
     { key: 'obligations', label: 'تعهدها' },
     { key: 'parties', label: 'طرف‌ها و فایل' },
     { key: 'history', label: 'سابقه' },
-  ].map((t) => (t.key in c.tabs && !c.tabs[t.key as TabKey] ? { ...t, label: `${t.label} (بسته)` } : t));
+  ].filter((t) => !hidden.has(t.key)).map((t) => (t.key in c.tabs && !c.tabs[t.key as TabKey] ? { ...t, label: `${t.label} (بسته)` } : t));
   let body: ReactNode;
   if (tab in c.tabs && !c.tabs[tab as TabKey]) body = <LockedTab c={c} tab={tab as TabKey} />;
   else if (tab === 'needs') body = <NeedsTab c={c} onChange={q.reload} />;
@@ -92,34 +102,54 @@ export function CaseShow(props: { id: number }) {
         {c.status !== 'active' && <StatusPill status={c.status === 'closed' ? 'done' : 'rejected'} label={`${CASE_STATUS_LABEL[c.status] ?? c.status}${c.statusReason ? `: ${c.statusReason}` : ''}`} />}
         {c.onHold && <StatusPill status="onHold" label={`${STATUS_LABEL.onHold}: ${c.onHoldReason ?? ''}`} />}
         {c.disputed && <StatusPill status="disputes" />}
-        {c.parentCaseId && <Link to={`/cases/${c.parentCaseId}`}><Badge tone="brand">پرونده مادر</Badge></Link>}
+        {c.documents.some((d) => !d.documentId) && <Link to={`/cases/${c.id}?tab=parties`}><Badge tone="warn">مدارک: {c.documents.filter((d) => !d.documentId).length.toLocaleString('fa-IR')} کم است</Badge></Link>}
       </div>
-      <Stepper c={c} />
+      {c.parent && <ContractOf c={c} />}
+      <Timeline c={c} />
       <Tabs tabs={tabs} active={tab} onChange={setTab} />
       {body}
     </div>
   );
 }
 
-/** Four phases in one row; under it, the steps of the current phase. */
-function Stepper(props: { c: CaseData }) {
-  const cur = props.c.phases.find((p) => p.state === 'current');
+/** The one timeline of the case: done steps in green, the current one in brand colour with what it is waiting for. */
+function Timeline(props: { c: CaseData }) {
+  const steps = props.c.timeline;
+  const cur = steps.find((s) => s.state === 'current');
   return (
     <div className="mb-4">
-      <ol className="grid gap-1 text-xs" style={{ gridTemplateColumns: `repeat(${props.c.phases.length}, minmax(0, 1fr))` }} aria-label="مرحله‌ها">
-        {props.c.phases.map((p, i) => (
-          <li key={p.key} aria-current={p.state === 'current' ? 'step' : undefined}
-            className={`flex min-h-9 items-center justify-center gap-1 rounded-full px-2 text-center ${p.state === 'done' ? 'bg-ok-soft text-ok' : p.state === 'current' ? 'bg-brand font-semibold text-on-brand' : 'bg-sunken text-muted'}`}>
-            {p.state === 'done' && <Icon of="done" size="badge" />}{(i + 1).toLocaleString('fa-IR')}. {p.name}
+      <p className="mb-1 text-xs text-muted">{props.c.parent ? 'مسیر این قرارداد' : 'مسیر پرونده'}</p>
+      <ol className="flex flex-wrap gap-1 text-xs" aria-label={props.c.parent ? 'مسیر قرارداد' : 'مسیر پرونده'}>
+        {steps.map((s, i) => (
+          <li key={s.key} aria-current={s.state === 'current' ? 'step' : undefined}
+            className={`flex min-h-11 min-w-[4.5rem] flex-1 items-center justify-center gap-1 rounded-ctl px-2 text-center leading-tight ${s.state === 'done' ? 'bg-ok-soft text-ok' : s.state === 'current' ? 'bg-brand font-semibold text-on-brand' : 'bg-sunken text-muted'}`}>
+            {s.state === 'done' && <Icon of="done" size="badge" />}<span>{props.c.parent ? '' : `${(i + 1).toLocaleString('fa-IR')}. `}{s.name}</span>
           </li>
         ))}
       </ol>
-      {cur && cur.steps.length > 1 && (
-        <p className="mt-2 text-xs text-muted">
-          گام‌های «{cur.name}»: {cur.steps.map((s, i) => <span key={s.key} className={s.state === 'current' ? 'font-semibold text-ink' : s.state === 'done' ? 'text-ok' : ''}>{i > 0 && ' ← '}{s.name}</span>)}
-        </p>
-      )}
+      {cur?.detail && <p className="mt-2 text-sm text-muted">{cur.detail}</p>}
     </div>
+  );
+}
+
+/** On a contract: which request it belongs to, the cards it carries, and the contracts it is linked with. */
+function ContractOf(props: { c: CaseData }) {
+  const { c } = props;
+  return (
+    <Card className="mb-3">
+      <p className="text-sm">قرارداد پروندهٔ <Link to={`/cases/${c.parent!.id}?tab=needs`} className="font-medium text-brand"><bdi className="num">{c.parent!.number}</bdi> {c.parent!.title}</Link></p>
+      {c.contractNeeds.length > 0 && <p className="mt-1 flex flex-wrap gap-1 text-sm"><span className="text-muted">نیازها:</span>{c.contractNeeds.map((n) => <Badge key={n.id}>{n.title}</Badge>)}</p>}
+      {c.linked.length > 0 && (
+        <div className="mt-2 text-sm">
+          <p className="text-muted">به‌هم‌بسته با (با هم امضا می‌شوند):</p>
+          <ul className="mt-1 space-y-1">{c.linked.map((k) => (
+            <li key={k.id} className="flex flex-wrap items-center gap-2">
+              <Link to={`/cases/${k.id}`} className="text-brand"><bdi className="num">{k.number}</bdi> {k.title}</Link>
+              {k.status !== 'active' ? <Badge>{CASE_STATUS_LABEL[k.status] ?? k.status}</Badge> : k.signed ? <Badge tone="ok">امضا شد</Badge> : <Badge tone="warn">منتظر امضا</Badge>}
+            </li>))}</ul>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -178,7 +208,7 @@ function NeedsTab(props: { c: CaseData; onChange: () => void }) {
         )}
       </Card>
       {closed.length > 0 && (
-        <Card title="کنار رفته یا به معامله رسیده">
+        <Card title="کنار رفته یا به قرارداد رسیده">
           <ul className="space-y-2">{closed.map((n) => <NeedRow key={n.id} n={n} write={write} onEdit={() => setEdit(n)} onChange={props.onChange} />)}</ul>
         </Card>
       )}
@@ -187,25 +217,42 @@ function NeedsTab(props: { c: CaseData; onChange: () => void }) {
   );
 }
 
-/** Won cards not yet in a deal, grouped by their winner: one tap opens that supplier's deal case (0034). */
+/**
+ * Won cards not yet in a contract: tick the ones that go together and build their contract in one tap (0036). Cards of one winner
+ * share one contract; ticking cards of several winners builds one contract per winner, linked so they are signed together.
+ */
 function WinnersCard(props: { c: CaseData }) {
   const toast = useToast();
-  const [busy, setBusy] = useState<number | null>(null);
   const won = props.c.needs.filter((n) => n.status === 'open' && n.winnerPartyId && !n.dealCaseId);
+  const [skip, setSkip] = useState<number[]>([]);
+  const [busy, setBusy] = useState(false);
   if (!won.length) return null;
-  const groups = [...new Set(won.map((n) => n.winnerPartyId!))].map((pid) => ({ pid, name: won.find((n) => n.winnerPartyId === pid)!.winnerName!, needs: won.filter((n) => n.winnerPartyId === pid) }));
-  const make = async (g: (typeof groups)[number]) => {
-    setBusy(g.pid);
-    try { const r = await post<{ id: number }>('cases.dealCase', { id: props.c.id }, { needIds: g.needs.map((n) => n.id) }); navigate(`/cases/${r.id}`); }
-    catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setBusy(null); }
+  const chosen = won.filter((n) => !skip.includes(n.id));
+  const winners = [...new Set(chosen.map((n) => n.winnerName))];
+  const toggle = (id: number) => setSkip((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
+  const make = async () => {
+    setBusy(true);
+    try {
+      const r = await post<{ id: number; ids: number[] }>('cases.dealCase', { id: props.c.id }, { needIds: chosen.map((n) => n.id) });
+      if (r.ids.length > 1) toast({ tone: 'ok', text: `${r.ids.length.toLocaleString('fa-IR')} قرارداد به‌هم‌بسته ساخته شد.` });
+      navigate(`/cases/${r.id}`);
+    } catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setBusy(false); }
   };
   return (
-    <Card title="برنده‌ها، آمادهٔ معامله">
-      <ul className="space-y-2">{groups.map((g) => (
-        <li key={g.pid} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span><span className="font-medium">{g.name}</span><span className="text-muted"> · {g.needs.map((n) => n.title).join('، ')}</span></span>
-          <Button variant="secondary" busy={busy === g.pid} onClick={() => make(g)}>معامله با {g.name}</Button>
+    <Card title="برنده‌ها، آمادهٔ قرارداد">
+      <ul className="space-y-1">{won.map((n) => (
+        <li key={n.id}>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" className="size-5" checked={!skip.includes(n.id)} onChange={() => toggle(n.id)} />
+            <span><span className="font-medium">{n.title}</span><span className="text-muted"> · {n.winnerName}</span></span>
+          </label>
         </li>))}</ul>
+      <p className="my-2 text-xs text-muted">
+        {winners.length > 1 ? `${winners.length.toLocaleString('fa-IR')} برنده: برای هر کدام قرارداد جدا ساخته می‌شود و با هم امضا می‌شوند.` : 'نیازهای تیک‌خورده در یک قرارداد می‌روند.'}
+      </p>
+      <Button busy={busy} disabled={!chosen.length} onClick={() => void make()}>
+        {winners.length > 1 ? 'ساختن قراردادهای به‌هم‌بسته' : `قرارداد با ${winners[0] ?? ''}`}
+      </Button>
     </Card>
   );
 }
@@ -238,9 +285,10 @@ function NeedRow(props: { n: Need; write: boolean; onEdit: () => void; onChange:
           <MetaRow className="mt-1" items={[!!n.quantity && { icon: 'category', label: 'مقدار', text: n.quantity }, n.estValueRials != null && { icon: 'value', label: 'ارزش تقریبی', text: <Money rials={n.estValueRials} /> }]} />
           {n.note && <p className="mt-1 text-sm text-muted">{n.note}</p>}
           {n.statusReason && <p className="mt-1 text-sm text-muted">{NEED_STATUS_LABEL[n.status]}: {n.statusReason}</p>}
-          {n.dealCaseId ? <Link to={`/cases/${n.dealCaseId}`} className="mt-1 flex min-h-11 items-center gap-1 text-sm text-brand"><Icon of="cases" size="badge" />معامله با {n.winnerName}</Link>
+          {n.flow.step && <FlowStrip flow={n.flow} />}
+          {n.dealCaseId ? <Link to={`/cases/${n.dealCaseId}`} className="flex min-h-11 items-center gap-1 text-sm text-brand"><Icon of="cases" size="badge" />قرارداد <bdi className="num">{n.dealNumber}</bdi> با {n.winnerName}{n.dealGroup ? ' (به‌هم‌بسته)' : ''}</Link>
             : n.winnerName ? <p className="mt-1 flex items-center gap-1 text-sm text-ok"><Icon of="done" size="badge" />برنده: {n.winnerName}</p>
-            : n.rfqId ? <Link to={`/rfqs/${n.rfqId}`} className="mt-1 flex min-h-11 items-center gap-1 text-sm text-brand"><Icon of="requests" size="badge" />استعلام و پیشنهادها</Link> : null}
+            : n.rfqId ? <Link to={`/rfqs/${n.rfqId}`} className="flex min-h-11 items-center gap-1 text-sm text-brand"><Icon of="requests" size="badge" />استعلام و پیشنهادها ({n.quoteCount.toLocaleString('fa-IR')})</Link> : null}
         </div>
         {n.status !== 'open' && <Badge>{NEED_STATUS_LABEL[n.status] ?? n.status}</Badge>}
       </div>
@@ -481,12 +529,29 @@ function PartiesTab(props: { c: CaseData; onChange: () => void }) {
         )}
       </Card>
       {c.children.length > 0 && (
-        <Card title="زیرپرونده‌ها">
+        <Card title={c.kind === 'barter' && c.barterType !== 'fractional' ? 'قراردادها' : 'زیرپرونده‌ها'}>
           <ul className="space-y-1">{c.children.map((ch) => <li key={ch.id}><Link to={`/cases/${ch.id}`} className="text-brand">{ch.number} — {ch.title}</Link></li>)}</ul>
         </Card>
       )}
+      {c.documents.length > 0 && <DocumentsCard c={c} />}
       <Files ownerType="case" ownerId={c.id} />
     </div>
+  );
+}
+
+/** The documents the case needs (deed, permit, id card) and which are on file, wherever they are kept. */
+function DocumentsCard(props: { c: CaseData }) {
+  const docs = props.c.documents;
+  const have = docs.filter((d) => d.documentId).length;
+  return (
+    <Card title={`مدارک پرونده (${have.toLocaleString('fa-IR')} از ${docs.length.toLocaleString('fa-IR')})`}>
+      <ul className="divide-y divide-line text-sm">{docs.map((d) => (
+        <li key={d.kind} className="flex min-h-11 items-center justify-between gap-2">
+          <span>{d.label}</span>
+          {d.documentId ? <a className="text-brand underline" href={href('documents.download', { id: d.documentId })} target="_blank" rel="noopener">دیدن</a> : <Badge tone="warn">کم است</Badge>}
+        </li>))}</ul>
+      {have < docs.length && <p className="mt-2 text-xs text-muted">مدرک کم را با برچسب درست در «فایل‌ها» پایین همین صفحه بگذارید.</p>}
+    </Card>
   );
 }
 

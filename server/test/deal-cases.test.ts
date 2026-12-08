@@ -32,15 +32,14 @@ test('one request, two deals: each winner gets a deal case; a small deal skips t
   await won(c, req, hvac!, c.supplier, 75 * B);
   await won(c, req, elevator!, lift, 35 * B);
 
-  assert.match((await caught(() => createDealCase(c.w.deps, c.broker, req, { needIds: [hvac!, elevator!] })))!.message, /یک تأمین‌کننده/);
-  const dcA = await createDealCase(c.w.deps, c.broker, req, { needIds: [hvac!] });
-  const dcB = await createDealCase(c.w.deps, c.broker, req, { needIds: [elevator!] });
-  assert.match((await caught(() => createDealCase(c.w.deps, c.broker, req, { needIds: [hvac!] })))!.message, /معامله دارد/);
+  const [dcA] = await createDealCase(c.w.deps, c.broker, req, { needIds: [hvac!] });
+  const [dcB] = await createDealCase(c.w.deps, c.broker, req, { needIds: [elevator!] });
+  assert.match((await caught(() => createDealCase(c.w.deps, c.broker, req, { needIds: [hvac!] })))!.message, /قرارداد دارد/);
   assert.deepEqual((await getCase(c.w.deps, c.w.admin, req)).needs.map((n) => n.dealCaseId), [dcA, dcB]);
 
   // deal case A: the HVAC deal, 80 against 80 % of the unit; below the committee limit (100)
   await setCommitteeLimit(c.w.deps, c.w.admin, 100 * B);
-  assert.equal((await getCase(c.w.deps, c.w.admin, dcA)).stageKey, 'qualification', 'a deal case starts at assessment');
+  assert.equal((await getCase(c.w.deps, c.w.admin, dcA!)).stageKey, 'qualification', 'a deal case starts at assessment');
   await qualify(c, c.builder); await qualify(c, c.supplier); await next(c, dcA);
   assert.match((await caught(() => createDeal(c.w.deps, c.broker, req)))!.message, /جدا/, 'the request itself builds no deal');
   const dealA = await createDeal(c.w.deps, c.broker, dcA);
@@ -79,7 +78,7 @@ test('a deal above the committee limit, or with a party above its own limit, sti
   await next(c, req);
   const needId = (await getCase(c.w.deps, c.w.admin, req)).needs[0]!.id;
   await won(c, req, needId, c.supplier, 75 * B);
-  const dc = await createDealCase(c.w.deps, c.broker, req, { needIds: [needId] });
+  const [dc] = await createDealCase(c.w.deps, c.broker, req, { needIds: [needId] });
   await setCommitteeLimit(c.w.deps, c.w.admin, 50 * B);
   await qualify(c, c.builder); await qualify(c, c.supplier); await next(c, dc);
   const deal = await createDeal(c.w.deps, c.broker, dc);
@@ -87,4 +86,37 @@ test('a deal above the committee limit, or with a party above its own limit, sti
   await balanceDeal(c.w.deps, c.broker, deal);
   assert.equal(await next(c, dc), 'committee');
   assert.equal((await caught(() => setCommitteeLimit(c.w.deps, c.broker, 1)))?.name, 'Forbidden');
+});
+
+test('cards of two winners picked together become linked contracts, one per supplier, that go to execution together', async () => {
+  const c = await cast();
+  const lift = await c.w.party(['supplier'], 'آسانسور البرز');
+  const req = await openCase(c.w.deps, c.broker, { kind: 'barter', parties: [{ partyId: c.builder, side: 'builder' }], ...requestOf(c, 'موتورخانه') });
+  await addNeed(c.w.deps, c.broker, req, { title: 'آسانسور', mode: 'barter', against: 'own_property' });
+  await mandate(c, req);
+  await next(c, req);
+  const [hvac, elevator] = (await getCase(c.w.deps, c.w.admin, req)).needs.map((n) => n.id);
+  await won(c, req, hvac!, c.supplier, 75 * B);
+  await won(c, req, elevator!, lift, 35 * B);
+  const ids = await createDealCase(c.w.deps, c.broker, req, { needIds: [hvac!, elevator!] });
+  assert.equal(ids.length, 2, 'one contract per supplier');
+  const [dcA, dcB] = ids as [number, number];
+  const a = await getCase(c.w.deps, c.w.admin, dcA);
+  assert.deepEqual(a.linked.map((k) => k.id), [dcB], 'each contract knows its linked one');
+  const flow = (await getCase(c.w.deps, c.w.admin, req)).needs.map((n) => n.flow.step);
+  assert.deepEqual(flow, ['contract', 'contract'], 'both cards show the contract step');
+
+  await setCommitteeLimit(c.w.deps, c.w.admin, 100 * B);
+  await qualify(c, c.builder); await qualify(c, c.supplier); await qualify(c, lift);
+  await next(c, dcA);
+  const dealA = await createDeal(c.w.deps, c.broker, dcA);
+  await addLeg(c.w.deps, c.broker, dealA, { fromPartyId: c.builder, toPartyId: c.supplier, kind: 'asset_share', assetId: c.unit, shareBp: 8000, valueRials: 80 * B });
+  await balanceDeal(c.w.deps, c.broker, dealA);
+  assert.equal(await next(c, dcA), 'contract');
+  await signContract(c.w.deps, c.legal2, await draftContract(c.w.deps, c.legal1, dealA));
+  await addGuarantee(c.w.deps, c.finance1, dealA, { partyId: c.supplier, kind: 'cheque', amountRials: 10 * B });
+  assert.match((await caught(() => next(c, dcA)))!.message, /قرارداد همراه/, 'a linked contract waits for the other signature');
+  assert.match((await getCase(c.w.deps, c.w.admin, dcA)).gate.join(' '), /قرارداد همراه/);
+  await endCase(c.w.deps, c.broker, dcB, 'cancelled', 'تأمین‌کننده انصراف داد');
+  assert.equal(await next(c, dcA), 'execution', 'a cancelled linked contract no longer holds the other');
 });

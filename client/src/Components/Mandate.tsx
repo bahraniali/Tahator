@@ -1,34 +1,30 @@
 /**
  * The builder's brokerage contract on a barter request (decision 0033): its fee and scope, drafted by the expert,
- * and «امضا ثبت شد» recorded by someone else once the builder signs on paper.
+ * and the builder's signature recorded by someone else, with the signed scan and the day it was signed (0.5).
  *
  * Rules: the server decides who may draft, who may record the signature, and refuses the drafter as the signer;
- * the card says plainly what waits on the contract (names on the portal, building the deal).
- * Never: hides the card when there is no contract yet; shows a signed contract as editable.
+ * the card says plainly what waits on the contract (names on the portal, building the deal);
+ * a button names the act to do («ثبت امضای سازنده»), a badge names what is done («امضا شد»).
+ * Never: hides the card when there is no contract yet; shows a signed contract as editable; a button worded as if it were already done.
  */
 import { useState } from 'react';
-import { get, post } from '../lib/api.ts';
-import { Badge, Button, Card, Dialog, ErrorBox, Field, FormError, Input, Skeleton, useForm, useLoad } from './ui.tsx';
+import { get, href, post, postFile } from '../lib/api.ts';
+import { Badge, Button, Card, DateField, Dialog, ErrorBox, Field, FormError, Input, Skeleton, useForm, useLoad } from './ui.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { can, useMe } from '../main.tsx';
 import { UI_LABEL } from '../../../shared/glossary.ts';
-import { showInstant } from '../../../shared/time.ts';
+import { showDay, showInstant } from '../../../shared/time.ts';
 
-interface Mandate { id: number; feeBp: number; scope: string | null; status: string; createdByName: string; signedByName: string | null; signedAt: string | null; partyName: string }
+interface Mandate { id: number; feeBp: number; scope: string | null; status: string; createdByName: string; signedByName: string | null; signedAt: string | null; signedOn: string | null; signedDocumentId: number | null; caseId: number; partyName: string }
 
 export function MandateCard(props: { caseId: number; active: boolean }) {
   const me = useMe();
   const q = useLoad(() => get<{ mandate: Mandate | null }>('mandates.show', { id: props.caseId }), [props.caseId]);
   const [editing, setEditing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [signing, setSigning] = useState(false);
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={2} />;
   const m = q.data.mandate;
-  const sign = async () => {
-    setBusy(true); setErr(null);
-    try { await post('mandates.sign', { id: props.caseId }, {}); q.reload(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
-  };
   return (
     <Card title="قرارداد کارگزاری">
       {!m && <p className="text-sm text-warn">هنوز تنظیم نشده. تا امضا نشود، سازنده نام پیشنهاددهنده‌ها را نمی‌بیند و معامله ساخته نمی‌شود.</p>}
@@ -39,16 +35,17 @@ export function MandateCard(props: { caseId: number; active: boolean }) {
             <span>کارمزد <span className="num">{(m.feeBp / 100).toLocaleString('fa-IR')}٪</span></span>
           </p>
           {m.scope && <p className="text-muted">{m.scope}</p>}
-          <p className="text-xs text-muted">تنظیم: {m.createdByName}{m.signedByName && ` · امضا ثبت شد به دست ${m.signedByName}`}{m.signedAt && ` · ${showInstant(m.signedAt)}`}</p>
+          {m.signedOn && <p>روز امضای سازنده: {showDay(m.signedOn)}{m.signedDocumentId && <> · <a className="text-brand underline" href={href('documents.download', { id: m.signedDocumentId })} target="_blank" rel="noopener">فایل امضاشده</a></>}</p>}
+          <p className="text-xs text-muted">تنظیم: {m.createdByName}{m.signedByName && ` · ثبت امضا: ${m.signedByName}`}{m.signedAt && ` · ${showInstant(m.signedAt)}`}</p>
         </div>
       )}
       {props.active && m?.status !== 'signed' && (
         <div className="mt-2 flex flex-wrap gap-2">
           {can(me, 'deals.write') && <Button variant="secondary" onClick={() => setEditing(true)}>{m ? UI_LABEL.edit : 'تنظیم قرارداد'}</Button>}
-          {m && can(me, 'contracts.write') && <Button busy={busy} onClick={sign}>امضای سازنده ثبت شد</Button>}
+          {m && can(me, 'contracts.write') && <Button onClick={() => setSigning(true)}>ثبت امضای سازنده</Button>}
         </div>
       )}
-      {err && <p className="mt-2 text-sm text-bad" role="alert">{err}</p>}
+      {signing && m && <SignDialog caseId={props.caseId} rootCaseId={m.caseId} onClose={() => setSigning(false)} onDone={() => { setSigning(false); q.reload(); }} />}
       {editing && <MandateDialog caseId={props.caseId} m={m} onClose={() => setEditing(false)} onDone={() => { setEditing(false); q.reload(); }} />}
     </Card>
   );
@@ -63,6 +60,32 @@ function MandateDialog(props: { caseId: number; m: Mandate | null; onClose: () =
         <Field label="موضوع" hint="مثلاً «تأمین آسانسور و نما در برابر واحدهای طبقهٔ پنجم»"><Input value={f.values.scope} onChange={(v) => f.set('scope', v)} /></Field>
         <FormError message={f.errors.form} />
         <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Records the builder's signature: the scan or photo of the signed contract, and the day it was signed. */
+function SignDialog(props: { caseId: number; rootCaseId: number; onClose: () => void; onDone: () => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [uploaded, setUploaded] = useState<{ file: File; id: number } | null>(null);
+  const f = useForm({ signedOn: '' });
+  return (
+    <Dialog open onClose={props.onClose} title="ثبت امضای سازنده">
+      <form className="space-y-3" onSubmit={f.submit(async (v, key) => {
+        if (!file) throw new Error('فایل قرارداد امضاشده را بگذارید.');
+        const documentId = uploaded?.file === file ? uploaded.id : (await postFile<{ id: number }>('documents.put', { ownerType: 'case', ownerId: props.rootCaseId, name: file.name, kind: 'contract' }, file)).id;
+        setUploaded({ file, id: documentId });
+        await post('mandates.sign', { id: props.caseId }, { documentId, signedOn: v.signedOn }, key);
+        props.onDone();
+      })}>
+        <Field label="عکس یا PDF قرارداد امضاشده" error={f.errors.file} id="ms-file">
+          <input id="ms-file" type="file" accept="image/*,application/pdf" className="block w-full text-sm file:me-3 file:min-h-11 file:rounded-ctl file:border-0 file:bg-sunken file:px-3"
+            onChange={(e: { target: HTMLInputElement }) => setFile(e.target.files?.[0] ?? null)} />
+        </Field>
+        <Field label="روز امضا" error={f.errors.signedOn}><DateField value={f.values.signedOn} onChange={(d) => f.set('signedOn', d)} yearsBack={1} yearsAhead={0} /></Field>
+        <FormError message={f.errors.form} />
+        <div className="flex gap-2"><Button type="submit" busy={f.busy}>ثبت امضا</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
       </form>
     </Dialog>
   );

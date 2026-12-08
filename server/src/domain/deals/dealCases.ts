@@ -1,16 +1,18 @@
 /**
- * One request, several deals (decision 0034): the need cards a supplier won go into a deal case of their own under the request,
- * whose deal starts with the winning quotes as legs; a small deal skips the committee and is approved automatically;
- * the cards are resolved when their deal's contract is signed; a cancelled deal case gives its open cards back; the request closes when nothing is left open.
+ * One request, several contracts (decisions 0034, 0036): the need cards a supplier won go into a contract («قرارداد», a deal case
+ * under the request) whose deal starts with the winning quotes as legs; cards won by different suppliers picked together become
+ * linked contracts, one per supplier, that are signed together; a small deal skips the committee and is approved automatically;
+ * the cards are resolved when their contract is signed; a cancelled contract gives its open cards back; the request closes when nothing is left open.
  *
- * Rules: only a top-level barter request that has no deal of its own opens deal cases; every card in one deal case was won by the
- * same supplier and is in no other deal case; the committee limit is a setting (0 = every deal goes to the committee) and a deal
- * with a party above its own limit always goes to the committee; an automatic approval is a committee decision row marked automatic.
- * Never: approves an unbalanced deal; closes a request while a card is open or a deal case is active.
+ * Rules: only a top-level barter request that has no deal of its own opens contracts; every card in one contract was won by its
+ * supplier and is in no other contract; a linked contract leaves its contract stage only when every active contract of its group
+ * is signed; the committee limit is a setting (0 = every deal goes to the committee) and a deal with a party above its own limit
+ * always goes to the committee; an automatic approval is a committee decision row marked automatic.
+ * Never: approves an unbalanced deal; closes a request while a card is open or a contract is active; starts one linked contract alone.
  */
 import { audit, nowIso, requirePerm, type Actor, type Deps } from '../context.ts';
 import { DomainError, ensure } from '../../lib/errors.ts';
-import { advanceStage, autoDone, caseEvent, CLOSED, ENDED, getCaseRow, onEnterStage, openCase, registerSkipRule, type CaseRow } from '../board/cases.ts';
+import { advanceStage, autoDone, caseEvent, CLOSED, ENDED, getCaseRow, linkedContracts, onEnterStage, openCase, registerGate, registerSkipRule, type CaseRow } from '../board/cases.ts';
 import { closeRequestIfDone } from '../board/requestCase.ts';
 import { addLeg, dealBalance, dealIdsForCase, dealOfCase, getDeal, isFractionalParent } from './deals.ts';
 import { limitBreaches } from '../qualification/qualification.ts';
@@ -74,40 +76,59 @@ onEnterStage('contract', async (deps, actor, c) => {
   }
 });
 
-/** Opens a deal case under a request for need cards that one supplier won. Returns the new case id. */
-export async function createDealCase(deps: Deps, actor: Actor, requestId: number, input: { needIds: number[]; title?: string }): Promise<number> {
+/**
+ * Opens contracts under a request for won need cards: one per winning supplier, linked when there are several.
+ * Returns the ids of the new contract cases, in the order of their suppliers' first card.
+ */
+export async function createDealCase(deps: Deps, actor: Actor, requestId: number, input: { needIds: number[]; title?: string }): Promise<number[]> {
   requirePerm(actor, 'cases.write');
   const needIds = [...new Set(input.needIds ?? [])];
   ensure(needIds.length > 0, 'دست‌کم یک کارت نیاز برنده‌دار انتخاب کنید.', 'needIds');
   return await deps.db.tx(async () => {
     const r = await getCaseRow(deps, requestId);
     ensure(r.status === 'active', 'این درخواست بسته است.', 'form');
-    ensure(r.kind === 'barter' && !r.parent_case_id && !isFractionalParent(r), 'معامله‌های جدا برای درخواست تهاتر اصلی است.', 'form');
+    ensure(r.kind === 'barter' && !r.parent_case_id && !isFractionalParent(r), 'قراردادهای جدا برای درخواست تهاتر اصلی است.', 'form');
     ensure(!(await dealOfCase(deps, r.id)), 'این درخواست خودش معامله دارد.', 'form');
     const q = deps.db.q;
     const needs = await q.selectFrom('case_needs as n').innerJoin('quotes as x', 'x.id', 'n.awarded_quote_id').innerJoin('parties as p', 'p.id', 'x.supplier_party_id')
       .select(['n.id', 'n.title', 'n.status', 'n.deal_case_id', 'x.supplier_party_id as supplierId', 'p.name as supplierName'])
-      .where('n.case_id', '=', r.id).where('n.id', 'in', needIds).execute();
+      .where('n.case_id', '=', r.id).where('n.id', 'in', needIds).orderBy('n.id').execute();
     ensure(needs.length === needIds.length, 'هر کارت باید در همین درخواست باشد و برنده داشته باشد.', 'needIds');
-    ensure(needs.every((n) => n.status === 'open' && !n.deal_case_id), 'کارتی که بسته است یا معامله دارد دوباره به معامله نمی‌رود.', 'needIds');
-    const suppliers = [...new Set(needs.map((n) => n.supplierId))];
-    ensure(suppliers.length === 1, 'کارت‌های یک معامله را یک تأمین‌کننده برده باشد.', 'needIds');
+    ensure(needs.every((n) => n.status === 'open' && !n.deal_case_id), 'کارتی که بسته است یا قرارداد دارد دوباره به قرارداد نمی‌رود.', 'needIds');
     const builder = await q.selectFrom('case_parties').select('party_id').where('case_id', '=', r.id).where('side', '=', 'builder').executeTakeFirst();
     if (!builder) throw new DomainError('سازندهٔ درخواست مشخص نیست.', 'form');
-    const id = await openCase(deps, actor, {
-      kind: 'barter', barterType: 'simple', parentCaseId: r.id, projectId: r.project_id ?? undefined,
-      title: input.title?.trim() || `${needs.map((n) => n.title).join('، ')} — ${needs[0]!.supplierName}`,
-      parties: [{ partyId: builder.party_id, side: 'builder' }, { partyId: suppliers[0]!, side: 'supplier' }],
-    });
-    await q.updateTable('case_needs').set({ deal_case_id: id, updated_at: nowIso(deps) }).where('id', 'in', needIds).execute();
-    await caseEvent(deps, actor, r.id, 'child', `معامله با «${needs[0]!.supplierName}» برای ${needs.length.toLocaleString('fa-IR')} کارت باز شد.`);
-    // the request already did the intake (builder, project, cards, experts): the deal case starts at assessment
-    await q.updateTable('case_tasks').set({ state: 'done', note: 'در درخواست مادر انجام شد.', done_by: actor.userId, done_at: nowIso(deps) })
-      .where('case_id', '=', id).where('stage_key', '=', 'intake').where('state', 'not in', ['done', 'skipped']).execute();
-    await advanceStage(deps, actor, id);
-    return id;
+    const suppliers = [...new Set(needs.map((n) => n.supplierId))];
+    const ids: number[] = [];
+    for (const supplierId of suppliers) {
+      const mine = needs.filter((n) => n.supplierId === supplierId);
+      const id = await openCase(deps, actor, {
+        kind: 'barter', barterType: 'simple', parentCaseId: r.id, projectId: r.project_id ?? undefined,
+        title: (suppliers.length === 1 && input.title?.trim()) || `${mine.map((n) => n.title).join('، ')} — ${mine[0]!.supplierName}`,
+        parties: [{ partyId: builder.party_id, side: 'builder' }, { partyId: supplierId, side: 'supplier' }],
+      });
+      ids.push(id);
+      await q.updateTable('case_needs').set({ deal_case_id: id, updated_at: nowIso(deps) }).where('id', 'in', mine.map((n) => n.id)).execute();
+      await caseEvent(deps, actor, r.id, 'child', `قرارداد با «${mine[0]!.supplierName}» برای ${mine.length.toLocaleString('fa-IR')} کارت باز شد.`);
+    }
+    if (ids.length > 1) {
+      await q.updateTable('cases').set({ contract_group: ids[0]! }).where('id', 'in', ids).execute();
+      await caseEvent(deps, actor, r.id, 'child', `${ids.length.toLocaleString('fa-IR')} قرارداد به‌هم‌بسته ساخته شد؛ با هم امضا می‌شوند.`);
+    }
+    for (const id of ids) {
+      // the request already did the intake (builder, project, cards, experts): the contract starts at assessment
+      await q.updateTable('case_tasks').set({ state: 'done', note: 'در درخواست مادر انجام شد.', done_by: actor.userId, done_at: nowIso(deps) })
+        .where('case_id', '=', id).where('stage_key', '=', 'intake').where('state', 'not in', ['done', 'skipped']).execute();
+      await advanceStage(deps, actor, id);
+    }
+    return ids;
   });
 }
+
+// linked contracts are signed together: none leaves its contract stage while another active one of its group is unsigned
+registerGate('contract', async (deps, c) => {
+  const waiting = (await linkedContracts(deps, c)).filter((k) => k.status === 'active' && !k.signed);
+  return waiting.length ? `قرارداد همراه ${waiting.map((k) => k.number).join('، ')} هنوز امضا نشده؛ قراردادهای به‌هم‌بسته با هم به اجرا می‌روند.` : null;
+});
 
 /** The legs a deal case's deal starts with: each won card's goods and services, from the supplier to the builder. */
 export async function legsFromWinners(deps: Deps, actor: Actor, c: CaseRow, dealId: number): Promise<number> {

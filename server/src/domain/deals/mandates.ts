@@ -3,9 +3,9 @@
  * for a request, for a fee. Until it is signed, the builder compares quotes without names and no deal is built.
  * Also: a property's valuation that expires (an asset's own, or its project's), which an asset share needs before it goes into a deal.
  *
- * Rules: one contract per top-level request (a child case uses its parent's); the contract is signed on paper and its signature is recorded
- * by someone other than the person who drafted it (four eyes); a valuation names the day it stops being valid.
- * Never: lets a deal be built in a barter request without a signed contract; counts a valuation past its day.
+ * Rules: one contract per top-level request (a child case uses its parent's); the contract is signed on paper and its signature is recorded,
+ * with the signed scan (a file of the request) and the day it was signed, by someone other than the person who drafted it (four eyes); a valuation names the day it stops being valid.
+ * Never: records a signature without its file and day; lets a deal be built in a barter request without a signed contract; counts a valuation past its day.
  */
 import { audit, nowIso, requirePerm, today, type Actor, type Deps } from '../context.ts';
 import { ensure, NotFound } from '../../lib/errors.ts';
@@ -25,7 +25,7 @@ export async function mandateOf(deps: Deps, caseId: number) {
   const root = await rootCase(deps, await getCaseRow(deps, caseId));
   const m = await deps.db.q.selectFrom('mandates as m').innerJoin('parties as p', 'p.id', 'm.party_id').innerJoin('users as u', 'u.id', 'm.created_by').leftJoin('users as s', 's.id', 'm.signed_by')
     .select(['m.id', 'm.case_id as caseId', 'm.party_id as partyId', 'p.name as partyName', 'm.fee_bp as feeBp', 'm.scope', 'm.status', 'm.created_by as createdBy', 'u.display_name as createdByName',
-      's.display_name as signedByName', 'm.signed_at as signedAt'])
+      's.display_name as signedByName', 'm.signed_at as signedAt', 'm.signed_on as signedOn', 'm.signed_document_id as signedDocumentId'])
     .where('m.case_id', '=', root.id).executeTakeFirst();
   return m ?? null;
 }
@@ -62,16 +62,22 @@ export async function draftMandate(deps: Deps, actor: Actor, caseId: number, inp
 }
 
 /** Records that the builder signed the brokerage contract (on paper); a second person, not the drafter. */
-export async function signMandate(deps: Deps, actor: Actor, caseId: number): Promise<void> {
+export async function signMandate(deps: Deps, actor: Actor, caseId: number, input: { documentId: number; signedOn: string }): Promise<void> {
   requirePerm(actor, 'contracts.write');
+  ensure(/^\d{4}-\d{2}-\d{2}$/.test(input.signedOn ?? '') && input.signedOn <= today(deps), 'روز امضا را انتخاب کنید؛ نمی‌تواند بعد از امروز باشد.', 'signedOn');
+  ensure(Number.isSafeInteger(input.documentId) && input.documentId > 0, 'فایل قرارداد امضاشده را بگذارید.', 'file');
   await deps.db.tx(async () => {
-    const m = await deps.db.q.selectFrom('mandates').select(['id', 'status', 'created_by']).where('case_id', '=', caseId).forUpdate().executeTakeFirst();
+    const m = await deps.db.q.selectFrom('mandates').select(['id', 'case_id', 'status', 'created_by', 'created_at']).where('case_id', '=', caseId).forUpdate().executeTakeFirst();
     if (!m) throw new NotFound('قرارداد کارگزاری هنوز تنظیم نشده است.');
     ensure(m.status === 'draft', 'این قرارداد قبلاً امضا شده است.', 'form');
     ensure(m.created_by !== actor.userId, 'تنظیم‌کننده امضا را ثبت نمی‌کند؛ نفر دوم لازم است.', 'form');
-    await deps.db.q.updateTable('mandates').set({ status: 'signed', signed_by: actor.userId, signed_at: nowIso(deps) }).where('id', '=', m.id).execute();
-    await audit(deps, actor, 'mandate.sign', 'case', caseId);
-    await caseEvent(deps, actor, caseId, 'contract', 'قرارداد کارگزاری سازنده امضا شد.');
+    ensure(input.signedOn >= m.created_at.slice(0, 10), 'روز امضا نمی‌تواند پیش از تنظیم قرارداد باشد.', 'signedOn');
+    const doc = await deps.db.q.selectFrom('documents').select('id').where('id', '=', input.documentId)
+      .where('owner_type', '=', 'case').where('owner_id', '=', m.case_id).executeTakeFirst();
+    ensure(doc, 'فایل قرارداد امضاشده را بگذارید.', 'file');
+    await deps.db.q.updateTable('mandates').set({ status: 'signed', signed_by: actor.userId, signed_at: nowIso(deps), signed_on: input.signedOn, signed_document_id: doc.id }).where('id', '=', m.id).execute();
+    await audit(deps, actor, 'mandate.sign', 'case', caseId, { documentId: doc.id, signedOn: input.signedOn });
+    await caseEvent(deps, actor, caseId, 'contract', 'امضای سازنده روی قرارداد کارگزاری ثبت شد.');
   });
 }
 

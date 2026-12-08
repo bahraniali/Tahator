@@ -6,10 +6,11 @@
   - calls: currencies.list
 - `client/src/Components/Files.tsx` — Files of one record — exports: fileToBase64, Files
   - calls: documents.download, documents.list
+- `client/src/Components/FlowStrip.tsx` — One need card's own flowchart (decision 0036) — exports: Flow, FlowStrip
 - `client/src/Components/Health.tsx` — The health score of a contract as one bar with its number and word («خوب», «نیازمند توجه», «در خطر»), plus late and received counts — exports: Health, HealthBar
 - `client/src/Components/InlineReason.tsx` — A one-line reason asked in place (under the row that needs it), instead of a dialog — exports: InlineReason
 - `client/src/Components/Mandate.tsx` — The builder's brokerage contract on a barter request (decision 0033) — exports: MandateCard
-  - calls: mandates.draft, mandates.show, mandates.sign
+  - calls: documents.download, mandates.draft, mandates.show, mandates.sign
 - `client/src/Components/NewMenu.tsx` — «+ جدید» — exports: newItemsFor, NewMenu
 - `client/src/Components/Obligation.tsx` — One obligation as a card, used on the case page, the inspector's page and the portal — exports: Obligation, ObligationCard
   - calls: disputes.open, documents.download, obligations.progress, obligations.received, obligations.review
@@ -29,9 +30,10 @@
 - `client/src/Pages/Bale.tsx` — Settings → «اتصال بله» — exports: Bale
   - calls: bale.start, bale.status, bale.unlink
 - `client/src/Pages/Board.tsx` — The board — exports: Board
-  - calls: cases.create
 - `client/src/Pages/CaseShow.tsx` — One case — exports: Task, Need, CaseData, CaseShow
-  - calls: cases.addNeed, cases.addParty, cases.advance, cases.back, cases.dealCase, cases.exit, cases.experts, cases.hold, cases.project, cases.type, needs.drop, needs.update, tasks.state
+  - calls: cases.addNeed, cases.addParty, cases.advance, cases.back, cases.dealCase, cases.exit, cases.experts, cases.hold, cases.project, cases.type, documents.download, needs.drop, needs.update, tasks.state
+- `client/src/Pages/CaseWizard.tsx` — «پروندهٔ تازه» in three steps on the phone (decision 0036) — exports: CaseWizard
+  - calls: cases.create, projects.list
 - `client/src/Pages/Catalog.tsx` — What suppliers offer — exports: Catalog
   - calls: offerings.create
 - `client/src/Pages/Categories.tsx` — Settings → «دسته‌بندی‌ها» — exports: Categories
@@ -102,7 +104,7 @@
 - `client/src/lib/page.ts` — Page props from Inertia — exports: usePageData, useQueryState
 - `client/src/lib/router.tsx` — Navigation over Inertia — exports: navigate, usePath, matchPath, registerPrefetch, Link, useQuery
 - `client/src/main.tsx` — The app entry — exports: Me, useMe, can
-- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, AXIS_LABEL, SCORE_ROLE_LABEL, USAGE_KIND_LABEL, CONSTRUCTION_STAGE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, PRICE_REVIEW_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL
+- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, AXIS_LABEL, SCORE_ROLE_LABEL, USAGE_KIND_LABEL, CONSTRUCTION_STAGE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, PRICE_REVIEW_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL, NEED_FLOW_LABEL, CASE_TIMELINE_LABEL, CASE_DOCUMENTS
 - `shared/money.ts` — Money rules shared by server and client — exports: MAX_RIALS, isValidRials, formatToman, compactToman, compactParts, parseTomanToRials, FULL_SHARE_BP, applyBp
 - `shared/routes.ts` — Named routes shared by server and client — exports: PAGES, API, ROUTES, PageName, ApiName, RouteName, route
 - `shared/theme.ts` — Appearance — exports: BrandPreset, BRAND_PRESETS, DEFAULT_BRAND, THEME_MODES, ThemeMode, THEME_COOKIE, DEFAULT_MODE, SURFACES, mix, brandVars, presetOf, FONT_WEIGHTS, FontWeight, FontPreset, FONT_PRESETS, DEFAULT_FONT, CUSTOM_FONT_FAMILY, FONT_FALLBACK

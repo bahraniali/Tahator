@@ -16,7 +16,7 @@
 - cases.addParty ← Pages/CaseShow.tsx
 - cases.advance ← Pages/CaseShow.tsx
 - cases.back ← Pages/CaseShow.tsx
-- cases.create ← Pages/Board.tsx
+- cases.create ← Pages/CaseWizard.tsx
 - cases.exit ← Pages/CaseShow.tsx
 - cases.experts ← Pages/CaseShow.tsx
 - cases.hold ← Pages/CaseShow.tsx
@@ -26,7 +26,7 @@
 - categories.active ← Pages/Categories.tsx
 - categories.add ← Pages/Categories.tsx
 - categories.list ← Components/CategoryPicker.tsx
-- documents.download ← Components/Files.tsx, Components/Obligation.tsx, Pages/case/ProformaPanel.tsx
+- documents.download ← Components/Files.tsx, Components/Mandate.tsx, Components/Obligation.tsx, Pages/CaseShow.tsx, Pages/case/ProformaPanel.tsx
 - documents.list ← Components/Files.tsx
 - documents.put
 - documents.upload ← lib/offline.ts
@@ -49,7 +49,7 @@
 - parties.show
 - projects.create ← Components/QuickCreate.tsx
 - projects.facts ← Pages/ProjectShow.tsx
-- projects.list ← Components/QuickCreate.tsx, Pages/Investors.tsx
+- projects.list ← Components/QuickCreate.tsx, Pages/CaseWizard.tsx, Pages/Investors.tsx
 - projects.progress ← Pages/Projects.tsx
 - projects.show
 - projects.units ← Pages/ProjectShow.tsx

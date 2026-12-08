@@ -24,6 +24,8 @@
 - `server/migrations/0020_need_rfq.sql` — 0.4 phase 3 (decision 0032): a request for quotes per need card, in barter and in cash; a technical offer beside the price; the price reviewed by finance.
 - `server/migrations/0021_mandate_valuation.sql` — 0.4 phase 4 (decision 0033): the builder's brokerage contract with the company, a property valuation that expires, the referrer's commission.
 - `server/migrations/0022_deal_cases.sql` — 0.4 phase 5 (decision 0034): one request, several deals: each winning supplier's cards go into a deal case of their own;
+- `server/migrations/0023_mandate_signature.sql` — 0.5 (process review, owner's note on «امضای سازنده ثبت شد»): recording the builder's signature on the brokerage contract
+- `server/migrations/0024_contract_groups.sql` — 0.5 (process review, owner's choice «دو قرارداد جدا ولی به‌هم‌بسته»): need cards won by different suppliers can go into
 
 ## Scripts
 
@@ -77,3 +79,4 @@
 - `docs/decisions/0033-brokerage-contract-valuation-commission.md` — 0033 The builder's brokerage contract, a property valuation that expires, the referrer's commission
 - `docs/decisions/0034-one-request-several-deals-committee-limit.md` — 0034 One request, several deals; a committee limit; the draft contract on the portal
 - `docs/decisions/0035-old-path-removed-staff-guide.md` — 0035 The old path is removed; portal requests feed the new request; staff guide
+- `docs/decisions/0036-one-timeline-need-flowcharts-wizard-linked-contracts.md` — 0036 One timeline per case, a flowchart per need, the case wizard, linked contracts

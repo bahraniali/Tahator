@@ -14,6 +14,7 @@ import { CategoryPicker } from '../Components/CategoryPicker.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { ObligationCard, type Obligation } from '../Components/Obligation.tsx';
 import { HealthBar, type Health } from '../Components/Health.tsx';
+import { FlowStrip, type Flow } from '../Components/FlowStrip.tsx';
 import { useMe } from '../main.tsx';
 import { DIRECTION_LABEL, LEG_KIND_LABEL, LINE_KIND_LABEL, LIQUIDITY_STATUS_LABEL, NAV_LABEL, PRICE_REVIEW_LABEL, REQUEST_STATUS_LABEL, SHARE_STATUS_LABEL, SIDE_LABEL, UI_LABEL, URGENCY_LABEL, ASSET_KIND_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
@@ -32,6 +33,7 @@ interface Home {
   referrals: { id: number; name: string; requests: { number: string; status: string; phase: string }[] }[];
   comparisons: { id: number; title: string; status: string; mode: string; caseNumber: string; needTitle: string | null;
     quotes: { label: string; totalRials: number; deliveryDays: number; techNote: string | null; acceptsBarter: boolean; priceReview: string | null; tier: string | null; won: boolean }[] }[];
+  needs: { id: number; caseId: number; caseNumber: string; title: string; flow: Flow }[];
 }
 const pct = (bp: number) => `${(bp / 100).toLocaleString('fa-IR', { maximumFractionDigits: 1 })}٪`;
 const HEALTH_STATUS: Record<'green' | 'yellow' | 'red', StatusKey> = { green: 'onTrack', yellow: 'nearDue', red: 'late' };
@@ -104,6 +106,15 @@ export function PortalHome() {
       )}
       {h.requests.length > 0 && (
         <Card title="درخواست‌های من"><ul className="space-y-1 text-sm">{h.requests.map((r) => <li key={r.id} className="flex flex-wrap justify-between gap-2"><span>{r.title} · {DIRECTION_LABEL[r.direction]}</span><Badge tone={r.status === 'new' ? 'warn' : 'ok'}>{REQUEST_STATUS_LABEL[r.status] ?? r.status}</Badge></li>)}</ul></Card>
+      )}
+      {(h.needs ?? []).length > 0 && (
+        <Card title="نیازهای شما کجاست">
+          <ul className="space-y-3">{h.needs.map((n) => (
+            <li key={n.id} className="text-sm">
+              <p><span className="font-medium">{n.title}</span> <span className="text-xs text-muted">· پرونده <bdi className="num">{n.caseNumber}</bdi></span></p>
+              <FlowStrip flow={n.flow} />
+            </li>))}</ul>
+        </Card>
       )}
       {h.comparisons.length > 0 && (
         <Card title="پیشنهادها برای نیازهای شما">

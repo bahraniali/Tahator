@@ -105,7 +105,7 @@ export function PartyPicker(props: { value: string; onChange: (v: string) => voi
 }
 
 /** A project choice with «+ پروژه تازه»; `placeholder` other than «انتخاب کنید» is a real empty choice («بدون پروژه»). */
-export function ProjectPicker(props: { value: string; onChange: (v: string) => void; active?: boolean; id?: string; placeholder?: string; onCreated?: () => void }) {
+export function ProjectPicker(props: { value: string; onChange: (v: string) => void; active?: boolean; id?: string; placeholder?: string; onCreated?: () => void; only?: number[] }) {
   const me = useMe();
   const active = props.active ?? true;
   const list = useLoad(() => (active ? get<ProjectOpt[]>('projects.list') : Promise.resolve([] as ProjectOpt[])), [active]);
@@ -113,7 +113,7 @@ export function ProjectPicker(props: { value: string; onChange: (v: string) => v
   return (
     <>
       <Select id={props.id} value={props.value} onChange={props.onChange} placeholder={props.placeholder ?? UI_LABEL.choose}
-        options={(list.data ?? []).map((p) => ({ value: String(p.id), label: p.name }))}
+        options={(list.data ?? []).filter((p) => !props.only || props.only.includes(p.id)).map((p) => ({ value: String(p.id), label: p.name }))}
         create={can(me, 'projects.write') ? { label: 'پروژه تازه', onClick: () => setMaking(true) } : undefined} />
       {can(me, 'projects.write') && (
         <NewProject open={making} onClose={() => setMaking(false)}

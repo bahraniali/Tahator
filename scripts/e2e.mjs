@@ -96,29 +96,39 @@ try {
   await b.page.waitForURL(/\/board\/barter/); // an Inertia visit swaps the page when the server answers
   await b.page.getByText('آسانسور در برابر سهم واحد ۸').waitFor();
   await check(b.page, '02-board-mobile');
+  // 0.5: a new case is a three-step guide: builder and project, need cards as tabs [نیاز ۱][نیاز ۲][+], documents
   await b.tap(b.page.getByRole('button', { name: 'درخواست تازه' }));
-  await b.page.fill('#nc-title', 'نمای سنگی برج نارون');
-  await choose(b.page, b.page.locator('#nc-project'), 'برج نارون');
+  await b.page.waitForURL(/\/case-wizard/);
   // 0.3: a party that is not in the list yet is made from inside the form, and comes back selected
-  const ncParty = b.page.locator('#nc-party');
-  if ((await ncParty.getAttribute('data-picker')) === 'sheet') await ncParty.click();
+  const cwParty = b.page.locator('#cw-party');
+  if ((await cwParty.getAttribute('data-picker')) === 'sheet') await cwParty.click();
   await b.tap(b.page.locator('[data-create]:visible').filter({ hasText: 'طرف تازه' }).first());
   await b.page.locator('#np-name:visible').fill('سنگ‌بری زاگرس');
   await b.page.getByRole('checkbox', { name: 'سازنده' }).check();
   await check(b.page, '02b-new-party-inside-case');
   await b.page.getByRole('dialog', { name: 'طرف تازه', exact: true }).getByRole('button', { name: 'ثبت' }).click();
   await b.page.getByRole('dialog', { name: 'طرف تازه', exact: true }).waitFor({ state: 'detached' });
-  await b.page.locator('#nc-title').waitFor(); // the new-request form is still open with its title kept
-  if ((await b.page.locator('#nc-title').inputValue()) !== 'نمای سنگی برج نارون') throw new Error('new party reset the request form');
-  const picked = await b.page.locator('#nc-party').evaluate((el) => (el.getAttribute('data-picker') === 'sheet' ? el.textContent : el.querySelector('[aria-checked="true"]')?.textContent) ?? '');
+  const picked = await b.page.locator('#cw-party').evaluate((el) => (el.getAttribute('data-picker') === 'sheet' ? el.textContent : el.querySelector('[aria-checked="true"]')?.textContent) ?? '');
   if (!picked.includes('سنگ‌بری زاگرس')) throw new Error(`new party not selected: ${picked}`);
-  record('کارشناس: طرف تازه از داخل فرم درخواست', b.taps(), 'سازنده → طرف تازه → نام و نقش → ذخیره؛ همان طرف انتخاب می‌شود');
+  record('کارشناس: طرف تازه از داخل ویزارد پرونده', b.taps(), 'سازنده → طرف تازه → نام و نقش → ذخیره؛ همان طرف انتخاب می‌شود');
+  b.reset();
+  await choose(b.page, b.page.locator('#cw-party'), 'ساختمان‌سازی نارون');
+  await b.page.locator('#cw-project').getByText('برج نارون').first().waitFor(); // a builder with one project gets it chosen
   await b.tap(b.page.getByRole('button', { name: 'سارا کارشناس' }));
-  await b.page.fill('#nc-need-title', 'نمای سنگی ۸۰۰ متر');
-  await check(b.page, '02c-new-request-form');
-  await b.tap(b.page.getByRole('button', { name: 'ثبت درخواست' }));
+  await b.tap(b.page.getByRole('button', { name: 'بعدی' }));
+  await b.page.fill('#cw-need-0-title', 'نمای سنگی ۸۰۰ متر');
+  await b.tap(b.page.getByRole('button', { name: 'نیاز تازه' }));
+  await b.page.fill('#cw-need-1-title', 'آسانسور ۸ نفره');
+  await check(b.page, '02c-case-wizard-needs');
+  await b.tap(b.page.getByRole('button', { name: 'بعدی' }));
+  await b.page.getByLabel('پروانهٔ ساخت').setInputFiles({ name: 'permit.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 permit') });
+  await b.page.fill('#cw-title', 'نمای سنگی برج نارون');
+  await check(b.page, '02d-case-wizard-documents');
+  await b.tap(b.page.getByRole('button', { name: 'ساختن پرونده' }));
   await b.page.waitForURL(/\/cases\/\d+/);
-  record('کارشناس: ثبت درخواست از تخته', b.taps(), 'پرونده‌ها → درخواست تازه → پروژه، کارشناس و نیاز اول → ثبت');
+  await b.page.getByText('مسیر پرونده').waitFor();
+  await b.page.getByText('مدارک: ۲ کم است').waitFor();
+  record('کارشناس: پروندهٔ تازه با ویزارد (دو نیاز و یک مدرک)', b.taps(), 'درخواست تازه → سازنده (پروژه خودش) → کارشناس → بعدی → دو کارت نیاز → بعدی → پروانه → ساختن');
   await check(b.page, '03-new-case');
   // a tab of a later phase is closed and says when it opens
   await b.tap(b.page.getByRole('tab', { name: /^معامله/ }));
@@ -503,8 +513,11 @@ try {
   await b.page.getByText('منتظر امضای سازنده').waitFor();
   const lg = await session('legal1');
   await lg.page.goto(`${base}/cases/${seed.assessing}?tab=needs`);
-  await lg.tap(lg.page.getByRole('button', { name: 'امضای سازنده ثبت شد' }));
+  await lg.tap(lg.page.getByRole('button', { name: 'ثبت امضای سازنده' }));
+  await lg.page.locator('#ms-file:visible').setInputFiles({ name: 'mandate.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 signed mandate') });
+  await lg.tap(lg.page.getByRole('dialog', { name: 'ثبت امضای سازنده' }).getByRole('button', { name: 'ثبت امضا' }));
   await lg.page.getByText('امضا شد', { exact: true }).waitFor();
+  await lg.page.getByRole('link', { name: 'فایل امضاشده' }).waitFor();
   await check(lg.page, '42-mandate-signed');
   await bu.page.reload();
   await bu.page.locator('text=تأسیسات پارس >> visible=true').first().waitFor();
@@ -517,9 +530,11 @@ try {
   await b.page.waitForURL(/\/rfqs\/\d+/);
   await b.tap(b.page.getByRole('button', { name: 'انتخاب' }).first());
   await b.page.waitForURL(/tab=needs/);
-  await b.tap(b.page.getByRole('button', { name: 'معامله با تأسیسات پارس' }));
+  await b.page.getByText('قدم بعد: ساختن قرارداد با تأسیسات پارس').first().waitFor(); // the card's own flowchart
+  await b.tap(b.page.getByRole('button', { name: 'قرارداد با تأسیسات پارس' }));
   await b.page.waitForURL((u) => /\/cases\/\d+/.test(u.pathname) && !u.pathname.endsWith(`/${seed.assessing}`));
-  record('کارشناس: برندهٔ کارت و باز کردن معامله‌اش', b.taps(), 'استعلام و پیشنهادها → انتخاب → معامله با برنده');
+  await b.page.getByText('مسیر این قرارداد').waitFor();
+  record('کارشناس: برندهٔ کارت و ساختن قراردادش', b.taps(), 'استعلام و پیشنهادها → انتخاب → قرارداد با برنده');
   await check(b.page, '43-deal-case-from-winner');
   await a.page.goto(`${base}/settings/roles`);
   await a.page.locator('#committee-limit').fill('20000000000');
