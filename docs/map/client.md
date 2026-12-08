@@ -6,9 +6,10 @@
   - calls: currencies.list
 - `client/src/Components/Files.tsx` — Files of one record — exports: fileToBase64, Files
   - calls: documents.download, documents.list
+- `client/src/Components/Health.tsx` — The health score of a contract as one bar with its number and word («خوب», «نیازمند توجه», «در خطر»), plus late and received counts — exports: Health, HealthBar
 - `client/src/Components/NewMenu.tsx` — «+ جدید» — exports: newItemsFor, NewMenu
 - `client/src/Components/Obligation.tsx` — One obligation as a card, used on the case page, the inspector's page and the portal — exports: Obligation, ObligationCard
-  - calls: disputes.open, documents.download, obligations.review
+  - calls: disputes.open, documents.download, obligations.progress, obligations.received, obligations.review
 - `client/src/Components/OfferingOptions.tsx` — Options of a catalog item (رنگ، ابعاد، برند…) — exports: OfferingOptions, OptionsFold
   - calls: options.active, options.add, options.list
 - `client/src/Components/QuickCreate.tsx` — Make a party or a project without leaving the form you are in — exports: PartyOpt, NewParty, NewProject, PartyPicker, ProjectPicker
@@ -41,11 +42,12 @@
   - calls: liquidity.offer
 - `client/src/Pages/Login.tsx` — Sign-in for staff and parties — exports: Login
   - calls: auth.login
+- `client/src/Pages/MonthlyReport.tsx` — The monthly report of a case (Persian calendar month) — exports: MonthlyReport
 - `client/src/Pages/NotFound.tsx` — The page for an address that does not exist or is not yours — exports: NotFound
 - `client/src/Pages/Parties.tsx` — Parties (builders, suppliers, service providers, landowners, investors, buyers) — exports: Parties, PartyShow
   - calls: parties.portalUser, parties.reveal, parties.score
 - `client/src/Pages/Portal.tsx` — The party portal (builder, supplier, investor, buyer) — exports: PortalHome, PortalCase
-  - calls: liquidity.request, portal.export, portal.proformaDecide, portal.request, proformas.ofCase, proformas.show, rfqs.quote, rfqs.show
+  - calls: liquidity.request, portal.amendDecide, portal.export, portal.proformaDecide, portal.request, proformas.ofCase, proformas.show, rfqs.quote, rfqs.show
 - `client/src/Pages/Prices.tsx` — Settings → «فهرست قیمت» — exports: Prices
   - calls: prices.set
 - `client/src/Pages/ProjectShow.tsx` — One project — exports: ProjectShow
@@ -68,9 +70,12 @@
   - calls: updates.cancel, updates.install, updates.rollback
 - `client/src/Pages/Users.tsx` — Staff and portal users — exports: Users
   - calls: roles.show, users.active, users.create, users.password, users.roles
+- `client/src/Pages/Verify.tsx` — «استعلام قرارداد» (/verify/:code) — exports: Verify
+- `client/src/Pages/case/ContractBuilder.tsx` — The contract builder — exports: ContractBuilder
+  - calls: contracts.amend, contracts.builder, contracts.draft, contracts.preview
 - `client/src/Pages/case/ContractPanel.tsx` — The contract tab — exports: ContractPanel
-  - calls: contracts.amend, contracts.draft, contracts.register, contracts.sign
-- `client/src/Pages/case/DealPanel.tsx` — The deal tab — exports: Leg, DealData, useDeal, DealPanel
+  - calls: contracts.legal, contracts.register, contracts.sign
+- `client/src/Pages/case/DealPanel.tsx` — The deal tab — exports: Leg, ContractChoices, DealData, useDeal, DealPanel
   - calls: assets.list, cases.child, deals.addLeg, deals.balance, deals.committee, deals.create, deals.forCase, deals.guarantee, deals.lockAssets, deals.removeLeg, deals.valuation, guarantees.release, intermediary.full, intermediary.guarantee, legs.fxSettle
 - `client/src/Pages/case/ObligationsPanel.tsx` — The obligations tab of a case — exports: ObligationsPanel
   - calls: deals.retention, obligations.forCase

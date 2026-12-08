@@ -10,13 +10,17 @@ import { closeDispute, disputeCandidates, escalate, evidenceBundle, listDisputes
 import { summary } from '../../domain/reports/reports.ts';
 import { getCaseRow } from '../../domain/board/cases.ts';
 import { dealOfCase } from '../../domain/deals/deals.ts';
+import { caseHealth, confirmReceipt, monthlyReport, reportProgress } from '../../domain/execution/monitoring.ts';
 
 on('obligations.forDeal', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await obligationsForDeal(ctx.deps, ctx.actor, idParam(ctx)));
 on('obligations.forCase', { kind: 'staff', perm: 'cases.read' }, async (ctx) => {
   const c = await getCaseRow(ctx.deps, idParam(ctx));
   const d = await dealOfCase(ctx.deps, c.id);
-  return { ...(await obligationsForCase(ctx.deps, ctx.actor, c.id)), dealId: d?.id ?? null, dealStatus: d?.status ?? null, stageKey: c.stage_key };
+  return { ...(await obligationsForCase(ctx.deps, ctx.actor, c.id)), dealId: d?.id ?? null, dealStatus: d?.status ?? null, stageKey: c.stage_key, health: await caseHealth(ctx.deps, ctx.actor, c.id) };
 });
+on('obligations.received', { kind: 'party' }, async (ctx) => { await confirmReceipt(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('obligations.progress', { kind: 'auth' }, async (ctx) => ({ id: await reportProgress(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'pct'), b.optStr(ctx, 'note')) }));
+on('cases.report', { kind: 'auth' }, async (ctx) => await monthlyReport(ctx.deps, ctx.actor, idParam(ctx), ctx.query.get('month') ?? undefined));
 on('obligations.mine', { kind: 'staff', perm: 'obligations.review' }, async (ctx) => await myInspections(ctx.deps, ctx.actor));
 on('obligations.evidence', { kind: 'auth' }, async (ctx) => await submitEvidence(ctx.deps, ctx.actor, idParam(ctx), {
   clientKey: b.str(ctx, 'clientKey'), note: b.optStr(ctx, 'note'), documentId: b.optNum(ctx, 'documentId'), lat: b.optNum(ctx, 'lat'), lng: b.optNum(ctx, 'lng'), takenAt: b.optStr(ctx, 'takenAt'),

@@ -182,6 +182,25 @@ try {
   await s.page.reload();
   await s.page.getByText('منتظر تأیید').first().waitFor();
   await check(s.page, '10-portal-sent-after-online');
+  // 0.3: the giver reports progress; the receiver (builder) confirms «دریافت شد»; health and the monthly report
+  const prog = s.page.locator('li').filter({ hasText: 'چیلر و پمپ‌ها' }).filter({ has: s.page.getByRole('button', { name: 'گزارش پیشرفت' }) }).first();
+  await s.tap(prog.getByRole('button', { name: 'گزارش پیشرفت' }));
+  const progForm = s.page.locator('li').filter({ has: s.page.getByRole('button', { name: 'ثبت گزارش' }) }).last();
+  await progForm.locator('input[inputmode="numeric"]').fill('60');
+  await s.tap(progForm.getByRole('button', { name: 'ثبت گزارش' }));
+  await s.page.getByText('پیشرفت ۶۰٪').first().waitFor();
+  record('تأمین‌کننده: گزارش پیشرفت', s.taps(), 'گزارش پیشرفت → درصد → ثبت');
+  const bl = await session('builder');
+  await bl.page.goto(`${base}/portal/cases/${seed.live}`);
+  bl.reset();
+  await bl.tap(bl.page.getByRole('button', { name: 'دریافت شد' }).first());
+  await bl.page.getByText('گیرنده دریافت را تأیید کرد').first().waitFor();
+  record('سازنده: «دریافت شد»', bl.taps(), 'یک لمس روی تعهدی که به او می‌رسد');
+  await bl.page.getByText('سلامت قرارداد').waitFor();
+  await check(bl.page, '10b-portal-received-health');
+  await bl.page.getByRole('link', { name: 'گزارش ماهانه' }).click();
+  await bl.page.getByRole('button', { name: 'چاپ یا PDF' }).waitFor();
+  await check(bl.page, '10c-monthly-report');
 
   step('inspector');
   // 4. inspector: accept the proof in one tap
@@ -295,6 +314,28 @@ try {
   await a.page.getByRole('radio', { name: 'بندها' }).or(a.page.getByRole('tab', { name: 'بندها' })).or(a.page.getByRole('link', { name: 'بندها' })).or(a.page.getByRole('button', { name: 'بندها' })).first().click();
   await a.page.getByRole('heading', { name: 'حسن انجام کار' }).waitFor();
   await check(a.page, '27c-clauses');
+  // 0.3: the builder makes an amendment of the signed contract in eight steps; the parties then accept it in the portal
+  await a.page.goto(`${base}/cases/${seed.live}?tab=contract`);
+  await a.tap(a.page.getByRole('button', { name: 'الحاقیه' }));
+  const cb = a.page.getByRole('dialog', { name: 'الحاقیه' });
+  await cb.getByRole('heading', { name: 'نوع قرارداد' }).waitFor();
+  await check(a.page, '05b-builder-type');
+  for (let i = 0; i < 5; i++) await cb.getByRole('button', { name: 'بعدی' }).click();
+  await cb.getByRole('heading', { name: 'بندها' }).waitFor();
+  await check(a.page, '05c-builder-clauses');
+  await cb.getByRole('button', { name: 'بعدی' }).click();
+  await cb.getByRole('button', { name: 'بعدی' }).click();
+  await cb.getByText('کد استعلام اصالت').waitFor();
+  await cb.locator('input').first().fill('تغییر سررسید تحویل');
+  await check(a.page, '05d-builder-preview');
+  await a.tap(cb.getByRole('button', { name: 'ساختن الحاقیه' }));
+  await a.page.getByText('منتظر پذیرش:').waitFor();
+  await check(a.page, '05e-amendment-waiting');
+  record('حقوقی: الحاقیه با قراردادساز', a.taps(), 'الحاقیه → بعدی ×۷ → دلیل → ساختن الحاقیه');
+  const code = (await a.page.locator('a[href^="/verify/"]').first().getAttribute('href'));
+  await a.page.goto(`${base}${code}`);
+  await a.page.getByText('این متن در سامانه ثبت شده است.').waitFor();
+  await check(a.page, '05f-verify');
   await a.page.goto(`${base}/settings/prices`);
   await a.page.getByRole('heading', { name: 'موتورخانه و چیلر' }).waitFor();
   await check(a.page, '27d-prices');

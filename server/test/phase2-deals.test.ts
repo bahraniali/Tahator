@@ -108,6 +108,15 @@ test('contract: four eyes, shares locked on signing, guarantee required, frozen 
   await addGuarantee(c.w.deps, c.finance1, dealId, { partyId: c.supplier, kind: 'promissory_note', amountRials: 80 * B });
   assert.deepEqual((await getCase(c.w.deps, c.w.admin, id)).gate.filter((g) => !g.includes('کار «')), []);
   const k2 = await amendContract(c.w.deps, c.legal1, k, 'تغییر سررسید');
+  assert.match((await caught(() => signContract(c.w.deps, c.legal2, k2)))!.message, /پذیرفته نشده/, 'both sides accept an amendment first');
+  const { decideAmendment } = await import('../src/domain/contracts/contracts.ts');
+  const builderP = await c.w.portal(c.builder);
+  assert.match((await caught(() => decideAmendment(c.w.deps, builderP, k2, false)))!.message, /دلیل/);
+  await decideAmendment(c.w.deps, builderP, k2, true);
+  assert.match((await caught(() => decideAmendment(c.w.deps, builderP, k2, true)))!.message, /قبلاً/);
+  const outsider = await c.w.portal(await c.w.party(['builder'], 'بیرونی'));
+  assert.equal((await caught(() => decideAmendment(c.w.deps, outsider, k2, true)))!.name, 'NotFound');
+  await decideAmendment(c.w.deps, await c.w.portal(c.supplier), k2, true);
   await signContract(c.w.deps, c.legal2, k2);
   const rows = await c.w.deps.db.all<{ id: number; status: string }>('SELECT id, status FROM contracts WHERE deal_id = ? ORDER BY version', dealId);
   assert.deepEqual(rows.map((r) => r.status), ['void', 'signed']);

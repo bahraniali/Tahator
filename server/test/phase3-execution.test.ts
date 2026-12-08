@@ -81,7 +81,7 @@ test('a barter from execution to closing: obligations, staged release, retention
   assert.equal(ob.accepted + ob.green + ob.yellow + ob.red, ob.total, "the bar parts add up: accepted work is not also counted as on time");
 });
 
-test('health colours and deadline alerts at 14 days, 3 days and late, once each, through the Bale queue', async () => {
+test('health colours and deadline alerts at 7, 3 and 1 days and late, once each, through the Bale queue', async () => {
   const c = await cast();
   const supplierUser = await c.w.portal(c.supplier);
   await c.w.deps.db.run("UPDATE users SET bale_chat_id = '123456' WHERE id = ?", supplierUser.userId);
@@ -92,17 +92,22 @@ test('health colours and deadline alerts at 14 days, 3 days and late, once each,
   assert.equal(health({ state: 'open', due_day: '2027-02-20', paused: 0 }, t), 'green');
   assert.equal(health({ state: 'open', due_day: '2026-12-01', paused: 0 }, t), 'red');
   assert.equal(health({ state: 'accepted', due_day: '2026-12-01', paused: 0 }, t), 'green');
+  assert.equal(await obligationAlerts(c.w.deps), 0, 'nothing 13 days ahead');
+  await c.w.deps.db.run("UPDATE obligations SET due_day = '2026-12-14'");
   const n1 = await obligationAlerts(c.w.deps);
-  assert.ok(n1 >= 3);
+  assert.ok(n1 >= 3, '7 days before');
   assert.equal(await obligationAlerts(c.w.deps), 0, 'the same alert is never sent twice');
-  c.w.clock.advanceDays(11);
-  assert.ok((await obligationAlerts(c.w.deps)) >= 3);
-  c.w.clock.advanceDays(5);
-  assert.ok((await obligationAlerts(c.w.deps)) >= 3);
+  c.w.clock.advanceDays(4);
+  assert.ok((await obligationAlerts(c.w.deps)) >= 3, '3 days before');
+  c.w.clock.advanceDays(2);
+  assert.ok((await obligationAlerts(c.w.deps)) >= 3, '1 day before');
+  c.w.clock.advanceDays(2);
+  assert.ok((await obligationAlerts(c.w.deps)) >= 3, 'late');
+  assert.equal(await obligationAlerts(c.w.deps), 0);
   assert.ok((await todayInbox(c.w.deps, c.broker)).some((i) => i.kind === 'late'));
   await tick(c.w.deps, 'test-worker');
   const toSupplier = c.w.notifier.sent.filter((m) => m.chatId === '123456');
-  assert.ok(toSupplier.length >= 3, 'the supplier received the d14/d3/late messages on Bale');
+  assert.ok(toSupplier.length >= 3, 'the supplier received the d7/d3/d1/late messages on Bale');
   assert.ok(toSupplier.every((m) => !/password|رمز/i.test(m.text)));
   assert.ok(caseId);
 });

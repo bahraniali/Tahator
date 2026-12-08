@@ -24,7 +24,7 @@ import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
 
 export type ObligationKind = 'deliver_goods' | 'perform_service' | 'warranty' | 'progress' | 'payment' | 'transfer' | 'corrective';
-export interface ObligationRow { id: number; deal_id: number; leg_id: number | null; obligor_party_id: number; beneficiary_party_id: number; kind: ObligationKind; title: string; due_day: string; value_rials: number; retention_bp: number; approver_role: string; evidence_hint: string | null; state: 'open' | 'submitted' | 'accepted' | 'rejected'; paused: number; accepted_at: string | null; dispute_id: number | null; created_at: string }
+export interface ObligationRow { id: number; deal_id: number; leg_id: number | null; obligor_party_id: number; beneficiary_party_id: number; kind: ObligationKind; title: string; due_day: string; value_rials: number; retention_bp: number; approver_role: string; evidence_hint: string | null; state: 'open' | 'submitted' | 'accepted' | 'rejected'; paused: number; accepted_at: string | null; dispute_id: number | null; created_at: string; received_at?: string | null; received_by?: number | null }
 
 export const SERVICE_RETENTION_BP = 1000;
 const FROM_LEG: Record<string, { kind: ObligationKind; approver: Role; hint: string; retention: number }> = {
@@ -243,7 +243,8 @@ async function obligationDto(deps: Deps, o: ObligationWithNames, todayDay: strin
     id: o.id, dealId: o.deal_id, kind: o.kind, title: o.title, dueDay: o.due_day, valueRials: o.value_rials, retentionBp: o.retention_bp, approverRole: o.approver_role,
     evidenceHint: o.evidence_hint, state: o.state, paused: !!o.paused, disputeId: o.dispute_id, acceptedAt: o.accepted_at,
     obligorPartyId: o.obligor_party_id, obligorName: o.obligor_name, beneficiaryPartyId: o.beneficiary_party_id, beneficiaryName: o.beneficiary_name,
-    health: health(o, todayDay),
+    health: health(o, todayDay), receivedAt: o.received_at,
+    progress: (await q.selectFrom('obligation_reports').select(['pct', 'note', 'at']).where('obligation_id', '=', o.id).orderBy('id', 'desc').limit(1).executeTakeFirst()) ?? null,
     evidence: await q.selectFrom('evidence as e').innerJoin('users as u', 'u.id', 'e.submitted_by').leftJoin('documents as d', 'd.id', 'e.document_id')
       .select(['e.id', 'e.document_id as documentId', 'd.name as documentName', 'e.note', 'e.taken_at as takenAt', 'e.lat', 'e.lng', 'e.created_at as createdAt', 'u.display_name as submittedBy'])
       .where('e.obligation_id', '=', o.id).orderBy('e.id', 'desc').execute(),
@@ -346,16 +347,16 @@ registerInboxProvider(async (deps, actor) => {
   return rows.map((o) => ({ kind: 'late', title: `دیرکرد «${o.title}» — ${o.number}`, because: `${o.obligor} از مهلت ${showDay(o.due_day)} گذشته است؛ پیگیری یا اخطار لازم است`, link: `/cases/${o.case_id}?tab=obligations`, dueDay: o.due_day, urgency: 0 }));
 });
 
-/** Daily deadline check: 14 and 3 days before, and once when late. De-duplicated per obligation and kind. */
+/** Daily deadline check: 7, 3 and 1 days before, and once when late. De-duplicated per obligation and kind. */
 export async function obligationAlerts(deps: Deps): Promise<number> {
   const t = today(deps);
   let n = 0;
   const due = await deps.db.q.selectFrom('obligations as o').innerJoin('deals as d', 'd.id', 'o.deal_id')
     .select(['o.id', 'o.title', 'o.due_day', 'o.obligor_party_id', 'd.case_id'])
-    .where('o.state', 'in', ['open', 'rejected']).where('o.paused', '=', 0).where('o.due_day', '<=', addDays(t, 14)).orderBy('o.id').execute();
+    .where('o.state', 'in', ['open', 'rejected']).where('o.paused', '=', 0).where('o.due_day', '<=', addDays(t, 7)).orderBy('o.id').execute();
   for (const o of due) {
     const days = daysBetween(t, o.due_day);
-    const kind = days < 0 ? 'late' : days <= 3 ? 'd3' : 'd14';
+    const kind = days < 0 ? 'late' : days <= 1 ? 'd1' : days <= 3 ? 'd3' : 'd7';
     const r = await deps.db.q.insertInto('alerts_sent').ignore().values({ obligation_id: o.id, kind, at: nowIso(deps) }).executeTakeFirst();
     if (!Number(r.numInsertedOrUpdatedRows ?? 0)) continue;
     const title = kind === 'late' ? 'تعهد از مهلت گذشت' : `${days.toLocaleString('fa-IR')} روز تا مهلت تعهد`;

@@ -13,6 +13,7 @@ import { assertCaseVisible, getCaseRow } from '../board/cases.ts';
 import { templateDef } from '../board/templates.ts';
 import { dealOfCase } from '../deals/deals.ts';
 import { health, obligationsForCase, type ObligationRow } from '../execution/obligations.ts';
+import { caseHealth } from '../execution/monitoring.ts';
 import { currentScore } from '../qualification/qualification.ts';
 import { getParty } from '../parties/parties.ts';
 import { mapAsync } from '../../lib/async.ts';
@@ -79,13 +80,18 @@ export async function portalCase(deps: Deps, actor: Actor, caseId: number) {
   const contract = d ? await q.selectFrom('contracts')
     .select(['version', 'status', 'sha256', 'body', 'signed_at', 'registration_code'])
     .where('deal_id', '=', d.id).where('status', 'in', ['signed', 'registered']).orderBy('version', 'desc').limit(1).executeTakeFirst() : undefined;
+  const amend = d ? await q.selectFrom('contracts').select(['id', 'version', 'body', 'sha256', 'amend_reason'])
+    .where('deal_id', '=', d.id).where('status', '=', 'draft').where('previous_id', 'is not', null).orderBy('version', 'desc').limit(1).executeTakeFirst() : undefined;
+  const myDecision = amend ? await q.selectFrom('contract_acceptances').select(['decision', 'reason']).where('contract_id', '=', amend.id).where('party_id', '=', pid).executeTakeFirst() : undefined;
   return {
     id: c.id, number: c.number, title: c.title, status: c.status, disputed: !!c.disputed,
+    amendment: amend ? { id: amend.id, version: amend.version, body: amend.body, sha256: amend.sha256, reason: amend.amend_reason, decision: myDecision?.decision ?? null } : null,
     stages: stages.map((s) => ({ key: s.key, name: s.name })), stageKey: c.stage_key,
     dealStatus: d?.status ?? null,
     legs,
     contract: contract ? { version: contract.version, status: contract.status, sha256: contract.sha256, body: contract.body, signedAt: contract.signed_at, registrationCode: contract.registration_code } : null,
     obligations: (await obligationsForCase(deps, actor, c.id)).obligations,
+    health: await caseHealth(deps, actor, c.id),
     disputes: await q.selectFrom('disputes')
       .select(['id', 'step', 'step_due_day as stepDueDay', 'status', 'outcome', 'summary'])
       .where('case_id', '=', c.id).where((e) => e.or([e('against_party_id', '=', pid), e('raised_by_party_id', '=', pid)]))

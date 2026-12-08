@@ -13,6 +13,9 @@ const staff = { kind: 'staff' } as const;
 const party = { kind: 'party' } as const;
 const id = (p: Record<string, string>) => Number(p.id);
 
+page('page.verify', { kind: 'public' }, 'Verify', async (ctx) => {
+  try { return { code: ctx.params.code ?? '', data: await callRoute('contracts.verify', ctx) }; } catch { return { code: ctx.params.code ?? '', data: null }; }
+});
 page('page.login', { kind: 'public' }, (actor) => (actor ? REDIRECT_HOME : 'Login'), async (ctx) => ({ firstRun: (await callRoute<{ needed: boolean }>('setup.status', ctx)).needed }));
 /** The first page differs by who signs in: a party gets the portal, the system manager the dashboard, other staff «امروز». */
 const homeOf = (actor: Actor | null) => (actor?.kind === 'party' ? 'PortalHome' : actor?.roles.includes('admin') || (actor?.roles.length === 1 && actor.roles[0] === 'viewer') ? 'Reports' : 'Today');
@@ -42,4 +45,6 @@ page('page.liquidity', staff, 'Liquidity', async (ctx) => ({ data: await callRou
 page('page.investors', staff, 'Investors', async (ctx) => ({ data: await callRoute('investors.overview', ctx) }));
 page('page.reports', staff, 'Reports', async (ctx) => ({ data: await callRoute('reports.summary', ctx) }));
 page('page.portal', party, 'PortalHome', async (ctx) => ({ data: await callRoute('portal.home', ctx) }));
+page('page.portalReport', party, 'MonthlyReport', async (ctx) => ({ data: await callRoute('cases.report', ctx) }));
+page('page.caseReport', staff, 'MonthlyReport', async (ctx) => ({ data: await callRoute('cases.report', ctx) }));
 page('page.portalCase', party, 'PortalCase', async (ctx) => ({ id: id(ctx.params), data: await callRoute('portal.case', ctx) }));

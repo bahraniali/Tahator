@@ -11,8 +11,10 @@ import { ObligationCard, type Obligation } from '../../Components/Obligation.tsx
 import { can, useMe } from '../../main.tsx';
 import type { CaseData } from '../CaseShow.tsx';
 import { STATUS_LABEL } from '../../../../shared/glossary.ts';
+import { HealthBar, type Health } from '../../Components/Health.tsx';
+import { Link } from '../../lib/router.tsx';
 
-interface Data { obligations: Obligation[]; summary: { total: number; accepted: number; red: number; yellow: number }; dealId: number | null; dealStatus: string | null; stageKey: string }
+interface Data { obligations: Obligation[]; summary: { total: number; accepted: number; red: number; yellow: number }; dealId: number | null; dealStatus: string | null; stageKey: string; health?: Health }
 
 export function ObligationsPanel(props: { c: CaseData; onChange: () => void }) {
   const me = useMe();
@@ -34,7 +36,8 @@ export function ObligationsPanel(props: { c: CaseData; onChange: () => void }) {
   };
   return (
     <div className="space-y-4">
-      <Card>
+      <Card actions={<Link to={`/cases/${props.c.id}/report`} className="flex min-h-11 items-center text-sm text-brand">گزارش ماهانه</Link>}>
+        <HealthBar h={d.health} />
         <div className="flex flex-wrap gap-2 text-sm">
           <StatusPill status="done" label={`${d.summary.accepted.toLocaleString('fa-IR')} از ${d.summary.total.toLocaleString('fa-IR')} انجام شد`} />
           {d.summary.red > 0 && <StatusPill status="late" label={`${d.summary.red.toLocaleString('fa-IR')} دیرکرد یا رد`} />}
@@ -45,7 +48,7 @@ export function ObligationsPanel(props: { c: CaseData; onChange: () => void }) {
       <ul className="space-y-2">
         {list.map((o) => (
           <ObligationCard key={o.id} o={o} myName={me.name} onChange={reload}
-            canSend={can(me, 'evidence.write') && props.c.status === 'active'} canReview={can(me, 'obligations.review') && reviewer(o)} canDispute={can(me, 'disputes.write') && props.c.status === 'active'} />
+            canSend={can(me, 'evidence.write') && props.c.status === 'active'} canReview={can(me, 'obligations.review') && reviewer(o)} canDispute={can(me, 'disputes.write') && props.c.status === 'active'} canReport={can(me, 'evidence.write') && props.c.status === 'active'} />
         ))}
       </ul>
     </div>

@@ -13,6 +13,7 @@ import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, 
 import { CategoryPicker } from '../Components/CategoryPicker.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { ObligationCard, type Obligation } from '../Components/Obligation.tsx';
+import { HealthBar, type Health } from '../Components/Health.tsx';
 import { useMe } from '../main.tsx';
 import { DIRECTION_LABEL, LEG_KIND_LABEL, LINE_KIND_LABEL, LIQUIDITY_STATUS_LABEL, NAV_LABEL, REQUEST_STATUS_LABEL, SHARE_STATUS_LABEL, SIDE_LABEL, UI_LABEL, URGENCY_LABEL, ASSET_KIND_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
@@ -152,7 +153,9 @@ interface PortalCaseData {
   id: number; number: string; title: string; status: string; disputed: boolean; stages: { key: string; name: string }[]; stageKey: string; dealStatus: string | null;
   legs: { id: number; kind: string; title: string; valueRials: number; dueDay: string | null; shareBp: number | null; fromName: string; toName: string; gives: number }[];
   contract: { version: number; status: string; sha256: string; body: string; signedAt: string | null; registrationCode: string | null } | null;
+  amendment: { id: number; version: number; body: string; sha256: string; reason: string | null; decision: string | null } | null;
   obligations: Obligation[];
+  health: Health;
   disputes: { id: number; step: number; stepDueDay: string; status: string; outcome: string | null; summary: string }[];
   events: { text: string; at: string }[];
 }
@@ -170,14 +173,17 @@ export function PortalCase(props: { id: number }) {
       <MetaRow className="-mt-2" items={[{ icon: 'regNo', label: 'شماره', text: <bdi className="num">{c.number}</bdi> }, c.disputed && { icon: 'disputes', text: 'در اختلاف' }]} />
       <ol className="flex gap-1 overflow-x-auto pb-1 text-xs">{c.stages.map((s, i) => <li key={s.key} className={`whitespace-nowrap rounded-full px-3 py-1 ${i < idx || c.status === 'closed' ? 'bg-ok-soft text-ok' : i === idx ? 'bg-brand text-on-brand' : 'bg-sunken text-muted'}`}>{s.name}</li>)}</ol>
       <PortalProformas caseId={c.id} />
+      {c.amendment && <AmendmentCard a={c.amendment} onChange={q.reload} />}
       {c.legs.length > 0 && (
         <Card title="می‌دهید و می‌گیرید">
           <ul className="space-y-1 text-sm">{c.legs.map((l) => <li key={l.id} className="flex flex-wrap justify-between gap-2"><span><Badge tone={l.gives ? 'warn' : 'ok'}>{l.gives ? 'می‌دهید' : 'می‌گیرید'}</Badge> {l.title}<MetaRow items={[{ icon: 'category', text: LEG_KIND_LABEL[l.kind] }, !!l.shareBp && { icon: 'share', label: 'سهم', text: pct(l.shareBp!) }, !!l.dueDay && { icon: 'due', label: 'تا', text: showDay(l.dueDay) }]} /></span><Money rials={l.valueRials} /></li>)}</ul>
         </Card>
       )}
       {c.obligations.length > 0 && (
-        <Card title="تعهدها">
-          <ul className="space-y-2">{c.obligations.map((o) => <ObligationCard key={o.id} o={o} myName={me.name} canSend={o.obligorPartyId === me.partyId && c.status === 'active'} canReview={false} canDispute={c.status === 'active' && !o.paused} onChange={q.reload} />)}</ul>
+        <Card title="تعهدها" actions={<Link to={`/portal/cases/${c.id}/report`} className="flex min-h-11 items-center text-sm text-brand">گزارش ماهانه</Link>}>
+          <HealthBar h={c.health} />
+          <ul className="space-y-2">{c.obligations.map((o) => <ObligationCard key={o.id} o={o} myName={me.name} canSend={o.obligorPartyId === me.partyId && c.status === 'active'} canReview={false} canDispute={c.status === 'active' && !o.paused} onChange={q.reload}
+            canReceive={o.beneficiaryPartyId === me.partyId && c.status === 'active'} canReport={o.obligorPartyId === me.partyId && c.status === 'active'} />)}</ul>
         </Card>
       )}
       {c.disputes.length > 0 && <Card title="اختلاف‌ها"><ul className="space-y-1 text-sm">{c.disputes.map((d) => <li key={d.id}>{d.summary} · {d.status === 'open' ? `گام ${d.step.toLocaleString('fa-IR')} · مهلت ${showDay(d.stepDueDay)}` : 'حل شد'}</li>)}</ul></Card>}
@@ -189,6 +195,32 @@ export function PortalCase(props: { id: number }) {
       )}
       <Card title="سابقه"><ul className="space-y-1 text-sm">{c.events.map((e, i) => <li key={i}><span className="text-xs text-muted">{showInstant(e.at)}</span> · {e.text}</li>)}</ul></Card>
     </div>
+  );
+}
+
+/** An amendment waiting for this party: read the new text, then «می‌پذیرم» or «نمی‌پذیرم» with a reason. */
+function AmendmentCard(props: { a: NonNullable<PortalCaseData['amendment']>; onChange: () => void }) {
+  const toast = useToast();
+  const [reject, setReject] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const a = props.a;
+  const decide = async (accept: boolean) => {
+    setBusy(true);
+    try { await post('portal.amendDecide', { id: a.id }, { accept, reason: accept ? undefined : reason }); toast({ tone: 'ok', text: accept ? 'پذیرفتید؛ کارگزار خبردار شد.' : 'نپذیرفتید؛ کارگزار خبردار شد.' }); props.onChange(); }
+    catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setBusy(false); }
+  };
+  return (
+    <Card title={`الحاقیه (نسخه ${a.version.toLocaleString('fa-IR')})`} actions={a.decision ? <Badge tone={a.decision === 'accept' ? 'ok' : 'bad'}>{a.decision === 'accept' ? 'پذیرفتید' : 'نپذیرفتید'}</Badge> : <Badge tone="warn">منتظر شما</Badge>}>
+      {a.reason && <p className="text-sm">دلیل: {a.reason}</p>}
+      <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2 text-sm text-brand">متن تازه</summary><pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{a.body}</pre></details>
+      {!a.decision && (reject ? (
+        <div className="mt-2 space-y-2">
+          <Field label="چرا نمی‌پذیرید؟"><Textarea value={reason} onChange={setReason} rows={2} /></Field>
+          <div className="flex gap-2"><Button variant="danger" busy={busy} disabled={!reason.trim()} onClick={() => void decide(false)}>نمی‌پذیرم</Button><Button variant="secondary" onClick={() => setReject(false)}>{UI_LABEL.close}</Button></div>
+        </div>
+      ) : <div className="mt-2 flex gap-2"><Button busy={busy} onClick={() => void decide(true)}>الحاقیه را می‌پذیرم</Button><Button variant="secondary" disabled={busy} onClick={() => setReject(true)}>نمی‌پذیرم</Button></div>)}
+    </Card>
   );
 }
 
