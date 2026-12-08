@@ -16,6 +16,8 @@
 - `server/migrations/0012_document_kinds.sql` — 0.3 phase 4 (meeting 2: photos, plans and contract attachments): every file carries a kind label; a project plan may name a floor,
 - `server/migrations/0013_currencies_options.sql` — 0.3 phase 4 (meeting 2, «واحدهای پول»; decision 0026): an amount may be in a foreign currency; it keeps the amount in the currency's
 - `server/migrations/0014_todos.sql` — 0.3 phase 5 (decision 0027): free tasks beside the stage tasks of a case — assignee, deadline, priority, checklist,
+- `server/migrations/0015_contract_builder.sql` — 0.3 phase 6 (decision 0028): the contract builder's choices kept with each version, legal review for a special clause,
+- `server/migrations/0016_monitoring.sql` — 0.3 phase 6 (decision 0028): two-sided monitoring — the receiver confirms «دریافت شد», either side reports progress,
 
 ## Scripts
 
@@ -61,3 +63,4 @@
 - `docs/decisions/0025-files-plans-and-project-wizard.md` — 0025 Photos, plans (CAD) and the project wizard
 - `docs/decisions/0026-currencies-and-item-options.md` — 0026 Currencies with a rate of the day, and menu item options
 - `docs/decisions/0027-free-tasks.md` — 0027 Free tasks, reminders and views
+- `docs/decisions/0028-contract-builder-and-monitoring.md` — 0028 Contract builder, verification and two-sided monitoring

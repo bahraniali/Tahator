@@ -390,6 +390,12 @@ export interface LiquidityRequests {
   status: Generated<string>;
 }
 
+export interface MonthlyReportsSent {
+  at: string;
+  case_id: number;
+  month: string;
+}
+
 export interface Notifications {
   body: string;
   created_at: string;
@@ -399,6 +405,16 @@ export interface Notifications {
   read_at: Generated<string | null>;
   title: string;
   user_id: Generated<number | null>;
+}
+
+export interface ObligationReports {
+  at: string;
+  id: Generated<number>;
+  note: Generated<string | null>;
+  obligation_id: number;
+  party_id: Generated<number | null>;
+  pct: number;
+  user_id: number;
 }
 
 export interface ObligationReviews {
@@ -425,6 +441,8 @@ export interface Obligations {
   leg_id: Generated<number | null>;
   obligor_party_id: number;
   paused: Generated<number>;
+  received_at: Generated<string | null>;
+  received_by: Generated<number | null>;
   retention_bp: Generated<number>;
   state: Generated<string>;
   title: string;
@@ -772,7 +790,9 @@ export interface DB {
   journals: Journals;
   leader_locks: LeaderLocks;
   liquidity_requests: LiquidityRequests;
+  monthly_reports_sent: MonthlyReportsSent;
   notifications: Notifications;
+  obligation_reports: ObligationReports;
   obligation_reviews: ObligationReviews;
   obligations: Obligations;
   offering_lines: OfferingLines;

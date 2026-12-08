@@ -45,4 +45,6 @@ page('page.liquidity', staff, 'Liquidity', async (ctx) => ({ data: await callRou
 page('page.investors', staff, 'Investors', async (ctx) => ({ data: await callRoute('investors.overview', ctx) }));
 page('page.reports', staff, 'Reports', async (ctx) => ({ data: await callRoute('reports.summary', ctx) }));
 page('page.portal', party, 'PortalHome', async (ctx) => ({ data: await callRoute('portal.home', ctx) }));
+page('page.portalReport', party, 'MonthlyReport', async (ctx) => ({ data: await callRoute('cases.report', ctx) }));
+page('page.caseReport', staff, 'MonthlyReport', async (ctx) => ({ data: await callRoute('cases.report', ctx) }));
 page('page.portalCase', party, 'PortalCase', async (ctx) => ({ id: id(ctx.params), data: await callRoute('portal.case', ctx) }));

@@ -13,6 +13,7 @@ import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, 
 import { CategoryPicker } from '../Components/CategoryPicker.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { ObligationCard, type Obligation } from '../Components/Obligation.tsx';
+import { HealthBar, type Health } from '../Components/Health.tsx';
 import { useMe } from '../main.tsx';
 import { DIRECTION_LABEL, LEG_KIND_LABEL, LINE_KIND_LABEL, LIQUIDITY_STATUS_LABEL, NAV_LABEL, REQUEST_STATUS_LABEL, SHARE_STATUS_LABEL, SIDE_LABEL, UI_LABEL, URGENCY_LABEL, ASSET_KIND_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
@@ -154,6 +155,7 @@ interface PortalCaseData {
   contract: { version: number; status: string; sha256: string; body: string; signedAt: string | null; registrationCode: string | null } | null;
   amendment: { id: number; version: number; body: string; sha256: string; reason: string | null; decision: string | null } | null;
   obligations: Obligation[];
+  health: Health;
   disputes: { id: number; step: number; stepDueDay: string; status: string; outcome: string | null; summary: string }[];
   events: { text: string; at: string }[];
 }
@@ -178,8 +180,10 @@ export function PortalCase(props: { id: number }) {
         </Card>
       )}
       {c.obligations.length > 0 && (
-        <Card title="تعهدها">
-          <ul className="space-y-2">{c.obligations.map((o) => <ObligationCard key={o.id} o={o} myName={me.name} canSend={o.obligorPartyId === me.partyId && c.status === 'active'} canReview={false} canDispute={c.status === 'active' && !o.paused} onChange={q.reload} />)}</ul>
+        <Card title="تعهدها" actions={<Link to={`/portal/cases/${c.id}/report`} className="flex min-h-11 items-center text-sm text-brand">گزارش ماهانه</Link>}>
+          <HealthBar h={c.health} />
+          <ul className="space-y-2">{c.obligations.map((o) => <ObligationCard key={o.id} o={o} myName={me.name} canSend={o.obligorPartyId === me.partyId && c.status === 'active'} canReview={false} canDispute={c.status === 'active' && !o.paused} onChange={q.reload}
+            canReceive={o.beneficiaryPartyId === me.partyId && c.status === 'active'} canReport={o.obligorPartyId === me.partyId && c.status === 'active'} />)}</ul>
         </Card>
       )}
       {c.disputes.length > 0 && <Card title="اختلاف‌ها"><ul className="space-y-1 text-sm">{c.disputes.map((d) => <li key={d.id}>{d.summary} · {d.status === 'open' ? `گام ${d.step.toLocaleString('fa-IR')} · مهلت ${showDay(d.stepDueDay)}` : 'حل شد'}</li>)}</ul></Card>}

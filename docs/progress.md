@@ -39,6 +39,7 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 4. Hosting and backup provider; domain; Bale bot token.
 
 ## Log
+- 2026-12-08 0.3 phase 6 (0028): eight-step contract builder («مثل قرارداد قبلی», clause numbers, special clause → legal review), public verification code, amendments accepted by every party in the portal; «دریافت شد», progress reports, 7/3/1-day alerts, health score, printable monthly report with a monthly notice.
 - 2026-12-08 0.3 phase 5 (0027): free tasks with assignee, deadline, priority, checklist, link and repeat; Bale/in-app reminders once per kind; «امروز» views (mine, given, team), case free tasks, late tasks on the dashboard.
 - 2026-12-08 0.3 phase 4b (0026): currencies with finance's rate of the day (prices and deal legs in USD/EUR/AED, «تسویهٔ ارزی» posts the difference), and menu item options that move the quoted price.
 - 2026-12-08 0.3 phase 4a (0025): files with labels, CAD types by first bytes, 85 MB raw upload, plans inherited by floor, menu photos; project wizard with floor table and a project page.

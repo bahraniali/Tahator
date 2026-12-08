@@ -182,6 +182,25 @@ try {
   await s.page.reload();
   await s.page.getByText('منتظر تأیید').first().waitFor();
   await check(s.page, '10-portal-sent-after-online');
+  // 0.3: the giver reports progress; the receiver (builder) confirms «دریافت شد»; health and the monthly report
+  const prog = s.page.locator('li').filter({ hasText: 'چیلر و پمپ‌ها' }).filter({ has: s.page.getByRole('button', { name: 'گزارش پیشرفت' }) }).first();
+  await s.tap(prog.getByRole('button', { name: 'گزارش پیشرفت' }));
+  const progForm = s.page.locator('li').filter({ has: s.page.getByRole('button', { name: 'ثبت گزارش' }) }).last();
+  await progForm.locator('input[inputmode="numeric"]').fill('60');
+  await s.tap(progForm.getByRole('button', { name: 'ثبت گزارش' }));
+  await s.page.getByText('پیشرفت ۶۰٪').first().waitFor();
+  record('تأمین‌کننده: گزارش پیشرفت', s.taps(), 'گزارش پیشرفت → درصد → ثبت');
+  const bl = await session('builder');
+  await bl.page.goto(`${base}/portal/cases/${seed.live}`);
+  bl.reset();
+  await bl.tap(bl.page.getByRole('button', { name: 'دریافت شد' }).first());
+  await bl.page.getByText('گیرنده دریافت را تأیید کرد').first().waitFor();
+  record('سازنده: «دریافت شد»', bl.taps(), 'یک لمس روی تعهدی که به او می‌رسد');
+  await bl.page.getByText('سلامت قرارداد').waitFor();
+  await check(bl.page, '10b-portal-received-health');
+  await bl.page.getByRole('link', { name: 'گزارش ماهانه' }).click();
+  await bl.page.getByRole('button', { name: 'چاپ یا PDF' }).waitFor();
+  await check(bl.page, '10c-monthly-report');
 
   step('inspector');
   // 4. inspector: accept the proof in one tap

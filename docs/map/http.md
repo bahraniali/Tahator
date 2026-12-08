@@ -63,11 +63,15 @@
 
 ## `server/src/http/controllers/deals.ts`
 
-- contracts.amend ← Pages/case/ContractPanel.tsx
-- contracts.draft ← Pages/case/ContractPanel.tsx
+- contracts.amend ← Pages/case/ContractBuilder.tsx
+- contracts.builder ← Pages/case/ContractBuilder.tsx
+- contracts.draft ← Pages/case/ContractBuilder.tsx
+- contracts.legal ← Pages/case/ContractPanel.tsx
+- contracts.preview ← Pages/case/ContractBuilder.tsx
 - contracts.register ← Pages/case/ContractPanel.tsx
 - contracts.sign ← Pages/case/ContractPanel.tsx
 - contracts.templates
+- contracts.verify
 - currencies.active ← Pages/Currencies.tsx
 - currencies.add ← Pages/Currencies.tsx
 - currencies.list ← Components/Currency.tsx
@@ -94,6 +98,7 @@
 - options.add ← Components/OfferingOptions.tsx
 - options.list ← Components/OfferingOptions.tsx
 - parties.score ← Pages/Parties.tsx
+- portal.amendDecide ← Pages/Portal.tsx
 - portal.proformaDecide ← Pages/Portal.tsx
 - prices.list
 - prices.set ← Pages/Prices.tsx
@@ -114,6 +119,7 @@
 
 ## `server/src/http/controllers/execution.ts`
 
+- cases.report
 - deals.retention ← Pages/case/ObligationsPanel.tsx
 - disputes.breach
 - disputes.bundle ← Pages/Disputes.tsx
@@ -128,6 +134,8 @@
 - obligations.forCase ← Pages/case/ObligationsPanel.tsx
 - obligations.forDeal
 - obligations.mine
+- obligations.progress ← Components/Obligation.tsx
+- obligations.received ← Components/Obligation.tsx
 - obligations.review ← Components/Obligation.tsx
 - reports.summary
 
@@ -199,6 +207,7 @@
 - `server/src/domain/disputes/disputes.ts` ← execution.ts
 - `server/src/domain/documents/access.ts` ← core.ts
 - `server/src/domain/documents/documents.ts` ← core.ts
+- `server/src/domain/execution/monitoring.ts` ← execution.ts
 - `server/src/domain/execution/obligations.ts` ← execution.ts
 - `server/src/domain/ledger/currencies.ts` ← deals.ts
 - `server/src/domain/ledger/ledger.ts` ← deals.ts

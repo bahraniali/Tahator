@@ -13,6 +13,7 @@ import { assertCaseVisible, getCaseRow } from '../board/cases.ts';
 import { templateDef } from '../board/templates.ts';
 import { dealOfCase } from '../deals/deals.ts';
 import { health, obligationsForCase, type ObligationRow } from '../execution/obligations.ts';
+import { caseHealth } from '../execution/monitoring.ts';
 import { currentScore } from '../qualification/qualification.ts';
 import { getParty } from '../parties/parties.ts';
 import { mapAsync } from '../../lib/async.ts';
@@ -90,6 +91,7 @@ export async function portalCase(deps: Deps, actor: Actor, caseId: number) {
     legs,
     contract: contract ? { version: contract.version, status: contract.status, sha256: contract.sha256, body: contract.body, signedAt: contract.signed_at, registrationCode: contract.registration_code } : null,
     obligations: (await obligationsForCase(deps, actor, c.id)).obligations,
+    health: await caseHealth(deps, actor, c.id),
     disputes: await q.selectFrom('disputes')
       .select(['id', 'step', 'step_due_day as stepDueDay', 'status', 'outcome', 'summary'])
       .where('case_id', '=', c.id).where((e) => e.or([e('against_party_id', '=', pid), e('raised_by_party_id', '=', pid)]))

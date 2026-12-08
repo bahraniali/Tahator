@@ -21,6 +21,7 @@ export interface Obligation {
   state: string; paused: boolean; disputeId: number | null; obligorPartyId: number; obligorName: string; beneficiaryPartyId: number; beneficiaryName: string; health: 'green' | 'yellow' | 'red';
   evidence: { id: number; documentId: number | null; documentName: string | null; note: string | null; takenAt: string | null; lat: number | null; lng: number | null; createdAt: string; submittedBy: string }[];
   reviews: { decision: string; note: string | null; at: string; byName: string }[];
+  receivedAt?: string | null; progress?: { pct: number; note: string | null; at: string } | null;
   caseId?: number; caseNumber?: string; caseTitle?: string;
 }
 
@@ -40,10 +41,11 @@ function statusOf(o: Obligation): StatusKey {
   return o.health === 'red' ? 'late' : o.health === 'yellow' ? 'nearDue' : 'onTrack';
 }
 
-export function ObligationCard(props: { o: Obligation; canSend: boolean; canReview: boolean; myName?: string; canDispute: boolean; onChange: () => void; showCase?: boolean }) {
+export function ObligationCard(props: { o: Obligation; canSend: boolean; canReview: boolean; myName?: string; canDispute: boolean; onChange: () => void; showCase?: boolean; canReceive?: boolean; canReport?: boolean }) {
   const { o } = props;
   const toast = useToast();
-  const [mode, setMode] = useState<'send' | 'reject' | 'dispute' | null>(null);
+  const [mode, setMode] = useState<'send' | 'reject' | 'dispute' | 'progress' | null>(null);
+  const [pct, setPct] = useState('');
   const party = useMe().kind === 'party'; // a party objects («اعتراض دارم»); staff record a dispute
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -108,6 +110,13 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
       {o.valueRials > 0 && (
         <p className="num-tab mt-1 text-end text-sm font-semibold"><Money rials={o.valueRials} />{o.retentionBp > 0 && <span className="ms-1 text-xs font-normal text-muted">· {(o.retentionBp / 100).toLocaleString('fa-IR')}٪ حسن انجام کار</span>}</p>
       )}
+      {o.progress && !done && (
+        <div className="mt-2" aria-label="پیشرفت">
+          <div className="flex justify-between text-xs text-muted"><span>پیشرفت {o.progress.pct.toLocaleString('fa-IR')}٪{o.progress.note ? ` — ${o.progress.note}` : ''}</span><span>{showInstant(o.progress.at)}</span></div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-sunken"><div className="h-full bg-brand" style={{ width: `${o.progress.pct}%` }} /></div>
+        </div>
+      )}
+      {o.receivedAt && <p className="mt-1 flex items-center gap-1 text-xs text-ok"><Icon of="done" size="badge" />گیرنده دریافت را تأیید کرد · {showInstant(o.receivedAt)}</p>}
       {queued.length > 0 && <p className="mt-1 flex items-center gap-1 text-xs text-warn"><Icon of="queued" size="badge" /> {queued.length.toLocaleString('fa-IR')} مدرک روی گوشی</p>}
       {o.evidenceHint && !done && <p className="mt-1 flex items-center gap-1 text-xs text-muted"><Icon of="camera" size="badge" />{o.evidenceHint}</p>}
       {o.reviews[0]?.decision === 'reject' && o.state === 'rejected' && <p className="mt-2 flex items-start gap-1 rounded-ctl bg-bad-soft p-2 text-sm text-bad"><Icon of="rejected" size="badge" />{o.reviews[0].note}</p>}
@@ -135,7 +144,25 @@ export function ObligationCard(props: { o: Obligation; canSend: boolean; canRevi
             <Button busy={busy} disabled={pendingAccept} onClick={accept}>تأیید</Button>
             <Button variant="secondary" onClick={() => setMode('reject')}>رد</Button>
           </>}
+          {props.canReport && mode !== 'progress' && <Button variant="ghost" onClick={() => setMode('progress')}>گزارش پیشرفت</Button>}
           {props.canDispute && <Button variant="ghost" onClick={() => setMode('dispute')}>{party ? 'اعتراض دارم' : 'ثبت اختلاف'}</Button>}
+        </div>
+      )}
+      {props.canReceive && !o.receivedAt && !o.paused && (
+        <Button className="mt-2" variant={done || o.state === 'submitted' ? 'primary' : 'secondary'} busy={busy} onClick={async () => {
+          setBusy(true); setErr(null);
+          try { await post('obligations.received', { id: o.id }, {}); toast({ tone: 'ok', text: 'ثبت شد؛ طرف مقابل و کارگزار خبردار شدند.' }); props.onChange(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+        }}><Icon of="done" />دریافت شد</Button>
+      )}
+      {mode === 'progress' && (
+        <div className="mt-2 space-y-2 rounded-ctl bg-sunken p-2">
+          <Field label="چند درصد انجام شده؟"><Input value={pct} onChange={setPct} inputMode="numeric" dir="ltr" /></Field>
+          <Field label="توضیح (اختیاری)"><Input value={note} onChange={setNote} /></Field>
+          <div className="flex gap-2"><Button busy={busy} onClick={async () => {
+            setBusy(true); setErr(null);
+            const n = Number(pct.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))));
+            try { await post('obligations.progress', { id: o.id }, { pct: n, note: note || undefined }); setMode(null); setPct(''); setNote(''); props.onChange(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+          }}>ثبت گزارش</Button><Button variant="secondary" onClick={() => setMode(null)}>{UI_LABEL.close}</Button></div>
         </div>
       )}
       {props.canSend && <input ref={fileRef} type="file" accept="image/*,application/pdf" capture="environment" className="hidden"
