@@ -32,6 +32,7 @@ page('page.users', staff, 'Users', async (ctx) => ({ data: await callRoute('user
 page('page.categories', staff, 'Categories', async (ctx) => { ctx.query.set('all', '1'); return { data: await callRoute('categories.list', ctx) }; });
 page('page.contractLibrary', staff, 'ContractLibrary', async (ctx) => ({ data: await callRoute('library.show', ctx) }));
 page('page.prices', staff, 'Prices', async (ctx) => ({ data: await callRoute('prices.list', ctx) }));
+page('page.currencies', staff, 'Currencies', async (ctx) => ({ data: await callRoute('currencies.list', ctx) }));
 page('page.roles', staff, 'Roles', async (ctx) => ({ data: await callRoute('roles.show', ctx) }));
 page('page.rfq', staff, 'RfqShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('rfqs.show', ctx) }));
 page('page.inspect', staff, 'Inspect', async (ctx) => ({ data: await callRoute('obligations.mine', ctx) }));

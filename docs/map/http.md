@@ -61,6 +61,10 @@
 - contracts.register ← Pages/case/ContractPanel.tsx
 - contracts.sign ← Pages/case/ContractPanel.tsx
 - contracts.templates
+- currencies.active ← Pages/Currencies.tsx
+- currencies.add ← Pages/Currencies.tsx
+- currencies.list ← Components/Currency.tsx
+- currencies.rate ← Pages/Currencies.tsx
 - deals.addLeg ← Pages/case/DealPanel.tsx
 - deals.balance ← Pages/case/DealPanel.tsx
 - deals.committee ← Pages/case/DealPanel.tsx
@@ -73,11 +77,15 @@
 - guarantees.release ← Pages/case/DealPanel.tsx
 - ledger.accounts
 - ledger.deal
+- legs.fxSettle ← Pages/case/DealPanel.tsx
 - library.clause ← Pages/ContractLibrary.tsx
 - library.clauseVersion ← Pages/ContractLibrary.tsx
 - library.decide ← Pages/ContractLibrary.tsx
 - library.show
 - library.template ← Pages/ContractLibrary.tsx
+- options.active ← Components/OfferingOptions.tsx
+- options.add ← Components/OfferingOptions.tsx
+- options.list ← Components/OfferingOptions.tsx
 - parties.score ← Pages/Parties.tsx
 - portal.proformaDecide ← Pages/Portal.tsx
 - prices.list
@@ -174,6 +182,7 @@
 - `server/src/domain/board/templates.ts` ← core.ts
 - `server/src/domain/catalog/catalog.ts` ← core.ts
 - `server/src/domain/catalog/categories.ts` ← core.ts
+- `server/src/domain/catalog/options.ts` ← deals.ts
 - `server/src/domain/catalog/prices.ts` ← deals.ts
 - `server/src/domain/context.ts` ← core.ts, pages.ts
 - `server/src/domain/contracts/contracts.ts` ← deals.ts
@@ -184,6 +193,7 @@
 - `server/src/domain/documents/access.ts` ← core.ts
 - `server/src/domain/documents/documents.ts` ← core.ts
 - `server/src/domain/execution/obligations.ts` ← execution.ts
+- `server/src/domain/ledger/currencies.ts` ← deals.ts
 - `server/src/domain/ledger/ledger.ts` ← deals.ts
 - `server/src/domain/liquidity/capital.ts` ← portal.ts
 - `server/src/domain/liquidity/liquidity.ts` ← portal.ts

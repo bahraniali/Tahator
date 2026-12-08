@@ -8,12 +8,13 @@
 import { useState } from 'react';
 import { usePageData } from '../lib/page.ts';
 import { post } from '../lib/api.ts';
-import { Badge, Button, Card, DateField, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Skeleton, useForm } from '../Components/ui.tsx';
+import { Badge, Button, Card, DateField, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, useForm } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { NAV_LABEL, OFFERING_KIND_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
+import { RIAL, toMinor, useCurrencies } from '../Components/Currency.tsx';
 
-interface Price { cashPriceRials: number | null; barterPriceRials: number | null; maxDiscountBp: number; validFrom: string; validUntil: string | null }
+interface Price { cashPriceRials: number | null; barterPriceRials: number | null; maxDiscountBp: number; validFrom: string; validUntil: string | null; currency?: string | null; cashPriceMinor?: number | null; barterPriceMinor?: number | null }
 interface Item { id: number; title: string; kind: string; unit: string | null; category: string; supplierName: string; price: Price | null; history: Price[] }
 
 const pct = (bp: number) => `${(bp / 100).toLocaleString('fa-IR', { maximumFractionDigits: 2 })}٪`;
@@ -50,6 +51,7 @@ function PriceCard(props: { i: Item; onChange: () => void }) {
       </div>
       {i.price && (
         <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
+          {i.price.currency && <div className="col-span-3 text-xs text-muted">به {i.price.currency} — تبدیل با نرخ امروز</div>}
           <div><dt className="text-muted">نقدی</dt><dd>{i.price.cashPriceRials != null ? <Money rials={i.price.cashPriceRials} /> : '—'}</dd></div>
           <div><dt className="text-muted">تهاتری</dt><dd>{i.price.barterPriceRials != null ? <Money rials={i.price.barterPriceRials} /> : '—'}</dd></div>
           <div><dt className="text-muted">سقف تخفیف</dt><dd>{pct(i.price.maxDiscountBp)}</dd></div>
@@ -69,15 +71,24 @@ function PriceCard(props: { i: Item; onChange: () => void }) {
 
 function PriceForm(props: { i: Item; onClose: () => void; onDone: () => void }) {
   const p = props.i.price;
-  const f = useForm({ cashPriceRials: p?.cashPriceRials ?? null as number | null, barterPriceRials: p?.barterPriceRials ?? null as number | null, discountPct: p ? String(p.maxDiscountBp / 100) : '0', validFrom: '', validUntil: '' });
+  const currencies = useCurrencies();
+  const f = useForm({ cashPriceRials: p?.cashPriceRials ?? null as number | null, barterPriceRials: p?.barterPriceRials ?? null as number | null, discountPct: p ? String(p.maxDiscountBp / 100) : '0', validFrom: '', validUntil: '', currency: RIAL, cashFx: '', barterFx: '' });
+  const cur = currencies.find((c) => c.code === f.values.currency);
   return (
     <form className="mt-3 space-y-3 rounded-ctl bg-sunken p-3" onSubmit={f.submit(async (v, key) => {
       const pctN = Number(v.discountPct.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace('٫', '.'));
-      await post('prices.set', { id: props.i.id }, { cashPriceRials: v.cashPriceRials, barterPriceRials: v.barterPriceRials, maxDiscountBp: Math.round(pctN * 100), validFrom: v.validFrom || undefined, validUntil: v.validUntil || undefined }, key);
+      const fx = cur ? { currency: cur.code, cashPriceRials: toMinor(v.cashFx, cur.decimals), barterPriceRials: toMinor(v.barterFx, cur.decimals) } : { cashPriceRials: v.cashPriceRials, barterPriceRials: v.barterPriceRials };
+      await post('prices.set', { id: props.i.id }, { ...fx, maxDiscountBp: Math.round(pctN * 100), validFrom: v.validFrom || undefined, validUntil: v.validUntil || undefined }, key);
       props.onDone();
     })}>
-      <Field label="قیمت نقدی" error={f.errors.cashPriceRials}><MoneyInput rials={f.values.cashPriceRials} onChange={(v) => f.set('cashPriceRials', v)} /></Field>
-      <Field label="قیمت تهاتری" error={f.errors.barterPriceRials}><MoneyInput rials={f.values.barterPriceRials} onChange={(v) => f.set('barterPriceRials', v)} /></Field>
+      {currencies.length > 0 && <Field label="واحد پول"><Select value={f.values.currency} onChange={(v) => f.set('currency', v)} options={[{ value: RIAL, label: 'تومان' }, ...currencies.map((c) => ({ value: c.code, label: c.name }))]} /></Field>}
+      {cur ? <>
+        <Field label={`قیمت نقدی (${cur.name})`} hint="هر روز با نرخ همان روز به تومان حساب می‌شود." error={f.errors.cashPriceRials}><Input value={f.values.cashFx} onChange={(v) => f.set('cashFx', v)} inputMode="decimal" dir="ltr" /></Field>
+        <Field label={`قیمت تهاتری (${cur.name})`} error={f.errors.barterPriceRials}><Input value={f.values.barterFx} onChange={(v) => f.set('barterFx', v)} inputMode="decimal" dir="ltr" /></Field>
+      </> : <>
+        <Field label="قیمت نقدی" error={f.errors.cashPriceRials}><MoneyInput rials={f.values.cashPriceRials} onChange={(v) => f.set('cashPriceRials', v)} /></Field>
+        <Field label="قیمت تهاتری" error={f.errors.barterPriceRials}><MoneyInput rials={f.values.barterPriceRials} onChange={(v) => f.set('barterPriceRials', v)} /></Field>
+      </>}
       <Field label="سقف تخفیف بدون تأیید (٪)" error={f.errors.maxDiscountBp}><Input value={f.values.discountPct} onChange={(v) => f.set('discountPct', v)} inputMode="decimal" dir="ltr" /></Field>
       <Field label="از تاریخ" error={f.errors.validFrom}><DateField value={f.values.validFrom} onChange={(v) => f.set('validFrom', v)} /></Field>
       <Field label="تا تاریخ" error={f.errors.validUntil}><DateField optional value={f.values.validUntil} onChange={(v) => f.set('validUntil', v)} /></Field>

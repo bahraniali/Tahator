@@ -192,12 +192,32 @@ export interface ContractTemplates {
   version: number;
 }
 
+export interface Currencies {
+  active: Generated<number>;
+  code: string;
+  created_at: string;
+  decimals: Generated<number>;
+  name: string;
+  symbol: string;
+}
+
+export interface CurrencyRates {
+  code: string;
+  created_at: string;
+  created_by: number;
+  day: string;
+  id: Generated<number>;
+  rate_rials: number;
+}
+
 export interface DealLegs {
+  amount_minor: Generated<number | null>;
   area_m2_x100: Generated<number | null>;
   asset_id: Generated<number | null>;
   auto_balance: Generated<number>;
   condition_text: Generated<string | null>;
   created_at: string;
+  currency: Generated<string | null>;
   deal_id: number;
   due_day: Generated<string | null>;
   from_party_id: number;
@@ -205,6 +225,8 @@ export interface DealLegs {
   kind: string;
   offering_id: Generated<number | null>;
   quantity: Generated<number | null>;
+  rate_rials: Generated<number | null>;
+  settle_rate_rials: Generated<number | null>;
   share_bp: Generated<number | null>;
   title: string;
   to_party_id: number;
@@ -402,6 +424,17 @@ export interface OfferingLines {
   title: string;
 }
 
+export interface OfferingOptions {
+  active: Generated<number>;
+  created_at: string;
+  delta_bp: Generated<number>;
+  group_name: string;
+  id: Generated<number>;
+  label: string;
+  offering_id: number;
+  sort: Generated<number>;
+}
+
 export interface Offerings {
   active: Generated<number>;
   barter_price_rials: Generated<number | null>;
@@ -480,10 +513,13 @@ export interface Postings {
 }
 
 export interface PriceList {
+  barter_price_minor: Generated<number | null>;
   barter_price_rials: Generated<number | null>;
+  cash_price_minor: Generated<number | null>;
   cash_price_rials: Generated<number | null>;
   created_at: string;
   created_by: number;
+  currency: Generated<string | null>;
   id: Generated<number>;
   max_discount_bp: Generated<number>;
   offering_id: number;
@@ -492,14 +528,18 @@ export interface PriceList {
 }
 
 export interface ProformaLines {
+  amount_minor: Generated<number | null>;
   asset_id: Generated<number | null>;
   created_at: string;
+  currency: Generated<string | null>;
   discount_bp: Generated<number>;
   id: Generated<number>;
   kind: string;
   list_price_rials: number;
   max_discount_bp: Generated<number>;
   offering_id: Generated<number | null>;
+  option_ids: Generated<string | null>;
+  options: Generated<string | null>;
   price_id: Generated<number | null>;
   qty_x100: Generated<number>;
   quote_id: number;
@@ -668,6 +708,8 @@ export interface DB {
   contract_clauses: ContractClauses;
   contract_templates: ContractTemplates;
   contracts: Contracts;
+  currencies: Currencies;
+  currency_rates: CurrencyRates;
   deal_legs: DealLegs;
   deals: Deals;
   dispute_events: DisputeEvents;
@@ -685,6 +727,7 @@ export interface DB {
   obligation_reviews: ObligationReviews;
   obligations: Obligations;
   offering_lines: OfferingLines;
+  offering_options: OfferingOptions;
   offerings: Offerings;
   parties: Parties;
   party_roles: PartyRoles;

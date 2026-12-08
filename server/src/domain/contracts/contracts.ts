@@ -18,6 +18,7 @@ import { showDay } from '../../../../shared/time.ts';
 import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
 import { clausesBlock } from './library.ts';
+import { showForeign } from '../ledger/currencies.ts';
 
 const LAWYER_NOTE = 'پیش‌نویس از قالب نمونه — متن نهایی پیش از استفاده واقعی باید به تأیید وکیل مجموعه برسد.';
 
@@ -114,10 +115,15 @@ async function render(deps: Deps, dealId: number, templateBody: string): Promise
   const names = new Map((await deps.db.q.selectFrom('parties').select(['id', 'name']).execute()).map((p) => [p.id, p.name]));
   const parties = (await deps.db.q.selectFrom('case_parties').select(['party_id', 'side']).where('case_id', '=', c.id).orderBy('side').execute())
     .map((p) => `- ${names.get(p.party_id)} (${SIDE_TEXT[p.side] ?? p.side})`).join('\n');
+  const curs = new Map((await deps.db.q.selectFrom('currencies').select(['code', 'name', 'decimals']).execute()).map((c) => [c.code, c]));
+  const fxText = (l: { currency?: string | null; amount_minor?: number | null; rate_rials?: number | null }) => {
+    const c = l.currency ? curs.get(l.currency) : undefined;
+    return c && l.amount_minor && l.rate_rials ? ` (${showForeign(l.amount_minor, c)} به نرخ ${formatToman(l.rate_rials)})` : '';
+  };
   const legs = (await legsOf(deps, dealId)).map((l, i) => {
     const share = l.share_bp ? ` — ${(l.share_bp / 100).toLocaleString('fa-IR')}٪` : '';
     const ret = l.kind === 'service' ? ' — ۱۰٪ حسن انجام کار' : '';
-    return `${(i + 1).toLocaleString('fa-IR')}. ${LEG_KIND_TEXT[l.kind]}: ${l.title}${share} — از ${names.get(l.from_party_id)} به ${names.get(l.to_party_id)} — ارزش ${formatToman(l.value_rials)}${l.due_day ? ` — سررسید ${showDay(l.due_day)}` : ''}${ret}${l.condition_text ? ` — شرط: ${l.condition_text}` : ''}`;
+    return `${(i + 1).toLocaleString('fa-IR')}. ${LEG_KIND_TEXT[l.kind]}: ${l.title}${share} — از ${names.get(l.from_party_id)} به ${names.get(l.to_party_id)} — ارزش ${formatToman(l.value_rials)}${fxText(l)}${l.due_day ? ` — سررسید ${showDay(l.due_day)}` : ''}${ret}${l.condition_text ? ` — شرط: ${l.condition_text}` : ''}`;
   }).join('\n');
   const guarantees = (await deps.db.q.selectFrom('guarantees').select(['party_id', 'kind', 'amount_rials']).where('deal_id', '=', dealId).where('status', '=', 'held').execute())
     .map((g) => `- ${GUARANTEE_TEXT[g.kind]} از ${names.get(g.party_id)} به مبلغ ${formatToman(g.amount_rials)}`).join('\n') || '- (هنوز ثبت نشده)';

@@ -17,9 +17,10 @@ import { formatToman } from '../../../../shared/money.ts';
 import { showDay } from '../../../../shared/time.ts';
 import type { CaseData } from '../CaseShow.tsx';
 
-interface Line { id: number; kind: 'offering' | 'asset' | 'cash'; side: 'give' | 'take'; offeringId: number | null; assetId: number | null; shareBp: number | null; title: string; unit: string | null; qtyX100: number; listPriceRials: number; discountBp: number; maxDiscountBp: number; totalRials: number; overCap: boolean }
+interface Line { id: number; kind: 'offering' | 'asset' | 'cash'; side: 'give' | 'take'; offeringId: number | null; assetId: number | null; shareBp: number | null; title: string; unit: string | null; qtyX100: number; listPriceRials: number; discountBp: number; maxDiscountBp: number; totalRials: number; overCap: boolean; options: string | null; optionIds: number[] }
 export interface Proforma { id: number; caseId: number; partyId: number; partyName: string; priceMode: string; status: string; validUntil: string | null; body: string | null; sha256: string | null; rejectReason: string | null; mine: boolean; lines: Line[]; giveRials: number; takeRials: number; balanceRials: number }
-interface MenuItem { id: number; title: string; kind: string; unit: string | null; section: string; supplierName: string; priceRials: number | null; maxDiscountBp: number; photoId: number | null }
+interface MenuItem { id: number; title: string; kind: string; unit: string | null; section: string; supplierName: string; priceRials: number | null; maxDiscountBp: number; photoId: number | null; options: MenuOption[] }
+interface MenuOption { id: number; groupName: string; label: string; deltaBp: number }
 interface Menu { priceMode: string; items: MenuItem[]; assets: { id: number; title: string; kind: string; baseValueRials: number; freeBp: number }[] }
 interface Row { id: number; status: string; partyName: string; giveRials: number; takeRials: number; validUntil: string | null }
 
@@ -108,6 +109,7 @@ function MenuBoard(props: { p: Proforma; onChange: () => void }) {
   const menu = useLoad(() => get<Menu>('proformas.menu', { id: props.p.id }), [props.p.id]);
   const [tab, setTab] = useState('goods');
   const [search, setSearch] = useState('');
+  const [picking, setPicking] = useState<MenuItem | null>(null);
   const toast = useToast();
   const setLine = async (body: Record<string, unknown>) => {
     try { await post('proformas.line', { id: props.p.id }, body); props.onChange(); }
@@ -115,7 +117,8 @@ function MenuBoard(props: { p: Proforma; onChange: () => void }) {
   };
   if (menu.error) return <ErrorBox message={menu.error} retry={menu.reload} />;
   if (!menu.data) return <Skeleton lines={6} />;
-  const inCart = new Map(props.p.lines.filter((l) => l.offeringId).map((l) => [l.offeringId!, l]));
+  const inCart = new Map(props.p.lines.filter((l) => l.offeringId && !l.optionIds.length).map((l) => [l.offeringId!, l]));
+  const withOptions = (id: number) => props.p.lines.filter((l) => l.offeringId === id && l.optionIds.length).reduce((s, l) => s + l.qtyX100 / 100, 0);
   const items = menu.data.items.filter((i) => i.kind === tab && (!search || `${i.title} ${i.section} ${i.supplierName}`.includes(search)));
   const sections = [...new Set(items.map((i) => i.section))];
   return (
@@ -129,16 +132,49 @@ function MenuBoard(props: { p: Proforma; onChange: () => void }) {
           <section key={s}>
             <h3 className="mb-2 text-sm font-bold text-muted">{s}</h3>
             <div className="grid gap-2 md:grid-cols-2">
-              {items.filter((i) => i.section === s).map((i) => <MenuCard key={i.id} i={i} line={inCart.get(i.id)} onQty={(qty) => void setLine({ kind: 'offering', offeringId: i.id, qty, discountBp: inCart.get(i.id)?.discountBp ?? 0 })} />)}
+              {items.filter((i) => i.section === s).map((i) => i.options.length
+                ? <MenuCard key={i.id} i={i} count={withOptions(i.id)} onPick={() => setPicking(i)} />
+                : <MenuCard key={i.id} i={i} line={inCart.get(i.id)} onQty={(qty) => void setLine({ kind: 'offering', offeringId: i.id, qty, discountBp: inCart.get(i.id)?.discountBp ?? 0 })} />)}
             </div>
           </section>
         ))}
+      {picking && <OptionsDialog i={picking} onClose={() => setPicking(null)} onAdd={async (optionIds) => { await setLine({ kind: 'offering', offeringId: picking.id, qty: 1 + (props.p.lines.find((l) => l.offeringId === picking.id && l.optionIds.join() === [...optionIds].sort((a, b) => a - b).join())?.qtyX100 ?? 0) / 100, optionIds }); setPicking(null); }} />}
     </div>
   );
 }
 
-function MenuCard(props: { i: MenuItem; line?: Line; onQty: (qty: number) => void }) {
-  const qty = props.line ? props.line.qtyX100 / 100 : 0;
+/** Picks one option per group for an item; the price shown follows the picks. */
+function OptionsDialog(props: { i: MenuItem; onClose: () => void; onAdd: (optionIds: number[]) => Promise<void> }) {
+  const groups = [...new Set(props.i.options.map((o) => o.groupName))];
+  const [pick, setPick] = useState<Record<string, number>>({});
+  const [busy, setBusy] = useState(false);
+  const delta = Object.values(pick).reduce((s, id) => s + (props.i.options.find((o) => o.id === id)?.deltaBp ?? 0), 0);
+  const price = props.i.priceRials != null ? Math.round((props.i.priceRials * (10000 + delta)) / 10000) : null;
+  return (
+    <Dialog open title={props.i.title} onClose={props.onClose}>
+      <div className="space-y-3">
+        {groups.map((g) => (
+          <div key={g} role="radiogroup" aria-label={g}>
+            <p className="mb-1 text-sm font-semibold">{g}</p>
+            <div className="flex flex-wrap gap-2">
+              {props.i.options.filter((o) => o.groupName === g).map((o) => (
+                <button key={o.id} type="button" role="radio" aria-checked={pick[g] === o.id} onClick={() => setPick((x) => { const n = { ...x }; if (n[g] === o.id) delete n[g]; else n[g] = o.id; return n; })}
+                  className={cx('press min-h-11 rounded-ctl border px-3 text-sm', pick[g] === o.id ? 'border-brand bg-brand-soft text-brand' : 'border-line')}>
+                  {o.label}{o.deltaBp ? ` (${o.deltaBp > 0 ? '+' : '−'}${fa(Math.abs(o.deltaBp) / 100)}٪)` : ''}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        {price != null && <p className="text-sm">قیمت: {formatToman(price)}{props.i.unit ? ` / ${props.i.unit}` : ''}</p>}
+        <Button busy={busy} onClick={async () => { setBusy(true); try { await props.onAdd(Object.values(pick)); } finally { setBusy(false); } }}>گذاشتن در سبد</Button>
+      </div>
+    </Dialog>
+  );
+}
+
+function MenuCard(props: { i: MenuItem; line?: Line; onQty?: (qty: number) => void; count?: number; onPick?: () => void }) {
+  const qty = props.onPick ? props.count ?? 0 : props.line ? props.line.qtyX100 / 100 : 0;
   const priced = props.i.priceRials != null;
   return (
     <div data-menu-item={props.i.title} className={cx('flex items-center gap-3 rounded-card border bg-surface p-3', qty ? 'border-brand' : 'border-line')}>
@@ -148,13 +184,15 @@ function MenuCard(props: { i: MenuItem; line?: Line; onQty: (qty: number) => voi
         <p className="text-xs text-muted">{props.i.supplierName}</p>
         <p className="mt-1 text-sm">{priced ? <>{formatToman(props.i.priceRials!)}{props.i.unit ? ` / ${props.i.unit}` : ''}</> : <span className="text-warn">قیمت ندارد</span>}</p>
       </div>
-      {priced && (qty ? (
+      {priced && props.onPick ? (
+        <button type="button" aria-label={`افزودن ${props.i.title}`} className="press flex min-h-11 items-center gap-1 rounded-ctl bg-brand px-3 text-on-brand" onClick={props.onPick}><Icon of="add" />{qty ? fa(qty) : 'گزینه‌ها'}</button>
+      ) : priced && props.onQty && (qty ? (
         <div className="flex items-center gap-1">
-          <button type="button" aria-label="یکی کمتر" className="press grid size-11 place-items-center rounded-ctl border border-line" onClick={() => props.onQty(Math.max(0, qty - 1))}><Icon of="minus" /></button>
+          <button type="button" aria-label="یکی کمتر" className="press grid size-11 place-items-center rounded-ctl border border-line" onClick={() => props.onQty!(Math.max(0, qty - 1))}><Icon of="minus" /></button>
           <span className="min-w-8 text-center font-bold">{fa(qty)}</span>
-          <button type="button" aria-label="یکی بیشتر" className="press grid size-11 place-items-center rounded-ctl border border-brand text-brand" onClick={() => props.onQty(qty + 1)}><Icon of="add" /></button>
+          <button type="button" aria-label="یکی بیشتر" className="press grid size-11 place-items-center rounded-ctl border border-brand text-brand" onClick={() => props.onQty!(qty + 1)}><Icon of="add" /></button>
         </div>
-      ) : <button type="button" aria-label={`افزودن ${props.i.title}`} className="press grid size-11 place-items-center rounded-ctl bg-brand text-on-brand" onClick={() => props.onQty(1)}><Icon of="add" /></button>)}
+      ) : <button type="button" aria-label={`افزودن ${props.i.title}`} className="press grid size-11 place-items-center rounded-ctl bg-brand text-on-brand" onClick={() => props.onQty!(1)}><Icon of="add" /></button>)}
     </div>
   );
 }
@@ -230,6 +268,7 @@ function Cart(props: { p: Proforma; onChange: () => void }) {
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="font-semibold">{l.title}</p>
+              {l.options && <p className="text-xs">{l.options}</p>}
               <p className="text-xs text-muted">{l.side === 'take' ? 'طرف می‌دهد' : 'طرف می‌گیرد'}{l.kind === 'offering' ? ` · ${fa(l.qtyX100 / 100)} × ${formatToman(l.listPriceRials)}` : ''}</p>
             </div>
             <Money rials={l.totalRials} />
@@ -237,7 +276,7 @@ function Cart(props: { p: Proforma; onChange: () => void }) {
           {l.kind === 'offering' && (
             <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="تخفیف">
               {[0, l.maxDiscountBp, l.maxDiscountBp + 500].filter((d, i, a) => a.indexOf(d) === i && d <= 5000).map((d) => (
-                <button key={d} type="button" aria-pressed={l.discountBp === d} onClick={() => void send(() => post('proformas.line', { id: props.p.id }, { kind: 'offering', offeringId: l.offeringId, qty: l.qtyX100 / 100, discountBp: d }))}
+                <button key={d} type="button" aria-pressed={l.discountBp === d} onClick={() => void send(() => post('proformas.line', { id: props.p.id }, { kind: 'offering', offeringId: l.offeringId, qty: l.qtyX100 / 100, discountBp: d, optionIds: l.optionIds }))}
                   className={cx('press min-h-11 rounded-ctl border px-3 text-sm', l.discountBp === d ? 'border-brand bg-brand-soft text-brand' : 'border-line')}>
                   {d === 0 ? 'بی‌تخفیف' : `${fa(d / 100)}٪`}{d > l.maxDiscountBp ? ' (تأیید مالی)' : ''}
                 </button>

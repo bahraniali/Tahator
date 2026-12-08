@@ -39,6 +39,7 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 4. Hosting and backup provider; domain; Bale bot token.
 
 ## Log
+- 2026-12-08 0.3 phase 4b (0026): currencies with finance's rate of the day (prices and deal legs in USD/EUR/AED, «تسویهٔ ارزی» posts the difference), and menu item options that move the quoted price.
 - 2026-12-08 0.3 phase 4a (0025): files with labels, CAD types by first bytes, 85 MB raw upload, plans inherited by floor, menu photos; project wizard with floor table and a project page.
 - 2026-12-08 0.3 phase 3 (0024): Settings → «نقش‌ها» makes new roles (copy from a ready role, tick permissions, sensitive ones marked) and changes or resets a ready role's permissions; resolved per request.
 - 2026-12-08 0.3 phase 2 (0023): Settings → «قراردادها» (templates and clauses, versions approved by a second person), «فهرست قیمت» (prices.write), case tab «پیش‌فاکتور» as a menu with cart and balance; the party accepts or rejects in the portal; accepted → deal legs.

@@ -2,11 +2,15 @@
 
 - `client/src/Components/CategoryPicker.tsx` — Picks a category from the fixed tree in two taps — exports: CategoryNode, loadCategories, CategoryPicker
   - calls: categories.list
+- `client/src/Components/Currency.tsx` — Foreign amounts in forms — exports: CurrencyRow, RIAL, useCurrencies, toMinor, AmountField
+  - calls: currencies.list
 - `client/src/Components/Files.tsx` — Files of one record — exports: fileToBase64, Files
   - calls: documents.download, documents.list
 - `client/src/Components/NewMenu.tsx` — «+ جدید» — exports: newItemsFor, NewMenu
 - `client/src/Components/Obligation.tsx` — One obligation as a card, used on the case page, the inspector's page and the portal — exports: Obligation, ObligationCard
   - calls: disputes.open, documents.download, obligations.review
+- `client/src/Components/OfferingOptions.tsx` — Options of a catalog item (رنگ، ابعاد، برند…) — exports: OfferingOptions, OptionsFold
+  - calls: options.active, options.add, options.list
 - `client/src/Components/QuickCreate.tsx` — Make a party or a project without leaving the form you are in — exports: PartyOpt, NewParty, NewProject, PartyPicker, ProjectPicker
   - calls: parties.create, parties.list, projects.create, projects.list
 - `client/src/Components/Shell.tsx` — The frame around every page — exports: Brand, BrandMark, Shell
@@ -24,6 +28,8 @@
   - calls: categories.active, categories.add
 - `client/src/Pages/ContractLibrary.tsx` — Settings → «قراردادها» — exports: ContractLibrary
   - calls: library.clause, library.clauseVersion, library.decide, library.template
+- `client/src/Pages/Currencies.tsx` — Settings → «واحدهای پول» — exports: Currencies
+  - calls: currencies.active, currencies.add, currencies.rate
 - `client/src/Pages/Disputes.tsx` — Disputes — exports: Disputes, DisputeShow
   - calls: disputes.bundle, disputes.candidates, disputes.close, disputes.open, disputes.resolve
 - `client/src/Pages/Inspect.tsx` — The inspector's phone page — exports: Inspect
@@ -63,7 +69,7 @@
 - `client/src/Pages/case/ContractPanel.tsx` — The contract tab — exports: ContractPanel
   - calls: contracts.amend, contracts.draft, contracts.register, contracts.sign
 - `client/src/Pages/case/DealPanel.tsx` — The deal tab — exports: Leg, DealData, useDeal, DealPanel
-  - calls: assets.list, cases.child, deals.addLeg, deals.balance, deals.committee, deals.create, deals.forCase, deals.guarantee, deals.lockAssets, deals.removeLeg, deals.valuation, guarantees.release, intermediary.full, intermediary.guarantee
+  - calls: assets.list, cases.child, deals.addLeg, deals.balance, deals.committee, deals.create, deals.forCase, deals.guarantee, deals.lockAssets, deals.removeLeg, deals.valuation, guarantees.release, intermediary.full, intermediary.guarantee, legs.fxSettle
 - `client/src/Pages/case/ObligationsPanel.tsx` — The obligations tab of a case — exports: ObligationsPanel
   - calls: deals.retention, obligations.forCase
 - `client/src/Pages/case/ProformaPanel.tsx` — The case's «پیش‌فاکتور» tab, built like ordering from a menu — exports: Proforma, ProformaPanel

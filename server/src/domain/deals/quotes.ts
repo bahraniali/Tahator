@@ -12,6 +12,7 @@ import { ensure, Forbidden, NotFound } from '../../lib/errors.ts';
 import { idOf } from '../../db/db.ts';
 import { sha256 } from '../../lib/crypto.ts';
 import { assertCaseVisible, caseEvent, getCaseRow, joinCase } from '../board/cases.ts';
+import { optionsOf, pickOptions } from '../catalog/options.ts';
 import { pricesOn } from '../catalog/prices.ts';
 import { freeShareBp } from '../projects/projects.ts';
 import { addLeg, createDeal, dealOfCase } from './deals.ts';
@@ -21,7 +22,7 @@ import { addDays, showDay } from '../../../../shared/time.ts';
 import { sql } from 'kysely';
 
 export type QuoteStatus = 'draft' | 'needs_approval' | 'sent' | 'accepted' | 'rejected' | 'withdrawn' | 'converted';
-export interface LineInput { kind: 'offering' | 'asset' | 'cash'; side?: 'give' | 'take'; offeringId?: number; assetId?: number; shareBp?: number; qty?: number; discountBp?: number; amountRials?: number; title?: string }
+export interface LineInput { kind: 'offering' | 'asset' | 'cash'; side?: 'give' | 'take'; offeringId?: number; assetId?: number; shareBp?: number; qty?: number; discountBp?: number; amountRials?: number; title?: string; optionIds?: number[] }
 
 async function quoteRow(deps: Deps, id: number) {
   const q = await deps.db.q.selectFrom('proformas').selectAll().where('id', '=', id).executeTakeFirst();
@@ -56,6 +57,7 @@ export async function quoteMenu(deps: Deps, actor: Actor, quoteId: number) {
     .select(['o.id', 'o.title', 'o.kind', 'o.unit', 'o.category', 'k.parent_id as topId', 's.name as supplierName', 'o.supplier_party_id as supplierPartyId'])
     .where('o.active', '=', 1).where('o.supplier_party_id', '<>', q.party_id).orderBy('o.category').orderBy('o.title').execute();
   const prices = await pricesOn(deps, items.map((i) => i.id));
+  const options = await optionsOf(deps, items.map((i) => i.id));
   const tops = new Map((await deps.db.q.selectFrom('categories').select(['id', 'name']).where('parent_id', 'is', null).execute()).map((t) => [t.id, t.name]));
   const assets = await deps.db.q.selectFrom('assets').select(['id', 'title', 'kind', 'base_value_rials as baseValueRials']).where('owner_party_id', '=', q.party_id).orderBy('id').execute();
   const photos = new Map(items.length ? (await deps.db.q.selectFrom('documents').select(['owner_id', sql<number>`MIN(id)`.as('id')])
@@ -66,7 +68,7 @@ export async function quoteMenu(deps: Deps, actor: Actor, quoteId: number) {
     items: items.map((i) => {
       const p = prices.get(i.id);
       const price = p ? (q.pricing === 'cash' ? p.cashPriceRials ?? p.barterPriceRials : p.barterPriceRials ?? p.cashPriceRials) : null;
-      return { id: i.id, title: i.title, kind: i.kind, unit: i.unit, section: (i.topId && tops.get(i.topId)) || i.category, supplierName: i.supplierName, priceRials: price, maxDiscountBp: p?.maxDiscountBp ?? 0, photoId: photos.get(i.id) ?? null };
+      return { id: i.id, title: i.title, kind: i.kind, unit: i.unit, section: (i.topId && tops.get(i.topId)) || i.category, supplierName: i.supplierName, priceRials: price, maxDiscountBp: p?.maxDiscountBp ?? 0, photoId: photos.get(i.id) ?? null, options: options.get(i.id) ?? [] };
     }),
     assets: await Promise.all(assets.map(async (a) => ({ ...a, freeBp: await freeShareBp(deps, a.id) }))),
   };
@@ -81,7 +83,7 @@ export async function getQuote(deps: Deps, actor: Actor, id: number) {
   await assertCaseVisible(deps, actor, await getCaseRow(deps, q.case_id));
   const lines = await deps.db.q.selectFrom('proforma_lines')
     .select(['id', 'kind', 'side', 'offering_id as offeringId', 'asset_id as assetId', 'share_bp as shareBp', 'title', 'unit', 'qty_x100 as qtyX100',
-      'list_price_rials as listPriceRials', 'discount_bp as discountBp', 'max_discount_bp as maxDiscountBp', 'total_rials as totalRials'])
+      'list_price_rials as listPriceRials', 'discount_bp as discountBp', 'max_discount_bp as maxDiscountBp', 'total_rials as totalRials', 'options', 'option_ids as optionIds'])
     .where('quote_id', '=', id).orderBy('id').execute();
   const party = await deps.db.q.selectFrom('parties').select('name').where('id', '=', q.party_id).executeTakeFirstOrThrow();
   const give = lines.filter((l) => l.side === 'give').reduce((s, l) => s + l.totalRials, 0);
@@ -90,7 +92,7 @@ export async function getQuote(deps: Deps, actor: Actor, id: number) {
     id: q.id, caseId: q.case_id, partyId: q.party_id, partyName: party.name, priceMode: q.pricing, status: q.status as QuoteStatus,
     validUntil: q.valid_until, note: q.note, body: actor.kind === 'party' || q.status !== 'draft' ? q.body : null, sha256: q.sha256,
     sentAt: q.sent_at, decidedAt: q.decided_at, rejectReason: q.reject_reason, mine: q.created_by === actor.userId,
-    lines: lines.map((l) => ({ ...l, overCap: l.discountBp > l.maxDiscountBp })),
+    lines: lines.map((l) => ({ ...l, optionIds: l.optionIds ? l.optionIds.split(',').map(Number) : [], overCap: l.discountBp > l.maxDiscountBp })),
     giveRials: give, takeRials: take, balanceRials: give - take,
   };
 }
@@ -135,7 +137,11 @@ export async function setQuoteLine(deps: Deps, actor: Actor, quoteId: number, in
       const qty = input.qty ?? 1;
       ensure(Number.isFinite(qty) && qty >= 0 && qty <= 1_000_000, 'تعداد درست نیست.', 'qty');
       const qtyX100 = Math.round(qty * 100);
-      const old = await deps.db.q.selectFrom('proforma_lines').select('id').where('quote_id', '=', quoteId).where('offering_id', '=', input.offeringId!).executeTakeFirst();
+      const opts = await pickOptions(deps, input.offeringId!, (input.optionIds ?? []).map(Number));
+      // the same item with other options is a separate line
+      let oq = deps.db.q.selectFrom('proforma_lines').select('id').where('quote_id', '=', quoteId).where('offering_id', '=', input.offeringId!);
+      oq = opts.ids ? oq.where('option_ids', '=', opts.ids) : oq.where('option_ids', 'is', null);
+      const old = await oq.executeTakeFirst();
       if (qtyX100 === 0) {
         if (old) await deps.db.q.deleteFrom('proforma_lines').where('id', '=', old.id).execute();
       } else {
@@ -143,13 +149,14 @@ export async function setQuoteLine(deps: Deps, actor: Actor, quoteId: number, in
         ensure(o && o.active, 'این قلم در منو نیست.', 'offeringId');
         ensure(o.supplier_party_id !== q.party_id, 'قلمِ خود این طرف را نمی‌شود به او پیشنهاد داد.', 'offeringId');
         const p = (await pricesOn(deps, [o.id])).get(o.id);
-        const list = p ? (q.pricing === 'cash' ? p.cashPriceRials ?? p.barterPriceRials : p.barterPriceRials ?? p.cashPriceRials) : null;
-        ensure(list, 'این قلم هنوز در فهرست قیمت مالی نیست.', 'offeringId');
+        const base = p ? (q.pricing === 'cash' ? p.cashPriceRials ?? p.barterPriceRials : p.barterPriceRials ?? p.cashPriceRials) : null;
+        ensure(base, 'این قلم هنوز در فهرست قیمت مالی نیست.', 'offeringId');
+        const list = Math.round((base * (10000 + opts.deltaBp)) / 10000);
         const total = Math.round((list * qtyX100 * (10000 - discount)) / 1_000_000);
         ensure(isValidRials(total), 'مبلغ از سقف بیشتر است.', 'qty');
         const row = { list_price_rials: list, qty_x100: qtyX100, discount_bp: discount, max_discount_bp: p!.maxDiscountBp, price_id: p!.priceId, total_rials: total };
         if (old) { await deps.db.q.updateTable('proforma_lines').set(row).where('id', '=', old.id).execute(); id = old.id; }
-        else id = idOf(await deps.db.q.insertInto('proforma_lines').values({ quote_id: quoteId, kind: 'offering', side: 'give', offering_id: o.id, title: o.title, unit: o.unit, created_at: nowIso(deps), ...row }).executeTakeFirstOrThrow());
+        else id = idOf(await deps.db.q.insertInto('proforma_lines').values({ quote_id: quoteId, kind: 'offering', side: 'give', offering_id: o.id, title: o.title, unit: o.unit, options: opts.text, option_ids: opts.ids, created_at: nowIso(deps), ...row }).executeTakeFirstOrThrow());
       }
     } else if (input.kind === 'asset') {
       ensure(input.assetId, 'دارایی را انتخاب کنید.', 'assetId');
@@ -198,7 +205,7 @@ async function renderQuote(deps: Deps, id: number): Promise<string> {
   const party = await deps.db.q.selectFrom('parties').select('name').where('id', '=', q.party_id).executeTakeFirstOrThrow();
   const lines = await deps.db.q.selectFrom('proforma_lines').selectAll().where('quote_id', '=', id).orderBy('id').execute();
   const fa = (n: number) => n.toLocaleString('fa-IR', { maximumFractionDigits: 2 });
-  const text = (l: (typeof lines)[number], i: number) => `${fa(i + 1)}. ${l.title}${l.kind === 'offering' ? ` — ${fa(l.qty_x100 / 100)} ${l.unit ?? 'عدد'} × ${formatToman(l.list_price_rials)}${l.discount_bp ? ` — تخفیف ${fa(l.discount_bp / 100)}٪` : ''}` : ''} — ${formatToman(l.total_rials)}`;
+  const text = (l: (typeof lines)[number], i: number) => `${fa(i + 1)}. ${l.title}${l.options ? ` (${l.options})` : ''}${l.kind === 'offering' ? ` — ${fa(l.qty_x100 / 100)} ${l.unit ?? 'عدد'} × ${formatToman(l.list_price_rials)}${l.discount_bp ? ` — تخفیف ${fa(l.discount_bp / 100)}٪` : ''}` : ''} — ${formatToman(l.total_rials)}`;
   const give = lines.filter((l) => l.side === 'give');
   const take = lines.filter((l) => l.side === 'take');
   const block = `آنچه می‌گیرید:\n${give.map(text).join('\n') || '—'}\n\nآنچه می‌دهید:\n${take.map(text).join('\n') || '—'}`;
@@ -275,7 +282,7 @@ export async function convertQuote(deps: Deps, actor: Actor, id: number): Promis
   const q = await quoteRow(deps, id);
   ensure(q.status === 'accepted', 'فقط پیش‌فاکتور پذیرفته‌شده به معامله تبدیل می‌شود.', 'form');
   const lines = await deps.db.q.selectFrom('proforma_lines as l').leftJoin('offerings as o', 'o.id', 'l.offering_id')
-    .select(['l.id', 'l.kind', 'l.side', 'l.offering_id', 'l.asset_id', 'l.share_bp', 'l.title', 'l.unit', 'l.qty_x100', 'l.total_rials', 'o.supplier_party_id', 'o.kind as offering_kind'])
+    .select(['l.id', 'l.kind', 'l.side', 'l.offering_id', 'l.asset_id', 'l.share_bp', 'l.title', 'l.unit', 'l.qty_x100', 'l.total_rials', 'l.options', 'o.supplier_party_id', 'o.kind as offering_kind'])
     .where('l.quote_id', '=', id).orderBy('l.id').execute();
   const suppliers = [...new Set(lines.filter((l) => l.supplier_party_id).map((l) => l.supplier_party_id!))];
   for (const s of suppliers) await joinCase(deps, actor, q.case_id, s, 'supplier');
@@ -300,7 +307,7 @@ export async function convertQuote(deps: Deps, actor: Actor, id: number): Promis
           await deps.db.q.updateTable('deal_legs').set({ value_rials: v }).where('id', '=', x.id).execute();
         }
       }
-      else await addLeg(deps, actor, dealId, { fromPartyId: l.supplier_party_id!, toPartyId: q.party_id, offeringId: l.offering_id!, quantity: qty, unit: l.unit ?? undefined, valueRials: l.total_rials });
+      else await addLeg(deps, actor, dealId, { fromPartyId: l.supplier_party_id!, toPartyId: q.party_id, offeringId: l.offering_id!, quantity: qty, unit: l.unit ?? undefined, valueRials: l.total_rials, ...(l.options ? { title: `${l.title} (${l.options})` } : {}) });
     } else if (l.kind === 'asset') {
       await addLeg(deps, actor, dealId, { fromPartyId: q.party_id, toPartyId: counter, kind: 'asset_share', assetId: l.asset_id!, shareBp: l.share_bp!, valueRials: l.total_rials });
     } else {

@@ -20,13 +20,14 @@ import { isValidRials, FULL_SHARE_BP } from '../../../../shared/money.ts';
 import { filterAsync, mapAsync, everyAsync } from '../../lib/async.ts';
 import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
+import { convert } from '../ledger/currencies.ts';
 
 export type LegKind = 'goods' | 'service' | 'cash' | 'asset_share' | 'credit';
 export type DealKind = 'barter' | 'purchase' | 'buy_share' | 'guarantee' | 'full_intermediary';
 export type ValuationMethod = 'fixed' | 'indexed' | 'area';
 
 export interface DealRow { id: number; case_id: number; kind: DealKind; valuation_method: ValuationMethod; index_name: string | null; index_base: number | null; status: string; linked_deal_id: number | null; created_at: string }
-export interface LegRow { id: number; deal_id: number; from_party_id: number; to_party_id: number; kind: LegKind; title: string; offering_id: number | null; asset_id: number | null; share_bp: number | null; quantity: number | null; unit: string | null; area_m2_x100: number | null; value_rials: number; due_day: string | null; condition_text: string | null; auto_balance: number }
+export interface LegRow { id: number; deal_id: number; from_party_id: number; to_party_id: number; kind: LegKind; title: string; offering_id: number | null; asset_id: number | null; share_bp: number | null; quantity: number | null; unit: string | null; area_m2_x100: number | null; value_rials: number; due_day: string | null; condition_text: string | null; auto_balance: number; currency?: string | null; amount_minor?: number | null; rate_rials?: number | null; settle_rate_rials?: number | null }
 
 const DEAL_COLUMNS = ['id', 'case_id', 'kind', 'valuation_method', 'index_name', 'index_base', 'status', 'linked_deal_id', 'created_at'] as const;
 
@@ -93,7 +94,7 @@ export async function createDeal(deps: Deps, actor: Actor, caseId: number, input
   });
 }
 
-export interface LegInput { fromPartyId: number; toPartyId: number; kind?: LegKind; title?: string; offeringId?: number; assetId?: number; shareBp?: number; quantity?: number; unit?: string; areaM2?: number; valueRials?: number; dueDay?: string; condition?: string }
+export interface LegInput { currency?: string; amountMinor?: number; fromPartyId: number; toPartyId: number; kind?: LegKind; title?: string; offeringId?: number; assetId?: number; shareBp?: number; quantity?: number; unit?: string; areaM2?: number; valueRials?: number; dueDay?: string; condition?: string }
 
 /** Adds a leg (or, for a package offering, one leg per line). Returns the new leg ids. */
 export async function addLeg(deps: Deps, actor: Actor, dealId: number, input: LegInput): Promise<number[]> {
@@ -108,10 +109,14 @@ export async function addLeg(deps: Deps, actor: Actor, dealId: number, input: Le
       if (pid !== platform || d.kind !== 'full_intermediary') await assertCaseParty(deps, c.id, pid, field);
     }
     if (input.dueDay !== undefined) ensure(/^\d{4}-\d{2}-\d{2}$/.test(input.dueDay), 'تاریخ سررسید را به شکل ۲۰۲۷-۰۳-۲۰ بنویسید.', 'dueDay');
+    // a foreign-currency amount is booked in rials at today's rate and keeps the amount and the rate (0026)
+    const fx = input.currency ? await convert(deps, input.currency, input.amountMinor ?? 0) : null;
+    if (fx) input = { ...input, valueRials: fx.rials };
     const insert = async (kind: LegKind, title: string, valueRials: number, extra: Partial<LegRow> = {}) => idOf(await deps.db.q.insertInto('deal_legs').values({
       deal_id: dealId, from_party_id: input.fromPartyId, to_party_id: input.toPartyId, kind, title, offering_id: extra.offering_id ?? null, asset_id: extra.asset_id ?? null,
       share_bp: extra.share_bp ?? null, quantity: input.quantity ?? null, unit: input.unit ?? null, area_m2_x100: extra.area_m2_x100 ?? null, value_rials: valueRials,
       due_day: input.dueDay ?? null, condition_text: input.condition?.trim() || null, auto_balance: extra.auto_balance ?? 0, created_at: nowIso(deps),
+      currency: fx ? fx.currency.code : null, amount_minor: fx ? input.amountMinor! : null, rate_rials: fx ? fx.rate : null,
     }).executeTakeFirstOrThrow());
 
     if (input.offeringId) {
@@ -365,6 +370,7 @@ export async function getDealForCase(deps: Deps, actor: Actor, caseId: number) {
     legs: legs.map((l) => ({
       id: l.id, fromPartyId: l.from_party_id, fromName: l.from_name, toPartyId: l.to_party_id, toName: l.to_name, kind: l.kind as LegKind, title: l.title, offeringId: l.offering_id,
       assetId: l.asset_id, assetTitle: l.asset_title, shareBp: l.share_bp, areaM2x100: l.area_m2_x100, quantity: l.quantity, unit: l.unit, valueRials: l.value_rials, dueDay: l.due_day, condition: l.condition_text, autoBalance: !!l.auto_balance,
+      currency: l.currency, amountMinor: l.amount_minor, rateRials: l.rate_rials, settleRateRials: l.settle_rate_rials,
     })),
     balance: await dealBalance(deps, id),
     limitWarnings: d ? await limitBreaches(deps, id) : [],
