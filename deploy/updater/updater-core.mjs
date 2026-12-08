@@ -12,6 +12,7 @@
  */
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { RELEASE_FILES, VERSION_RE, compareVersions, publicKeys, verifyRelease } from './release-lib.mjs';
 
 export const SLOTS = ['blue', 'green'];
@@ -39,8 +40,13 @@ function addHistory(state, entry) {
   state.history = [entry, ...state.history].slice(0, HISTORY_MAX);
 }
 
-function addRejected(state, name, reason, at) {
-  state.rejected = [{ name, reason, at }, ...state.rejected.filter((r) => r.name !== name)].slice(0, 20);
+function addRejected(state, name, reason, at, keys) {
+  state.rejected = [{ name, reason, at, ...(keys ? { keys } : {}) }, ...state.rejected.filter((r) => r.name !== name)].slice(0, 20);
+}
+
+/** A short fingerprint of the trusted keys file, so a release refused under old keys is checked again once the keys change. */
+function keysPrint(pem) {
+  return createHash('sha256').update(pem).digest('hex').slice(0, 16);
 }
 
 /** Moves a verified release folder into the store and lists it as available. */
@@ -64,13 +70,15 @@ export async function fetchFromGithub(sys, cfg, state) {
     if (!existsSync(mirror)) await sys.run('git', ['clone', '--quiet', '--bare', '--single-branch', '--branch', 'releases', cfg.gitUrl, mirror]);
     else await sys.run('git', ['--git-dir', mirror, 'fetch', '--quiet', 'origin', '+refs/heads/releases:refs/heads/releases']);
     const names = (await sys.run('git', ['--git-dir', mirror, 'ls-tree', '--name-only', 'releases'])).split('\n').filter((n) => VERSION_RE.test(n));
+    const pem = readFileSync(cfg.keysFile, 'utf8');
+    const print = keysPrint(pem);
     for (const v of names) {
-      if (state.available.some((a) => a.version === v) || state.rejected.some((r) => r.name === `github:${v}`)) continue;
+      if (state.available.some((a) => a.version === v) || state.rejected.some((r) => r.name === `github:${v}` && r.keys === print)) continue;
       const tmp = mkdtempSync(join(cfg.storeDir, 'in-'));
       await sys.run('sh', ['-c', `git --git-dir "$1" archive releases "$2" | tar -x -C "$3" --strip-components=1 --no-same-owner`, 'sh', mirror, v, tmp]);
-      const r = verifyRelease(tmp, readFileSync(cfg.keysFile, 'utf8'), v);
-      if (r.ok) accept(cfg, state, tmp, r, 'github', at);
-      else { rmSync(tmp, { recursive: true, force: true }); addRejected(state, `github:${v}`, r.reason, at); }
+      const r = verifyRelease(tmp, pem, v);
+      if (r.ok) { accept(cfg, state, tmp, r, 'github', at); state.rejected = state.rejected.filter((x) => x.name !== `github:${v}`); }
+      else { rmSync(tmp, { recursive: true, force: true }); addRejected(state, `github:${v}`, r.reason, at, print); }
     }
     state.github = { ok: true, at };
   } catch (e) {
