@@ -67,3 +67,4 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 - 2026-12-07 corner ladder (0019): cards 20 px, buttons, fields and rows 12 px, only pills and switches round; pastel day tried and turned down (PR 10 closed).
 - 2026-12-07 step ج: phone setup page (deploy/setup/server-setup.html) makes the user-data text; first boot pairs in Bale, asks for the deploy key, installs the newest signed release; /setup takes the Bale code and makes the admin. Tested without a real server. Next: «نسخه بساز» then the first real server.
 - 2026-12-07 first real server (ParsPack, Ubuntu 24.04): 0.1.0 stopped at Nginx (http2 on needs 1.25.1) and the slot folder was 0700; fixed in 0.1.1; install.sh tried end to end in a container with a stub systemctl.
+- 2026-12-08 0.3.0 (phases 1–7) asked with «نسخه بساز»; the first CI gate failed on the runner (no mariadb-dump, no git identity in the publish test); fixed, then the release workflow was run again.

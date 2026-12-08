@@ -69,8 +69,10 @@ test('publish appends to the releases branch, tags the commit, and refuses the s
   mkdirSync(join(repo, 'deploy'));
   writeFileSync(join(repo, 'deploy/release-keys.pem'), publicKey.export({ type: 'spki', format: 'pem' }));
   writeFileSync(join(repo, '.gitignore'), 'release-out/\n');
+  g(['config', 'user.name', 't'], repo); // the publish script tags and commits here; a CI runner has no global identity
+  g(['config', 'user.email', 't@t'], repo);
   g(['add', '-A'], repo);
-  g(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'one'], repo);
+  g(['commit', '-qm', 'one'], repo);
   g(['remote', 'add', 'origin', remote], repo);
   g(['push', '-q', 'origin', 'main'], repo);
   const commit = g(['rev-parse', 'HEAD'], repo);
