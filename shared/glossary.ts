@@ -82,3 +82,8 @@ export const PROFORMA_STATUS_LABEL: Record<string, string> = { draft: 'در حا
 export const BOARD_KIND_LABEL: Record<string, string> = { barter: 'تهاتر', purchase: 'خرید نقدی' };
 
 export const BANNED_WORDS = ['کوالیفیکیشن', 'تسک', 'بکاپ', 'دیتابیس', 'Error:', 'undefined', 'null', 'HTTP ', 'status code', 'enum'];
+
+/** Free tasks (decision 0027). */
+export const TODO_PRIORITY_LABEL: Record<number, string> = { 1: 'فوری', 2: 'عادی', 3: 'هر وقت شد' };
+export const TODO_RECUR_LABEL: Record<string, string> = { daily: 'هر روز', weekly: 'هر هفته', monthly: 'هر ماه' };
+export const TODO_VIEW_LABEL = { today: 'امروز', mine: 'کارهای من', created: 'سپرده‌ام', team: 'تیم' } as const;

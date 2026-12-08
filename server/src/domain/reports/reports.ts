@@ -8,6 +8,7 @@ import { requirePerm, today, type Actor, type Deps } from '../context.ts';
 import { health, type ObligationRow } from '../execution/obligations.ts';
 import { STEP_NAME } from '../disputes/disputes.ts';
 import { poolCash } from '../liquidity/capital.ts';
+import { lateTodos } from '../tasks/todos.ts';
 import { sql } from 'kysely';
 
 export async function summary(deps: Deps, actor: Actor) {
@@ -46,5 +47,6 @@ export async function summary(deps: Deps, actor: Actor) {
     purchases: { count: Number(purchases.n), valueRials: Number(purchases.v) },
     platform: { openPositions: Number(exposure.n), exposureRials: Number(exposure.v), poolCashRials: await poolCash(deps) },
     liquidityQueue: { count: Number(liquidity.n), expectedRials: Number(liquidity.v) },
+    lateTodos: await lateTodos(deps),
   };
 }

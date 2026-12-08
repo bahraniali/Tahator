@@ -659,6 +659,39 @@ export interface Sessions {
   user_id: number;
 }
 
+export interface TodoChecks {
+  created_at: string;
+  done: Generated<number>;
+  id: Generated<number>;
+  label: string;
+  todo_id: number;
+}
+
+export interface TodoReminders {
+  at: string;
+  kind: string;
+  todo_id: number;
+}
+
+export interface Todos {
+  assignee_user_id: number;
+  created_at: string;
+  created_by: number;
+  done_at: Generated<string | null>;
+  done_by: Generated<number | null>;
+  due_day: Generated<string | null>;
+  id: Generated<number>;
+  link_id: Generated<number | null>;
+  link_type: Generated<string | null>;
+  next_id: Generated<number | null>;
+  note: Generated<string | null>;
+  priority: Generated<number>;
+  recur: Generated<string | null>;
+  series_id: Generated<number | null>;
+  state: Generated<string>;
+  title: string;
+}
+
 export interface UserRoles {
   role: string;
   user_id: number;
@@ -746,6 +779,9 @@ export interface DB {
   rfqs: Rfqs;
   roles: Roles;
   sessions: Sessions;
+  todo_checks: TodoChecks;
+  todo_reminders: TodoReminders;
+  todos: Todos;
   user_roles: UserRoles;
   users: Users;
   valuations: Valuations;

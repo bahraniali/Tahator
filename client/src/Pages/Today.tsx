@@ -1,23 +1,34 @@
 /**
- * «امروز»: everything waiting for this person, most urgent first, each with the reason it is here.
+ * «امروز»: everything waiting for this person, most urgent first, each with the reason it is here;
+ * beside it the free tasks: mine, the ones I gave to others, and the team's (managers).
  *
- * Rules: every item says why it is on the list and links to the place to act.
+ * Rules: every item says why it is on the list and links to the place to act; the view sits in the address (?view=) so a reminder opens it.
  * Never: shows an item without a reason.
  */
-import { Link } from '../lib/router.tsx';
-import { Empty, ErrorBox, MetaRow, PageHeader, Skeleton, StatusPill } from '../Components/ui.tsx';
+import { useState } from 'react';
+import { Link, navigate, useQuery } from '../lib/router.tsx';
+import { Button, Empty, ErrorBox, MetaRow, PageHeader, Segmented, Skeleton, StatusPill } from '../Components/ui.tsx';
 import { showDay } from '../../../shared/time.ts';
-import { useMe } from '../main.tsx';
+import { can, useMe } from '../main.tsx';
 import { usePageData } from '../lib/page.ts';
+import { TodoForm, TodoList } from '../Components/Todos.tsx';
+import { TODO_VIEW_LABEL } from '../../../shared/glossary.ts';
 
 interface Item { kind: string; title: string; because: string; link: string; dueDay: string | null; urgency: number }
 
 export function Today() {
   const me = useMe();
   const q = usePageData<Item[]>();
+  const view = (useQuery('view') ?? 'today') as keyof typeof TODO_VIEW_LABEL;
+  const [adding, setAdding] = useState(false);
+  const [n, setN] = useState(0);
+  const views = (['today', 'mine', 'created', ...(can(me, 'reports.read') ? ['team'] : [])] as (keyof typeof TODO_VIEW_LABEL)[]).map((k) => ({ key: k, label: TODO_VIEW_LABEL[k], to: k === 'today' ? '/today' : `/today?view=${k}` }));
   return (
-    <div>
-      <PageHeader title={`سلام ${me.name}`} />
+    <div className="space-y-3">
+      <PageHeader title={`سلام ${me.name}`} actions={can(me, 'tasks.write') ? <Button variant="secondary" onClick={() => setAdding(true)}>کار تازه</Button> : undefined} />
+      <Segmented label="نما" active={view} onChange={(k) => navigate(k === 'today' ? '/today' : `/today?view=${k}`)} options={views} />
+      {adding && <TodoForm open onClose={() => setAdding(false)} onDone={() => { setAdding(false); setN((x) => x + 1); if (view === 'today') navigate('/today?view=mine'); }} />}
+      {view !== 'today' ? <TodoList view={view} reloadKey={n} empty={view === 'mine' ? 'کاری به شما سپرده نشده' : view === 'created' ? 'کاری به کسی نسپرده‌اید' : 'کار بازی در تیم نیست'} /> : <>
       {q.loading && !q.data && <Skeleton lines={4} />}
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {q.data && (q.data.length === 0
@@ -37,6 +48,7 @@ export function Today() {
             ))}
           </ul>
         ))}
+      </>}
     </div>
   );
 }
