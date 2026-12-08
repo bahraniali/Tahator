@@ -295,6 +295,28 @@ try {
   await a.page.getByRole('radio', { name: 'بندها' }).or(a.page.getByRole('tab', { name: 'بندها' })).or(a.page.getByRole('link', { name: 'بندها' })).or(a.page.getByRole('button', { name: 'بندها' })).first().click();
   await a.page.getByRole('heading', { name: 'حسن انجام کار' }).waitFor();
   await check(a.page, '27c-clauses');
+  // 0.3: the builder makes an amendment of the signed contract in eight steps; the parties then accept it in the portal
+  await a.page.goto(`${base}/cases/${seed.live}?tab=contract`);
+  await a.tap(a.page.getByRole('button', { name: 'الحاقیه' }));
+  const cb = a.page.getByRole('dialog', { name: 'الحاقیه' });
+  await cb.getByRole('heading', { name: 'نوع قرارداد' }).waitFor();
+  await check(a.page, '05b-builder-type');
+  for (let i = 0; i < 5; i++) await cb.getByRole('button', { name: 'بعدی' }).click();
+  await cb.getByRole('heading', { name: 'بندها' }).waitFor();
+  await check(a.page, '05c-builder-clauses');
+  await cb.getByRole('button', { name: 'بعدی' }).click();
+  await cb.getByRole('button', { name: 'بعدی' }).click();
+  await cb.getByText('کد استعلام اصالت').waitFor();
+  await cb.locator('input').first().fill('تغییر سررسید تحویل');
+  await check(a.page, '05d-builder-preview');
+  await a.tap(cb.getByRole('button', { name: 'ساختن الحاقیه' }));
+  await a.page.getByText('منتظر پذیرش:').waitFor();
+  await check(a.page, '05e-amendment-waiting');
+  record('حقوقی: الحاقیه با قراردادساز', a.taps(), 'الحاقیه → بعدی ×۷ → دلیل → ساختن الحاقیه');
+  const code = (await a.page.locator('a[href^="/verify/"]').first().getAttribute('href'));
+  await a.page.goto(`${base}${code}`);
+  await a.page.getByText('این متن در سامانه ثبت شده است.').waitFor();
+  await check(a.page, '05f-verify');
   await a.page.goto(`${base}/settings/prices`);
   await a.page.getByRole('heading', { name: 'موتورخانه و چیلر' }).waitFor();
   await check(a.page, '27d-prices');

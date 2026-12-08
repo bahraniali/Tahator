@@ -7,7 +7,7 @@
 import { on, b, idParam, type Ctx } from '../router.ts';
 import { scoreParty, type Axis } from '../../domain/qualification/qualification.ts';
 import { addGuarantee, addLeg, balanceDeal, committeeDecide, createDeal, getDealForCase, lockAssets, recordValuation, releaseGuarantee, removeLeg, type GuaranteeKind, type LegKind, type ValuationMethod } from '../../domain/deals/deals.ts';
-import { amendContract, contractsOfDeal, draftContract, listTemplates, registerContract, signContract } from '../../domain/contracts/contracts.ts';
+import { amendContract, builderData, contractsOfDeal, decideAmendment, draftContract, legalReview, listTemplates, previewContract, registerContract, signContract, verifyContract, type ContractChoices } from '../../domain/contracts/contracts.ts';
 import { accountsSummary, dealLedger } from '../../domain/ledger/ledger.ts';
 import { awardQuote, createRfq, getRfq, rfqOfCase, submitQuote, type RfqItemInput } from '../../domain/procurement/procurement.ts';
 import { contractLibrary, decideLibrary, proposeClause, proposeTemplate, type ClauseParam } from '../../domain/contracts/library.ts';
@@ -91,10 +91,16 @@ on('legs.fxSettle', { kind: 'staff', perm: 'ledger.write' }, async (ctx) => ({ d
 on('options.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listOptions(ctx.deps, ctx.actor, idParam(ctx)));
 on('options.add', { kind: 'staff', perm: 'catalog.write' }, async (ctx) => ({ id: await addOption(ctx.deps, ctx.actor, idParam(ctx), { groupName: b.str(ctx, 'groupName'), label: b.str(ctx, 'label'), deltaBp: b.optNum(ctx, 'deltaBp') }) }));
 on('options.active', { kind: 'staff', perm: 'catalog.write' }, async (ctx) => { await setOptionActive(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'active')); return { ok: true }; });
-on('contracts.draft', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => ({ id: await draftContract(ctx.deps, ctx.actor, idParam(ctx)) }));
+const choices = (ctx: Ctx): ContractChoices | undefined => (ctx.body.choices && typeof ctx.body.choices === 'object' ? ctx.body.choices as ContractChoices : undefined);
+on('contracts.draft', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => ({ id: await draftContract(ctx.deps, ctx.actor, idParam(ctx), choices(ctx)) }));
+on('contracts.builder', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => await builderData(ctx.deps, ctx.actor, idParam(ctx)));
+on('contracts.preview', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => await previewContract(ctx.deps, ctx.actor, idParam(ctx), choices(ctx)));
+on('contracts.legal', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await legalReview(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('contracts.verify', { kind: 'public' }, async (ctx) => await verifyContract(ctx.deps, ctx.params.code ?? ''));
+on('portal.amendDecide', { kind: 'party' }, async (ctx) => { await decideAmendment(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'accept'), b.optStr(ctx, 'reason')); return { ok: true }; });
 on('contracts.sign', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await signContract(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
 on('contracts.register', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await registerContract(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'code')); return { ok: true }; });
-on('contracts.amend', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => ({ id: await amendContract(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'reason')) }));
+on('contracts.amend', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => ({ id: await amendContract(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'reason'), choices(ctx)) }));
 
 on('ledger.accounts', { kind: 'staff', perm: 'ledger.read' }, async (ctx) => await accountsSummary(ctx.deps, ctx.actor));
 on('ledger.deal', { kind: 'staff', perm: 'ledger.read' }, async (ctx) => await dealLedger(ctx.deps, ctx.actor, idParam(ctx)));

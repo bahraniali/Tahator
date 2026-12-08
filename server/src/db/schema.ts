@@ -145,6 +145,15 @@ export interface CommitteeDecisions {
   id: Generated<number>;
 }
 
+export interface ContractAcceptances {
+  at: string;
+  contract_id: number;
+  decision: string;
+  party_id: number;
+  reason: Generated<string | null>;
+  user_id: number;
+}
+
 export interface ContractClauses {
   body: string;
   created_at: string;
@@ -163,11 +172,16 @@ export interface ContractClauses {
 }
 
 export interface Contracts {
+  amend_reason: Generated<string | null>;
   body: string;
+  choices: Generated<string | null>;
   created_at: string;
   created_by: number;
   deal_id: number;
   id: Generated<number>;
+  legal_at: Generated<string | null>;
+  legal_by: Generated<number | null>;
+  needs_legal: Generated<number>;
   previous_id: Generated<number | null>;
   registration_code: Generated<string | null>;
   sha256: string;
@@ -175,6 +189,7 @@ export interface Contracts {
   signed_by: Generated<number | null>;
   status: Generated<string>;
   template_id: number;
+  verify_code: Generated<string | null>;
   version: number;
 }
 
@@ -738,6 +753,7 @@ export interface DB {
   cases: Cases;
   categories: Categories;
   committee_decisions: CommitteeDecisions;
+  contract_acceptances: ContractAcceptances;
   contract_clauses: ContractClauses;
   contract_templates: ContractTemplates;
   contracts: Contracts;

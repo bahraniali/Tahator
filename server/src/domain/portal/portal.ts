@@ -79,8 +79,12 @@ export async function portalCase(deps: Deps, actor: Actor, caseId: number) {
   const contract = d ? await q.selectFrom('contracts')
     .select(['version', 'status', 'sha256', 'body', 'signed_at', 'registration_code'])
     .where('deal_id', '=', d.id).where('status', 'in', ['signed', 'registered']).orderBy('version', 'desc').limit(1).executeTakeFirst() : undefined;
+  const amend = d ? await q.selectFrom('contracts').select(['id', 'version', 'body', 'sha256', 'amend_reason'])
+    .where('deal_id', '=', d.id).where('status', '=', 'draft').where('previous_id', 'is not', null).orderBy('version', 'desc').limit(1).executeTakeFirst() : undefined;
+  const myDecision = amend ? await q.selectFrom('contract_acceptances').select(['decision', 'reason']).where('contract_id', '=', amend.id).where('party_id', '=', pid).executeTakeFirst() : undefined;
   return {
     id: c.id, number: c.number, title: c.title, status: c.status, disputed: !!c.disputed,
+    amendment: amend ? { id: amend.id, version: amend.version, body: amend.body, sha256: amend.sha256, reason: amend.amend_reason, decision: myDecision?.decision ?? null } : null,
     stages: stages.map((s) => ({ key: s.key, name: s.name })), stageKey: c.stage_key,
     dealStatus: d?.status ?? null,
     legs,

@@ -19,6 +19,7 @@ import { Icon } from '../../lib/icons.tsx';
 import { PartyPicker } from '../../Components/QuickCreate.tsx';
 
 export interface Leg { id: number; fromPartyId: number; fromName: string; toPartyId: number; toName: string; kind: string; title: string; assetId: number | null; assetTitle: string | null; shareBp: number | null; valueRials: number; dueDay: string | null; condition: string | null; autoBalance: boolean; currency?: string | null; amountMinor?: number | null; rateRials?: number | null; settleRateRials?: number | null }
+export interface ContractChoices { templateKey?: string; clauses?: { key: string; values?: Record<string, string> }[]; custom?: { title: string; body: string }[]; startDay?: string; endDay?: string; place?: string }
 export interface DealData {
   caseId: number; caseKind: string; stageKey: string; fractionalParent: boolean;
   children: { caseId: number; number: string; title: string; stageKey: string; dealId: number | null; dealStatus: string | null; shareBp: number | null }[];
@@ -32,7 +33,11 @@ export interface DealData {
   decisions: { decision: string; conditions: string | null; at: string; decidedBy: string }[];
   guarantees: { id: number; partyId: number; partyName: string; kind: string; amountRials: number; dueDay: string | null; reference: string | null; status: string }[];
   shares: { id: number; assetTitle: string; partyName: string; shareBp: number; releasedBp: number; status: string }[];
-  contracts: { id: number; version: number; status: string; sha256: string; body: string; signedAt: string | null; registrationCode: string | null; createdBy: string; signedBy: string | null; createdAt: string }[];
+  contracts: {
+    id: number; version: number; status: string; sha256: string; body: string; signedAt: string | null; registrationCode: string | null; createdBy: string; signedBy: string | null; createdAt: string;
+    previousId?: number | null; needsLegal?: boolean; legalAt?: string | null; verifyCode?: string | null; amendReason?: string | null; choices?: ContractChoices | null;
+    acceptances?: { name: string; decision: string; reason: string | null }[]; waitingFor?: string[];
+  }[];
   rfqId: number | null;
 }
 

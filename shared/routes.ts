@@ -7,6 +7,7 @@
  */
 export const PAGES = {
   'page.login': ['GET', '/login'],
+  'page.verify': ['GET', '/verify/:code'],
   'page.home': ['GET', '/'],
   'page.today': ['GET', '/today'],
   'page.board': ['GET', '/board/:kind'],
@@ -144,6 +145,11 @@ export const API = {
   'contracts.sign': ['POST', '/api/contracts/:id/sign'],
   'contracts.register': ['POST', '/api/contracts/:id/register'],
   'contracts.amend': ['POST', '/api/contracts/:id/amend'],
+  'contracts.builder': ['GET', '/api/deals/:id/contract-builder'],
+  'contracts.preview': ['POST', '/api/deals/:id/contract-preview'],
+  'contracts.legal': ['POST', '/api/contracts/:id/legal'],
+  'contracts.verify': ['GET', '/api/verify/:code'],
+  'portal.amendDecide': ['POST', '/api/portal/contracts/:id/decide'],
   'ledger.accounts': ['GET', '/api/ledger'],
   'ledger.deal': ['GET', '/api/deals/:id/ledger'],
   'rfqs.create': ['POST', '/api/cases/:id/rfq'],
