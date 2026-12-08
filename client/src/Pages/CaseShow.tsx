@@ -11,12 +11,13 @@
 import { useState, type ReactNode } from 'react';
 import { post } from '../lib/api.ts';
 import { Link, useQuery, navigate } from '../lib/router.tsx';
-import { Badge, Button, Card, DateField, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, PageHeader, Select, Skeleton, StatusPill, Tabs, Textarea, useForm, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Card, DateField, Dialog, Empty, ErrorBox, Field, FormError, MetaRow, Money, PageHeader, Select, Skeleton, StatusPill, Tabs, Textarea, useForm, useToast } from '../Components/ui.tsx';
 import { emptyNeed, ExpertsPicker, needBody, NeedFields } from '../Components/RequestParts.tsx';
 import { can, useMe } from '../main.tsx';
 import { BOARD_KIND_LABEL, CASE_STATUS_LABEL, NAV_LABEL, NEED_AGAINST_LABEL, NEED_MODE_LABEL, NEED_STATUS_LABEL, SIDE_LABEL, STAFF_ROLE_LABEL, STATUS_LABEL, TASK_STATE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { TodoForm, TodoList } from '../Components/Todos.tsx';
 import { Icon } from '../lib/icons.tsx';
+import { InlineReason } from '../Components/InlineReason.tsx';
 import { showDay, showInstant } from '../../../shared/time.ts';
 import { Files } from '../Components/Files.tsx';
 import { DealPanel } from './case/DealPanel.tsx';
@@ -31,7 +32,7 @@ export interface Task {
   id: number; stageKey: string; key: string; title: string; role: string; mandatory: boolean; needsReview: boolean; state: string; blockedReason: string | null; blockedUntil: string | null;
   skipReason: string | null; note: string | null; dueDay: string | null; doneAt: string | null; auto: string | null; noteRequired: boolean;
 }
-export interface Need { id: number; title: string; categoryId: number | null; categoryName: string | null; mode: string; against: string | null; quantity: string | null; estValueRials: number | null; note: string | null; status: string; statusReason: string | null }
+export interface Need { id: number; title: string; categoryId: number | null; categoryName: string | null; mode: string; against: string | null; quantity: string | null; estValueRials: number | null; note: string | null; status: string; statusReason: string | null; rfqId: number | null; awardedQuoteId: number | null; winnerName: string | null }
 type TabKey = 'needs' | 'rfq' | 'proforma' | 'deal' | 'contract' | 'obligations';
 export interface CaseData {
   id: number; number: string; kind: string; barterType: string | null; title: string; status: string; statusReason: string | null; stageKey: string; stageName: string; phase: string;
@@ -57,7 +58,7 @@ export function CaseShow(props: { id: number }) {
   const tabs = [
     { key: 'tasks', label: 'کارها', count: c.tasks.filter((t) => t.state !== 'done' && t.state !== 'skipped').length },
     { key: 'needs', label: 'نیازها', count: c.needs.filter((n) => n.status === 'open').length },
-    ...(isPurchase ? [{ key: 'rfq', label: 'استعلام' }] : []),
+    ...(isPurchase || c.kind === 'barter' ? [{ key: 'rfq', label: 'استعلام' }] : []),
     { key: 'proforma', label: 'پیش‌فاکتور' },
     { key: 'deal', label: 'معامله' },
     { key: 'contract', label: 'قرارداد' },
@@ -211,6 +212,8 @@ function NeedRow(props: { n: Need; write: boolean; onEdit: () => void; onChange:
           <MetaRow className="mt-1" items={[!!n.quantity && { icon: 'category', label: 'مقدار', text: n.quantity }, n.estValueRials != null && { icon: 'value', label: 'ارزش تقریبی', text: <Money rials={n.estValueRials} /> }]} />
           {n.note && <p className="mt-1 text-sm text-muted">{n.note}</p>}
           {n.statusReason && <p className="mt-1 text-sm text-muted">{NEED_STATUS_LABEL[n.status]}: {n.statusReason}</p>}
+          {n.winnerName ? <p className="mt-1 flex items-center gap-1 text-sm text-ok"><Icon of="done" size="badge" />برنده: {n.winnerName}</p>
+            : n.rfqId ? <Link to={`/rfqs/${n.rfqId}`} className="mt-1 flex min-h-11 items-center gap-1 text-sm text-brand"><Icon of="requests" size="badge" />استعلام و پیشنهادها</Link> : null}
         </div>
         {n.status !== 'open' && <Badge>{NEED_STATUS_LABEL[n.status] ?? n.status}</Badge>}
       </div>
@@ -387,19 +390,6 @@ function TaskRow(props: { t: Task; active: boolean; onChange: () => void }) {
         onSubmit={(text) => (ask === 'done' || ask === 'review' ? go(ask, { note: text }) : go(ask, { reason: text }))} />}
       {err && <p className="mt-2 text-sm text-bad" role="alert">{err}</p>}
     </li>
-  );
-}
-
-function InlineReason(props: { label: string; busy: boolean; onCancel: () => void; onSubmit: (reason: string) => void }) {
-  const [v, setV] = useState('');
-  return (
-    <div className="mt-2 space-y-2 rounded-ctl bg-sunken p-2">
-      <Field label={props.label}><Input value={v} onChange={setV} /></Field>
-      <div className="flex gap-2">
-        <Button busy={props.busy} onClick={() => props.onSubmit(v)}>{UI_LABEL.save}</Button>
-        <Button variant="secondary" onClick={props.onCancel}>{UI_LABEL.close}</Button>
-      </div>
-    </div>
   );
 }
 

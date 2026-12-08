@@ -471,6 +471,31 @@ try {
   await a.tap(a.page.getByRole('radio', { name: /وزیرمتن/ }));
   await a.page.getByText('فونت عوض شد.').waitFor();
 
+  step('rfq per need card');
+  // 0.4 phase 3: the expert asks for quotes for a need card; the supplier answers with a technical offer; the builder compares by number
+  b.reset();
+  await b.page.goto(`${base}/cases/${seed.assessing}?tab=rfq`);
+  await b.tap(b.page.getByRole('button', { name: 'استعلام تازه' }));
+  await b.page.getByRole('checkbox', { name: 'تأسیسات پارس' }).check();
+  await check(b.page, '40-rfq-for-need');
+  await b.tap(b.page.getByRole('button', { name: 'فرستادن استعلام' }));
+  await b.page.getByRole('link', { name: /نمای کامپوزیت/ }).first().waitFor();
+  record('کارشناس: استعلام برای یک کارت نیاز', b.taps(), 'استعلام تازه → کارت و قلم از روی نیاز پر است → دعوت → فرستادن');
+  s.reset();
+  await s.page.goto(`${base}/portal`);
+  await s.tap(s.page.locator('li').filter({ hasText: 'نمای کامپوزیت' }).getByRole('button', { name: 'دادن قیمت' }));
+  await s.page.getByLabel('مبلغ کالا').fill('5000000000');
+  await s.page.getByLabel('مدت تحویل (روز)').fill('45');
+  await s.page.locator('#q-tech').fill('کامپوزیت آلمانی، ضمانت پنج ساله');
+  await s.tap(s.page.getByRole('button', { name: 'فرستادن قیمت' }));
+  await s.page.getByRole('button', { name: 'تغییر قیمت' }).first().waitFor();
+  record('تأمین‌کننده: قیمت و پیشنهاد فنی از درگاه', s.taps(), 'دادن قیمت → مبلغ، روز، پیشنهاد فنی → فرستادن');
+  await bu.page.goto(`${base}/portal`);
+  await bu.page.getByText('پیشنهادها برای نیازهای شما').waitFor();
+  await bu.page.getByText('پیشنهاد ۱').first().waitFor();
+  if (await bu.page.getByText('تأسیسات پارس').count()) throw new Error('the builder sees a supplier name before the mandate');
+  await check(bu.page, '41-builder-compares-quotes');
+
   step('portal 404');
   // 7. a portal user typing a staff address sees «not found», never staff data
   await s.page.goto(`${base}/board/barter`);

@@ -9,7 +9,7 @@ import { scoreParty, type Axis } from '../../domain/qualification/qualification.
 import { addGuarantee, addLeg, balanceDeal, committeeDecide, createDeal, getDealForCase, lockAssets, recordValuation, releaseGuarantee, removeLeg, type GuaranteeKind, type LegKind, type ValuationMethod } from '../../domain/deals/deals.ts';
 import { amendContract, builderData, contractsOfDeal, decideAmendment, draftContract, legalReview, listTemplates, previewContract, registerContract, signContract, verifyContract, type ContractChoices } from '../../domain/contracts/contracts.ts';
 import { accountsSummary, dealLedger } from '../../domain/ledger/ledger.ts';
-import { awardQuote, createRfq, getRfq, rfqOfCase, submitQuote, type RfqItemInput } from '../../domain/procurement/procurement.ts';
+import { awardQuote, createRfq, getRfq, reviewQuotePrice, rfqsOfCase, submitQuote, type RfqItemInput } from '../../domain/procurement/procurement.ts';
 import { contractLibrary, decideLibrary, proposeClause, proposeTemplate, type ClauseParam } from '../../domain/contracts/library.ts';
 import { approveQuoteDiscount, convertQuote, createQuote, decideQuote, getQuote, quoteMenu, quotesOfCase, removeQuoteLine, sendQuote, setQuoteLine, withdrawQuote, type LineInput } from '../../domain/deals/quotes.ts';
 import { priceList, setPrice } from '../../domain/catalog/prices.ts';
@@ -29,7 +29,7 @@ on('deals.forCase', { kind: 'staff', perm: 'cases.read' }, async (ctx) => {
   return {
     ...data,
     contracts: data.deal ? (await contractsOfDeal(ctx.deps, data.deal.id)) : [],
-    rfqId: c.kind === 'purchase' ? (await rfqOfCase(ctx.deps, id))?.id ?? null : null,
+    rfqs: c.kind === 'purchase' || c.kind === 'barter' ? await rfqsOfCase(ctx.deps, id) : [],
   };
 });
 on('deals.create', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({
@@ -106,12 +106,17 @@ on('ledger.accounts', { kind: 'staff', perm: 'ledger.read' }, async (ctx) => awa
 on('ledger.deal', { kind: 'staff', perm: 'ledger.read' }, async (ctx) => await dealLedger(ctx.deps, ctx.actor, idParam(ctx)));
 
 on('rfqs.create', { kind: 'staff', perm: 'procurement.write' }, async (ctx) => ({
-  id: await createRfq(ctx.deps, ctx.actor, idParam(ctx), { title: b.str(ctx, 'title'), needByDay: b.optStr(ctx, 'needByDay'), items: b.arr<RfqItemInput>(ctx, 'items'), supplierPartyIds: b.arr<number>(ctx, 'supplierPartyIds').map(Number) }),
+  id: await createRfq(ctx.deps, ctx.actor, idParam(ctx), { title: b.str(ctx, 'title'), needId: b.optNum(ctx, 'needId'), needByDay: b.optStr(ctx, 'needByDay'), items: b.arr<RfqItemInput>(ctx, 'items'), supplierPartyIds: b.arr<number>(ctx, 'supplierPartyIds').map(Number) }),
 }));
 on('rfqs.show', { kind: 'auth' }, async (ctx) => await getRfq(ctx.deps, ctx.actor, idParam(ctx)));
 on('rfqs.quote', { kind: 'auth' }, async (ctx) => {
   const deliveryDays = b.num(ctx, 'deliveryDays');
   if (!Number.isFinite(deliveryDays)) throw new DomainError('مدت تحویل را به روز بنویسید.', 'deliveryDays');
-  return { id: await submitQuote(ctx.deps, ctx.actor, idParam(ctx), { supplierPartyId: b.optNum(ctx, 'supplierPartyId'), goodsRials: b.num(ctx, 'goodsRials') || 0, servicesRials: b.num(ctx, 'servicesRials') || 0, deliveryDays, notes: b.optStr(ctx, 'notes') }) };
+  return { id: await submitQuote(ctx.deps, ctx.actor, idParam(ctx), { supplierPartyId: b.optNum(ctx, 'supplierPartyId'), goodsRials: b.num(ctx, 'goodsRials') || 0, servicesRials: b.num(ctx, 'servicesRials') || 0, deliveryDays, notes: b.optStr(ctx, 'notes'), techNote: b.optStr(ctx, 'techNote'), acceptsBarter: b.bool(ctx, 'acceptsBarter') }) };
 });
 on('rfqs.award', { kind: 'staff', perm: 'procurement.write' }, async (ctx) => ({ dealId: await awardQuote(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'quoteId')) }));
+on('rfqs.reviewPrice', { kind: 'staff', perm: 'prices.write' }, async (ctx) => {
+  const v = b.str(ctx, 'verdict');
+  await reviewQuotePrice(ctx.deps, ctx.actor, idParam(ctx), { verdict: (v === 'high' || v === 'low' ? v : v === 'fair' ? 'fair' : '') as 'fair', note: b.optStr(ctx, 'note') });
+  return { ok: true };
+});

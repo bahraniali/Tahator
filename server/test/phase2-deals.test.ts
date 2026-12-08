@@ -187,7 +187,7 @@ test('cash purchase: request for quotes, quotes split into goods and services, a
   assert.equal(view.quotes[1]!.fastest, true);
   assert.equal(await next(c, caseId), 'award');
   assert.match((await caught(async () => await advanceStage(c.w.deps, c.broker, caseId)))!.message, /انتخاب نشده/);
-  const dealId = await awardQuote(c.w.deps, c.broker, rfq, view.quotes[0]!.id);
+  const dealId = (await awardQuote(c.w.deps, c.broker, rfq, view.quotes[0]!.id))!;
   const legs = (await getDealForCase(c.w.deps, c.broker, caseId)).legs;
   assert.deepEqual(legs.map((l) => [l.kind, l.valueRials]), [['goods', 55 * B], ['service', 15 * B], ['cash', 70 * B]]);
   assert.equal((await dealBalance(c.w.deps, dealId)).balanced, true);

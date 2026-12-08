@@ -38,7 +38,7 @@ export interface DealData {
     previousId?: number | null; needsLegal?: boolean; legalAt?: string | null; verifyCode?: string | null; amendReason?: string | null; choices?: ContractChoices | null;
     acceptances?: { name: string; decision: string; reason: string | null }[]; waitingFor?: string[];
   }[];
-  rfqId: number | null;
+  rfqs: { id: number; title: string; status: string; mode: string; needId: number | null; needTitle: string | null; invited: number; quoted: number }[];
 }
 
 const pct = (bp: number | null) => (bp == null ? '—' : `${(bp / 100).toLocaleString('fa-IR', { maximumFractionDigits: 2 })}٪`);

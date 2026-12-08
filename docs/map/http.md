@@ -130,6 +130,7 @@
 - rfqs.award ← Pages/Rfq.tsx
 - rfqs.create ← Pages/case/RfqPanel.tsx
 - rfqs.quote ← Pages/Portal.tsx, Pages/Rfq.tsx
+- rfqs.reviewPrice ← Pages/Rfq.tsx
 - rfqs.show ← Pages/Portal.tsx
 
 ## `server/src/http/controllers/execution.ts`

@@ -176,6 +176,7 @@ export const API = {
   'rfqs.show': ['GET', '/api/rfqs/:id'],
   'rfqs.quote': ['POST', '/api/rfqs/:id/quotes'],
   'rfqs.award': ['POST', '/api/rfqs/:id/award'],
+  'rfqs.reviewPrice': ['POST', '/api/rfq-quotes/:id/price-review'],
   'obligations.forDeal': ['GET', '/api/deals/:id/obligations'],
   'obligations.forCase': ['GET', '/api/cases/:id/obligations'],
   'obligations.mine': ['GET', '/api/inspections'],

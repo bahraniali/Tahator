@@ -108,5 +108,9 @@ await finish(live);
 const waiting = await openCase(deps, broker, { kind: 'barter', title: 'آسانسور در برابر سهم واحد ۸', barterType: 'simple', parties: [{ partyId: builder, side: 'builder' }, { partyId: elevator, side: 'supplier' }], ...request('دو دستگاه آسانسور') });
 await finish(waiting); await finish(waiting);
 
-console.log(JSON.stringify({ live, waiting, password: 'set' }));
+// 0.4 phase 3: a request in assessment whose need card is ready for a request for quotes
+const assessing = await openCase(deps, broker, { kind: 'barter', title: 'نمای برج نارون', parties: [{ partyId: builder, side: 'builder' }], ...request('نمای کامپوزیت ۶۰۰ متر') });
+await finish(assessing);
+
+console.log(JSON.stringify({ live, waiting, assessing, password: 'set' }));
 await db.close();

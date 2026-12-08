@@ -457,17 +457,21 @@ export async function caseExperts(deps: Deps, caseId: number) {
 /** The need cards of a case (open first). */
 export async function caseNeeds(deps: Deps, caseId: number) {
   return (await deps.db.q.selectFrom('case_needs as n').leftJoin('categories as k', 'k.id', 'n.category_id')
-    .select(['n.id', 'n.title', 'n.category_id as categoryId', 'k.name as categoryName', 'n.mode', 'n.against', 'n.quantity', 'n.est_value_rials as estValueRials', 'n.note', 'n.status', 'n.status_reason as statusReason'])
+    .leftJoin('quotes as wq', 'wq.id', 'n.awarded_quote_id').leftJoin('parties as wp', 'wp.id', 'wq.supplier_party_id')
+    .select(['n.id', 'n.title', 'n.category_id as categoryId', 'k.name as categoryName', 'n.mode', 'n.against', 'n.quantity', 'n.est_value_rials as estValueRials', 'n.note', 'n.status', 'n.status_reason as statusReason',
+      'n.awarded_quote_id as awardedQuoteId', 'wp.name as winnerName',
+      sql<number | null>`(SELECT MAX(r.id) FROM rfqs r WHERE r.need_id = n.id AND r.status <> 'cancelled')`.as('rfqId')])
     .where('n.case_id', '=', caseId).orderBy(sql`n.status = 'open'`, 'desc').orderBy('n.id').execute()) as {
       id: number; title: string; categoryId: number | null; categoryName: string | null; mode: NeedMode; against: NeedAgainst | null; quantity: string | null;
       estValueRials: number | null; note: string | null; status: 'open' | 'resolved' | 'dropped'; statusReason: string | null;
+      awardedQuoteId: number | null; winnerName: string | null; rfqId: number | null;
     }[];
 }
 
 /** Which tabs of the case page are open in the current phase (the same rule the deal, quote and contract functions apply). */
 function openTabs(phase: Phase, kind: CaseKind) {
   const at = (p: Phase) => PHASES.indexOf(phase) >= PHASES.indexOf(p);
-  return { needs: true, rfq: kind === 'purchase' && at('assessment'), proforma: at('agreement'), deal: at('agreement'), contract: at('agreement'), obligations: at('monitoring') };
+  return { needs: true, rfq: (kind === 'purchase' || kind === 'barter') && at('assessment'), proforma: at('agreement'), deal: at('agreement'), contract: at('agreement'), obligations: at('monitoring') };
 }
 
 /** The parties of a case with their sides. */

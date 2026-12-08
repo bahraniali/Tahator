@@ -21,6 +21,7 @@
 - `server/migrations/0017_bale_link.sql` — 0.3 phase 7 (decision 0029): a person links Bale by sending a short code to the company's bot; codes are stored hashed and expire,
 - `server/migrations/0018_request_model.sql` — 0.4 phase 1 (decision 0030): the case starts as a «درخواست» of one builder for one project, with need cards
 - `server/migrations/0019_people.sql` — 0.4 phase 2 (decision 0031): what the company needs to know about builders, projects, suppliers and referrers.
+- `server/migrations/0020_need_rfq.sql` — 0.4 phase 3 (decision 0032): a request for quotes per need card, in barter and in cash; a technical offer beside the price; the price reviewed by finance.
 
 ## Scripts
 
@@ -70,3 +71,4 @@
 - `docs/decisions/0029-bale-link-notices-excel.md` — 0029 Linking Bale, the notifications page and Excel exports
 - `docs/decisions/0030-request-phases-needs-experts.md` — 0030 A case starts as a request: four phases, need cards, chosen experts
 - `docs/decisions/0031-people-profiles-referrer-role-scores.md` — 0031 What we know about the people we deal with: profiles, referrers, a score per role, project facts
+- `docs/decisions/0032-rfq-per-need-card.md` — 0032 A request for quotes per need card, in barter and in cash

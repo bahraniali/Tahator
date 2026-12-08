@@ -98,6 +98,7 @@ export interface CaseExperts {
 
 export interface CaseNeeds {
   against: Generated<string | null>;
+  awarded_quote_id: Generated<number | null>;
   case_id: number;
   category_id: Generated<number | null>;
   created_at: string;
@@ -682,14 +683,19 @@ export interface Projects {
 }
 
 export interface Quotes {
+  accepts_barter: Generated<number>;
   created_at: string;
   delivery_days: number;
   goods_rials: Generated<number>;
   id: Generated<number>;
   notes: Generated<string | null>;
+  price_review: Generated<string | null>;
+  price_review_note: Generated<string | null>;
+  price_reviewed_by: Generated<number | null>;
   rfq_id: number;
   services_rials: Generated<number>;
   supplier_party_id: number;
+  tech_note: Generated<string | null>;
 }
 
 export interface Requests {
@@ -730,7 +736,9 @@ export interface Rfqs {
   case_id: number;
   created_at: string;
   id: Generated<number>;
+  mode: Generated<string>;
   need_by_day: Generated<string | null>;
+  need_id: Generated<number | null>;
   status: Generated<string>;
   title: string;
 }
