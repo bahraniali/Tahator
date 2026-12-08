@@ -78,6 +78,7 @@
 
 ## `server/src/http/controllers/deals.ts`
 
+- cases.dealCase ← Pages/CaseShow.tsx
 - contracts.amend ← Pages/case/ContractBuilder.tsx
 - contracts.builder ← Pages/case/ContractBuilder.tsx
 - contracts.draft ← Pages/case/ContractBuilder.tsx
@@ -135,6 +136,8 @@
 - rfqs.quote ← Pages/Portal.tsx, Pages/Rfq.tsx
 - rfqs.reviewPrice ← Pages/Rfq.tsx
 - rfqs.show ← Pages/Portal.tsx
+- settings.committeeLimit ← Pages/Roles.tsx
+- settings.setCommitteeLimit ← Pages/Roles.tsx
 - valuations.property ← Pages/ProjectShow.tsx
 
 ## `server/src/http/controllers/execution.ts`
@@ -224,6 +227,7 @@
 - `server/src/domain/context.ts` ← core.ts, pages.ts
 - `server/src/domain/contracts/contracts.ts` ← deals.ts
 - `server/src/domain/contracts/library.ts` ← deals.ts
+- `server/src/domain/deals/dealCases.ts` ← deals.ts
 - `server/src/domain/deals/deals.ts` ← deals.ts, execution.ts
 - `server/src/domain/deals/mandates.ts` ← deals.ts
 - `server/src/domain/deals/quotes.ts` ← deals.ts

@@ -39,6 +39,7 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 4. Hosting and backup provider; domain; Bale bot token.
 
 ## Log
+- 2026-12-08 0.4 phase 5 (0034): deal case per winning supplier (starts at assessment, legs from the winning quotes), cards resolved at signing and given back on cancel, request closes by itself, committee limit with automatic approval (template v3), draft contract on the portal.
 - 2026-12-08 0.4 phase 4 (0033): builder's brokerage contract (four eyes; gates the deal and the suppliers' names), property valuation with a last valid day (gates asset shares), referrer commission journal at the first contract signature.
 - 2026-12-08 0.4 phase 3 (0032): request for quotes per need card (barter and cash), technical offer, finance price review, builder compares quotes by number on the portal, award marks the card's winner.
 - 2026-12-08 0.4 phase 2 (0031): party profile and contacts, referrer role with commission and portal view, score per role (builder/supplier axes), project facts, unit open to trade.

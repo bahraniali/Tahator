@@ -509,6 +509,23 @@ try {
   await bu.page.reload();
   await bu.page.locator('text=تأسیسات پارس >> visible=true').first().waitFor();
 
+  step('one request, several deals');
+  // 0.4 phase 5: the expert picks the winner of the card, then opens that supplier's deal case in one tap; admin sets the committee limit
+  b.reset();
+  await b.page.goto(`${base}/cases/${seed.assessing}?tab=needs`);
+  await b.tap(b.page.getByRole('link', { name: 'استعلام و پیشنهادها' }));
+  await b.page.waitForURL(/\/rfqs\/\d+/);
+  await b.tap(b.page.getByRole('button', { name: 'انتخاب' }).first());
+  await b.page.waitForURL(/tab=needs/);
+  await b.tap(b.page.getByRole('button', { name: 'معامله با تأسیسات پارس' }));
+  await b.page.waitForURL((u) => /\/cases\/\d+/.test(u.pathname) && !u.pathname.endsWith(`/${seed.assessing}`));
+  record('کارشناس: برندهٔ کارت و باز کردن معامله‌اش', b.taps(), 'استعلام و پیشنهادها → انتخاب → معامله با برنده');
+  await check(b.page, '43-deal-case-from-winner');
+  await a.page.goto(`${base}/settings/roles`);
+  await a.page.locator('#committee-limit').fill('20000000000');
+  await a.tap(a.page.getByRole('button', { name: 'ثبت' }).first());
+  await a.page.getByText('سقف کمیته ثبت شد.').waitFor();
+
   step('portal 404');
   // 7. a portal user typing a staff address sees «not found», never staff data
   await s.page.goto(`${base}/board/barter`);

@@ -22,6 +22,7 @@ import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
 import { convert } from '../ledger/currencies.ts';
 import { assertMandate, validPropertyValuation } from './mandates.ts';
+import { legsFromWinners } from './dealCases.ts';
 
 export type LegKind = 'goods' | 'service' | 'cash' | 'asset_share' | 'credit';
 export type DealKind = 'barter' | 'purchase' | 'buy_share' | 'guarantee' | 'full_intermediary';
@@ -82,6 +83,8 @@ export async function createDeal(deps: Deps, actor: Actor, caseId: number, input
     const c = await getCaseRow(deps, caseId);
     ensure(c.status === 'active', 'این پرونده بسته است.', 'form');
     ensure(!isFractionalParent(c), 'در تهاتر چندطرفه، هر تأمین‌کننده معامله خودش را در زیرپرونده دارد.', 'form');
+    ensure(!(await deps.db.q.selectFrom('case_needs').select('id').where('case_id', '=', caseId).where('deal_case_id', 'is not', null).executeTakeFirst()),
+      'این درخواست معامله‌هایش را جدا، برای هر تأمین‌کننده، دارد.', 'form');
     await assertPhaseAtLeast(deps, c, 'agreement', 'ساختن معامله');
     await assertMandate(deps, c);
     ensure(!(await dealOfCase(deps, caseId)), 'این پرونده معامله دارد.', 'form');
@@ -93,6 +96,8 @@ export async function createDeal(deps: Deps, actor: Actor, caseId: number, input
       case_id: caseId, kind, valuation_method: method, index_name: input.indexName?.trim() ?? null, index_base: input.indexBase ?? null, created_at: nowIso(deps),
     }).executeTakeFirstOrThrow());
     await caseEvent(deps, actor, caseId, 'deal', 'ساختار معامله شروع شد.');
+    // a deal case starts with the winning quotes of its cards as legs (0034)
+    if (c.parent_case_id && !isFractionalParent(c)) await legsFromWinners(deps, actor, c, id);
     return id;
   });
 }

@@ -70,7 +70,25 @@ export async function setNeedDropped(deps: Deps, actor: Actor, needId: number, d
     ensure(n.status !== 'resolved', 'این نیاز به معامله رسیده است.', 'form');
     await deps.db.q.updateTable('case_needs').set({ status: dropped ? 'dropped' : 'open', status_reason: dropped ? reason!.trim().slice(0, 300) : null, updated_at: nowIso(deps) }).where('id', '=', n.id).execute();
     await caseEvent(deps, actor, n.case_id, 'need', dropped ? `کارت نیاز «${n.title}» کنار رفت: ${reason!.trim()}` : `کارت نیاز «${n.title}» دوباره باز شد.`);
+    if (dropped) await closeRequestIfDone(deps, actor, n.case_id);
   });
+}
+
+/**
+ * Closes a request that split into deal cases (0034) once every deal case is finished and no card is open.
+ * A request with no deal cases, or a fractional mother, closes through its own stages instead.
+ */
+export async function closeRequestIfDone(deps: Deps, actor: Actor, requestId: number): Promise<boolean> {
+  const q = deps.db.q;
+  const r = await q.selectFrom('cases').select(['id', 'status', 'parent_case_id', 'barter_type']).where('id', '=', requestId).executeTakeFirst();
+  if (!r || r.status !== 'active' || r.parent_case_id || r.barter_type === 'fractional') return false;
+  const kids = await q.selectFrom('cases').select('status').where('parent_case_id', '=', r.id).execute();
+  if (!kids.length || kids.some((k) => k.status === 'active')) return false;
+  if (await openNeeds(deps, r.id)) return false;
+  await q.updateTable('cases').set({ status: 'closed', status_reason: 'همهٔ نیازها به معامله رسید یا کنار رفت.', closed_at: nowIso(deps) }).where('id', '=', r.id).execute();
+  await caseEvent(deps, actor, r.id, 'close', 'درخواست بسته شد: همهٔ نیازها به معامله رسید یا کنار رفت.');
+  await audit(deps, actor, 'case.close', 'case', r.id);
+  return true;
 }
 
 /** Sets the case experts (one or more, by name). */

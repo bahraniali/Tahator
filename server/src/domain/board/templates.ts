@@ -31,7 +31,7 @@ export interface TaskDef { key: string; title: string; role: Role; mandatory: bo
 /** The four phases a person sees (decision 0030); a stage belongs to one of them. */
 export type Phase = 'request' | 'assessment' | 'agreement' | 'monitoring';
 export const PHASES: Phase[] = ['request', 'assessment', 'agreement', 'monitoring'];
-export interface StageDef { key: string; name: string; ownerRole: Role; phase?: Phase; slaDays?: number; tasks: TaskDef[]; backTo?: string[]; skipWhen?: 'all_parties_qualified' }
+export interface StageDef { key: string; name: string; ownerRole: Role; phase?: Phase; slaDays?: number; tasks: TaskDef[]; backTo?: string[]; skipWhen?: 'all_parties_qualified' | 'below_committee_limit' }
 export interface TemplateDef { stages: StageDef[] }
 
 const t = (key: string, title: string, role: Role, mandatory = true, extra: Partial<TaskDef> = {}): TaskDef => ({ key, title, role, mandatory, ...extra });
@@ -106,7 +106,7 @@ export const BARTER_V2: TemplateDef = {
       byNote('service_schedule', 'زمان‌بندی اجرای خدمات', 'broker', true, { onlyFor: ['package', 'service'] }),
       byNote('asset_documents', 'مدارک و استعلام دارایی', 'legal', true, { onlyFor: ['other_asset'] }),
     ] },
-    { key: 'committee', name: 'کمیته ریسک', phase: 'agreement', ownerRole: 'committee', slaDays: 5, backTo: ['structuring'], tasks: [
+    { key: 'committee', name: 'کمیته ریسک', phase: 'agreement', ownerRole: 'committee', slaDays: 5, backTo: ['structuring'], skipWhen: 'below_committee_limit', tasks: [
       byNote('review', 'بررسی پرونده', 'committee'), byNote('guarantees', 'تعیین ضمانت‌ها', 'committee'),
       auto('decision', 'ثبت مصوبه', 'committee', 'رأی کمیته'),
     ] },
@@ -185,7 +185,8 @@ export const PURCHASE_V1: TemplateDef = {
 
 /** The templates new cases start with; an older stored version stays for the cases that began on it. */
 export const DEFAULT_TEMPLATES: { key: string; name: string; version: number; def: TemplateDef }[] = [
-  { key: 'barter', name: 'تهاتر', version: 2, def: BARTER_V2 },
+  // v3 (0034): the committee stage is skipped for a deal below the committee limit
+  { key: 'barter', name: 'تهاتر', version: 3, def: BARTER_V2 },
   { key: 'purchase', name: 'خرید نقدی', version: 2, def: PURCHASE_V2 },
 ];
 

@@ -33,7 +33,7 @@ export interface Task {
   id: number; stageKey: string; key: string; title: string; role: string; mandatory: boolean; needsReview: boolean; state: string; blockedReason: string | null; blockedUntil: string | null;
   skipReason: string | null; note: string | null; dueDay: string | null; doneAt: string | null; auto: string | null; noteRequired: boolean;
 }
-export interface Need { id: number; title: string; categoryId: number | null; categoryName: string | null; mode: string; against: string | null; quantity: string | null; estValueRials: number | null; note: string | null; status: string; statusReason: string | null; rfqId: number | null; awardedQuoteId: number | null; winnerName: string | null }
+export interface Need { id: number; title: string; categoryId: number | null; categoryName: string | null; mode: string; against: string | null; quantity: string | null; estValueRials: number | null; note: string | null; status: string; statusReason: string | null; rfqId: number | null; awardedQuoteId: number | null; winnerName: string | null; winnerPartyId: number | null; dealCaseId: number | null }
 type TabKey = 'needs' | 'rfq' | 'proforma' | 'deal' | 'contract' | 'obligations';
 export interface CaseData {
   id: number; number: string; kind: string; barterType: string | null; title: string; status: string; statusReason: string | null; stageKey: string; stageName: string; phase: string;
@@ -171,6 +171,7 @@ function NeedsTab(props: { c: CaseData; onChange: () => void }) {
         </Card>
       )}
       {c.kind === 'barter' && !c.parentCaseId && <MandateCard caseId={c.id} active={c.status === 'active'} />}
+      {c.kind === 'barter' && !c.parentCaseId && c.barterType !== 'fractional' && write && <WinnersCard c={c} />}
       <Card title="نیازهای باز" actions={write ? <Button variant="ghost" onClick={() => setEdit('new')}><Icon of="add" size="badge" />نیاز تازه</Button> : undefined}>
         {open.length === 0 ? <Empty icon="cart" title="هنوز نیازی ثبت نشده" text="هر قلمی که سازنده لازم دارد یک کارت نیاز است." /> : (
           <ul className="space-y-2">{open.map((n) => <NeedRow key={n.id} n={n} write={write} onEdit={() => setEdit(n)} onChange={props.onChange} />)}</ul>
@@ -183,6 +184,29 @@ function NeedsTab(props: { c: CaseData; onChange: () => void }) {
       )}
       {edit && <NeedDialog c={c} need={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); props.onChange(); }} />}
     </div>
+  );
+}
+
+/** Won cards not yet in a deal, grouped by their winner: one tap opens that supplier's deal case (0034). */
+function WinnersCard(props: { c: CaseData }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState<number | null>(null);
+  const won = props.c.needs.filter((n) => n.status === 'open' && n.winnerPartyId && !n.dealCaseId);
+  if (!won.length) return null;
+  const groups = [...new Set(won.map((n) => n.winnerPartyId!))].map((pid) => ({ pid, name: won.find((n) => n.winnerPartyId === pid)!.winnerName!, needs: won.filter((n) => n.winnerPartyId === pid) }));
+  const make = async (g: (typeof groups)[number]) => {
+    setBusy(g.pid);
+    try { const r = await post<{ id: number }>('cases.dealCase', { id: props.c.id }, { needIds: g.needs.map((n) => n.id) }); navigate(`/cases/${r.id}`); }
+    catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setBusy(null); }
+  };
+  return (
+    <Card title="برنده‌ها، آمادهٔ معامله">
+      <ul className="space-y-2">{groups.map((g) => (
+        <li key={g.pid} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span><span className="font-medium">{g.name}</span><span className="text-muted"> · {g.needs.map((n) => n.title).join('، ')}</span></span>
+          <Button variant="secondary" busy={busy === g.pid} onClick={() => make(g)}>معامله با {g.name}</Button>
+        </li>))}</ul>
+    </Card>
   );
 }
 
@@ -214,7 +238,8 @@ function NeedRow(props: { n: Need; write: boolean; onEdit: () => void; onChange:
           <MetaRow className="mt-1" items={[!!n.quantity && { icon: 'category', label: 'مقدار', text: n.quantity }, n.estValueRials != null && { icon: 'value', label: 'ارزش تقریبی', text: <Money rials={n.estValueRials} /> }]} />
           {n.note && <p className="mt-1 text-sm text-muted">{n.note}</p>}
           {n.statusReason && <p className="mt-1 text-sm text-muted">{NEED_STATUS_LABEL[n.status]}: {n.statusReason}</p>}
-          {n.winnerName ? <p className="mt-1 flex items-center gap-1 text-sm text-ok"><Icon of="done" size="badge" />برنده: {n.winnerName}</p>
+          {n.dealCaseId ? <Link to={`/cases/${n.dealCaseId}`} className="mt-1 flex min-h-11 items-center gap-1 text-sm text-brand"><Icon of="cases" size="badge" />معامله با {n.winnerName}</Link>
+            : n.winnerName ? <p className="mt-1 flex items-center gap-1 text-sm text-ok"><Icon of="done" size="badge" />برنده: {n.winnerName}</p>
             : n.rfqId ? <Link to={`/rfqs/${n.rfqId}`} className="mt-1 flex min-h-11 items-center gap-1 text-sm text-brand"><Icon of="requests" size="badge" />استعلام و پیشنهادها</Link> : null}
         </div>
         {n.status !== 'open' && <Badge>{NEED_STATUS_LABEL[n.status] ?? n.status}</Badge>}

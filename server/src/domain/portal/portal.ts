@@ -122,6 +122,9 @@ export async function portalCase(deps: Deps, actor: Actor, caseId: number) {
   const contract = d ? await q.selectFrom('contracts')
     .select(['version', 'status', 'sha256', 'body', 'signed_at', 'registration_code'])
     .where('deal_id', '=', d.id).where('status', 'in', ['signed', 'registered']).orderBy('version', 'desc').limit(1).executeTakeFirst() : undefined;
+  // the first contract while it is still a draft: the party reads what it will sign (0034)
+  const draft = d && !contract ? await q.selectFrom('contracts').select(['version', 'body', 'sha256', 'created_at'])
+    .where('deal_id', '=', d.id).where('status', '=', 'draft').where('previous_id', 'is', null).orderBy('version', 'desc').limit(1).executeTakeFirst() : undefined;
   const amend = d ? await q.selectFrom('contracts').select(['id', 'version', 'body', 'sha256', 'amend_reason'])
     .where('deal_id', '=', d.id).where('status', '=', 'draft').where('previous_id', 'is not', null).orderBy('version', 'desc').limit(1).executeTakeFirst() : undefined;
   const myDecision = amend ? await q.selectFrom('contract_acceptances').select(['decision', 'reason']).where('contract_id', '=', amend.id).where('party_id', '=', pid).executeTakeFirst() : undefined;
@@ -131,6 +134,7 @@ export async function portalCase(deps: Deps, actor: Actor, caseId: number) {
     stages: stages.map((s) => ({ key: s.key, name: s.name })), stageKey: c.stage_key,
     dealStatus: d?.status ?? null,
     legs,
+    draft: draft ? { version: draft.version, body: draft.body, sha256: draft.sha256, createdAt: draft.created_at } : null,
     contract: contract ? { version: contract.version, status: contract.status, sha256: contract.sha256, body: contract.body, signedAt: contract.signed_at, registrationCode: contract.registration_code } : null,
     obligations: (await obligationsForCase(deps, actor, c.id)).obligations,
     health: await caseHealth(deps, actor, c.id),

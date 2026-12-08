@@ -7,6 +7,7 @@
 import './board/requestCase.ts';
 import './qualification/qualification.ts';
 import './deals/deals.ts';
+import './deals/dealCases.ts';
 import './contracts/contracts.ts';
 import './procurement/procurement.ts';
 import './execution/obligations.ts';

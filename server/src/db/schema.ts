@@ -103,6 +103,7 @@ export interface CaseNeeds {
   category_id: Generated<number | null>;
   created_at: string;
   created_by: Generated<number | null>;
+  deal_case_id: Generated<number | null>;
   est_value_rials: Generated<number | null>;
   id: Generated<number>;
   mode: string;
@@ -178,6 +179,7 @@ export interface Categories {
 
 export interface CommitteeDecisions {
   at: string;
+  automatic: Generated<number>;
   case_id: number;
   conditions: Generated<string | null>;
   deal_id: Generated<number | null>;

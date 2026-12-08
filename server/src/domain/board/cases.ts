@@ -44,6 +44,8 @@ export function registerGate(stageKey: string, check: GateCheck): void {
 /** Hooks run after a case enters a stage (for example: execution builds obligations). */
 /** Hooks registered under this key run when a case closes after its last stage. */
 export const CLOSED = '$closed';
+/** The hook key run when a case is rejected or cancelled (not closed by finishing its stages). */
+export const ENDED = '$ended';
 
 export type StageHook = (deps: Deps, actor: Actor, c: CaseRow) => Promise<void>;
 const enterHooks = new Map<string, StageHook[]>();
@@ -416,6 +418,7 @@ export async function endCase(deps: Deps, actor: Actor, caseId: number, status: 
   await deps.db.q.updateTable('cases').set({ status, status_reason: reason.trim(), closed_at: nowIso(deps) }).where('id', '=', c.id).execute();
   await event(deps, actor, c.id, status, `${status === 'rejected' ? 'رد شد' : 'فسخ شد'}: ${reason.trim()}`);
   await audit(deps, actor, `case.${status}`, 'case', c.id);
+  for (const h of enterHooks.get(ENDED) ?? []) await h(deps, actor, c);
 }
 
 /** The board: active cases in four columns, one per phase; each card names its step inside the phase. */
@@ -459,12 +462,12 @@ export async function caseNeeds(deps: Deps, caseId: number) {
   return (await deps.db.q.selectFrom('case_needs as n').leftJoin('categories as k', 'k.id', 'n.category_id')
     .leftJoin('quotes as wq', 'wq.id', 'n.awarded_quote_id').leftJoin('parties as wp', 'wp.id', 'wq.supplier_party_id')
     .select(['n.id', 'n.title', 'n.category_id as categoryId', 'k.name as categoryName', 'n.mode', 'n.against', 'n.quantity', 'n.est_value_rials as estValueRials', 'n.note', 'n.status', 'n.status_reason as statusReason',
-      'n.awarded_quote_id as awardedQuoteId', 'wp.name as winnerName',
+      'n.awarded_quote_id as awardedQuoteId', 'wp.name as winnerName', 'wq.supplier_party_id as winnerPartyId', 'n.deal_case_id as dealCaseId',
       sql<number | null>`(SELECT MAX(r.id) FROM rfqs r WHERE r.need_id = n.id AND r.status <> 'cancelled')`.as('rfqId')])
     .where('n.case_id', '=', caseId).orderBy(sql`n.status = 'open'`, 'desc').orderBy('n.id').execute()) as {
       id: number; title: string; categoryId: number | null; categoryName: string | null; mode: NeedMode; against: NeedAgainst | null; quantity: string | null;
       estValueRials: number | null; note: string | null; status: 'open' | 'resolved' | 'dropped'; statusReason: string | null;
-      awardedQuoteId: number | null; winnerName: string | null; rfqId: number | null;
+      awardedQuoteId: number | null; winnerName: string | null; winnerPartyId: number | null; dealCaseId: number | null; rfqId: number | null;
     }[];
 }
 
