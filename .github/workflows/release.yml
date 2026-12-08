@@ -1,6 +1,6 @@
 # Builds, signs and publishes a release when the version in package.json on main is new (decision 0022).
 # Rules: only a version bump the owner asked for («نسخه بساز») starts it; `npm run release` runs the full gate (tests, build, browser test);
-#        the signing key lives only in the RELEASE_SIGNING_KEY secret and on the runner's disk for one step; a version already tagged is skipped;
+#        the signing key lives only in the RELEASE_SIGNING_KEY secret and on the runner's disk for one step; a version already tagged or already on the releases branch is skipped;
 #        servers still install only when the owner taps «نصب» in Settings → «به‌روزرسانی».
 # Never: signs without the gate; prints the key; force-pushes the releases branch.
 name: release
@@ -45,7 +45,9 @@ jobs:
         run: |
           v=$(node -p "require('./package.json').version")
           echo "version=$v" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then
+          # published already: a tag, or a folder on the releases branch (a phone-signed release published by hand)
+          if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null \
+            || { git fetch -q origin releases 2>/dev/null && git cat-file -e "FETCH_HEAD:$v/SHA256SUMS.sig" 2>/dev/null; }; then
             echo "skip=1" >> "$GITHUB_OUTPUT"
             echo "v$v is already published; nothing to do."
           fi
