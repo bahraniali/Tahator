@@ -20,6 +20,7 @@
 - `server/migrations/0016_monitoring.sql` — 0.3 phase 6 (decision 0028): two-sided monitoring — the receiver confirms «دریافت شد», either side reports progress,
 - `server/migrations/0017_bale_link.sql` — 0.3 phase 7 (decision 0029): a person links Bale by sending a short code to the company's bot; codes are stored hashed and expire,
 - `server/migrations/0018_request_model.sql` — 0.4 phase 1 (decision 0030): the case starts as a «درخواست» of one builder for one project, with need cards
+- `server/migrations/0019_people.sql` — 0.4 phase 2 (decision 0031): what the company needs to know about builders, projects, suppliers and referrers.
 
 ## Scripts
 
@@ -68,3 +69,4 @@
 - `docs/decisions/0028-contract-builder-and-monitoring.md` — 0028 Contract builder, verification and two-sided monitoring
 - `docs/decisions/0029-bale-link-notices-excel.md` — 0029 Linking Bale, the notifications page and Excel exports
 - `docs/decisions/0030-request-phases-needs-experts.md` — 0030 A case starts as a request: four phases, need cards, chosen experts
+- `docs/decisions/0031-people-profiles-referrer-role-scores.md` — 0031 What we know about the people we deal with: profiles, referrers, a score per role, project facts

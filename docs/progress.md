@@ -39,6 +39,7 @@ Standard stack in place (decision 0013): Express 5, Inertia 3 pages on named rou
 4. Hosting and backup provider; domain; Bale bot token.
 
 ## Log
+- 2026-12-08 0.4 phase 2 (0031): party profile and contacts, referrer role with commission and portal view, score per role (builder/supplier axes), project facts, unit open to trade.
 - 2026-12-08 0.4 phase 1 (0030), branch claude/project-thread-83zrtr: a case starts as a request (project, need cards, chosen experts, no counterparty); board in four phases; template v2 with auto/note tasks; deal, quote and RFQ wait for their phase; role «کارشناس پذیرش»; migration 0018 empties the test data (owner's word: everything so far is test data). Gate and e2e green. Not released: waits for the owner's test and «نسخه بساز».
 - 2026-12-08 0.3 phase 7 (0029): «اتصال بله» with an eight-digit code to the bot (hashed, 15 min, guessing stops), «اعلان‌ها» page with unread count, Excel export of cases, obligations, tasks and balances from the dashboard.
 - 2026-12-08 0.3 phase 6 (0028): eight-step contract builder («مثل قرارداد قبلی», clause numbers, special clause → legal review), public verification code, amendments accepted by every party in the portal; «دریافت شد», progress reports, 7/3/1-day alerts, health score, printable monthly report with a monthly notice.

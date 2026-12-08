@@ -1,5 +1,6 @@
 /**
- * People and companies that take part in deals (builders, suppliers, service providers, landowners, investors, buyers).
+ * People and companies that take part in deals (builders, suppliers, service providers, landowners, investors, buyers, referrers),
+ * with their profile (address, manager, activity, contact people) and who introduced them (decision 0031).
  *
  * Rules: national id and bank account are sealed (AES-256-GCM) and searchable only by exact value through a blind index;
  * opening a sealed value needs the sealed.read permission and writes an audit row.
@@ -9,11 +10,11 @@ import type { Actor, Deps } from '../context.ts';
 import { audit, nowIso, requirePerm } from '../context.ts';
 import { blindIndex, seal, unseal, toLatinDigits } from '../../lib/crypto.ts';
 import { ensure, Forbidden, NotFound } from '../../lib/errors.ts';
-import { idOf } from '../../db/db.ts';
+import { changed, idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
 
-export type PartyRole = 'builder' | 'supplier' | 'service_provider' | 'landowner' | 'investor' | 'buyer';
-export const PARTY_ROLES: PartyRole[] = ['builder', 'supplier', 'service_provider', 'landowner', 'investor', 'buyer'];
+export type PartyRole = 'builder' | 'supplier' | 'service_provider' | 'landowner' | 'investor' | 'buyer' | 'referrer';
+export const PARTY_ROLES: PartyRole[] = ['builder', 'supplier', 'service_provider', 'landowner', 'investor', 'buyer', 'referrer'];
 
 export interface PartyInput {
   kind: 'person' | 'company';
@@ -24,9 +25,35 @@ export interface PartyInput {
   city?: string;
   notes?: string;
   roles: PartyRole[];
+  /** Profile (0031): where they are, who runs them, what they do, who introduced them; a referrer's own commission. */
+  address?: string;
+  managerName?: string;
+  managerPhone?: string;
+  activity?: string;
+  referrerPartyId?: number | null;
+  commissionBp?: number | null;
 }
 
-interface PartyRow { id: number; kind: string; name: string; national_id_sealed: string | null; bank_account_sealed: string | null; phone: string | null; city: string | null; notes: string | null; is_platform: number; created_at: string }
+export type ProfileInput = Pick<PartyInput, 'phone' | 'city' | 'notes' | 'address' | 'managerName' | 'managerPhone' | 'activity' | 'referrerPartyId' | 'commissionBp'>;
+
+/** Checks the profile fields and returns the row values. */
+async function profileValues(deps: Deps, input: ProfileInput, selfId?: number) {
+  const t = (v: string | undefined, n: number) => v?.trim().slice(0, n) || null;
+  if (input.referrerPartyId) {
+    ensure(input.referrerPartyId !== selfId, 'طرف معرف خودش نمی‌شود.', 'referrerPartyId');
+    ensure(await deps.db.q.selectFrom('party_roles').select('party_id').where('party_id', '=', input.referrerPartyId).where('role', '=', 'referrer').executeTakeFirst(), 'معرف را از فهرست معرف‌ها انتخاب کنید.', 'referrerPartyId');
+  }
+  if (input.commissionBp != null) ensure(Number.isInteger(input.commissionBp) && input.commissionBp >= 0 && input.commissionBp <= 10000, 'درصد کمیسیون بین ۰ تا ۱۰۰ است.', 'commissionBp');
+  return {
+    phone: t(input.phone, 30), city: t(input.city, 80), notes: input.notes?.trim() || null, address: t(input.address, 300), manager_name: t(input.managerName, 120),
+    manager_phone: t(input.managerPhone, 30), activity: t(input.activity, 300), referrer_party_id: input.referrerPartyId || null, commission_bp: input.commissionBp ?? null,
+  };
+}
+
+interface PartyRow {
+  id: number; kind: string; name: string; national_id_sealed: string | null; bank_account_sealed: string | null; phone: string | null; city: string | null; notes: string | null; is_platform: number; created_at: string;
+  address: string | null; manager_name: string | null; manager_phone: string | null; activity: string | null; referrer_party_id: number | null; commission_bp: number | null;
+}
 
 /** Checks an Iranian national id (10 digits with check digit) or a company national id (11 digits). */
 export function validNationalId(raw: string, kind: 'person' | 'company'): boolean {
@@ -52,15 +79,46 @@ export async function createParty(deps: Deps, actor: Actor, input: PartyInput): 
     nid = seal(deps.keys, toLatinDigits(input.nationalId).replace(/\D/g, ''));
   }
   const bank = input.bankAccount?.trim() ? seal(deps.keys, toLatinDigits(input.bankAccount.trim())) : null;
+  const profile = await profileValues(deps, input);
   return deps.db.tx(async () => {
     const id = idOf(await deps.db.q.insertInto('parties').values({
-      kind: input.kind, name: input.name.trim(), national_id_sealed: nid, national_id_index: nidIndex, phone: input.phone?.trim() || null,
-      bank_account_sealed: bank, city: input.city?.trim() || null, notes: input.notes?.trim() || null, created_at: nowIso(deps),
+      kind: input.kind, name: input.name.trim(), national_id_sealed: nid, national_id_index: nidIndex, bank_account_sealed: bank, ...profile, created_at: nowIso(deps),
     }).executeTakeFirstOrThrow());
     await deps.db.q.insertInto('party_roles').values([...new Set(input.roles)].map((role) => ({ party_id: id, role }))).execute();
     await audit(deps, actor, 'party.create', 'party', id);
     return id;
   });
+}
+
+/** Changes a party's profile (never its sealed fields, name or roles). */
+export async function updatePartyProfile(deps: Deps, actor: Actor, partyId: number, input: ProfileInput): Promise<void> {
+  requirePerm(actor, 'parties.write');
+  await assertParty(deps, partyId);
+  const v = await profileValues(deps, input, partyId);
+  await deps.db.q.updateTable('parties').set(v).where('id', '=', partyId).execute();
+  await audit(deps, actor, 'party.profile', 'party', partyId);
+}
+
+/** Adds a person at a party the staff talk to. */
+export async function addContact(deps: Deps, actor: Actor, partyId: number, input: { name: string; job?: string; phone?: string }): Promise<number> {
+  requirePerm(actor, 'parties.write');
+  await assertParty(deps, partyId);
+  ensure(String(input.name ?? '').trim().length >= 2, 'نام را بنویسید.', 'name');
+  return idOf(await deps.db.q.insertInto('party_contacts').values({
+    party_id: partyId, name: input.name.trim().slice(0, 120), job: input.job?.trim().slice(0, 120) || null, phone: input.phone?.trim().slice(0, 30) || null, created_at: nowIso(deps),
+  }).executeTakeFirstOrThrow());
+}
+
+/** Removes a contact person (a phone book entry, not a record anything depends on). */
+export async function removeContact(deps: Deps, actor: Actor, contactId: number): Promise<void> {
+  requirePerm(actor, 'parties.write');
+  const r = await deps.db.q.deleteFrom('party_contacts').where('id', '=', contactId).executeTakeFirst();
+  if (!changed(r)) throw new NotFound();
+}
+
+/** The contact people of a party. */
+export async function partyContacts(deps: Deps, partyId: number) {
+  return await deps.db.q.selectFrom('party_contacts').select(['id', 'name', 'job', 'phone']).where('party_id', '=', partyId).orderBy('id').execute();
 }
 
 /** The parties table with each party's roles joined into one comma list. */
@@ -99,6 +157,7 @@ export async function getParty(deps: Deps, actor: Actor, id: number) {
 function partyDto(r: PartyRow & { roles: string | null }) {
   return {
     id: r.id, kind: r.kind, name: r.name, phone: r.phone, city: r.city, notes: r.notes, isPlatform: !!r.is_platform,
+    address: r.address, managerName: r.manager_name, managerPhone: r.manager_phone, activity: r.activity, referrerPartyId: r.referrer_party_id, commissionBp: r.commission_bp,
     roles: (r.roles ?? '').split(',').filter(Boolean), hasNationalId: !!r.national_id_sealed, hasBankAccount: !!r.bank_account_sealed, createdAt: r.created_at,
   };
 }
@@ -133,5 +192,5 @@ export async function assertRole(deps: Deps, partyId: number, role: PartyRole): 
 }
 
 export function roleLabel(r: PartyRole): string {
-  return { builder: 'سازنده', supplier: 'تأمین‌کننده', service_provider: 'پیمانکار خدمات', landowner: 'مالک زمین', investor: 'سرمایه‌گذار', buyer: 'خریدار' }[r];
+  return { builder: 'سازنده', supplier: 'تأمین‌کننده', service_provider: 'پیمانکار خدمات', landowner: 'مالک زمین', investor: 'سرمایه‌گذار', buyer: 'خریدار', referrer: 'معرف' }[r];
 }

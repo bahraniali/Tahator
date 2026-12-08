@@ -29,6 +29,7 @@ interface Home {
   rfqs: { id: number; title: string; needByDay: string | null; status: string; quoted: number }[];
   liquidity: { id: number; expectedRials: number; method: string; status: string; offerRials: number | null }[];
   notifications: { id: number; title: string; body: string; link: string | null; createdAt: string }[];
+  referrals: { id: number; name: string; requests: { number: string; status: string; phase: string }[] }[];
 }
 const pct = (bp: number) => `${(bp / 100).toLocaleString('fa-IR', { maximumFractionDigits: 1 })}٪`;
 const HEALTH_STATUS: Record<'green' | 'yellow' | 'red', StatusKey> = { green: 'onTrack', yellow: 'nearDue', red: 'late' };
@@ -101,6 +102,14 @@ export function PortalHome() {
       )}
       {h.requests.length > 0 && (
         <Card title="درخواست‌های من"><ul className="space-y-1 text-sm">{h.requests.map((r) => <li key={r.id} className="flex flex-wrap justify-between gap-2"><span>{r.title} · {DIRECTION_LABEL[r.direction]}</span><Badge tone={r.status === 'new' ? 'warn' : 'ok'}>{REQUEST_STATUS_LABEL[r.status] ?? r.status}</Badge></li>)}</ul></Card>
+      )}
+      {h.referrals.length > 0 && (
+        <Card title="معرفی‌های شما">
+          <ul className="space-y-2 text-sm">{h.referrals.map((r) => (
+            <li key={r.id}><p className="font-medium">{r.name}</p>
+              {r.requests.length === 0 ? <p className="text-muted">هنوز درخواستی ثبت نشده</p> : r.requests.map((c) => <p key={c.number} className="text-muted"><bdi className="num">{c.number}</bdi> · {c.status === 'active' ? c.phase : 'بسته شد'}</p>)}
+            </li>))}</ul>
+        </Card>
       )}
       {h.notifications.length > 0 && (
         <Card title="پیام‌ها"><ul className="space-y-2 text-sm">{h.notifications.map((n) => <li key={n.id}><p className="font-medium">{n.title}</p><p className="text-muted">{n.body}</p><MetaRow items={[{ icon: 'when', text: showInstant(n.createdAt) }]} /></li>)}</ul></Card>

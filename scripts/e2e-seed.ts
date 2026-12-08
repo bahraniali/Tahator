@@ -74,7 +74,7 @@ const lifts = await createOffering(deps, admin, { supplierPartyId: elevator, cat
 // finance's price list (0.3): the quote menu takes these prices
 await setPrice(deps, admin, pkg, { cashPriceRials: 75 * B, barterPriceRials: 80 * B, maxDiscountBp: 300, validFrom: '2026-01-01' });
 await setPrice(deps, admin, lifts, { barterPriceRials: 40 * B, maxDiscountBp: 500, validFrom: '2026-01-01' });
-for (const p of [builder, supplier, elevator]) await scoreParty(deps, risk, p, { axes: { legal: 17, financial: 16, technical: 18, history: 17, project: 16 } });
+for (const p of [builder, supplier, elevator]) await scoreParty(deps, risk, p, { axes: { legal: 17, financial: 16, technical: 18, history: 17, project: 16, delivery: 17, capacity: 18 } });
 await createRequest(deps, broker, { partyId: elevator, direction: 'offer', category: 'آسانسور', title: 'آسانسور در برابر واحد', estValueRials: 40 * B, region: 'تهران', urgency: 'soon' });
 await setLimit(deps, finance, 'total', 0, 300 * B);
 await contribute(deps, finance, investor, 120 * B, 'قرارداد خصوصی شماره ۱');

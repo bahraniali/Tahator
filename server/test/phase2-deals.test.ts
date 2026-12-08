@@ -19,7 +19,7 @@ test('qualification: score, tier, limit, gate and skip', async () => {
   const id = await barterCase(c);
   assert.equal(await next(c, id), 'qualification', 'the request goes to assessment; without scores it stays there');
   assert.match((await caught(async () => await next(c, id)))!.message, /امتیاز اعتبارسنجی ندارد/);
-  await scoreParty(c.w.deps, c.risk, c.builder, { axes: { legal: 10, financial: 8, technical: 9, history: 10, project: 9 } });
+  await scoreParty(c.w.deps, c.risk, c.builder, { axes: { legal: 10, financial: 8, technical: 9, history: 10, project: 9, delivery: 9 } });
   assert.equal((await currentScore(c.w.deps, c.builder))!.tier, 'D');
   await qualify(c, c.supplier);
   assert.match((await caught(async () => await next(c, id)))!.message, /رتبه D/);
@@ -63,7 +63,7 @@ test('committee: approve needs balance and a reason above the limit; revise send
   const id = await barterCase(c);
   await next(c, id);
   await qualify(c, c.builder);
-  await scoreParty(c.w.deps, c.risk, c.supplier, { axes: { legal: 13, financial: 13, technical: 13, history: 13, project: 13 }, limitRials: 50 * B });
+  await scoreParty(c.w.deps, c.risk, c.supplier, { axes: { legal: 13, financial: 13, technical: 13, history: 13, project: 13, capacity: 13 }, limitRials: 50 * B });
   await next(c, id);
   const dealId = await createDeal(c.w.deps, c.broker, id);
   await addLeg(c.w.deps, c.broker, dealId, { fromPartyId: c.supplier, toPartyId: c.builder, offeringId: c.pkg });

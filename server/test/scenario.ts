@@ -71,7 +71,7 @@ export async function toAgreement(c: Cast, caseId: number): Promise<void> {
 }
 
 export async function qualify(c: Cast, partyId: number, each = 18): Promise<void> {
-  await scoreParty(c.w.deps, c.risk, partyId, { axes: { legal: each, financial: each, technical: each, history: each, project: each } });
+  await scoreParty(c.w.deps, c.risk, partyId, { axes: { legal: each, financial: each, technical: each, history: each, project: each, delivery: each, capacity: each } });
 }
 
 export async function barterCase(c: Cast, type: 'package' | 'simple' | 'fractional' = 'package'): Promise<number> {

@@ -7,8 +7,16 @@
  * Open (decision 0004): «قلم» for leg, «اعتبارسنجی» for qualification and «تأمین‌کننده» for barter supplier are provisional until owner interviews.
  */
 export const PARTY_ROLE_LABEL: Record<string, string> = {
-  builder: 'سازنده', supplier: 'تأمین‌کننده', service_provider: 'پیمانکار خدمات', landowner: 'مالک زمین', investor: 'سرمایه‌گذار', buyer: 'خریدار',
+  builder: 'سازنده', supplier: 'تأمین‌کننده', service_provider: 'پیمانکار خدمات', landowner: 'مالک زمین', investor: 'سرمایه‌گذار', buyer: 'خریدار', referrer: 'معرف',
 };
+/** Score axes (0031): a builder and a supplier are judged on different things. */
+export const AXIS_LABEL: Record<string, string> = {
+  legal: 'مدارک و وضعیت حقوقی', financial: 'توان مالی و چک برگشتی', technical: 'توان فنی', history: 'سابقه کار', project: 'وضعیت پروژه و پروانه',
+  delivery: 'تحویل به‌موقع در کارهای قبلی', capacity: 'ظرفیت تأمین',
+};
+export const SCORE_ROLE_LABEL: Record<string, string> = { builder: 'به‌عنوان سازنده', supplier: 'به‌عنوان تأمین‌کننده' };
+export const USAGE_KIND_LABEL: Record<string, string> = { residential: 'مسکونی', commercial: 'تجاری', office: 'اداری', mixed: 'مختلط' };
+export const CONSTRUCTION_STAGE_LABEL: Record<string, string> = { permit: 'پروانه', excavation: 'گودبرداری', foundation: 'فونداسیون', skeleton: 'اسکلت', roof: 'سقف‌ها', finishing: 'نازک‌کاری', done: 'تمام‌شده' };
 export const STAFF_ROLE_LABEL: Record<string, string> = {
   admin: 'مدیر سامانه', broker: 'کارشناس پرونده', intake: 'کارشناس پذیرش', risk: 'کارشناس اعتبارسنجی', appraiser: 'ارزیاب', committee: 'کمیته ریسک', legal: 'حقوقی', finance: 'مالی', inspector: 'ناظر', viewer: 'مدیرعامل (فقط دیدن)', party: 'طرف معامله',
 };
@@ -43,7 +51,7 @@ export const STATUS_LABEL = {
 } as const;
 
 /** Words repeated on many screens: one spelling everywhere. */
-export const UI_LABEL = { choose: 'انتخاب کنید', close: 'بستن', save: 'ثبت', add: 'افزودن', remove: 'حذف', back: 'بازگشت' } as const;
+export const UI_LABEL = { choose: 'انتخاب کنید', close: 'بستن', save: 'ثبت', edit: 'ویرایش', add: 'افزودن', remove: 'حذف', back: 'بازگشت' } as const;
 export const CASE_STATUS_LABEL: Record<string, string> = { active: 'فعال', closed: 'بسته شد', rejected: 'رد شد', cancelled: 'فسخ شد' };
 export const SHARE_STATUS_LABEL: Record<string, string> = { provisional: 'موقت', final: 'قطعی', blocked: 'در اختلاف', transferred: 'واگذار شد' };
 export const REQUEST_STATUS_LABEL: Record<string, string> = { new: 'تازه', in_case: 'پرونده شد', closed: 'بسته' };

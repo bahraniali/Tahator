@@ -141,8 +141,9 @@ export async function addLeg(deps: Deps, actor: Actor, dealId: number, input: Le
     ensure(isValidRials(value) && value > 0, 'ارزش قلم را وارد کنید.', 'valueRials');
     if (kind === 'asset_share') {
       ensure(input.assetId, 'دارایی را انتخاب کنید.', 'assetId');
-      const a = await deps.db.q.selectFrom('assets').select(['owner_party_id', 'title', 'status']).where('id', '=', input.assetId!).executeTakeFirst();
+      const a = await deps.db.q.selectFrom('assets').select(['owner_party_id', 'title', 'status', 'tradable']).where('id', '=', input.assetId!).executeTakeFirst();
       if (!a) throw new NotFound('دارایی پیدا نشد.');
+      ensure(!!a.tradable, 'سازنده این دارایی را برای تهاتر نمی‌دهد.', 'assetId');
       ensure(a.owner_party_id === input.fromPartyId, 'این دارایی مال طرف دهنده نیست.', 'assetId');
       const bp = input.shareBp ?? FULL_SHARE_BP;
       ensure(Number.isInteger(bp) && bp > 0 && bp <= FULL_SHARE_BP, 'سهم باید بین ۰ و ۱۰۰ درصد باشد.', 'shareBp');

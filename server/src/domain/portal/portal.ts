@@ -4,13 +4,14 @@
  *
  * Rules: every query here filters by the actor's own party id in SQL; another party's case answers «not found» (404), never «forbidden»;
  * the case view shows stage names (not internal tasks), the legs the party gives or gets, its obligations and the signed contract text;
- * a supplier never sees another supplier's terms in a fractional deal.
+ * a supplier never sees another supplier's terms in a fractional deal; a referrer sees the parties it introduced and the phase of their requests, never their terms.
  * Never: filters private data only in the page; shows staff notes, scores of others or sealed values.
  */
 import { today, type Actor, type Deps } from '../context.ts';
 import { Forbidden } from '../../lib/errors.ts';
 import { assertCaseVisible, getCaseRow } from '../board/cases.ts';
-import { templateDef } from '../board/templates.ts';
+import { phaseOf, templateDef } from '../board/templates.ts';
+import { PHASE_LABEL } from '../../../../shared/glossary.ts';
 import { dealOfCase } from '../deals/deals.ts';
 import { health, obligationsForCase, type ObligationRow } from '../execution/obligations.ts';
 import { caseHealth } from '../execution/monitoring.ts';
@@ -59,6 +60,17 @@ export async function portalHome(deps: Deps, actor: Actor) {
     liquidity: await q.selectFrom('liquidity_requests')
       .select(['id', 'asset_share_id as assetShareId', 'expected_rials as expectedRials', 'method', 'status', 'offer_rials as offerRials', 'created_at as createdAt'])
       .where('party_id', '=', pid).orderBy('id', 'desc').execute(),
+    referrals: await (async () => {
+      const ps = await q.selectFrom('parties').select(['id', 'name']).where('referrer_party_id', '=', pid).orderBy('id', 'desc').execute();
+      return await mapAsync(ps, async (p) => {
+        const cs = await q.selectFrom('case_parties as cp').innerJoin('cases as c', 'c.id', 'cp.case_id').select(['c.number', 'c.stage_key', 'c.status', 'c.template_id'])
+          .where('cp.party_id', '=', p.id).where('c.parent_case_id', 'is', null).orderBy('c.id', 'desc').execute();
+        return { id: p.id, name: p.name, requests: await mapAsync(cs, async (c) => {
+          const st = (await templateDef(deps, c.template_id)).stages.find((x) => x.key === c.stage_key);
+          return { number: c.number, status: c.status, phase: st ? PHASE_LABEL[phaseOf(st)] : '' };
+        }) };
+      });
+    })(),
     notifications: await q.selectFrom('notifications')
       .select(['id', 'title', 'body', 'link', 'created_at as createdAt'])
       .where('party_id', '=', pid).orderBy('id', 'desc').limit(20).execute(),

@@ -4,6 +4,7 @@
 
 - assets.create ← Pages/Projects.tsx
 - assets.list ← Pages/case/DealPanel.tsx
+- assets.tradable ← Pages/ProjectShow.tsx
 - auth.login ← Pages/Login.tsx
 - auth.logout ← Components/Shell.tsx
 - auth.me
@@ -38,12 +39,16 @@
 - notifications.read ← Pages/Notifications.tsx
 - offerings.create ← Pages/Catalog.tsx
 - offerings.list
+- parties.contactAdd ← Pages/Parties.tsx
+- parties.contactRemove ← Pages/Parties.tsx
 - parties.create ← Components/QuickCreate.tsx
 - parties.list ← Components/QuickCreate.tsx, Pages/Investors.tsx, Pages/case/RfqPanel.tsx
 - parties.portalUser ← Pages/Parties.tsx
+- parties.profile ← Pages/Parties.tsx
 - parties.reveal ← Pages/Parties.tsx
 - parties.show
 - projects.create ← Components/QuickCreate.tsx
+- projects.facts ← Pages/ProjectShow.tsx
 - projects.list ← Components/QuickCreate.tsx, Pages/Investors.tsx
 - projects.progress ← Pages/Projects.tsx
 - projects.show

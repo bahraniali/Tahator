@@ -19,7 +19,7 @@ import { getCaseRow } from '../../domain/board/cases.ts';
 import { DomainError } from '../../lib/errors.ts';
 
 on('parties.score', { kind: 'staff', perm: 'qualification.write' }, async (ctx) => ({
-  id: await scoreParty(ctx.deps, ctx.actor, idParam(ctx), { axes: (ctx.body.axes ?? {}) as Partial<Record<Axis, number>>, limitRials: b.optNum(ctx, 'limitRials'), note: b.optStr(ctx, 'note') }),
+  id: await scoreParty(ctx.deps, ctx.actor, idParam(ctx), { axes: (ctx.body.axes ?? {}) as Partial<Record<Axis, number>>, limitRials: b.optNum(ctx, 'limitRials'), note: b.optStr(ctx, 'note'), role: b.optStr(ctx, 'role') === 'supplier' ? 'supplier' : b.optStr(ctx, 'role') === 'builder' ? 'builder' : undefined }),
 }));
 
 on('deals.forCase', { kind: 'staff', perm: 'cases.read' }, async (ctx) => {

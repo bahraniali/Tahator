@@ -449,6 +449,22 @@ try {
   await a.page.locator('input[type=file]').last().setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 e2e plan') });
   await a.page.getByRole('link', { name: 'plan.pdf' }).waitFor();
   await check(a.page, '19c-project-page');
+  step('project facts and party profile');
+  // 0.4 phase 2: the project's facts, then a party's profile and a contact person
+  await a.tap(a.page.getByRole('button', { name: 'ویرایش' }).first());
+  await choose(a.page, a.page.locator('#pf-usage'), 'مسکونی');
+  await a.page.getByRole('dialog', { name: 'مشخصات پروژه' }).getByRole('button', { name: 'ثبت' }).click();
+  await a.page.getByRole('dialog', { name: 'مشخصات پروژه' }).waitFor({ state: 'detached' });
+  await a.page.getByText('مسکونی').first().waitFor();
+  await check(a.page, '19d-project-facts');
+  await a.page.goto(`${base}/parties`);
+  await a.tap(a.page.locator('text=ساختمان‌سازی نارون >> visible=true').first());
+  await a.page.waitForURL(/\/parties\/\d+/);
+  await a.tap(a.page.getByRole('button', { name: 'فرد تازه' }));
+  await a.page.locator('#pc-name:visible').fill('مهندس کاری');
+  await a.page.getByRole('dialog', { name: 'فرد تازه' }).getByRole('button', { name: 'ثبت' }).click();
+  await a.page.getByText('مهندس کاری').waitFor();
+  await check(a.page, '19e-party-profile');
   await d.page.goto(`${base}/`);
   await check(d.page, '34-desktop-dashboard-identity');
   await a.page.goto(`${base}/settings/appearance`);

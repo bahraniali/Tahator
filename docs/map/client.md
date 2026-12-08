@@ -50,14 +50,14 @@
 - `client/src/Pages/NotFound.tsx` — The page for an address that does not exist or is not yours — exports: NotFound
 - `client/src/Pages/Notifications.tsx` — «اعلان‌ها» — exports: Notifications
   - calls: notifications.read
-- `client/src/Pages/Parties.tsx` — Parties (builders, suppliers, service providers, landowners, investors, buyers) — exports: Parties, PartyShow
-  - calls: parties.portalUser, parties.reveal, parties.score
+- `client/src/Pages/Parties.tsx` — Parties (builders, suppliers, service providers, landowners, investors, buyers, referrers) — exports: Parties, PartyShow
+  - calls: parties.contactAdd, parties.contactRemove, parties.portalUser, parties.profile, parties.reveal, parties.score
 - `client/src/Pages/Portal.tsx` — The party portal (builder, supplier, investor, buyer) — exports: PortalHome, PortalCase
   - calls: liquidity.request, portal.amendDecide, portal.export, portal.proformaDecide, portal.request, proformas.ofCase, proformas.show, rfqs.quote, rfqs.show
 - `client/src/Pages/Prices.tsx` — Settings → «فهرست قیمت» — exports: Prices
   - calls: prices.set
 - `client/src/Pages/ProjectShow.tsx` — One project — exports: ProjectShow
-  - calls: projects.units
+  - calls: assets.tradable, projects.facts, projects.units
 - `client/src/Pages/ProjectWizard.tsx` — «پروژه تازه» as a step-by-step guide on the phone — exports: ProjectWizard, FloorTable
   - calls: projects.wizard
 - `client/src/Pages/Projects.tsx` — Projects and assets — exports: Projects
@@ -99,7 +99,7 @@
 - `client/src/lib/page.ts` — Page props from Inertia — exports: usePageData, useQueryState
 - `client/src/lib/router.tsx` — Navigation over Inertia — exports: navigate, usePath, matchPath, registerPrefetch, Link, useQuery
 - `client/src/main.tsx` — The app entry — exports: Me, useMe, can
-- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL
+- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, AXIS_LABEL, SCORE_ROLE_LABEL, USAGE_KIND_LABEL, CONSTRUCTION_STAGE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL
 - `shared/money.ts` — Money rules shared by server and client — exports: MAX_RIALS, isValidRials, formatToman, compactToman, compactParts, parseTomanToRials, FULL_SHARE_BP, applyBp
 - `shared/routes.ts` — Named routes shared by server and client — exports: PAGES, API, ROUTES, PageName, ApiName, RouteName, route
 - `shared/theme.ts` — Appearance — exports: BrandPreset, BRAND_PRESETS, DEFAULT_BRAND, THEME_MODES, ThemeMode, THEME_COOKIE, DEFAULT_MODE, SURFACES, mix, brandVars, presetOf, FONT_WEIGHTS, FontWeight, FontPreset, FONT_PRESETS, DEFAULT_FONT, CUSTOM_FONT_FAMILY, FONT_FALLBACK

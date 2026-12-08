@@ -1,5 +1,6 @@
 /**
- * Projects (buildings) and assets (units, ready properties, land, participation shares) that builders offer in deals.
+ * Projects (buildings) and assets (units, ready properties, land, participation shares) that builders offer in deals,
+ * with the project's facts as the builder tells them (usage, stage, areas, unit value) and which units are open to trade (decision 0031).
  *
  * Rules: an asset's unique id (شناسه یکتا) is unique in the organisation; shares of one asset never exceed 100 %;
  * locking a share runs under the database write lock with an idempotency key, so one asset is never given twice.
@@ -15,9 +16,32 @@ import { sql } from 'kysely';
 
 export type AssetKind = 'unit_under_construction' | 'ready_property' | 'land' | 'participation_share' | 'other';
 export const ASSET_KINDS: AssetKind[] = ['unit_under_construction', 'ready_property', 'land', 'participation_share', 'other'];
+export type UsageKind = 'residential' | 'commercial' | 'office' | 'mixed';
+export const USAGE_KINDS: UsageKind[] = ['residential', 'commercial', 'office', 'mixed'];
+export type ConstructionStage = 'permit' | 'excavation' | 'foundation' | 'skeleton' | 'roof' | 'finishing' | 'done';
+export const CONSTRUCTION_STAGES: ConstructionStage[] = ['permit', 'excavation', 'foundation', 'skeleton', 'roof', 'finishing', 'done'];
+
+/** The facts of a project the builder tells at intake; every field is optional. */
+export interface ProjectFacts { usageKind?: UsageKind | null; constructionStage?: ConstructionStage | null; totalAreaM2?: number | null; unitCount?: number | null; unitAreaM2?: number | null; unitValueRials?: number | null; tradableNote?: string | null }
+
+function factValues(f: ProjectFacts) {
+  if (f.usageKind) ensure(USAGE_KINDS.includes(f.usageKind), 'کاربری را از فهرست انتخاب کنید.', 'usageKind');
+  if (f.constructionStage) ensure(CONSTRUCTION_STAGES.includes(f.constructionStage), 'مرحلهٔ ساخت را از فهرست انتخاب کنید.', 'constructionStage');
+  const area = (v: number | null | undefined, field: string) => {
+    if (v == null || (v as unknown) === '') return null;
+    ensure(Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) < 10_000_000, 'متراژ را درست وارد کنید.', field);
+    return Math.round(Number(v) * 100);
+  };
+  if (f.unitCount != null) ensure(Number.isInteger(f.unitCount) && f.unitCount > 0 && f.unitCount <= 5000, 'تعداد واحد را درست وارد کنید.', 'unitCount');
+  if (f.unitValueRials != null) ensure(isValidRials(f.unitValueRials) && f.unitValueRials >= 0, 'ارزش هر واحد را درست وارد کنید.', 'unitValueRials');
+  return {
+    usage_kind: f.usageKind || null, construction_stage: f.constructionStage || null, total_area_m2_x100: area(f.totalAreaM2, 'totalAreaM2'), unit_count: f.unitCount ?? null,
+    unit_area_m2_x100: area(f.unitAreaM2, 'unitAreaM2'), unit_value_rials: f.unitValueRials ?? null, tradable_note: f.tradableNote?.trim().slice(0, 300) || null,
+  };
+}
 
 /** Registers a building project of a builder. */
-export async function createProject(deps: Deps, actor: Actor, input: { name: string; city?: string; address?: string; permitNo?: string; builderPartyId: number; landownerPartyId?: number; progressPct?: number; supervisor?: string; plannedDeliveryDay?: string }): Promise<number> {
+export async function createProject(deps: Deps, actor: Actor, input: { name: string; city?: string; address?: string; permitNo?: string; builderPartyId: number; landownerPartyId?: number; progressPct?: number; supervisor?: string; plannedDeliveryDay?: string } & ProjectFacts): Promise<number> {
   requirePerm(actor, 'projects.write');
   ensure(input.name.trim().length >= 2, 'نام پروژه را بنویسید.', 'name');
   await assertParty(deps, input.builderPartyId, 'builderPartyId');
@@ -27,10 +51,38 @@ export async function createProject(deps: Deps, actor: Actor, input: { name: str
   ensure(Number.isInteger(pct) && pct >= 0 && pct <= 100, 'درصد پیشرفت بین ۰ تا ۱۰۰ باشد.', 'progressPct');
   const id = idOf(await deps.db.q.insertInto('projects').values({
     name: input.name.trim(), city: input.city ?? null, address: input.address ?? null, permit_no: input.permitNo ?? null, builder_party_id: input.builderPartyId,
-    landowner_party_id: input.landownerPartyId ?? null, progress_pct: pct, supervisor: input.supervisor ?? null, planned_delivery_day: input.plannedDeliveryDay ?? null, created_at: nowIso(deps),
+    landowner_party_id: input.landownerPartyId ?? null, progress_pct: pct, supervisor: input.supervisor ?? null, planned_delivery_day: input.plannedDeliveryDay ?? null, ...factValues(input), created_at: nowIso(deps),
   }).executeTakeFirstOrThrow());
   await audit(deps, actor, 'project.create', 'project', id);
   return id;
+}
+
+/** Changes a project's facts (usage, stage, areas, unit value, what is open to trade). */
+export async function updateProjectFacts(deps: Deps, actor: Actor, projectId: number, facts: ProjectFacts): Promise<void> {
+  requirePerm(actor, 'projects.write');
+  const v = factValues(facts);
+  const p = await deps.db.q.selectFrom('projects').select('id').where('id', '=', projectId).executeTakeFirst();
+  if (!p) throw new NotFound('پروژه پیدا نشد.');
+  await deps.db.q.updateTable('projects').set(v).where('id', '=', projectId).execute();
+  await audit(deps, actor, 'project.facts', 'project', projectId);
+}
+
+/** Marks an asset open or closed to trade; a closed asset cannot be offered in a deal. */
+export async function setAssetTradable(deps: Deps, actor: Actor, assetId: number, tradable: boolean): Promise<void> {
+  requirePerm(actor, 'projects.write');
+  const r = await deps.db.q.updateTable('assets').set({ tradable: tradable ? 1 : 0 }).where('id', '=', assetId).executeTakeFirst();
+  if (!changed(r)) {
+    const a = await deps.db.q.selectFrom('assets').select('id').where('id', '=', assetId).executeTakeFirst();
+    if (!a) throw new NotFound('دارایی پیدا نشد.');
+  }
+  await audit(deps, actor, 'asset.tradable', 'asset', assetId, { tradable });
+}
+
+/** Refuses an asset the builder does not want to trade. */
+export async function assertTradable(deps: Deps, assetId: number): Promise<void> {
+  const a = await deps.db.q.selectFrom('assets').select('tradable').where('id', '=', assetId).executeTakeFirst();
+  if (!a) throw new NotFound('دارایی پیدا نشد.');
+  ensure(!!a.tradable, 'سازنده این دارایی را برای تهاتر نمی‌دهد.', 'assetId');
 }
 
 /** Updates the physical progress reported by the supervisor. */
@@ -84,10 +136,10 @@ export async function listAssets(deps: Deps, actor: Actor, filter: { projectId?:
   requirePerm(actor, 'cases.read');
   let q = deps.db.q.selectFrom('assets as a').innerJoin('parties as o', 'o.id', 'a.owner_party_id')
     .select(['a.id', 'a.project_id as projectId', 'a.owner_party_id as ownerPartyId', 'o.name as ownerName', 'a.kind', 'a.title', 'a.unique_id as uniqueId', 'a.area_m2_x100 as areaM2x100',
-      'a.floor', 'a.base_value_rials as baseValueRials', 'a.status', committedBp.as('committedBp')]);
+      'a.floor', 'a.base_value_rials as baseValueRials', 'a.status', 'a.tradable', committedBp.as('committedBp')]);
   if (filter.projectId) q = q.where('a.project_id', '=', filter.projectId);
   if (filter.ownerPartyId) q = q.where('a.owner_party_id', '=', filter.ownerPartyId);
-  return (await q.orderBy('a.id').execute()).map((r) => ({ ...r, committedBp: Number(r.committedBp) }));
+  return (await q.orderBy('a.id').execute()).map((r) => ({ ...r, tradable: !!r.tradable, committedBp: Number(r.committedBp) }));
 }
 
 /** Share of an asset still free, in basis points. */
@@ -159,7 +211,9 @@ export async function projectDetail(deps: Deps, actor: Actor, id: number) {
   requirePerm(actor, 'cases.read');
   const p = await deps.db.q.selectFrom('projects as p').innerJoin('parties as b', 'b.id', 'p.builder_party_id').leftJoin('parties as l', 'l.id', 'p.landowner_party_id')
     .select(['p.id', 'p.name', 'p.city', 'p.address', 'p.permit_no as permitNo', 'p.progress_pct as progressPct', 'p.supervisor', 'p.planned_delivery_day as plannedDeliveryDay',
-      'p.builder_party_id as builderPartyId', 'b.name as builderName', 'p.landowner_party_id as landownerPartyId', 'l.name as landownerName'])
+      'p.builder_party_id as builderPartyId', 'b.name as builderName', 'p.landowner_party_id as landownerPartyId', 'l.name as landownerName',
+      'p.usage_kind as usageKind', 'p.construction_stage as constructionStage', 'p.total_area_m2_x100 as totalAreaM2x100', 'p.unit_count as declaredUnitCount',
+      'p.unit_area_m2_x100 as unitAreaM2x100', 'p.unit_value_rials as unitValueRials', 'p.tradable_note as tradableNote'])
     .where('p.id', '=', id).executeTakeFirst();
   if (!p) throw new NotFound('پروژه پیدا نشد.');
   const units = await listAssets(deps, actor, { projectId: id });

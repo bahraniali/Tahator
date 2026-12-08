@@ -33,6 +33,7 @@ export interface Assets {
   project_id: Generated<number | null>;
   status: Generated<string>;
   title: string;
+  tradable: Generated<number>;
   unique_id: Generated<string | null>;
 }
 
@@ -524,16 +525,31 @@ export interface Offerings {
 }
 
 export interface Parties {
+  activity: Generated<string | null>;
+  address: Generated<string | null>;
   bank_account_sealed: Generated<string | null>;
   city: Generated<string | null>;
+  commission_bp: Generated<number | null>;
   created_at: string;
   id: Generated<number>;
   is_platform: Generated<number>;
   kind: string;
+  manager_name: Generated<string | null>;
+  manager_phone: Generated<string | null>;
   name: string;
   national_id_index: Generated<string | null>;
   national_id_sealed: Generated<string | null>;
   notes: Generated<string | null>;
+  phone: Generated<string | null>;
+  referrer_party_id: Generated<number | null>;
+}
+
+export interface PartyContacts {
+  created_at: string;
+  id: Generated<number>;
+  job: Generated<string | null>;
+  name: string;
+  party_id: number;
   phone: Generated<string | null>;
 }
 
@@ -551,6 +567,7 @@ export interface PartyScores {
   party_id: number;
   penalty: Generated<number>;
   project_id: Generated<number | null>;
+  role: Generated<string | null>;
   score: number;
   tier: string;
   valid_until: string;
@@ -647,6 +664,7 @@ export interface Projects {
   address: Generated<string | null>;
   builder_party_id: number;
   city: Generated<string | null>;
+  construction_stage: Generated<string | null>;
   created_at: string;
   id: Generated<number>;
   landowner_party_id: Generated<number | null>;
@@ -655,6 +673,12 @@ export interface Projects {
   planned_delivery_day: Generated<string | null>;
   progress_pct: Generated<number>;
   supervisor: Generated<string | null>;
+  total_area_m2_x100: Generated<number | null>;
+  tradable_note: Generated<string | null>;
+  unit_area_m2_x100: Generated<number | null>;
+  unit_count: Generated<number | null>;
+  unit_value_rials: Generated<number | null>;
+  usage_kind: Generated<string | null>;
 }
 
 export interface Quotes {
@@ -842,6 +866,7 @@ export interface DB {
   offering_options: OfferingOptions;
   offerings: Offerings;
   parties: Parties;
+  party_contacts: PartyContacts;
   party_roles: PartyRoles;
   party_scores: PartyScores;
   position_allocations: PositionAllocations;
