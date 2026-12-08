@@ -16,6 +16,7 @@ import { startWorker } from './worker/worker.ts';
 import { notifierFromEnv } from './worker/notifier.ts';
 import type { Deps } from './domain/context.ts';
 import { APP_VERSION } from './version.ts';
+import { ensureDefaultTemplates } from './domain/board/templates.ts';
 
 const dataDir = process.env.DATA_DIR ?? join(process.cwd(), 'data');
 const port = Number(process.env.PORT ?? 8300);
@@ -23,6 +24,7 @@ const db = new Db(dbConfigFromEnv());
 const ran = await migrate(db.config);
 if (ran.length) log('info', 'migrated', { ran });
 const deps: Deps = { db, keys: deriveKeys(loadOrCreateAppKey(join(dataDir, 'app.key'))), dataDir, clock: () => new Date(), notifier: notifierFromEnv() };
+await ensureDefaultTemplates(deps); // a new board template version reaches an installed server with its update
 const staticDir = process.env.STATIC_DIR ?? join(process.cwd(), 'dist', 'client');
 const server = createServer(createApp(deps, { staticDir, secureCookies: process.env.NODE_ENV === 'production', serverTiming: process.env.SERVER_TIMING === '1' }));
 const worker = process.env.NO_WORKER === '1' ? null : startWorker(deps);

@@ -5,7 +5,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
-import { B, cast, next, qualify, barterCase } from './scenario.ts';
+import { B, cast, next, qualify, barterCase, toAgreement } from './scenario.ts';
 import { addCurrency, convert, listCurrencies, rateOn, setCurrencyActive, setRate, settleFxLeg, toRials } from '../src/domain/ledger/currencies.ts';
 import { addLeg, balanceDeal, committeeDecide, createDeal, recordValuation } from '../src/domain/deals/deals.ts';
 import { pricesOn, setPrice } from '../src/domain/catalog/prices.ts';
@@ -94,6 +94,7 @@ test('menu options move the quoted price, one per group; the same item with othe
   assert.equal((await listOptions(d, c.broker, c.pkg)).length, 4);
   await setPrice(d, c.finance1, c.pkg, { barterPriceRials: 80 * B, maxDiscountBp: 0 });
   const caseId = await barterCase(c);
+  await toAgreement(c, caseId);
   const qid = await createQuote(d, c.broker, caseId, { partyId: c.builder });
   const menu = await quoteMenu(d, c.broker, qid);
   assert.equal(menu.items.find((i) => i.id === c.pkg)!.options.length, 3);

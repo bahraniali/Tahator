@@ -88,6 +88,30 @@ export interface CaseEvents {
   text: string;
 }
 
+export interface CaseExperts {
+  added_at: string;
+  added_by: Generated<number | null>;
+  case_id: number;
+  user_id: number;
+}
+
+export interface CaseNeeds {
+  against: Generated<string | null>;
+  case_id: number;
+  category_id: Generated<number | null>;
+  created_at: string;
+  created_by: Generated<number | null>;
+  est_value_rials: Generated<number | null>;
+  id: Generated<number>;
+  mode: string;
+  note: Generated<string | null>;
+  quantity: Generated<string | null>;
+  status: Generated<string>;
+  status_reason: Generated<string | null>;
+  title: string;
+  updated_at: string;
+}
+
 export interface CaseParties {
   case_id: number;
   party_id: number;
@@ -107,6 +131,7 @@ export interface Cases {
   on_hold_until: Generated<string | null>;
   owner_user_id: Generated<number | null>;
   parent_case_id: Generated<number | null>;
+  project_id: Generated<number | null>;
   request_id: Generated<number | null>;
   stage_entered_at: string;
   stage_key: string;
@@ -130,6 +155,7 @@ export interface CaseTasks {
   key: string;
   mandatory: number;
   needs_review: Generated<number>;
+  note: Generated<string | null>;
   role: string;
   skip_reason: Generated<string | null>;
   stage_key: string;
@@ -781,6 +807,8 @@ export interface DB {
   bale_links: BaleLinks;
   board_templates: BoardTemplates;
   case_events: CaseEvents;
+  case_experts: CaseExperts;
+  case_needs: CaseNeeds;
   case_parties: CaseParties;
   case_tasks: CaseTasks;
   cases: Cases;

@@ -11,7 +11,7 @@ import { audit, nowIso, requirePerm, today, type Actor, type Deps } from '../con
 import { ensure, Forbidden, NotFound } from '../../lib/errors.ts';
 import { idOf } from '../../db/db.ts';
 import { sha256 } from '../../lib/crypto.ts';
-import { assertCaseVisible, caseEvent, getCaseRow, joinCase } from '../board/cases.ts';
+import { assertCaseVisible, assertPhaseAtLeast, caseEvent, getCaseRow, joinCase } from '../board/cases.ts';
 import { optionsOf, pickOptions } from '../catalog/options.ts';
 import { pricesOn } from '../catalog/prices.ts';
 import { freeShareBp } from '../projects/projects.ts';
@@ -35,6 +35,7 @@ export async function createQuote(deps: Deps, actor: Actor, caseId: number, inpu
   requirePerm(actor, 'deals.write');
   const c = await getCaseRow(deps, caseId);
   ensure(c.status === 'active', 'این پرونده بسته است.', 'form');
+  await assertPhaseAtLeast(deps, c, 'agreement', 'پیش‌فاکتور');
   const onCase = await deps.db.q.selectFrom('case_parties').select('party_id').where('case_id', '=', caseId).where('party_id', '=', input.partyId).executeTakeFirst();
   ensure(onCase, 'طرف پیش‌فاکتور باید در پرونده باشد.', 'partyId');
   const days = input.validDays ?? 7;
@@ -256,7 +257,7 @@ export async function decideQuote(deps: Deps, actor: Actor, id: number, accept: 
     const q = await quoteRow(deps, id);
     if (q.party_id !== actor.partyId || !['sent', 'accepted', 'rejected', 'converted'].includes(q.status)) throw new NotFound('پیش‌فاکتور پیدا نشد.');
     ensure(q.status === 'sent', 'دربارهٔ این پیش‌فاکتور تصمیم گرفته شده.', 'form');
-    ensure(!q.valid_until || q.valid_until >= today(deps), 'اعتبار این پیش‌فاکتور تمام شده؛ از کارگزار پیش‌فاکتور تازه بخواهید.', 'form');
+    ensure(!q.valid_until || q.valid_until >= today(deps), 'اعتبار این پیش‌فاکتور تمام شده؛ از کارشناس پرونده پیش‌فاکتور تازه بخواهید.', 'form');
     await deps.db.q.updateTable('proformas').set({ status: accept ? 'accepted' : 'rejected', decided_at: nowIso(deps), decided_by: actor.userId, reject_reason: accept ? null : reason?.trim().slice(0, 500) || null }).where('id', '=', id).execute();
     await caseEvent(deps, actor, q.case_id, 'quote', accept ? 'طرف پیش‌فاکتور را پذیرفت.' : 'طرف پیش‌فاکتور را رد کرد.');
     await audit(deps, actor, accept ? 'quote.accept' : 'quote.reject', 'quote', id);

@@ -1,22 +1,23 @@
 /**
- * The board: one column per stage, a card per active case with its progress, owner and warnings.
+ * The board: one column per phase (درخواست، ارزیابی، توافق، پایش), a card per active case with its step, experts and warnings.
  *
- * Rules: columns scroll sideways on a phone (one column at a time with snap); a card shows mandatory progress,
- * on-hold, blocked, overdue and dispute marks; opening a case is one tap.
+ * Rules: columns scroll sideways on a phone (one column at a time with snap); a card shows its step, mandatory progress, its experts,
+ * on-hold, blocked, overdue and dispute marks; opening a case is one tap; a new request asks for project, experts and a first need, never a counterparty.
  * Never: lets a card be dragged past a gate (moving happens on the case page, where the gate's reasons are shown).
  */
 import { useState } from 'react';
 import { post } from '../lib/api.ts';
 import { Link, navigate, useQuery } from '../lib/router.tsx';
-import { Badge, Button, Dialog, Segmented, Empty, ErrorBox, Field, FormError, Input, MetaRow, PageHeader, Select, Skeleton, StatusPill, useForm } from '../Components/ui.tsx';
+import { Badge, Button, Dialog, Segmented, Empty, ErrorBox, Field, FormError, Input, MetaRow, PageHeader, Skeleton, StatusPill, useForm } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { BOARD_KIND_LABEL, NAV_LABEL, SIDE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { Icon } from '../lib/icons.tsx';
 import { usePageData } from '../lib/page.ts';
-import { PartyPicker } from '../Components/QuickCreate.tsx';
+import { PartyPicker, ProjectPicker } from '../Components/QuickCreate.tsx';
+import { emptyNeed, ExpertsPicker, needBody, NeedFields } from '../Components/RequestParts.tsx';
 
-interface Card { id: number; number: string; title: string; stageKey: string; kind: string; barterType: string | null; progress: { done: number; total: number }; onHold: boolean; disputed: boolean; blocked: boolean; overdue: boolean; ownerName: string | null; parties: { partyId: number; name: string; side: string }[] }
-interface BoardData { stages: { key: string; name: string }[]; cards: Card[] }
+interface Card { id: number; number: string; title: string; stageKey: string; stageName: string; phase: string; kind: string; barterType: string | null; progress: { done: number; total: number }; onHold: boolean; disputed: boolean; blocked: boolean; overdue: boolean; experts: string[]; parties: { partyId: number; name: string; side: string }[] }
+interface BoardData { phases: { key: string; name: string }[]; cards: Card[] }
 
 export function Board(props: { kind: 'barter' | 'purchase' }) {
   const me = useMe();
@@ -25,7 +26,7 @@ export function Board(props: { kind: 'barter' | 'purchase' }) {
   return (
     <div>
       <PageHeader title={NAV_LABEL.cases}
-        actions={can(me, 'cases.write') ? <Button onClick={() => setOpen(true)}>پرونده تازه</Button> : undefined} />
+        actions={can(me, 'cases.write') ? <Button onClick={() => setOpen(true)}>{props.kind === 'purchase' ? 'نیاز خرید تازه' : 'درخواست تازه'}</Button> : undefined} />
       <div className="mb-4"><Segmented label="نوع پرونده" active={props.kind} options={(['barter', 'purchase'] as const).map((k) => ({ key: k, label: BOARD_KIND_LABEL[k]!, to: `/board/${k}` }))} /></div>
       {q.loading && !q.data && <Skeleton lines={4} />}
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
@@ -33,8 +34,8 @@ export function Board(props: { kind: 'barter' | 'purchase' }) {
         ? <Empty icon="cases" title="پرونده فعالی نیست" />
         : (
           <div className="-mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-3 md:mx-0 md:px-0">
-            {q.data.stages.map((s) => {
-              const cards = q.data!.cards.filter((c) => c.stageKey === s.key);
+            {q.data.phases.map((s) => {
+              const cards = q.data!.cards.filter((c) => c.phase === s.key);
               return (
                 <section key={s.key} className="w-[85vw] shrink-0 snap-start rounded-card bg-sunken p-2 md:w-72">
                   <h2 className="mb-2 flex items-center justify-between px-1 text-sm font-semibold">
@@ -49,6 +50,7 @@ export function Board(props: { kind: 'barter' | 'purchase' }) {
                             <span className="flex items-center gap-1" aria-label={`کار اجباری ${c.progress.done.toLocaleString('fa-IR')} از ${c.progress.total.toLocaleString('fa-IR')}`}><Icon of="required" size="badge" />{c.progress.done.toLocaleString('fa-IR')}/{c.progress.total.toLocaleString('fa-IR')}</span>
                           </div>
                           <p className="mt-1 font-medium">{c.title}</p>
+                          <p className="mt-0.5 text-xs text-muted">{c.stageName}</p>
                           {c.parties.length > 0 && <MetaRow className="mt-1" items={[{ icon: 'parties', label: 'طرف‌ها', text: c.parties.map((p) => `${p.name} (${SIDE_LABEL[p.side] ?? p.side})`).join('، ') }]} />}
                           <div className="mt-2 flex flex-wrap gap-1">
                             {c.overdue && <StatusPill status="late" />}
@@ -57,7 +59,7 @@ export function Board(props: { kind: 'barter' | 'purchase' }) {
                             {c.onHold && <StatusPill status="onHold" />}
                             {c.kind === 'fractional' && <Badge tone="brand">چندطرفه</Badge>}
                             {c.kind === 'intermediary' && <Badge tone="brand">واسط مالی</Badge>}
-                            {c.ownerName && <Badge><Icon of="person" size="badge" />{c.ownerName}</Badge>}
+                            {c.experts.length > 0 ? <Badge><Icon of="person" size="badge" />{c.experts.join('، ')}</Badge> : <Badge tone="warn">بی‌کارشناس</Badge>}
                           </div>
                         </Link>
                       </li>
@@ -74,35 +76,39 @@ export function Board(props: { kind: 'barter' | 'purchase' }) {
 }
 
 function NewCaseDialog(props: { open: boolean; onClose: () => void; kind: 'barter' | 'purchase' }) {
-  const me = useMe();
-  const f = useForm({ title: '', partyId: '', side: props.kind === 'purchase' ? 'buyer' : 'builder', barterType: '' });
+  const purchase = props.kind === 'purchase';
+  const f = useForm({ title: '', projectId: '', partyId: '', experts: [] as number[], need: emptyNeed(purchase ? 'cash' : 'barter') });
   const submit = f.submit(async (v, key) => {
     const r = await post<{ id: number }>('cases.create', {}, {
-      kind: props.kind, title: v.title, parties: v.partyId ? [{ partyId: Number(v.partyId), side: v.side }] : [], barterType: v.barterType || undefined,
+      kind: props.kind, title: v.title || undefined, projectId: v.projectId ? Number(v.projectId) : undefined,
+      parties: v.partyId ? [{ partyId: Number(v.partyId), side: purchase ? 'buyer' : 'builder' }] : [],
+      experts: v.experts, needs: v.need.title.trim() ? [needBody(v.need)] : [],
     }, key);
     navigate(`/cases/${r.id}`);
   });
-  const sides = props.kind === 'purchase' ? ['buyer', 'supplier'] : ['builder', 'supplier', 'landowner'];
   return (
-    <Dialog open={props.open} onClose={props.onClose} title={props.kind === 'purchase' ? 'خرید نقدی تازه' : 'پرونده تهاتر تازه'}>
-      <form onSubmit={submit} className="space-y-3">
-        <Field label="عنوان" error={f.errors.title} id="nc-title">
-          <Input id="nc-title" value={f.values.title} onChange={(v) => f.set('title', v)} placeholder="آسانسور برج نارون در برابر یک واحد" />
-        </Field>
-        <Field label="طرف اول" error={f.errors.parties} id="nc-party">
-          <PartyPicker id="nc-party" active={props.open} value={f.values.partyId} onChange={(v) => f.set('partyId', v)} />
-        </Field>
-        <Field label="نقش" id="nc-side">
-          <Select id="nc-side" value={f.values.side} onChange={(v) => f.set('side', v)} options={sides.map((s) => ({ value: s, label: SIDE_LABEL[s]! }))} />
-        </Field>
-        {props.kind === 'barter' && (
-          <Field label="نوع تهاتر" id="nc-type">
-            <Select id="nc-type" value={f.values.barterType} onChange={(v) => f.set('barterType', v)} placeholder="هنوز معلوم نیست" options={me.barterTypes.map((t) => ({ value: t.key, label: t.label }))} />
+    <Dialog open={props.open} onClose={props.onClose} title={purchase ? 'نیاز خرید تازه' : 'درخواست تازه'}>
+      <form onSubmit={submit} className="space-y-4">
+        {!purchase && (
+          <Field label="پروژه" error={f.errors.projectId} id="nc-project" hint="سازندهٔ پروژه خودش به درخواست اضافه می‌شود.">
+            <ProjectPicker id="nc-project" active={props.open} value={f.values.projectId} onChange={(v) => f.set('projectId', v)} />
           </Field>
         )}
+        <Field label={purchase ? 'درخواست‌دهنده (اختیاری)' : 'سازنده (اگر در پروژه ثبت نشده)'} error={f.errors.parties} id="nc-party">
+          <PartyPicker id="nc-party" active={props.open} roles={purchase ? undefined : ['builder']} placeholder="از پروژه" value={f.values.partyId} onChange={(v) => f.set('partyId', v)} />
+        </Field>
+        <ExpertsPicker active={props.open} value={f.values.experts} onChange={(ids) => f.set('experts', ids)} error={f.errors.experts} />
+        <fieldset className="space-y-3 rounded-card border border-line p-3">
+          <legend className="px-1 text-sm font-semibold">نیاز اول (بقیه در صفحهٔ پرونده)</legend>
+          <NeedFields idPrefix="nc-need" value={f.values.need} onChange={(n) => f.set('need', n)} errors={f.errors} />
+        </fieldset>
+        <Field label="عنوان (اختیاری)" error={f.errors.title} id="nc-title" hint={purchase ? undefined : 'خالی بماند: «درخواست» و نام پروژه.'}>
+          <Input id="nc-title" value={f.values.title} onChange={(v) => f.set('title', v)} />
+        </Field>
+        <p className="text-sm text-muted">طرف مقابل لازم نیست؛ در مرحلهٔ «توافق» پیدا می‌شود.</p>
         <FormError message={f.errors.form} />
         <div className="flex gap-2">
-          <Button type="submit" busy={f.busy}>باز کردن پرونده</Button>
+          <Button type="submit" busy={f.busy}>{purchase ? 'ثبت نیاز خرید' : 'ثبت درخواست'}</Button>
           <Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button>
         </div>
       </form>

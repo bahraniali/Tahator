@@ -13,7 +13,7 @@ import { useMe } from '../main.tsx';
 import { usePageData } from '../lib/page.ts';
 
 interface U { id: number; username: string; display_name: string; kind: string; party_id: number | null; active: number; roles: string[] }
-const STAFF = ['admin', 'broker', 'risk', 'appraiser', 'committee', 'legal', 'finance', 'inspector', 'viewer'];
+const STAFF = ['admin', 'broker', 'intake', 'risk', 'appraiser', 'committee', 'legal', 'finance', 'inspector', 'viewer'];
 
 /** Ready roles and the active new roles from Settings → «نقش‌ها». */
 function useRoleOptions() {

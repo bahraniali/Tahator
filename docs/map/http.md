@@ -11,12 +11,15 @@
 - bale.status ← Pages/Bale.tsx
 - bale.unlink ← Pages/Bale.tsx
 - board.show
+- cases.addNeed ← Pages/CaseShow.tsx
 - cases.addParty ← Pages/CaseShow.tsx
 - cases.advance ← Pages/CaseShow.tsx
 - cases.back ← Pages/CaseShow.tsx
 - cases.create ← Pages/Board.tsx
 - cases.exit ← Pages/CaseShow.tsx
+- cases.experts ← Pages/CaseShow.tsx
 - cases.hold ← Pages/CaseShow.tsx
+- cases.project ← Pages/CaseShow.tsx
 - cases.show
 - cases.type ← Pages/CaseShow.tsx
 - categories.active ← Pages/Categories.tsx
@@ -26,8 +29,11 @@
 - documents.list ← Components/Files.tsx
 - documents.put
 - documents.upload ← lib/offline.ts
+- experts.options ← Components/RequestParts.tsx
 - inbox.today
 - nav.counts ← Components/Shell.tsx
+- needs.drop ← Pages/CaseShow.tsx
+- needs.update ← Pages/CaseShow.tsx
 - notifications.list
 - notifications.read ← Pages/Notifications.tsx
 - offerings.create ← Pages/Catalog.tsx
@@ -199,6 +205,7 @@
 - `server/src/domain/board/fractional.ts` ← portal.ts
 - `server/src/domain/board/inbox.ts` ← core.ts
 - `server/src/domain/board/navCounts.ts` ← core.ts
+- `server/src/domain/board/requestCase.ts` ← core.ts
 - `server/src/domain/board/templates.ts` ← core.ts
 - `server/src/domain/catalog/catalog.ts` ← core.ts
 - `server/src/domain/catalog/categories.ts` ← core.ts

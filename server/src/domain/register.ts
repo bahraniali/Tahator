@@ -4,6 +4,7 @@
  * Rules: the server, the worker, the CLI and the tests import this one file, so the same rules apply everywhere.
  * Never: holds rules itself.
  */
+import './board/requestCase.ts';
 import './qualification/qualification.ts';
 import './deals/deals.ts';
 import './contracts/contracts.ts';

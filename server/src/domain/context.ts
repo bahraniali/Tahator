@@ -10,7 +10,7 @@ import type { AppKeys } from '../lib/crypto.ts';
 import { Forbidden } from '../lib/errors.ts';
 import { todayTehran } from '../../../shared/time.ts';
 
-export type StaffRole = 'admin' | 'broker' | 'risk' | 'appraiser' | 'committee' | 'legal' | 'finance' | 'inspector' | 'viewer';
+export type StaffRole = 'admin' | 'broker' | 'intake' | 'risk' | 'appraiser' | 'committee' | 'legal' | 'finance' | 'inspector' | 'viewer';
 export type Role = StaffRole | 'party';
 
 export type Permission =
@@ -24,6 +24,8 @@ export type Permission =
 export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   admin: [],
   broker: ['parties.read', 'parties.write', 'projects.write', 'catalog.write', 'requests.write', 'cases.read', 'cases.write', 'tasks.write', 'deals.write', 'procurement.write', 'documents.read', 'reports.read'],
+  /** «کارشناس پذیرش» (0030): takes a builder's request — builder, project, need cards — and chooses the case experts; no deals or money. */
+  intake: ['parties.read', 'parties.write', 'projects.write', 'requests.write', 'cases.read', 'cases.write', 'tasks.write', 'documents.read'],
   risk: ['parties.read', 'sealed.read', 'qualification.write', 'cases.read', 'tasks.write', 'documents.read'],
   appraiser: ['parties.read', 'valuation.write', 'cases.read', 'tasks.write', 'documents.read'],
   committee: ['parties.read', 'committee.decide', 'cases.read', 'tasks.write', 'ledger.read', 'reports.read', 'documents.read'],

@@ -9,7 +9,7 @@ import { advanceStage, getCase, setTaskState } from '../src/domain/board/cases.t
 import { createAsset, createProject } from '../src/domain/projects/projects.ts';
 import { createOffering } from '../src/domain/catalog/catalog.ts';
 import { scoreParty } from '../src/domain/qualification/qualification.ts';
-import { openCase } from '../src/domain/board/cases.ts';
+import { openCase, type OpenCaseInput } from '../src/domain/board/cases.ts';
 import { world, type World } from './helpers.ts';
 
 export const B = 1_000_000_000; // 100 million toman in rials, a readable unit for tests
@@ -38,16 +38,22 @@ export async function cast(): Promise<Cast> {
   };
 }
 
-/** Marks every open mandatory task of the current stage done (review tasks: admin sends, a second admin approves). */
+/** Finishes every open mandatory hand task of the current stage with a note (review tasks: admin sends, a second admin approves); `auto` tasks tick themselves. */
 export async function finishTasks(c: Cast, caseId: number): Promise<void> {
   const data = await getCase(c.w.deps, c.w.admin, caseId);
+  const note = 'انجام شد طبق روال';
   for (const t of data.tasks) {
-    if (t.state === 'done' || t.state === 'skipped' || !t.mandatory) continue;
+    if (t.state === 'done' || t.state === 'skipped' || !t.mandatory || t.auto) continue;
     if (t.needsReview) {
-      if (t.state !== 'review') await setTaskState(c.w.deps, c.w.admin, t.id, 'review');
+      if (t.state !== 'review') await setTaskState(c.w.deps, c.w.admin, t.id, 'review', { note });
       await setTaskState(c.w.deps, c.admin2, t.id, 'done');
-    } else await setTaskState(c.w.deps, c.w.admin, t.id, 'done');
+    } else await setTaskState(c.w.deps, c.w.admin, t.id, 'done', { note });
   }
+}
+
+/** What a request needs to leave «ثبت درخواست»: the project, a chosen expert and one need card. */
+export function requestOf(c: Cast, title = 'موتورخانه'): Pick<OpenCaseInput, 'projectId' | 'experts' | 'needs'> {
+  return { projectId: c.project, experts: [c.broker.userId], needs: [{ title, mode: 'barter', against: 'own_property' }] };
 }
 
 /** Finishes the stage's tasks and moves on; returns the new stage key. */
@@ -56,12 +62,20 @@ export async function next(c: Cast, caseId: number): Promise<string> {
   return await advanceStage(c.w.deps, c.broker, caseId);
 }
 
+/** Takes a new request through the request and assessment phases into the agreement phase (both parties scored). */
+export async function toAgreement(c: Cast, caseId: number): Promise<void> {
+  await next(c, caseId);
+  await qualify(c, c.builder);
+  await qualify(c, c.supplier);
+  await next(c, caseId);
+}
+
 export async function qualify(c: Cast, partyId: number, each = 18): Promise<void> {
   await scoreParty(c.w.deps, c.risk, partyId, { axes: { legal: each, financial: each, technical: each, history: each, project: each } });
 }
 
 export async function barterCase(c: Cast, type: 'package' | 'simple' | 'fractional' = 'package'): Promise<number> {
-  return await openCase(c.w.deps, c.broker, { kind: 'barter', title: 'موتورخانه برج نارون در برابر واحد ۷', barterType: type, parties: [{ partyId: c.builder, side: 'builder' }, { partyId: c.supplier, side: 'supplier' }] });
+  return await openCase(c.w.deps, c.broker, { kind: 'barter', title: 'موتورخانه برج نارون در برابر واحد ۷', barterType: type, parties: [{ partyId: c.builder, side: 'builder' }, { partyId: c.supplier, side: 'supplier' }], ...requestOf(c) });
 }
 
 import { addGuarantee, addLeg, balanceDeal, committeeDecide, createDeal, recordValuation, legsOf } from '../src/domain/deals/deals.ts';
@@ -71,10 +85,10 @@ import { draftContract, signContract } from '../src/domain/contracts/contracts.t
 export async function toExecution(c: Cast, opts: { shareBp?: number; unitValue?: number; caseId?: number } = {}): Promise<{ caseId: number; dealId: number }> {
   const { w } = c;
   const caseId = opts.caseId ?? (await barterCase(c));
-  await next(c, caseId); // intake → screening
+  await next(c, caseId); // request → assessment
   await qualify(c, c.builder);
   await qualify(c, c.supplier);
-  await next(c, caseId); // screening → qualification is skipped (both already qualified) → structuring
+  await next(c, caseId); // assessment → agreement (structuring)
   const dealId = await createDeal(w.deps, c.broker, caseId);
   await addLeg(w.deps, c.broker, dealId, { fromPartyId: c.supplier, toPartyId: c.builder, offeringId: c.pkg });
   const [shareLeg] = await addLeg(w.deps, c.broker, dealId, { fromPartyId: c.builder, toPartyId: c.supplier, kind: 'asset_share', assetId: c.unit, shareBp: opts.shareBp ?? 10000, valueRials: opts.unitValue ?? 100 * B });

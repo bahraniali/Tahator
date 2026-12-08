@@ -88,7 +88,7 @@ async function choose(page, picker, want) {
 }
 
 try {
-  // 1. broker: today, board, open a new case, tick a task, undo it
+  // 1. broker: today, board, open a new request (project, expert, first need; no counterparty), finish a task with a note, undo it
   const b = await session('broker');
   await check(b.page, '01-broker-today');
   b.reset();
@@ -96,31 +96,44 @@ try {
   await b.page.waitForURL(/\/board\/barter/); // an Inertia visit swaps the page when the server answers
   await b.page.getByText('آسانسور در برابر سهم واحد ۸').waitFor();
   await check(b.page, '02-board-mobile');
-  await b.tap(b.page.getByRole('button', { name: 'پرونده تازه' }));
-  await b.page.fill('#nc-title', 'نمای سنگی برج نارون در برابر واحد');
+  await b.tap(b.page.getByRole('button', { name: 'درخواست تازه' }));
+  await b.page.fill('#nc-title', 'نمای سنگی برج نارون');
+  await choose(b.page, b.page.locator('#nc-project'), 'برج نارون');
   // 0.3: a party that is not in the list yet is made from inside the form, and comes back selected
   const ncParty = b.page.locator('#nc-party');
   if ((await ncParty.getAttribute('data-picker')) === 'sheet') await ncParty.click();
-  await b.tap(b.page.locator('[data-create]').filter({ hasText: 'طرف تازه' }).first());
-  await b.page.fill('#np-name', 'سنگ‌بری زاگرس');
-  await b.page.getByRole('checkbox', { name: 'تأمین‌کننده' }).check();
+  await b.tap(b.page.locator('[data-create]:visible').filter({ hasText: 'طرف تازه' }).first());
+  await b.page.locator('#np-name:visible').fill('سنگ‌بری زاگرس');
+  await b.page.getByRole('checkbox', { name: 'سازنده' }).check();
   await check(b.page, '02b-new-party-inside-case');
   await b.page.getByRole('dialog', { name: 'طرف تازه', exact: true }).getByRole('button', { name: 'ثبت' }).click();
   await b.page.getByRole('dialog', { name: 'طرف تازه', exact: true }).waitFor({ state: 'detached' });
-  await b.page.locator('#nc-title').waitFor(); // the new-case form is still open with its title kept
-  if ((await b.page.locator('#nc-title').inputValue()) !== 'نمای سنگی برج نارون در برابر واحد') throw new Error('new party reset the case form');
+  await b.page.locator('#nc-title').waitFor(); // the new-request form is still open with its title kept
+  if ((await b.page.locator('#nc-title').inputValue()) !== 'نمای سنگی برج نارون') throw new Error('new party reset the request form');
   const picked = await b.page.locator('#nc-party').evaluate((el) => (el.getAttribute('data-picker') === 'sheet' ? el.textContent : el.querySelector('[aria-checked="true"]')?.textContent) ?? '');
   if (!picked.includes('سنگ‌بری زاگرس')) throw new Error(`new party not selected: ${picked}`);
-  record('کارگزار: طرف تازه از داخل فرم پرونده', b.taps(), 'طرف اول → طرف تازه → نام و نقش → ذخیره؛ همان طرف انتخاب می‌شود');
-  await choose(b.page, b.page.locator('#nc-party'), 'ساختمان‌سازی نارون');
-  await b.tap(b.page.getByRole('button', { name: 'باز کردن پرونده' }));
+  record('کارشناس: طرف تازه از داخل فرم درخواست', b.taps(), 'سازنده → طرف تازه → نام و نقش → ذخیره؛ همان طرف انتخاب می‌شود');
+  await b.tap(b.page.getByRole('button', { name: 'سارا کارشناس' }));
+  await b.page.fill('#nc-need-title', 'نمای سنگی ۸۰۰ متر');
+  await check(b.page, '02c-new-request-form');
+  await b.tap(b.page.getByRole('button', { name: 'ثبت درخواست' }));
   await b.page.waitForURL(/\/cases\/\d+/);
-  record('کارگزار: باز کردن پرونده تهاتر از تخته', b.taps(), 'پرونده‌ها → پرونده تازه → عنوان و طرف → باز کردن');
+  record('کارشناس: ثبت درخواست از تخته', b.taps(), 'پرونده‌ها → درخواست تازه → پروژه، کارشناس و نیاز اول → ثبت');
   await check(b.page, '03-new-case');
+  // a tab of a later phase is closed and says when it opens
+  await b.tap(b.page.getByRole('tab', { name: /^معامله/ }));
+  await b.page.getByText('این بخش در مرحلهٔ «توافق» باز می‌شود').waitFor();
+  await check(b.page, '03b-locked-tab');
+  await b.tap(b.page.getByRole('tab', { name: /^نیازها/ }));
+  await b.page.getByText('نمای سنگی ۸۰۰ متر').waitFor();
+  await check(b.page, '03c-needs');
+  await b.tap(b.page.getByRole('tab', { name: /^کارها/ }));
   b.reset();
-  await b.tap(b.page.getByRole('button', { name: 'انجام شد' }));
+  await b.tap(b.page.getByRole('button', { name: 'انجام شد، با یادداشت' }).first());
+  await b.page.getByLabel('چه کردید؟ (یک خط)').fill('با سازنده تماس گرفتم');
+  await b.tap(b.page.getByRole('button', { name: 'ثبت' }).first());
   await b.page.getByText('برگرداندن').waitFor();
-  record('کارگزار: تیک زدن یک کار', b.taps(), 'یک لمس؛ ۱۰ ثانیه «برگرداندن» دارد');
+  record('کارشناس: انجام یک کار با یادداشت', b.taps(), 'یک لمس، یک خط یادداشت، ثبت؛ ۱۰ ثانیه «برگرداندن» دارد');
   await b.tap(b.page.getByText('برگرداندن'));
   await b.page.waitForTimeout(300);
 
@@ -149,7 +162,7 @@ try {
   await b.page.getByText('تراز نیست').waitFor();
   await b.tap(b.page.getByRole('button', { name: 'تراز با مابه‌التفاوت نقدی' }));
   await b.page.getByText('تراز است').waitFor();
-  record('کارگزار: ساختن معامله دوقلمی و تراز کردن', b.taps(), 'شامل انتخاب‌ها در فرم نیست؛ فقط لمس دکمه‌ها');
+  record('کارشناس: ساختن معامله دوقلمی و تراز کردن', b.taps(), 'شامل انتخاب‌ها در فرم نیست؛ فقط لمس دکمه‌ها');
   await check(b.page, '04-deal-balanced');
   await b.page.goto(`${base}/cases/${seed.live}?tab=contract`);
   await check(b.page, '05-contract');
@@ -236,7 +249,7 @@ try {
   await check(b.page, '04b-proforma-menu');
   await b.tap(b.page.getByRole('button', { name: 'فرستادن' }));
   await b.page.getByText('پیش‌فاکتور برای طرف فرستاده شد.').waitFor();
-  record('کارگزار: پیش‌فاکتور از منو', b.taps(), 'پیش‌فاکتور تازه → طرف → منو → + → فرستادن');
+  record('کارشناس: پیش‌فاکتور از منو', b.taps(), 'پیش‌فاکتور تازه → طرف → منو → + → فرستادن');
   const bu = await session('builder');
   await bu.page.goto(`${base}/portal/cases/${seed.waiting}`);
   await bu.page.getByText('پیش‌فاکتورها').waitFor();
@@ -255,7 +268,7 @@ try {
   await check(b.page, '04c-my-tasks');
   await b.tap(b.page.getByRole('button', { name: 'انجام شد: تماس با تأمین‌کننده' }));
   await b.page.getByText('«تماس با تأمین‌کننده» انجام شد.').waitFor();
-  record('کارگزار: کار آزاد تازه و انجام آن', b.taps(), 'کار تازه → عنوان → ثبت → انجام شد');
+  record('کارشناس: کار آزاد تازه و انجام آن', b.taps(), 'کار تازه → عنوان → ثبت → انجام شد');
 
   step('owner pages');
   // 6. owner pages, phone and desktop

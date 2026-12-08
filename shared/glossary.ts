@@ -10,7 +10,7 @@ export const PARTY_ROLE_LABEL: Record<string, string> = {
   builder: 'سازنده', supplier: 'تأمین‌کننده', service_provider: 'پیمانکار خدمات', landowner: 'مالک زمین', investor: 'سرمایه‌گذار', buyer: 'خریدار',
 };
 export const STAFF_ROLE_LABEL: Record<string, string> = {
-  admin: 'مدیر سامانه', broker: 'کارگزار', risk: 'کارشناس اعتبارسنجی', appraiser: 'ارزیاب', committee: 'کمیته ریسک', legal: 'حقوقی', finance: 'مالی', inspector: 'ناظر', viewer: 'مدیرعامل (فقط دیدن)', party: 'طرف معامله',
+  admin: 'مدیر سامانه', broker: 'کارشناس پرونده', intake: 'کارشناس پذیرش', risk: 'کارشناس اعتبارسنجی', appraiser: 'ارزیاب', committee: 'کمیته ریسک', legal: 'حقوقی', finance: 'مالی', inspector: 'ناظر', viewer: 'مدیرعامل (فقط دیدن)', party: 'طرف معامله',
 };
 export const SIDE_LABEL: Record<string, string> = { builder: 'سازنده', supplier: 'تأمین‌کننده', buyer: 'خریدار', investor: 'سرمایه‌گذار', platform: 'مجموعه ما', landowner: 'مالک زمین' };
 export const ASSET_KIND_LABEL: Record<string, string> = {
@@ -87,3 +87,9 @@ export const BANNED_WORDS = ['کوالیفیکیشن', 'تسک', 'بکاپ', 'د
 export const TODO_PRIORITY_LABEL: Record<number, string> = { 1: 'فوری', 2: 'عادی', 3: 'هر وقت شد' };
 export const TODO_RECUR_LABEL: Record<string, string> = { daily: 'هر روز', weekly: 'هر هفته', monthly: 'هر ماه' };
 export const TODO_VIEW_LABEL = { today: 'امروز', mine: 'کارهای من', created: 'سپرده‌ام', team: 'تیم' } as const;
+
+/** The four phases of a case (decision 0030) and the need cards of a request. */
+export const PHASE_LABEL: Record<string, string> = { request: 'درخواست', assessment: 'ارزیابی', agreement: 'توافق', monitoring: 'پایش' };
+export const NEED_MODE_LABEL: Record<string, string> = { barter: 'تهاتری', cash: 'نقدی', both: 'تهاتری یا نقدی' };
+export const NEED_AGAINST_LABEL: Record<string, string> = { own_property: 'در برابر ملک همین پروژه', other_asset: 'در برابر دارایی دیگر' };
+export const NEED_STATUS_LABEL: Record<string, string> = { open: 'باز', resolved: 'به معامله رسید', dropped: 'کنار رفت' };

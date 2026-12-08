@@ -9,7 +9,7 @@
  */
 import { audit, requirePerm, nowIso, type Actor, type Deps } from '../context.ts';
 import { DomainError, ensure, NotFound } from '../../lib/errors.ts';
-import { joinCase, autoDone, caseEvent, getCaseRow, registerGate } from '../board/cases.ts';
+import { joinCase, autoDone, assertPhaseAtLeast, caseEvent, getCaseRow, registerGate } from '../board/cases.ts';
 import { currentScore } from '../qualification/qualification.ts';
 import { dealOfCase } from '../deals/deals.ts';
 import { isValidRials } from '../../../../shared/money.ts';
@@ -29,6 +29,7 @@ export async function createRfq(deps: Deps, actor: Actor, caseId: number, input:
       const c = await getCaseRow(deps, caseId);
       ensure(c.kind === 'purchase', 'استعلام قیمت فقط در پرونده خرید نقدی است.', 'form');
       ensure(c.status === 'active', 'این پرونده بسته است.', 'form');
+      await assertPhaseAtLeast(deps, c, 'assessment', 'استعلام قیمت');
       ensure(!(await deps.db.q.selectFrom('rfqs').select('id').where('case_id', '=', caseId).where('status', '=', 'open').executeTakeFirst()), 'این پرونده یک استعلام باز دارد.', 'form');
       const buyer = await deps.db.q.selectFrom('case_parties').select('party_id').where('case_id', '=', caseId).where('side', '=', 'buyer').executeTakeFirst();
       if (!buyer) throw new DomainError('اول خریدار را به پرونده اضافه کنید.', 'form');

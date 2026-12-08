@@ -11,7 +11,8 @@ import { addUnits, createAsset, createProject, createProjectWithUnits, listAsset
 import { createOffering, listOfferings, type OfferingLineInput } from '../../domain/catalog/catalog.ts';
 import { addCategory, listCategories, setCategoryActive, type CategoryKind } from '../../domain/catalog/categories.ts';
 import { createRequest, listRequests, openCaseFromRequest, type Direction } from '../../domain/requests/requests.ts';
-import { addCaseParty, advanceStage, board, exitCase, getCase, moveBack, openCase, setBarterType, setHold, setTaskState, type Side, type TaskState } from '../../domain/board/cases.ts';
+import { addCaseParty, advanceStage, board, exitCase, getCase, moveBack, openCase, setBarterType, setHold, setTaskState, type NeedInput, type Side, type TaskState } from '../../domain/board/cases.ts';
+import { addNeed, expertOptions, setCaseExperts, setCaseProject, setNeedDropped, updateNeed } from '../../domain/board/requestCase.ts';
 import { BARTER_TYPES, type BarterType } from '../../domain/board/templates.ts';
 import { todayInbox } from '../../domain/board/inbox.ts';
 import { documentMeta, listDocuments, MAX_FILE_BYTES, readDocument, storeDocument, type OwnerType } from '../../domain/documents/documents.ts';
@@ -123,7 +124,10 @@ on('requests.openCase', { kind: 'staff', perm: 'cases.write' }, async (ctx) => (
 
 on('board.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await board(ctx.deps, ctx.actor, ctx.params.kind === 'purchase' ? 'purchase' : 'barter'));
 on('cases.create', { kind: 'staff', perm: 'cases.write' }, async (ctx) => ({
-  id: await openCase(ctx.deps, ctx.actor, { kind: (b.str(ctx, 'kind') || 'barter') as 'barter', title: b.str(ctx, 'title'), parties: b.arr<{ partyId: number; side: Side }>(ctx, 'parties'), barterType: b.optStr(ctx, 'barterType') as BarterType | undefined }),
+  id: await openCase(ctx.deps, ctx.actor, {
+    kind: b.str(ctx, 'kind') === 'purchase' ? 'purchase' : 'barter', title: b.optStr(ctx, 'title'), parties: b.arr<{ partyId: number; side: Side }>(ctx, 'parties'),
+    barterType: b.optStr(ctx, 'barterType') as BarterType | undefined, projectId: b.optNum(ctx, 'projectId'), experts: b.arr<number>(ctx, 'experts').map(Number), needs: b.arr<NeedInput>(ctx, 'needs'),
+  }),
 }));
 on('cases.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await getCase(ctx.deps, ctx.actor, idParam(ctx)));
 on('cases.type', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await setBarterType(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'barterType') as BarterType); return { ok: true }; });
@@ -132,7 +136,17 @@ on('cases.back', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await 
 on('cases.hold', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await setHold(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'hold'), b.optStr(ctx, 'reason'), b.optStr(ctx, 'until')); return { ok: true }; });
 on('cases.exit', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await exitCase(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'status') === 'cancelled' ? 'cancelled' : 'rejected', b.str(ctx, 'reason')); return { ok: true }; });
 on('cases.addParty', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await addCaseParty(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'partyId'), b.str(ctx, 'side') as Side); return { ok: true }; });
-on('tasks.state', { kind: 'auth' }, async (ctx) => ({ state: await setTaskState(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'state') as TaskState, { reason: b.optStr(ctx, 'reason'), until: b.optStr(ctx, 'until') }) }));
+on('tasks.state', { kind: 'auth' }, async (ctx) => ({ state: await setTaskState(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'state') as TaskState, { reason: b.optStr(ctx, 'reason'), until: b.optStr(ctx, 'until'), note: b.optStr(ctx, 'note') }) }));
+const needInput = (ctx: Ctx): NeedInput => ({
+  title: b.str(ctx, 'title'), mode: b.str(ctx, 'mode') as NeedInput['mode'], against: (b.optStr(ctx, 'against') ?? null) as NeedInput['against'], categoryId: b.optNum(ctx, 'categoryId') ?? null,
+  quantity: b.optStr(ctx, 'quantity') ?? null, estValueRials: b.optNum(ctx, 'estValueRials') ?? null, note: b.optStr(ctx, 'note') ?? null,
+});
+on('cases.addNeed', { kind: 'staff', perm: 'cases.write' }, async (ctx) => ({ id: await addNeed(ctx.deps, ctx.actor, idParam(ctx), needInput(ctx)) }));
+on('needs.update', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await updateNeed(ctx.deps, ctx.actor, idParam(ctx), needInput(ctx)); return { ok: true }; });
+on('needs.drop', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await setNeedDropped(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'dropped'), b.optStr(ctx, 'reason')); return { ok: true }; });
+on('cases.experts', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await setCaseExperts(ctx.deps, ctx.actor, idParam(ctx), b.arr<number>(ctx, 'experts').map(Number)); return { ok: true }; });
+on('cases.project', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await setCaseProject(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'projectId')); return { ok: true }; });
+on('experts.options', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await expertOptions(ctx.deps, ctx.actor));
 on('inbox.today', { kind: 'staff' }, async (ctx) => await todayInbox(ctx.deps, ctx.actor));
 const todoInput = (ctx: Ctx): TodoInput => ({
   title: b.str(ctx, 'title'), note: b.optStr(ctx, 'note'), assigneeUserId: b.optNum(ctx, 'assigneeUserId'), dueDay: b.optStr(ctx, 'dueDay') ?? null,

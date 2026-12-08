@@ -96,7 +96,7 @@ export function PortalHome() {
       {h.liquidity.some((l) => l.status === 'offered') && (
         <Card title="پیشنهاد نقد">
           <ul className="text-sm">{h.liquidity.filter((l) => l.status === 'offered').map((l) => <li key={l.id}><strong><Money rials={l.offerRials} /></strong> <span className="text-muted">برای ارزش</span> <Money rials={l.expectedRials} /></li>)}</ul>
-          <p className="mt-1 text-xs text-muted">قبول: تماس با کارگزار</p>
+          <p className="mt-1 text-xs text-muted">قبول: تماس با کارشناس پرونده</p>
         </Card>
       )}
       {h.requests.length > 0 && (
@@ -207,7 +207,7 @@ function AmendmentCard(props: { a: NonNullable<PortalCaseData['amendment']>; onC
   const a = props.a;
   const decide = async (accept: boolean) => {
     setBusy(true);
-    try { await post('portal.amendDecide', { id: a.id }, { accept, reason: accept ? undefined : reason }); toast({ tone: 'ok', text: accept ? 'پذیرفتید؛ کارگزار خبردار شد.' : 'نپذیرفتید؛ کارگزار خبردار شد.' }); props.onChange(); }
+    try { await post('portal.amendDecide', { id: a.id }, { accept, reason: accept ? undefined : reason }); toast({ tone: 'ok', text: accept ? 'پذیرفتید؛ کارشناس پرونده خبردار شد.' : 'نپذیرفتید؛ کارشناس پرونده خبردار شد.' }); props.onChange(); }
     catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setBusy(false); }
   };
   return (
@@ -243,7 +243,7 @@ function PortalProforma(props: { id: number; onChange: () => void }) {
   const p = q.data;
   const decide = async (accept: boolean) => {
     setBusy(true);
-    try { await post('portal.proformaDecide', { id: p.id }, { accept, reason: accept ? undefined : reason }); toast({ tone: 'ok', text: accept ? 'پذیرفتید؛ کارگزار قرارداد را آماده می‌کند.' : 'رد شد؛ کارگزار خبردار شد.' }); q.reload(); props.onChange(); }
+    try { await post('portal.proformaDecide', { id: p.id }, { accept, reason: accept ? undefined : reason }); toast({ tone: 'ok', text: accept ? 'پذیرفتید؛ کارشناس پرونده قرارداد را آماده می‌کند.' : 'رد شد؛ کارشناس پرونده خبردار شد.' }); q.reload(); props.onChange(); }
     catch (e) { toast({ tone: 'bad', text: (e as Error).message }); }
     finally { setBusy(false); }
   };

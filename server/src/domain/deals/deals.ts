@@ -11,7 +11,7 @@
  */
 import { audit, requirePerm, nowIso, today, type Actor, type Deps } from '../context.ts';
 import { DomainError, ensure, NotFound } from '../../lib/errors.ts';
-import { autoDone, assertCaseVisible, caseEvent, endCase, getCaseRow, sendBack, onEnterStage, registerGate, CLOSED, type CaseRow } from '../board/cases.ts';
+import { autoDone, assertCaseVisible, assertPhaseAtLeast, caseEvent, endCase, getCaseRow, sendBack, onEnterStage, registerGate, registerTaskCheck, CLOSED, type CaseRow } from '../board/cases.ts';
 import { commitShare, freeShareBp } from '../projects/projects.ts';
 import { platformPartyId } from '../parties/parties.ts';
 import { limitBreaches } from '../qualification/qualification.ts';
@@ -81,6 +81,7 @@ export async function createDeal(deps: Deps, actor: Actor, caseId: number, input
     const c = await getCaseRow(deps, caseId);
     ensure(c.status === 'active', 'این پرونده بسته است.', 'form');
     ensure(!isFractionalParent(c), 'در تهاتر چندطرفه، هر تأمین‌کننده معامله خودش را در زیرپرونده دارد.', 'form');
+    await assertPhaseAtLeast(deps, c, 'agreement', 'ساختن معامله');
     ensure(!(await dealOfCase(deps, caseId)), 'این پرونده معامله دارد.', 'form');
     const method = input.valuationMethod ?? 'fixed';
     ensure(['fixed', 'indexed', 'area'].includes(method), 'روش ارزش‌گذاری را انتخاب کنید.', 'valuationMethod');
@@ -156,6 +157,7 @@ export async function addLeg(deps: Deps, actor: Actor, dealId: number, input: Le
     return [await insert(kind!, input.title!.trim(), value)];
   });
 }
+// the «legs» task ticks itself once the deal has a leg (see the task checks at the end of this file)
 
 /** Removes a leg from a draft deal. */
 export async function removeLeg(deps: Deps, actor: Actor, legId: number): Promise<void> {
@@ -392,6 +394,24 @@ export async function getDealForCase(deps: Deps, actor: Actor, caseId: number) {
 }
 
 // ---- gates and stage hooks -------------------------------------------------------------------------------
+
+/** The structuring tasks that tick themselves when their records exist. */
+registerTaskCheck('structuring', 'counterparty', async (deps, c) =>
+  !!(await deps.db.q.selectFrom('case_parties').select('party_id').where('case_id', '=', c.id).where('side', 'in', ['supplier', 'investor', 'platform']).executeTakeFirst()));
+registerTaskCheck('structuring', 'legs', async (deps, c) => {
+  const d = await dealOfCase(deps, c.id);
+  return !!d && !!(await deps.db.q.selectFrom('deal_legs').select('id').where('deal_id', '=', d.id).executeTakeFirst());
+});
+registerTaskCheck('structuring', 'valuation', async (deps, c) => {
+  const d = await dealOfCase(deps, c.id);
+  if (!d) return false;
+  const legIds = (await deps.db.q.selectFrom('deal_legs').select('id').where('deal_id', '=', d.id).execute()).map((l) => l.id);
+  return legIds.length > 0 && !!(await deps.db.q.selectFrom('valuations').select('id').where('subject_type', '=', 'leg').where('subject_id', 'in', legIds).executeTakeFirst());
+});
+registerTaskCheck('structuring', 'balance', async (deps, c) => {
+  const d = await dealOfCase(deps, c.id);
+  return !!d && (await dealBalance(deps, d.id)).balanced;
+});
 
 registerGate('structuring', async (deps, c) => {
   if (isFractionalParent(c)) {

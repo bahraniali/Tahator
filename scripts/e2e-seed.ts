@@ -49,7 +49,8 @@ await ensureDefaultTemplates(deps);
 await ensureContractTemplates(deps);
 const admin: Actor = { userId, kind: 'staff', roles: ['admin'], partyId: null, name: 'مدیر' };
 const staff = async (username: string, name: string, roles: StaffRole[]): Promise<Actor> => ({ userId: await createStaffUser(deps, admin, { username, displayName: name, password: PASS, roles }), kind: 'staff', roles, partyId: null, name });
-const broker = await staff('broker', 'سارا کارگزار', ['broker']);
+const broker = await staff('broker', 'سارا کارشناس', ['broker']);
+await staff('intake', 'نگار پذیرش', ['intake']);
 const risk = await staff('risk', 'رضا اعتبارسنج', ['risk']);
 const committee = await staff('committee', 'کمیته ریسک', ['committee']);
 const legal1 = await staff('legal1', 'حقوقی یک', ['legal']);
@@ -79,16 +80,18 @@ await setLimit(deps, finance, 'total', 0, 300 * B);
 await contribute(deps, finance, investor, 120 * B, 'قرارداد خصوصی شماره ۱');
 
 async function finish(caseId: number) {
+  const note = 'انجام شد طبق روال';
   for (const t of (await getCase(deps, admin, caseId)).tasks) {
-    if (t.state === 'done' || t.state === 'skipped' || !t.mandatory) continue;
-    if (t.needsReview) { if (t.state !== 'review') await setTaskState(deps, admin, t.id, 'review'); await setTaskState(deps, admin2, t.id, 'done'); }
-    else await setTaskState(deps, admin, t.id, 'done');
+    if (t.state === 'done' || t.state === 'skipped' || !t.mandatory || t.auto) continue;
+    if (t.needsReview) { if (t.state !== 'review') await setTaskState(deps, admin, t.id, 'review', { note }); await setTaskState(deps, admin2, t.id, 'done'); }
+    else await setTaskState(deps, admin, t.id, 'done', { note });
   }
   return await advanceStage(deps, broker, caseId);
 }
+const request = (need: string) => ({ projectId: project, experts: [broker.userId], needs: [{ title: need, mode: 'barter' as const, against: 'own_property' as const }] });
 
 // a case in execution: the HVAC package for unit 7 (the supplier pays the difference in cash)
-const live = await openCase(deps, broker, { kind: 'barter', title: 'موتورخانه برج نارون در برابر واحد ۷', barterType: 'package', parties: [{ partyId: builder, side: 'builder' }, { partyId: supplier, side: 'supplier' }] });
+const live = await openCase(deps, broker, { kind: 'barter', title: 'موتورخانه برج نارون در برابر واحد ۷', barterType: 'package', parties: [{ partyId: builder, side: 'builder' }, { partyId: supplier, side: 'supplier' }], ...request('موتورخانه و چیلر') });
 await finish(live); await finish(live);
 const deal = await createDeal(deps, broker, live);
 await addLeg(deps, broker, deal, { fromPartyId: supplier, toPartyId: builder, offeringId: pkg, dueDay: '2026-12-25' });
@@ -101,8 +104,8 @@ await signContract(deps, legal2, await draftContract(deps, legal1, deal));
 await addGuarantee(deps, finance, deal, { partyId: supplier, kind: 'cheque', amountRials: 30 * B, reference: 'چک ۱۲۳۴' });
 await finish(live);
 
-// a case waiting in structuring: elevators for 40 % of unit 8, deal not built yet
-const waiting = await openCase(deps, broker, { kind: 'barter', title: 'آسانسور در برابر سهم واحد ۸', barterType: 'simple', parties: [{ partyId: builder, side: 'builder' }, { partyId: elevator, side: 'supplier' }] });
+// a case waiting in the agreement phase (structuring): elevators for 40 % of unit 8, deal not built yet
+const waiting = await openCase(deps, broker, { kind: 'barter', title: 'آسانسور در برابر سهم واحد ۸', barterType: 'simple', parties: [{ partyId: builder, side: 'builder' }, { partyId: elevator, side: 'supplier' }], ...request('دو دستگاه آسانسور') });
 await finish(waiting); await finish(waiting);
 
 console.log(JSON.stringify({ live, waiting, password: 'set' }));

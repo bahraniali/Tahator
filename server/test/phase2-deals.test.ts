@@ -5,7 +5,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
-import { B, barterCase, cast, next, qualify, toExecution } from './scenario.ts';
+import { B, barterCase, cast, next, qualify, requestOf, toAgreement, toExecution } from './scenario.ts';
 import { advanceStage, getCase, openCase } from '../src/domain/board/cases.ts';
 import { currentScore, scoreParty, partyProfile } from '../src/domain/qualification/qualification.ts';
 import { addGuarantee, addLeg, balanceDeal, committeeDecide, createDeal, dealBalance, getDealForCase, lockAssets, removeLeg } from '../src/domain/deals/deals.ts';
@@ -17,8 +17,7 @@ import { awardQuote, createRfq, getRfq, submitQuote } from '../src/domain/procur
 test('qualification: score, tier, limit, gate and skip', async () => {
   const c = await cast();
   const id = await barterCase(c);
-  await next(c, id);
-  assert.equal((await next(c, id)) === 'structuring', false, 'without scores the qualification stage is not skipped');
+  assert.equal(await next(c, id), 'qualification', 'the request goes to assessment; without scores it stays there');
   assert.match((await caught(async () => await next(c, id)))!.message, /امتیاز اعتبارسنجی ندارد/);
   await scoreParty(c.w.deps, c.risk, c.builder, { axes: { legal: 10, financial: 8, technical: 9, history: 10, project: 9 } });
   assert.equal((await currentScore(c.w.deps, c.builder))!.tier, 'D');
@@ -128,13 +127,15 @@ test('the same unit is never committed twice, even by two deals approved in para
   const first = await toExecution(c, { shareBp: 6000, unitValue: 60 * B });
   assert.ok(first.dealId);
   const s2 = await c.w.party(['supplier'], 'آسانسور البرز');
-  const id2 = await openCase(c.w.deps, c.broker, { kind: 'barter', title: 'آسانسور', barterType: 'simple', parties: [{ partyId: c.builder, side: 'builder' }, { partyId: s2, side: 'supplier' }] });
+  const id2 = await openCase(c.w.deps, c.broker, { kind: 'barter', title: 'آسانسور', barterType: 'simple', parties: [{ partyId: c.builder, side: 'builder' }, { partyId: s2, side: 'supplier' }], ...requestOf(c) });
+  await next(c, id2); await qualify(c, s2); await next(c, id2);
   const d2 = await createDeal(c.w.deps, c.broker, id2);
   assert.match((await caught(async () => await addLeg(c.w.deps, c.broker, d2, { fromPartyId: c.builder, toPartyId: s2, kind: 'asset_share', assetId: c.unit, shareBp: 5000, valueRials: 50 * B })))!.message, /۴۰ درصد/);
   await addLeg(c.w.deps, c.broker, d2, { fromPartyId: c.builder, toPartyId: s2, kind: 'asset_share', assetId: c.unit, shareBp: 4000, valueRials: 40 * B });
   // a third deal also drafted 40 % before the second was locked: only one of them can lock
   const s3 = await c.w.party(['supplier'], 'نمای آریا');
-  const id3 = await openCase(c.w.deps, c.broker, { kind: 'barter', title: 'نما', barterType: 'simple', parties: [{ partyId: c.builder, side: 'builder' }, { partyId: s3, side: 'supplier' }] });
+  const id3 = await openCase(c.w.deps, c.broker, { kind: 'barter', title: 'نما', barterType: 'simple', parties: [{ partyId: c.builder, side: 'builder' }, { partyId: s3, side: 'supplier' }], ...requestOf(c) });
+  await next(c, id3); await qualify(c, s3); await next(c, id3);
   const d3 = await createDeal(c.w.deps, c.broker, id3);
   await addLeg(c.w.deps, c.broker, d3, { fromPartyId: c.builder, toPartyId: s3, kind: 'asset_share', assetId: c.unit, shareBp: 4000, valueRials: 40 * B });
   await c.w.deps.db.run("UPDATE deals SET status = 'approved' WHERE id IN (?, ?)", d2, d3); // both approved by the committee in parallel (shortcut for the test)
@@ -147,6 +148,7 @@ test('other assets than units: ready property and land can be bartered without a
   const c = await cast();
   const land = await createAsset(c.w.deps, c.w.admin, { ownerPartyId: c.builder, kind: 'land', title: 'زمین ۵۰۰ متری شهریار', uniqueId: 'L-1', areaM2: 500, baseValueRials: 80 * B });
   const id = await barterCase(c, 'simple');
+  await toAgreement(c, id);
   const dealId = await createDeal(c.w.deps, c.broker, id);
   await addLeg(c.w.deps, c.broker, dealId, { fromPartyId: c.builder, toPartyId: c.supplier, kind: 'asset_share', assetId: land, valueRials: 80 * B });
   await addLeg(c.w.deps, c.broker, dealId, { fromPartyId: c.supplier, toPartyId: c.builder, offeringId: c.pkg });
@@ -169,7 +171,7 @@ test('cash purchase: request for quotes, quotes split into goods and services, a
   const c = await cast();
   const buyer = await c.w.party(['buyer', 'builder'], 'سازنده خریدار');
   const s2 = await c.w.party(['supplier'], 'تأسیسات دوم');
-  const caseId = await openCase(c.w.deps, c.broker, { kind: 'purchase', title: 'خرید موتورخانه', parties: [{ partyId: buyer, side: 'buyer' }] });
+  const caseId = await openCase(c.w.deps, c.broker, { kind: 'purchase', title: 'خرید موتورخانه', parties: [{ partyId: buyer, side: 'buyer' }], experts: [c.broker.userId], needs: [{ title: 'موتورخانه', mode: 'cash' }] });
   assert.equal(await next(c, caseId), 'rfq');
   assert.match((await caught(async () => await next(c, caseId)))!.message, /استعلامی/);
   const rfq = await createRfq(c.w.deps, c.broker, caseId, { title: 'موتورخانه', items: [{ title: 'چیلر', lineKind: 'goods', quantity: 1 }, { title: 'نصب', lineKind: 'service', quantity: 1 }], supplierPartyIds: [c.supplier, s2] });

@@ -56,7 +56,7 @@ test('pages: no session goes to sign-in, a party gets the not-found page on staf
     }
     const board = await st.call('GET', '/board/barter', undefined, { 'X-Inertia': 'true' });
     assert.equal(board.json.component, 'Board');
-    assert.ok(Array.isArray(board.json.props.data.stages));
+    assert.ok(Array.isArray(board.json.props.data.phases));
     const stale = await st.call('GET', '/board/barter', undefined, { 'X-Inertia': 'true', 'X-Inertia-Version': 'old' });
     assert.equal(stale.status, 409);
     assert.equal((await st.call('GET', '/login', undefined, { 'X-Inertia': 'true' })).status, 409, 'signed in: the sign-in page sends home');

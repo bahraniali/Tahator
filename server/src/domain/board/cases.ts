@@ -1,8 +1,10 @@
 /**
- * Cases on the board: opening, task states, moving between stages through gates, holds and exits.
+ * Cases on the board: opening a request, task states, moving between stages through gates, holds and exits.
  *
  * Rules: a case leaves a stage only when every mandatory task is done and the stage's gate checks pass;
  * it moves back only to stages the template allows, with a reason; tasks needing review are approved by someone other than the doer;
+ * a task the system finishes from a record (`auto`) has no manual «انجام شد»; a note task is finished with a written note;
+ * each stage belongs to one of four phases, and work of a later phase (deal, quote, contract, obligations) waits for its phase;
  * a party actor sees only cases they take part in, and only through the portal functions.
  * Never: skips a mandatory task; deletes history (moving back reopens tasks and logs the reason).
  */
@@ -10,8 +12,10 @@ import type { Actor, Deps, Role } from '../context.ts';
 import { audit, can, nowIso, requirePerm, today } from '../context.ts';
 import { DomainError, ensure, Forbidden, NotFound } from '../../lib/errors.ts';
 import { addDays } from '../../../../shared/time.ts';
-import { BARTER_TYPES, latestTemplateId, templateDef, type BarterType, type StageDef } from './templates.ts';
+import { BARTER_TYPES, latestTemplateId, PHASES, phaseOf, templateDef, type BarterType, type Phase, type StageDef } from './templates.ts';
 import { assertParty } from '../parties/parties.ts';
+import { PHASE_LABEL } from '../../../../shared/glossary.ts';
+import { resolveRoles } from '../auth/roles.ts';
 import { mapAsync } from '../../lib/async.ts';
 import { idOf, changed } from '../../db/db.ts';
 import { sql } from 'kysely';
@@ -23,11 +27,11 @@ export type Side = 'builder' | 'supplier' | 'buyer' | 'investor' | 'platform' | 
 export interface CaseRow {
   id: number; number: string; kind: CaseKind; barter_type: BarterType | null; title: string; template_id: number; stage_key: string; stage_entered_at: string;
   status: 'active' | 'closed' | 'rejected' | 'cancelled'; status_reason: string | null; on_hold: number; on_hold_reason: string | null; on_hold_until: string | null; disputed: number;
-  owner_user_id: number | null; parent_case_id: number | null; request_id: number | null; created_at: string; closed_at: string | null;
+  owner_user_id: number | null; parent_case_id: number | null; request_id: number | null; project_id: number | null; created_at: string; closed_at: string | null;
 }
 export interface TaskRow {
   id: number; case_id: number; stage_key: string; key: string; title: string; role: Role; mandatory: number; needs_review: number; state: TaskState;
-  blocked_reason: string | null; blocked_until: string | null; skip_reason: string | null; assignee_user_id: number | null; due_day: string | null; doer_user_id: number | null; done_by: number | null; done_at: string | null;
+  blocked_reason: string | null; blocked_until: string | null; skip_reason: string | null; note: string | null; assignee_user_id: number | null; due_day: string | null; doer_user_id: number | null; done_by: number | null; done_at: string | null;
 }
 
 /** A gate check returns a Persian reason when the case may not leave the stage, or null. Other modules register theirs. */
@@ -45,6 +49,22 @@ export type StageHook = (deps: Deps, actor: Actor, c: CaseRow) => Promise<void>;
 const enterHooks = new Map<string, StageHook[]>();
 export function onEnterStage(stageKey: string, hook: StageHook): void {
   enterHooks.set(stageKey, [...(enterHooks.get(stageKey) ?? []), hook]);
+}
+
+/** Checks that tick an `auto` task when its record already exists (run when the stage's tasks are made and before a move). */
+export type TaskCheck = (deps: Deps, c: CaseRow) => Promise<boolean>;
+const taskChecks = new Map<string, TaskCheck>();
+export function registerTaskCheck(stageKey: string, taskKey: string, check: TaskCheck): void {
+  taskChecks.set(`${stageKey}/${taskKey}`, check);
+}
+
+/** Ticks the open `auto` tasks of the current stage whose records exist. */
+export async function syncAutoTasks(deps: Deps, actor: Actor | null, c: CaseRow): Promise<void> {
+  const open = await deps.db.q.selectFrom('case_tasks').select('key').where('case_id', '=', c.id).where('stage_key', '=', c.stage_key).where('state', 'not in', ['done', 'skipped']).execute();
+  for (const t of open) {
+    const check = taskChecks.get(`${c.stage_key}/${t.key}`);
+    if (check && (await check(deps, c))) await autoDone(deps, actor, c.id, c.stage_key, t.key);
+  }
 }
 
 /** Rules that let a whole stage be passed automatically (for example qualification for already-qualified parties). */
@@ -70,11 +90,23 @@ export async function assertCaseVisible(deps: Deps, actor: Actor, c: CaseRow): P
   requirePerm(actor, 'cases.read');
 }
 
-async function stageOf(deps: Deps, c: CaseRow, key = c.stage_key): Promise<{ stage: StageDef; index: number; all: StageDef[] }> {
+export async function stageOf(deps: Deps, c: CaseRow, key = c.stage_key): Promise<{ stage: StageDef; index: number; all: StageDef[] }> {
   const all = (await templateDef(deps, c.template_id)).stages;
   const index = all.findIndex((s) => s.key === key);
   if (index < 0) throw new Error('stage missing');
   return { stage: all[index]!, index, all };
+}
+
+
+/** The phase the case is in now. */
+export async function casePhase(deps: Deps, c: CaseRow): Promise<Phase> {
+  return phaseOf((await stageOf(deps, c)).stage);
+}
+
+/** Refuses work that belongs to a later phase (for example a quote or a deal while the request is still being assessed). */
+export async function assertPhaseAtLeast(deps: Deps, c: CaseRow, phase: Phase, what: string): Promise<void> {
+  const now = await casePhase(deps, c);
+  ensure(PHASES.indexOf(now) >= PHASES.indexOf(phase), `${what} از مرحلهٔ «${PHASE_LABEL[phase]}» شروع می‌شود؛ این پرونده هنوز در «${PHASE_LABEL[now]}» است.`, 'form');
 }
 
 async function event(deps: Deps, actor: Actor | null, caseId: number, kind: string, text: string): Promise<void> {
@@ -83,14 +115,14 @@ async function event(deps: Deps, actor: Actor | null, caseId: number, kind: stri
 export { event as caseEvent };
 
 /** Creates (or reopens) the tasks of a stage for a case, honouring barter-type extras. */
-async function instantiateTasks(deps: Deps, c: CaseRow, stage: StageDef, reopen = true): Promise<void> {
+async function instantiateTasks(deps: Deps, c: CaseRow, stage: StageDef, reopen = true, actor: Actor | null = null): Promise<void> {
   const due = stage.slaDays ? addDays(today(deps), stage.slaDays) : null;
   for (const td of stage.tasks) {
     if (td.onlyFor && (!c.barter_type || !td.onlyFor.includes(c.barter_type))) continue;
     const existing = await deps.db.q.selectFrom('case_tasks').select('id').where('case_id', '=', c.id).where('stage_key', '=', stage.key).where('key', '=', td.key).executeTakeFirst();
     if (existing) {
       if (!reopen) continue;
-      await deps.db.q.updateTable('case_tasks').set({ state: 'todo', due_day: due, done_by: null, done_at: null, doer_user_id: null, skip_reason: null, blocked_reason: null, blocked_until: null })
+      await deps.db.q.updateTable('case_tasks').set({ state: 'todo', due_day: due, done_by: null, done_at: null, doer_user_id: null, skip_reason: null, note: null, blocked_reason: null, blocked_until: null })
         .where('id', '=', existing.id).execute();
     } else {
       await deps.db.q.insertInto('case_tasks').values({
@@ -98,6 +130,7 @@ async function instantiateTasks(deps: Deps, c: CaseRow, stage: StageDef, reopen 
       }).execute();
     }
   }
+  await syncAutoTasks(deps, actor, { ...c, stage_key: stage.key });
 }
 
 async function nextNumber(deps: Deps, kind: CaseKind): Promise<string> {
@@ -106,26 +139,86 @@ async function nextNumber(deps: Deps, kind: CaseKind): Promise<string> {
   return `${prefix}-${String(Number(r.n) + 1).padStart(4, '0')}`;
 }
 
-export interface OpenCaseInput { kind: CaseKind; title: string; parties: { partyId: number; side: Side }[]; requestId?: number; parentCaseId?: number; barterType?: BarterType }
+export type NeedMode = 'barter' | 'cash' | 'both';
+export type NeedAgainst = 'own_property' | 'other_asset';
+export interface NeedInput { title: string; categoryId?: number | null; mode: NeedMode; against?: NeedAgainst | null; quantity?: string | null; estValueRials?: number | null; note?: string | null }
 
-/** Opens a case on the board at its first stage. Runs inside the caller's transaction when there is one. */
+/** Checks a need card's fields; returns the row values. */
+export async function needValues(deps: Deps, n: NeedInput) {
+  ensure(String(n.title ?? '').trim().length >= 2, 'بنویسید سازنده چه چیزی لازم دارد.', 'title');
+  ensure(['barter', 'cash', 'both'].includes(n.mode), 'بگویید تهاتری، نقدی یا هر دو.', 'mode');
+  const against = n.mode === 'cash' ? null : (n.against ?? 'own_property');
+  ensure(against === null || ['own_property', 'other_asset'].includes(against), 'بگویید در برابر چه چیزی.', 'against');
+  if (n.estValueRials != null) ensure(Number.isInteger(n.estValueRials) && n.estValueRials >= 0 && n.estValueRials <= 1e15, 'مبلغ درست نیست.', 'estValueRials');
+  if (n.categoryId) ensure(await deps.db.q.selectFrom('categories').select('id').where('id', '=', n.categoryId).executeTakeFirst(), 'دسته پیدا نشد.', 'categoryId');
+  return {
+    title: n.title.trim().slice(0, 200), category_id: n.categoryId || null, mode: n.mode, against, quantity: n.quantity?.trim().slice(0, 100) || null,
+    est_value_rials: n.estValueRials ?? null, note: n.note?.trim() || null,
+  };
+}
+
+/** Active staff who can be a case expert: anyone acting as «کارشناس پرونده» (the ready role or a role based on it) or an admin. */
+export async function expertCandidates(deps: Deps): Promise<{ id: number; name: string }[]> {
+  const users = await deps.db.q.selectFrom('users').select(['id', 'display_name as name']).where('kind', '=', 'staff').where('active', '=', 1).orderBy('display_name').execute();
+  const out: { id: number; name: string }[] = [];
+  for (const u of users) {
+    const keys = (await deps.db.q.selectFrom('user_roles').select('role').where('user_id', '=', u.id).execute()).map((r) => r.role as Role);
+    const acting = (await resolveRoles(deps, keys)).roles;
+    if (acting.includes('broker') || acting.includes('admin')) out.push(u);
+  }
+  return out;
+}
+
+/** Throws unless every id is a possible case expert (chosen by name, never assumed). */
+export async function assertExperts(deps: Deps, userIds: number[]): Promise<void> {
+  ensure(Array.isArray(userIds) && userIds.every((u) => Number.isInteger(u) && u > 0), 'کارشناس را از فهرست انتخاب کنید.', 'experts');
+  const ok = new Set((await expertCandidates(deps)).map((u) => u.id));
+  for (const u of userIds) ensure(ok.has(u), 'این شخص کارشناس پرونده نیست؛ از فهرست انتخاب کنید.', 'experts');
+}
+
+export interface OpenCaseInput {
+  kind: CaseKind; title?: string; parties?: { partyId: number; side: Side }[]; requestId?: number; parentCaseId?: number; barterType?: BarterType;
+  /** The project the request is about; its builder joins the case when no builder is given. */
+  projectId?: number;
+  /** The case experts, chosen by name (a child case takes its mother's). */
+  experts?: number[];
+  needs?: NeedInput[];
+}
+
+/** Opens a case («درخواست») on the board at its first stage. Runs inside the caller's transaction when there is one. */
 export async function openCase(deps: Deps, actor: Actor, input: OpenCaseInput): Promise<number> {
   requirePerm(actor, 'cases.write');
-  ensure(input.title.trim().length >= 3, 'عنوان پرونده را بنویسید.', 'title');
-  ensure(input.parties.length >= 1, 'دست‌کم یک طرف به پرونده اضافه کنید.', 'parties');
-  for (const p of input.parties) await assertParty(deps, p.partyId, 'parties');
+  const parties = [...(input.parties ?? [])];
+  for (const p of parties) await assertParty(deps, p.partyId, 'parties');
+  let projectName: string | null = null;
+  if (input.projectId) {
+    const pr = await deps.db.q.selectFrom('projects').select(['id', 'name', 'builder_party_id']).where('id', '=', input.projectId).executeTakeFirst();
+    ensure(pr, 'پروژه پیدا نشد.', 'projectId');
+    projectName = pr!.name;
+    if (pr!.builder_party_id && !parties.some((p) => p.side === 'builder')) parties.push({ partyId: pr!.builder_party_id, side: 'builder' });
+  }
   if (input.barterType) ensure(BARTER_TYPES.some((b) => b.key === input.barterType), 'نوع تهاتر درست نیست.', 'barterType');
+  if (input.experts?.length) await assertExperts(deps, input.experts);
+  const needs = await Promise.all((input.needs ?? []).map((n) => needValues(deps, n)));
+  const title = input.title?.trim() || (projectName ? `درخواست ${projectName}` : needs[0] ? `${input.kind === 'purchase' ? 'خرید' : 'درخواست'} ${needs[0].title}` : '');
+  ensure(title.length >= 3, input.kind === 'purchase' ? 'بنویسید چه چیزی خریده شود.' : 'پروژه را انتخاب کنید.', input.kind === 'purchase' ? 'title' : 'projectId');
   return deps.db.tx(async () => {
     const templateKey = input.kind === 'purchase' ? 'purchase' : 'barter';
     const templateId = await latestTemplateId(deps, templateKey);
     const first = (await templateDef(deps, templateId)).stages[0]!;
     const id = idOf(await deps.db.q.insertInto('cases').values({
-      number: await nextNumber(deps, input.kind), kind: input.kind, barter_type: input.barterType ?? null, title: input.title.trim(), template_id: templateId,
-      stage_key: first.key, stage_entered_at: nowIso(deps), owner_user_id: actor.userId, parent_case_id: input.parentCaseId ?? null, request_id: input.requestId ?? null, created_at: nowIso(deps),
+      number: await nextNumber(deps, input.kind), kind: input.kind, barter_type: input.barterType ?? null, title, template_id: templateId,
+      stage_key: first.key, stage_entered_at: nowIso(deps), owner_user_id: actor.userId, parent_case_id: input.parentCaseId ?? null, request_id: input.requestId ?? null,
+      project_id: input.projectId ?? null, created_at: nowIso(deps),
     }).executeTakeFirstOrThrow());
-    for (const p of input.parties) await deps.db.q.insertInto('case_parties').ignore().values({ case_id: id, party_id: p.partyId, side: p.side }).execute();
+    for (const p of parties) await deps.db.q.insertInto('case_parties').ignore().values({ case_id: id, party_id: p.partyId, side: p.side }).execute();
+    const experts = input.parentCaseId
+      ? (await deps.db.q.selectFrom('case_experts').select('user_id').where('case_id', '=', input.parentCaseId).execute()).map((e) => e.user_id)
+      : [...new Set(input.experts ?? [])];
+    for (const u of experts) await deps.db.q.insertInto('case_experts').values({ case_id: id, user_id: u, added_by: actor.userId, added_at: nowIso(deps) }).execute();
+    for (const n of needs) await deps.db.q.insertInto('case_needs').values({ ...n, case_id: id, created_by: actor.userId, created_at: nowIso(deps), updated_at: nowIso(deps) }).execute();
     const c = await getCaseRow(deps, id);
-    await instantiateTasks(deps, c, first);
+    await instantiateTasks(deps, c, first, true, actor);
     await autoDone(deps, actor, id, first.key, 'register');
     if (input.barterType) await autoDone(deps, actor, id, first.key, 'type');
     await event(deps, actor, id, 'open', 'پرونده باز شد.');
@@ -176,7 +269,7 @@ const TRANSITIONS: Record<TaskState, TaskState[]> = {
 };
 
 /** Changes a task's state under the board rules; returns the new state. */
-export async function setTaskState(deps: Deps, actor: Actor, taskId: number, to: TaskState, opts: { reason?: string; until?: string } = {}): Promise<TaskState> {
+export async function setTaskState(deps: Deps, actor: Actor, taskId: number, to: TaskState, opts: { reason?: string; until?: string; note?: string } = {}): Promise<TaskState> {
   if (actor.kind === 'staff') requirePerm(actor, 'tasks.write');
   return deps.db.tx(async () => {
     const task = (await deps.db.q.selectFrom('case_tasks as t').innerJoin('cases as c', 'c.id', 't.case_id')
@@ -186,6 +279,10 @@ export async function setTaskState(deps: Deps, actor: Actor, taskId: number, to:
     if (!actorHasTaskRole(actor, task)) throw new Forbidden('این کار به نقش شما سپرده نشده است.');
     ensure(task.case_status === 'active' && task.stage_key === task.case_stage, 'این کار مال مرحله فعلی پرونده نیست.', 'state');
     ensure(TRANSITIONS[task.state].includes(to), 'این تغییر وضعیت ممکن نیست.', 'state');
+    const def = (await stageOf(deps, await getCaseRow(deps, task.case_id))).stage.tasks.find((t) => t.key === task.key);
+    if (def?.auto && (to === 'done' || to === 'review')) throw new DomainError(`این کار با «${def.auto}» خودکار انجام می‌شود.`, 'state');
+    const note = opts.note?.trim() || null;
+    if (def?.note && (to === 'review' || (to === 'done' && !task.needs_review))) ensure(note, 'بنویسید چه کردید (یک خط کافی است).', 'note');
     const now = nowIso(deps);
     const upd = deps.db.q.updateTable('case_tasks').where('id', '=', task.id);
     if (to === 'blocked') {
@@ -200,17 +297,17 @@ export async function setTaskState(deps: Deps, actor: Actor, taskId: number, to:
         ensure(task.state === 'review', 'این کار باید اول برای بازبینی فرستاده شود.', 'state');
         ensure(task.doer_user_id !== actor.userId, 'بازبینی را باید کس دیگری انجام دهد.', 'state');
       }
-      await upd.set({ state: 'done', done_by: actor.userId, done_at: now, doer_user_id: task.doer_user_id ?? actor.userId }).execute();
+      await upd.set({ state: 'done', done_by: actor.userId, done_at: now, doer_user_id: task.doer_user_id ?? actor.userId, ...(note ? { note } : {}) }).execute();
     } else if (to === 'review') {
       ensure(task.needs_review, 'بازبینی لازم ندارد؛ «انجام شد» را بزنید.', 'state');
-      await upd.set({ state: 'review', doer_user_id: actor.userId }).execute();
+      await upd.set({ state: 'review', doer_user_id: actor.userId, ...(note ? { note } : {}) }).execute();
     } else {
       if (task.state === 'done') {
         ensure(task.done_by === actor.userId && Date.parse(task.done_at!) > deps.clock().getTime() - 10 * 60_000, 'فقط تا ۱۰ دقیقه و فقط توسط همان شخص برمی‌گردد.', 'state');
       }
       await upd.set({ state: to, blocked_reason: null, blocked_until: null, done_by: null, done_at: null, doer_user_id: to === 'doing' ? actor.userId : null }).execute();
     }
-    await event(deps, actor, task.case_id, 'task', `«${task.title}»: ${TASK_STATE_LABEL[to]}`);
+    await event(deps, actor, task.case_id, 'task', `«${task.title}»: ${TASK_STATE_LABEL[to]}${note && to !== 'todo' ? ` — ${note}` : ''}`);
     return to;
   });
 }
@@ -247,6 +344,7 @@ export async function advanceStage(deps: Deps, actor: Actor, caseId: number): Pr
   return deps.db.tx(async () => {
     let c = await getCaseRow(deps, caseId);
     ensure(c.status === 'active', 'این پرونده بسته است.', 'form');
+    await syncAutoTasks(deps, actor, c);
     const blockers = await gateBlockers(deps, c);
     if (blockers.length) throw new DomainError(blockers.join(' '), 'gate');
     const { index, all } = await stageOf(deps, c);
@@ -268,7 +366,7 @@ export async function advanceStage(deps: Deps, actor: Actor, caseId: number): Pr
     const next = all[nextIndex]!;
     await deps.db.q.updateTable('cases').set({ stage_key: next.key, stage_entered_at: nowIso(deps) }).where('id', '=', c.id).execute();
     c = await getCaseRow(deps, caseId);
-    await instantiateTasks(deps, c, next);
+    await instantiateTasks(deps, c, next, true, actor);
     await event(deps, actor, c.id, 'stage', `پرونده به مرحله «${next.name}» رفت.`);
     for (const h of enterHooks.get(next.key) ?? []) await h(deps, actor, c);
     return next.key;
@@ -290,7 +388,7 @@ export async function sendBack(deps: Deps, actor: Actor, caseId: number, toStage
     ensure(stage.backTo?.includes(toStage), 'از این مرحله فقط به مرحله‌های مجاز می‌شود برگشت.', 'toStage');
     const target = all.find((s) => s.key === toStage)!;
     await deps.db.q.updateTable('cases').set({ stage_key: target.key, stage_entered_at: nowIso(deps) }).where('id', '=', c.id).execute();
-    await instantiateTasks(deps, { ...c, stage_key: target.key }, target);
+    await instantiateTasks(deps, { ...c, stage_key: target.key }, target, true, actor);
     await event(deps, actor, c.id, 'back', `برگشت به «${target.name}»: ${reason.trim()}`);
   });
 }
@@ -320,11 +418,9 @@ export async function endCase(deps: Deps, actor: Actor, caseId: number, status: 
   await audit(deps, actor, `case.${status}`, 'case', c.id);
 }
 
-/** The board: active cases grouped by stage of the newest template of a kind. */
+/** The board: active cases in four columns, one per phase; each card names its step inside the phase. */
 export async function board(deps: Deps, actor: Actor, kind: 'barter' | 'purchase') {
   requirePerm(actor, 'cases.read');
-  const tplId = await latestTemplateId(deps, kind);
-  const stages = (await templateDef(deps, tplId)).stages;
   const kinds = kind === 'purchase' ? ['purchase'] : ['barter', 'fractional', 'intermediary'];
   const t = today(deps);
   const countTasks = (extra: ReturnType<typeof sql>) =>
@@ -340,13 +436,38 @@ export async function board(deps: Deps, actor: Actor, kind: 'barter' | 'purchase
     ])
     .where('c.status', '=', 'active').where('c.kind', 'in', kinds).orderBy('c.id').execute();
   return {
-    stages: stages.map((s) => ({ key: s.key, name: s.name })),
-    cards: await mapAsync(cases, async (c) => ({
-      id: c.id, number: c.number, title: c.title, stageKey: c.stage_key, kind: c.kind as CaseKind, barterType: c.barter_type as BarterType | null,
-      progress: { done: Number(c.mandatory_done), total: Number(c.mandatory_total) }, onHold: !!c.on_hold, disputed: !!c.disputed, blocked: Number(c.blocked) > 0, overdue: Number(c.overdue) > 0,
-      ownerName: c.owner_name, parties: await casePartyNames(deps, c.id),
-    })),
+    phases: PHASES.map((p) => ({ key: p, name: PHASE_LABEL[p] })),
+    cards: await mapAsync(cases, async (c) => {
+      const { stage } = await stageOf(deps, c as CaseRow);
+      return {
+        id: c.id, number: c.number, title: c.title, stageKey: c.stage_key, stageName: stage.name, phase: phaseOf(stage), kind: c.kind as CaseKind, barterType: c.barter_type as BarterType | null,
+        progress: { done: Number(c.mandatory_done), total: Number(c.mandatory_total) }, onHold: !!c.on_hold, disputed: !!c.disputed, blocked: Number(c.blocked) > 0, overdue: Number(c.overdue) > 0,
+        experts: (await caseExperts(deps, c.id)).map((e) => e.name), parties: await casePartyNames(deps, c.id),
+      };
+    }),
   };
+}
+
+/** The case experts by name. */
+export async function caseExperts(deps: Deps, caseId: number) {
+  return (await deps.db.q.selectFrom('case_experts as e').innerJoin('users as u', 'u.id', 'e.user_id')
+    .select(['u.id as userId', 'u.display_name as name']).where('e.case_id', '=', caseId).orderBy('e.added_at').orderBy('u.id').execute());
+}
+
+/** The need cards of a case (open first). */
+export async function caseNeeds(deps: Deps, caseId: number) {
+  return (await deps.db.q.selectFrom('case_needs as n').leftJoin('categories as k', 'k.id', 'n.category_id')
+    .select(['n.id', 'n.title', 'n.category_id as categoryId', 'k.name as categoryName', 'n.mode', 'n.against', 'n.quantity', 'n.est_value_rials as estValueRials', 'n.note', 'n.status', 'n.status_reason as statusReason'])
+    .where('n.case_id', '=', caseId).orderBy(sql`n.status = 'open'`, 'desc').orderBy('n.id').execute()) as {
+      id: number; title: string; categoryId: number | null; categoryName: string | null; mode: NeedMode; against: NeedAgainst | null; quantity: string | null;
+      estValueRials: number | null; note: string | null; status: 'open' | 'resolved' | 'dropped'; statusReason: string | null;
+    }[];
+}
+
+/** Which tabs of the case page are open in the current phase (the same rule the deal, quote and contract functions apply). */
+function openTabs(phase: Phase, kind: CaseKind) {
+  const at = (p: Phase) => PHASES.indexOf(phase) >= PHASES.indexOf(p);
+  return { needs: true, rfq: kind === 'purchase' && at('assessment'), proforma: at('agreement'), deal: at('agreement'), contract: at('agreement'), obligations: at('monitoring') };
 }
 
 /** The parties of a case with their sides. */
@@ -355,8 +476,12 @@ export async function casePartyNames(deps: Deps, caseId: number) {
     .select(['p.id as partyId', 'p.name', 'cp.side']).where('cp.case_id', '=', caseId).orderBy('cp.side').execute()) as { partyId: number; name: string; side: Side }[];
 }
 
-function taskDto(t: TaskRow) {
-  return { id: t.id, stageKey: t.stage_key, key: t.key, title: t.title, role: t.role, mandatory: !!t.mandatory, needsReview: !!t.needs_review, state: t.state, blockedReason: t.blocked_reason, blockedUntil: t.blocked_until, skipReason: t.skip_reason, dueDay: t.due_day, doneAt: t.done_at };
+function taskDto(t: TaskRow, stages: StageDef[]) {
+  const def = stages.find((s) => s.key === t.stage_key)?.tasks.find((d) => d.key === t.key);
+  return {
+    id: t.id, stageKey: t.stage_key, key: t.key, title: t.title, role: t.role, mandatory: !!t.mandatory, needsReview: !!t.needs_review, state: t.state, blockedReason: t.blocked_reason,
+    blockedUntil: t.blocked_until, skipReason: t.skip_reason, note: t.note, dueDay: t.due_day, doneAt: t.done_at, auto: def?.auto ?? null, noteRequired: !!def?.note,
+  };
 }
 
 /** One case for staff: stages with tasks, gate status, parties and history. */
@@ -365,12 +490,24 @@ export async function getCase(deps: Deps, actor: Actor, caseId: number) {
   await assertCaseVisible(deps, actor, c);
   const { stage, all } = await stageOf(deps, c);
   const tasks = (await deps.db.q.selectFrom('case_tasks').selectAll().where('case_id', '=', c.id).orderBy('id').execute()) as TaskRow[];
+  const phase = phaseOf(stage);
+  const index = all.findIndex((s) => s.key === c.stage_key);
+  const project = c.project_id ? await deps.db.q.selectFrom('projects').select(['id', 'name']).where('id', '=', c.project_id).executeTakeFirst() : undefined;
   return {
     id: c.id, number: c.number, kind: c.kind, barterType: c.barter_type, title: c.title, status: c.status, statusReason: c.status_reason,
-    stageKey: c.stage_key, stageName: stage.name, onHold: !!c.on_hold, onHoldReason: c.on_hold_reason, disputed: !!c.disputed, parentCaseId: c.parent_case_id,
-    stages: all.map((s) => ({ key: s.key, name: s.name, backAllowed: !!stage.backTo?.includes(s.key) })),
-    tasks: tasks.filter((t) => t.stage_key === c.stage_key).map(taskDto),
-    history: tasks.filter((t) => t.stage_key !== c.stage_key).map(taskDto),
+    stageKey: c.stage_key, stageName: stage.name, phase, onHold: !!c.on_hold, onHoldReason: c.on_hold_reason, disputed: !!c.disputed, parentCaseId: c.parent_case_id,
+    project: project ? { id: project.id, name: project.name } : null,
+    stages: all.map((s) => ({ key: s.key, name: s.name, phase: phaseOf(s), backAllowed: !!stage.backTo?.includes(s.key) })),
+    phases: PHASES.filter((p) => all.some((s) => phaseOf(s) === p)).map((p) => ({
+      key: p, name: PHASE_LABEL[p],
+      state: c.status === 'closed' || PHASES.indexOf(p) < PHASES.indexOf(phase) ? 'done' : p === phase ? 'current' : 'todo',
+      steps: all.filter((s) => phaseOf(s) === p).map((s) => ({ key: s.key, name: s.name, state: all.indexOf(s) < index || c.status === 'closed' ? 'done' : s.key === c.stage_key ? 'current' : 'todo' })),
+    })),
+    tabs: openTabs(phase, c.kind),
+    needs: await caseNeeds(deps, c.id),
+    experts: await caseExperts(deps, c.id),
+    tasks: tasks.filter((t) => t.stage_key === c.stage_key).map((t) => taskDto(t, all)),
+    history: tasks.filter((t) => t.stage_key !== c.stage_key).map((t) => taskDto(t, all)),
     gate: c.status === 'active' ? await gateBlockers(deps, c) : [],
     parties: await casePartyNames(deps, c.id),
     children: await deps.db.q.selectFrom('cases').select(['id', 'number', 'title', 'stage_key as stageKey']).where('parent_case_id', '=', c.id).orderBy('id').execute(),

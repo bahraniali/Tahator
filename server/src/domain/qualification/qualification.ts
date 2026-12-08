@@ -9,7 +9,7 @@
 import { audit, requirePerm, nowIso, today, type Actor, type Deps } from '../context.ts';
 import { ensure } from '../../lib/errors.ts';
 import { assertParty, getParty } from '../parties/parties.ts';
-import { autoDone, registerGate, registerSkipRule, type CaseRow } from '../board/cases.ts';
+import { autoDone, registerGate, registerSkipRule, registerTaskCheck, type CaseRow } from '../board/cases.ts';
 import { addDays } from '../../../../shared/time.ts';
 import { isValidRials } from '../../../../shared/money.ts';
 import { everyAsync } from '../../lib/async.ts';
@@ -112,6 +112,9 @@ async function qualificationGate(deps: Deps, c: CaseRow): Promise<string | null>
 }
 
 registerGate('qualification', qualificationGate);
+/** A supplier joins in the agreement phase; it is checked by the same rule before the deal goes to the committee. */
+registerGate('structuring', qualificationGate);
+registerTaskCheck('qualification', 'score', async (deps, c) => await allPartiesScored(deps, c.id));
 registerSkipRule('all_parties_qualified', async (deps, c) => {
   const ids = await casePartyIds(deps, c.id);
   return ids.length >= 2 && (await everyAsync(ids, (p) => isQualified(deps, p)));
