@@ -4,6 +4,7 @@
  * Rules: each handler reads input, calls one domain function with ctx.actor, and shapes the answer.
  * Never: decides a rule here.
  */
+import { enabledFeatures, FEATURES, setFeatures } from '../../domain/system/features.ts';
 import { on, b, idParam, type Ctx } from '../router.ts';
 import { scoreParty, type Axis } from '../../domain/qualification/qualification.ts';
 import { addGuarantee, addLeg, balanceDeal, committeeDecide, createDeal, getDealForCase, lockAssets, recordValuation, releaseGuarantee, removeLeg, type GuaranteeKind, type LegKind, type ValuationMethod } from '../../domain/deals/deals.ts';
@@ -122,6 +123,8 @@ on('cases.dealCase', { kind: 'staff', perm: 'cases.write' }, async (ctx) => {
   return { id: ids[0], ids };
 });
 on('settings.committeeLimit', { kind: 'staff', perm: 'cases.read' }, async (ctx) => ({ limitRials: await committeeLimit(ctx.deps) }));
+on('settings.features', { kind: 'staff', perm: 'cases.read' }, async (ctx) => ({ on: await enabledFeatures(ctx.deps), all: FEATURES }));
+on('settings.setFeatures', { kind: 'staff', perm: 'settings.write' }, async (ctx) => ({ on: await setFeatures(ctx.deps, ctx.actor, (Array.isArray(ctx.body.on) ? ctx.body.on : []).map(String)) }));
 on('settings.setCommitteeLimit', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await setCommitteeLimit(ctx.deps, ctx.actor, b.num(ctx, 'limitRials')); return { ok: true }; });
 on('mandates.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => ({ mandate: await mandateOf(ctx.deps, idParam(ctx)) }));
 on('mandates.draft', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({ id: await draftMandate(ctx.deps, ctx.actor, idParam(ctx), { feeBp: b.num(ctx, 'feeBp'), scope: b.optStr(ctx, 'scope') }) }));

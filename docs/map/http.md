@@ -137,7 +137,9 @@
 - rfqs.reviewPrice ← Pages/Rfq.tsx
 - rfqs.show ← Pages/Portal.tsx
 - settings.committeeLimit ← Pages/Roles.tsx
+- settings.features ← Pages/Roles.tsx
 - settings.setCommitteeLimit ← Pages/Roles.tsx
+- settings.setFeatures ← Pages/Roles.tsx
 - valuations.property ← Pages/ProjectShow.tsx
 
 ## `server/src/http/controllers/execution.ts`
@@ -253,6 +255,7 @@
 - `server/src/domain/requests/matching.ts` ← portal.ts
 - `server/src/domain/requests/requests.ts` ← core.ts, portal.ts
 - `server/src/domain/system/appearance.ts` ← system.ts
+- `server/src/domain/system/features.ts` ← deals.ts
 - `server/src/domain/system/firstRun.ts` ← system.ts
 - `server/src/domain/system/identity.ts` ← system.ts
 - `server/src/domain/system/updates.ts` ← system.ts

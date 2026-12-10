@@ -39,6 +39,7 @@ export function me(ctx: Ctx, csrf?: string) {
     userId: a.userId, name: a.name, kind: a.kind, roles: a.roles, roleNames: a.roleNames ?? [], partyId: a.partyId, csrf,
     permissions: a.kind === 'staff' ? ALL_PERMISSIONS.filter((p) => can(a, p)) : [],
     barterTypes: BARTER_TYPES,
+    features: a.features ?? [],
   };
 }
 

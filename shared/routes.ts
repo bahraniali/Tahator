@@ -181,6 +181,8 @@ export const API = {
   'cases.dealCase': ['POST', '/api/cases/:id/deal-cases'],
   'settings.committeeLimit': ['GET', '/api/settings/committee-limit'],
   'settings.setCommitteeLimit': ['POST', '/api/settings/committee-limit'],
+  'settings.features': ['GET', '/api/settings/features'],
+  'settings.setFeatures': ['POST', '/api/settings/features'],
   'mandates.show': ['GET', '/api/cases/:id/mandate'],
   'mandates.draft': ['POST', '/api/cases/:id/mandate'],
   'mandates.sign': ['POST', '/api/cases/:id/mandate/sign'],

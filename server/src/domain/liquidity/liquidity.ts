@@ -9,6 +9,7 @@
  * the platform's purchase is a transfer to the platform plus a position paid from the pool within the exposure limits.
  * Never: transfers a share without the builder's consent recorded; lets one share be sold twice.
  */
+import { requireFeature } from '../system/features.ts';
 import { audit, nowIso, requirePerm, today, type Actor, type Deps } from '../context.ts';
 import { ensure, NotFound } from '../../lib/errors.ts';
 import { joinCase, caseEvent, getCaseRow } from '../board/cases.ts';
@@ -54,6 +55,7 @@ export async function suggestedDiscountBp(deps: Deps, builderId: number, planned
 
 /** A supplier (from the portal, or staff for it) asks to turn its share into cash. */
 export async function requestLiquidity(deps: Deps, actor: Actor, input: { shareId: number; method?: 'buyback' | 'transfer' | 'intermediary'; expectedRials?: number }): Promise<number> {
+  await requireFeature(deps, 'liquidity');
   return await deps.db.tx(async () => {
       const s = await shareInfo(deps, input.shareId);
       if (actor.kind === 'party') {
@@ -87,6 +89,7 @@ async function getLiq(deps: Deps, id: number): Promise<LiqRow> {
 
 /** The queue in arrival order, with the suggested discount and offer for each. */
 export async function listLiquidity(deps: Deps, actor: Actor) {
+  await requireFeature(deps, 'liquidity');
   requirePerm(actor, 'cases.read');
   const rows = await deps.db.q.selectFrom('liquidity_requests as l')
     .innerJoin('parties as p', 'p.id', 'l.party_id')
@@ -112,6 +115,7 @@ export async function listLiquidity(deps: Deps, actor: Actor) {
 
 /** Staff makes an offer (method, price, buyer for a transfer); the supplier is told. */
 export async function makeOffer(deps: Deps, actor: Actor, id: number, input: { method: 'buyback' | 'transfer' | 'intermediary'; offerRials: number; buyerPartyId?: number }): Promise<void> {
+  await requireFeature(deps, 'liquidity');
   requirePerm(actor, 'liquidity.write');
   ensure(['buyback', 'transfer', 'intermediary'].includes(input.method), 'روش را انتخاب کنید.', 'method');
   ensure(isValidRials(input.offerRials) && input.offerRials > 0, 'مبلغ پیشنهاد را وارد کنید.', 'offerRials');
@@ -154,6 +158,7 @@ async function assignShare(deps: Deps, actor: Actor, s: ShareRow, to: number, va
 
 /** Executes an offered request: buyback by the builder, transfer to a buyer, or purchase by the platform. */
 export async function executeLiquidity(deps: Deps, actor: Actor, id: number, method: 'buyback' | 'transfer' | 'intermediary', opts: { builderConsent?: boolean } = {}): Promise<number | null> {
+  await requireFeature(deps, 'liquidity');
   requirePerm(actor, 'liquidity.write');
   return await deps.db.tx(async () => {
       const r = await getLiq(deps, id);
@@ -205,6 +210,7 @@ export async function executeLiquidity(deps: Deps, actor: Actor, id: number, met
 
 /** Shape 3: the platform becomes the counterparty of both sides in one balanced deal, paying the supplier in cash from the pool. */
 export async function startFullIntermediary(deps: Deps, actor: Actor, caseId: number, input: { supplierPartyId: number; builderPartyId: number; title: string; valueRials: number; assetId: number; shareBp: number; dueDay?: string }): Promise<number> {
+  await requireFeature(deps, 'liquidity');
   requirePerm(actor, 'investors.write');
   ensure(input.title?.trim(), 'عنوان کالا یا خدمت را بنویسید.', 'title');
   ensure(isValidRials(input.valueRials) && input.valueRials > 0, 'ارزش را وارد کنید.', 'valueRials');

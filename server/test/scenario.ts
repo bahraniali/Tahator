@@ -4,6 +4,7 @@
  *
  * Rules: helpers call the same domain functions the pages call; nothing writes rows directly except where a test says why.
  */
+import { FEATURES, setFeatures } from '../src/domain/system/features.ts';
 import { today, type Actor } from '../src/domain/context.ts';
 import { advanceStage, getCase, setTaskState } from '../src/domain/board/cases.ts';
 import { createAsset, createProject } from '../src/domain/projects/projects.ts';
@@ -24,6 +25,8 @@ export interface Cast {
 
 export async function cast(): Promise<Cast> {
   const w = await world();
+  // the scenarios run every part, including the ones the pilot keeps switched off (0037)
+  await setFeatures(w.deps, w.admin, [...FEATURES]);
   const builder = await w.party(['builder'], 'ساختمان‌سازی نارون');
   const supplier = await w.party(['supplier', 'service_provider'], 'تأسیسات پارس');
   const project = await createProject(w.deps, w.admin, { name: 'برج نارون', city: 'تهران', builderPartyId: builder, progressPct: 40, plannedDeliveryDay: '2027-12-20' });

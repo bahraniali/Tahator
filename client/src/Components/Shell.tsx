@@ -5,6 +5,7 @@
  * Rules: labels come from NAV_LABEL and icons from lib/icons.tsx under the same key; menu items only show what the person's role can open;
  * the system manager's first place is «داشبورد», an inspector's «تأیید مدرک», other staff «امروز»; counts are the length of the list
  * the page shows (nav.counts) and are simply left out when they cannot be loaded.
+ * A part the system manager switched off (decision 0037) has no menu item.
  * Never: shows a menu item whose page the server would refuse; shows an icon without its word.
  */
 import { NewMenu } from './NewMenu.tsx';
@@ -21,7 +22,7 @@ import { NAV_GROUP_LABEL, NAV_LABEL, STAFF_ROLE_LABEL, STATUS_LABEL } from '../.
 
 type Group = keyof typeof NAV_GROUP_LABEL;
 type CountKey = 'today' | 'requests' | 'review' | 'notifications';
-interface Item { key: keyof typeof NAV_LABEL; icon?: IconName; to: string; group: Group; perm?: string; count?: CountKey; also?: string[] }
+interface Item { key: keyof typeof NAV_LABEL; icon?: IconName; to: string; group: Group; perm?: string; count?: CountKey; also?: string[]; feature?: string }
 
 function staffItems(me: Me): Item[] {
   // the dashboard is home for the system manager and for someone who only follows (viewer)
@@ -37,8 +38,8 @@ function staffItems(me: Me): Item[] {
     { key: 'parties', to: '/parties', group: 'people', perm: 'parties.read' },
     { key: 'projects', to: '/projects', group: 'people', perm: 'cases.read' },
     { key: 'catalog', to: '/catalog', group: 'people', perm: 'cases.read' },
-    { key: 'liquidity', to: '/liquidity', group: 'money', perm: 'cases.read' },
-    { key: 'investors', to: '/investors', group: 'money', perm: 'ledger.read' },
+    { key: 'liquidity', to: '/liquidity', group: 'money', perm: 'cases.read', feature: 'liquidity' },
+    { key: 'investors', to: '/investors', group: 'money', perm: 'ledger.read', feature: 'investors' },
     { key: 'users', to: '/users', group: 'admin', perm: 'users.manage' },
     { key: 'roles', to: '/settings/roles', group: 'admin', perm: 'users.manage' },
     { key: 'categories', icon: 'category', to: '/settings/categories', group: 'admin', perm: 'settings.write' },
@@ -121,7 +122,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
   const [more, setMore] = useState(false);
   const counts = useCounts(props.me, props.path);
   useEffect(() => setMore(false), [props.path]);
-  const items = (props.me.kind === 'party' ? PARTY_ITEMS : staffItems(props.me)).filter((i) => !i.perm || props.me.permissions.includes(i.perm));
+  const items = (props.me.kind === 'party' ? PARTY_ITEMS : staffItems(props.me)).filter((i) => (!i.perm || props.me.permissions.includes(i.perm)) && (!i.feature || (props.me.features ?? []).includes(i.feature)));
   const bar = props.me.kind === 'party' ? items.filter((i) => i.group === 'daily') : barOrder(props.me).map((k) => items.find((i) => i.key === k)).filter((i): i is Item => !!i).slice(0, 4);
   const isActive = (i: Item) => [i.to, ...(i.also ?? [])].some((to) => (to === '/' ? props.path === '/' : props.path.startsWith(to)));
   const iconOf = (i: Item): IconName => i.icon ?? (i.key as IconName);

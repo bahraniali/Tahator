@@ -9,6 +9,7 @@
  * Open (decision 0009): the platform's profit share and the limits are business numbers the owner sets; the defaults are placeholders.
  * Never: opens a position without a total limit; lets the pool go below zero; mixes one investor's money into another's report.
  */
+import { requireFeature } from '../system/features.ts';
 import { audit, nowIso, requirePerm, type Actor, type Deps } from '../context.ts';
 import { DomainError, ensure, NotFound } from '../../lib/errors.ts';
 import { platformPartyId } from '../parties/parties.ts';
@@ -49,6 +50,7 @@ export async function freeCapital(deps: Deps, investorId: number): Promise<numbe
 
 /** Records an investor's cash contribution under its private contract. */
 export async function contribute(deps: Deps, actor: Actor, investorId: number, amountRials: number, note?: string): Promise<number> {
+  await requireFeature(deps, 'investors');
   requirePerm(actor, 'investors.write');
   ensure(isValidRials(amountRials) && amountRials > 0, 'مبلغ را درست وارد کنید.', 'amountRials');
   if (!(await investorsQuery(deps).select('p.id').where('p.id', '=', investorId).executeTakeFirst())) throw new DomainError('این طرف سرمایه‌گذار ثبت نشده است.', 'investorId');
@@ -59,6 +61,7 @@ export async function contribute(deps: Deps, actor: Actor, investorId: number, a
 
 /** Sets an exposure limit (0 ref for the total). */
 export async function setLimit(deps: Deps, actor: Actor, scope: Scope, refId: number, limitRials: number): Promise<void> {
+  await requireFeature(deps, 'investors');
   requirePerm(actor, 'investors.write');
   ensure(['total', 'builder', 'project', 'supplier'].includes(scope), 'نوع سقف را انتخاب کنید.', 'scope');
   ensure(isValidRials(limitRials) && limitRials >= 0, 'سقف را درست وارد کنید.', 'limitRials');
@@ -159,6 +162,7 @@ function shareResult(result: number, allocations: { investor_party_id: number; a
 
 /** Closes a position with the cash it brought back (or, for a defaulted guarantee, the loss paid). */
 export async function closePosition(deps: Deps, actor: Actor, positionId: number, input: { outcome: 'closed' | 'defaulted'; proceedsRials?: number; lossRials?: number; note?: string }): Promise<void> {
+  await requireFeature(deps, 'investors');
   requirePerm(actor, 'investors.write');
   await deps.db.tx(async () => {
     const p = await deps.db.q.selectFrom('positions').select(['id', 'kind', 'status', 'exposure_rials', 'fee_rials']).where('id', '=', positionId).forUpdate().executeTakeFirst();
@@ -187,6 +191,7 @@ export async function closePosition(deps: Deps, actor: Actor, positionId: number
 
 /** The platform guarantees a supplier's obligations in a deal for a fee (shape 2). */
 export async function platformGuarantee(deps: Deps, actor: Actor, dealId: number, input: { supplierPartyId: number; amountRials: number; feeRials: number }): Promise<number> {
+  await requireFeature(deps, 'investors');
   requirePerm(actor, 'investors.write');
   ensure(isValidRials(input.feeRials) && input.feeRials >= 0, 'کارمزد را درست وارد کنید.', 'feeRials');
   return deps.db.tx(async () => {
@@ -223,6 +228,7 @@ onObligationAccepted(async (deps, actor, o) => {
 
 /** Investors' page: each investor's own account, the pool, the limits with usage, and the positions with allocations. */
 export async function investorsOverview(deps: Deps, actor: Actor) {
+  await requireFeature(deps, 'investors');
   requirePerm(actor, 'ledger.read');
   const q = deps.db.q;
   const investorRows = await investorsQuery(deps).select(['p.id', 'p.name']).orderBy('p.name').execute();

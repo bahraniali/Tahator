@@ -74,7 +74,7 @@
 - `client/src/Pages/Rfq.tsx` — A request for quotes (one per need card) — exports: RfqShow
   - calls: rfqs.award, rfqs.quote, rfqs.reviewPrice
 - `client/src/Pages/Roles.tsx` — Settings → «نقش‌ها» — exports: RoleInfo, roleLabel, Roles
-  - calls: roles.active, roles.create, roles.reset, roles.save, settings.committeeLimit, settings.setCommitteeLimit
+  - calls: roles.active, roles.create, roles.reset, roles.save, settings.committeeLimit, settings.features, settings.setCommitteeLimit, settings.setFeatures
 - `client/src/Pages/Setup.tsx` — First run on a new server (/setup) — exports: Setup
   - calls: setup.complete
 - `client/src/Pages/Today.tsx` — «امروز» — exports: Today

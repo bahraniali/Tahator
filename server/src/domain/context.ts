@@ -53,6 +53,8 @@ export interface Actor {
   permissions?: Permission[];
   /** The names of the person's own roles, for the menu («حقوقی ارشد»); absent for ready roles only (labels come from the glossary). */
   roleNames?: string[];
+  /** The switchable parts that are on (decision 0037), read with the session; absent for party actors. */
+  features?: string[];
 }
 
 /** A notification channel (the owner reads Bale); tests use a fake. */

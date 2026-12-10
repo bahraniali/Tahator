@@ -47,6 +47,7 @@
 - `server/src/domain/requests/matching.ts` — Matching — exports: matchesFor
 - `server/src/domain/requests/requests.ts` — Incoming requests (a supplier offering goods, a builder needing them, or a cash purchase) and opening a case from one — exports: Direction, RequestInput, createRequest, listRequests, openCaseFromRequest
 - `server/src/domain/system/appearance.ts` — Appearance settings — exports: currentBrand, appearance, setBrand, themeCss
+- `server/src/domain/system/features.ts` — Switchable parts of the product (decision 0037) — exports: FEATURES, Feature, enabledFeatures, featureOn, requireFeature, setFeatures
 - `server/src/domain/system/firstRun.ts` — First run on a new server — exports: MAX_SETUP_TRIES, FirstRunStatus, firstRunStatus, FirstRunInput, completeFirstRun
 - `server/src/domain/system/identity.ts` — The company's visual identity — exports: DEFAULT_COMPANY_NAME, MAX_LOGO_BYTES, MAX_FONT_BYTES, brandInfo, identity, setCompanyName, setLogo, removeLogo, setFont, setFontFile, removeCustomFont, logoFile, fontFile, fontCss
 - `server/src/domain/system/updates.ts` — Settings → «به‌روزرسانی» — exports: MAX_RELEASE_BYTES, UpdateRequest, ServerChecks, updatesOverview, requestInstall, requestRollback, cancelRequest, uploadRelease
