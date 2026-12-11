@@ -7,7 +7,8 @@
  */
 import { useState, type ReactNode } from 'react';
 import { get, post } from '../lib/api.ts';
-import { Link, useQuery } from '../lib/router.tsx';
+import { Link, navigate, useQuery } from '../lib/router.tsx';
+import { InlineReason } from '../Components/InlineReason.tsx';
 import { Badge, Button, Card, DateField, Dialog, ErrorBox, Field, FormError, MetaRow, Money, PageHeader, Select, Skeleton, StatusPill, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { AGREEMENT_KIND_LABEL, CASE_STATUS_LABEL, NAV_LABEL, SIDE_LABEL, STAFF_ROLE_LABEL, STATUS_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
@@ -89,6 +90,30 @@ function Steps(props: { steps: AgreementData['steps'] }) {
 }
 
 /** The stage's work and the details below it share which detail section is open, so a row's button can open its section. */
+/** Deletes the agreement for good (before anything binding); its needs open again; only a line in each party's history stays. */
+function DeleteAgreement(props: { id: number; number: string }) {
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const toast = useToast();
+  const del = async (reason: string) => {
+    setBusy(true); setErr(null);
+    try {
+      await post('agreements.delete', { id: props.id }, { reason });
+      toast({ tone: 'ok', text: `توافق ${props.number} حذف شد؛ نیازهایش دوباره باز است و در تاریخچهٔ طرف‌ها ثبت ماند.` });
+      navigate('/agreements');
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div data-delete-agreement>
+      {ask
+        ? <InlineReason label="چرا این توافق کامل حذف می‌شود؟ (نیازهایش با پیشنهادها دوباره باز می‌شوند)" busy={busy} onCancel={() => setAsk(false)} onSubmit={del} />
+        : <Button variant="quiet" icon="remove" className="hover:!text-bad" onClick={() => setAsk(true)}>حذف کامل توافق</Button>}
+      <FormError message={err ?? undefined} />
+    </div>
+  );
+}
+
 function Opened(props: { d: AgreementData; initial?: string; onChange: () => void }) {
   const [open, setOpen] = useState(props.initial);
   const show = (k: string) => { setOpen(k); requestAnimationFrame(() => document.getElementById(`agreement-detail-head-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })); };
@@ -178,10 +203,10 @@ function AgreementWork(props: { d: AgreementData; onChange: () => void; show: (k
             <details className="mt-3">
               <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted">کارهای دیگر: نگه داشتن، مرحلهٔ قبل، رد یا فسخ</summary>
               <div className="flex flex-wrap gap-2 pt-2">
-                {d.blockers.length === 0 && !d.work.some((r) => r.target.to === 'send' || r.target.to === 'close') && <Button onClick={advance} busy={busy}>مرحلهٔ بعد</Button>}
-                {backTargets.length > 0 && <Button variant="secondary" onClick={() => setDialog('back')}>مرحلهٔ قبل</Button>}
-                {a.onHold ? <Button variant="secondary" onClick={resume}>ادامه</Button> : <Button variant="secondary" onClick={() => setDialog('hold')}>نگه داشتن</Button>}
-                <Button variant="ghost" onClick={() => setDialog('exit')}>رد یا فسخ</Button>
+                {d.blockers.length === 0 && !d.work.some((r) => r.target.to === 'send' || r.target.to === 'close') && <Button icon="done" onClick={advance} busy={busy}>مرحلهٔ بعد</Button>}
+                {backTargets.length > 0 && <Button variant="secondary" icon="undo" onClick={() => setDialog('back')}>مرحلهٔ قبل</Button>}
+                {a.onHold ? <Button variant="secondary" icon="onTrack" onClick={resume}>ادامه</Button> : <Button variant="secondary" icon="onHold" onClick={() => setDialog('hold')}>نگه داشتن</Button>}
+                <Button variant="quiet" icon="blocked" onClick={() => setDialog('exit')}>رد یا فسخ</Button>
               </div>
             </details>
           )}
@@ -206,6 +231,7 @@ function AgreementWork(props: { d: AgreementData; onChange: () => void; show: (k
             <li key={l.id}><Link to={`/agreements/${l.id}`} className="text-brand"><bdi className="num">{l.number}</bdi> {l.title}</Link> <span className="text-xs text-muted">— {l.reason}</span></li>))}</ul>
         )}
       </Card>
+      {can(me, 'cases.write') && can(me, 'deals.write') && <DeleteAgreement id={a.id} number={a.number} />}
       {!active && <p className="text-sm text-muted">فقط خواندنی</p>}
       <ReasonDialog open={dialog === 'back'} onClose={() => setDialog(null)} title="مرحلهٔ قبل" choices={backTargets}
         submit={async (v, key) => { await post('cases.back', { id: a.id }, { toStage: v.choice, reason: v.reason }, key); setDialog(null); props.onChange(); }} />

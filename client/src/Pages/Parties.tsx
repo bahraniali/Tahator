@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
 import { MandateCard } from '../Components/Mandate.tsx';
+import { DeletedHistory, ScopeCard, type DeletedLine, type Scope } from '../Components/PartyScope.tsx';
 import { Link, navigate, useQuery } from '../lib/router.tsx';
 import { Badge, Button, Card, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
 import { Icon } from '../lib/icons.tsx';
@@ -28,6 +29,7 @@ interface Contact { id: number; name: string; job: string | null; phone: string 
 interface PartyFull extends Party {
   score: Score | null; cases: { id: number; number: string; title: string; side: string; status: string }[]; hasPortalUser: boolean;
   contacts: Contact[]; referrerName: string | null; referrals: { id: number; name: string }[]; scoreAxes: Record<string, string[]>; defaultScoreRole: string; accountOwner: { id: number; name: string } | null;
+  scope: Scope; deleted: DeletedLine[];
 }
 
 export function Parties(props: { role: string; q: string }) {
@@ -136,6 +138,7 @@ export function PartyShow(props: { id: number }) {
       <AccountOwner partyId={p.id} owner={p.accountOwner} onDone={q.reload} />
       {p.roles.includes('builder') && <MandateCard partyId={p.id} side="builder" />}
       {!p.roles.includes('builder') && (p.roles.includes('supplier') || p.roles.includes('service_provider')) && <MandateCard partyId={p.id} side="supplier" />}
+      {(p.roles.includes('supplier') || p.roles.includes('service_provider')) && <ScopeCard partyId={p.id} scope={p.scope} canEdit={can(me, 'parties.write')} onDone={q.reload} />}
       {p.roles.includes('builder') && <Link to={`/needs?builderPartyId=${p.id}`} className="flex min-h-11 items-center text-sm text-brand">نیازهای این سازنده</Link>}
       <Card title={NAV_LABEL.cases}>
         {p.cases.length === 0 ? <p className="text-sm text-muted">توافقی نیست</p> : (
@@ -143,6 +146,7 @@ export function PartyShow(props: { id: number }) {
         )}
       </Card>
       <Files ownerType="party" ownerId={p.id} title="مدارک" />
+      <DeletedHistory lines={p.deleted} />
       <ProfileDialog open={profileOpen} party={p} onClose={() => setProfileOpen(false)} onDone={() => { setProfileOpen(false); q.reload(); }} />
       <ContactDialog open={contactOpen} partyId={p.id} onClose={() => setContactOpen(false)} onDone={() => { setContactOpen(false); q.reload(); }} />
       <ScoreDialog open={scoreOpen} partyId={p.id} axesOf={p.scoreAxes} defaultRole={p.defaultScoreRole} onClose={() => setScoreOpen(false)} onDone={() => { setScoreOpen(false); q.reload(); }} />

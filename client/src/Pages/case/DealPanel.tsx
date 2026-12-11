@@ -34,7 +34,7 @@ export interface DealData {
   contracts: {
     id: number; version: number; status: string; sha256: string; body: string; signedAt: string | null; registrationCode: string | null; createdBy: string; signedBy: string | null; createdAt: string;
     previousId?: number | null; needsLegal?: boolean; legalAt?: string | null; verifyCode?: string | null; amendReason?: string | null; choices?: ContractChoices | null;
-    acceptances?: { name: string; decision: string; reason: string | null }[]; waitingFor?: string[];
+    acceptances?: { name: string; decision: string; reason: string | null }[]; waitingFor?: string[]; unanswered?: { id: number; name: string }[];
   }[];
 }
 

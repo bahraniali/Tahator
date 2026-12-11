@@ -42,7 +42,7 @@ export function MandateCard(props: { partyId: number; side: 'builder' | 'supplie
       {props.active !== false && m?.status !== 'signed' && (
         <div className="mt-2 flex flex-wrap gap-2">
           {can(me, 'deals.write') && <Button variant="secondary" onClick={() => setEditing(true)}>{m ? UI_LABEL.edit : 'تنظیم قرارداد'}</Button>}
-          {m && can(me, 'contracts.write') && <Button onClick={() => setSigning(true)}>ثبت امضا</Button>}
+          {m && (can(me, 'contracts.write') || can(me, 'deals.write')) && <Button icon="signParty" onClick={() => setSigning(true)}>ثبت امضای طرف</Button>}
         </div>
       )}
       {signing && m && <SignDialog partyId={props.partyId} onClose={() => setSigning(false)} onDone={() => { setSigning(false); q.reload(); props.onChange?.(); }} />}

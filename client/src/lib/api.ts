@@ -21,6 +21,15 @@ export class ApiError extends Error {
 
 export const OFFLINE = 'اینترنت وصل نیست.';
 
+/** The reason when the server answered without its own message (a proxy, a timeout, a restart). */
+function noAnswer(status: number): string {
+  const n = status.toLocaleString('fa-IR', { useGrouping: false });
+  if (status === 413) return 'حجم فایل یا داده بیشتر از حد مجاز است.';
+  if (status === 403) return 'اجازهٔ این کار را ندارید، یا نشست شما کهنه شده؛ صفحه را تازه کنید.';
+  if (status === 502 || status === 503 || status === 504) return `سرور همین حالا پاسخ نداد (کد ${n})؛ شاید در حال به‌روزرسانی است. یک دقیقه بعد دوباره بزنید.`;
+  return `کار انجام نشد (پاسخ سرور: ${n}). دوباره امتحان کنید.`;
+}
+
 async function request<T>(method: string, url: string, body?: unknown, idemKey?: string): Promise<T> {
   let r: Response;
   try {
@@ -39,7 +48,7 @@ async function request<T>(method: string, url: string, body?: unknown, idemKey?:
   try { json = text ? JSON.parse(text) : {}; } catch { /* non-JSON */ }
   if (!r.ok) {
     if (r.status === 401 && !location.pathname.startsWith('/login')) location.assign('/login');
-    throw new ApiError(typeof json.message === 'string' ? json.message : 'کار انجام نشد. دوباره امتحان کنید.', r.status, (json.errors as Record<string, string>) ?? {});
+    throw new ApiError(typeof json.message === 'string' ? json.message : noAnswer(r.status), r.status, (json.errors as Record<string, string>) ?? {});
   }
   if (typeof json.csrf === 'string') setCsrf(json.csrf);
   return json as T;
@@ -67,7 +76,7 @@ export async function postFile<T>(name: RouteName, params: Record<string, string
     throw new ApiError(OFFLINE, 0);
   }
   const json = (await r.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!r.ok) throw new ApiError(typeof json.message === 'string' ? json.message : 'کار انجام نشد. دوباره امتحان کنید.', r.status, (json.errors as Record<string, string>) ?? {});
+  if (!r.ok) throw new ApiError(typeof json.message === 'string' ? json.message : noAnswer(r.status), r.status, (json.errors as Record<string, string>) ?? {});
   return json as T;
 }
 

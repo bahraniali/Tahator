@@ -10,8 +10,8 @@
  * the fee is posted once per party and agreement (ref fee:<deal>:<party>) when the agreement reaches settlement.
  * Never: records a signature without its file and day; signs an agreement for a party without a signed contract; counts a valuation past its day.
  */
-import { audit, nowIso, requirePerm, today, type Actor, type Deps } from '../context.ts';
-import { ensure, NotFound } from '../../lib/errors.ts';
+import { audit, canActForParty, nowIso, requirePerm, today, type Actor, type Deps } from '../context.ts';
+import { ensure, NotFound, Forbidden } from '../../lib/errors.ts';
 import { caseEvent, onEnterStage, type CaseRow } from '../board/cases.ts';
 import { applyBp, isValidRials } from '../../../../shared/money.ts';
 import { addDays } from '../../../../shared/time.ts';
@@ -62,15 +62,17 @@ export async function draftMandate(deps: Deps, actor: Actor, partyId: number, in
   });
 }
 
-/** Records that the party signed its brokerage contract (on paper); a second person, not the drafter. */
+/**
+ * Records that the party signed its brokerage contract (on paper, by phone or in person): legal or the expert, with the signed scan.
+ * The scan is the proof of the party's signature, so the drafter may record it too (owner, decision 0039).
+ */
 export async function signMandate(deps: Deps, actor: Actor, partyId: number, input: { documentId: number; signedOn: string }): Promise<void> {
-  requirePerm(actor, 'contracts.write');
+  if (!canActForParty(actor)) throw new Forbidden();
   ensure(/^\d{4}-\d{2}-\d{2}$/.test(input.signedOn ?? '') && input.signedOn <= today(deps), 'روز امضا را انتخاب کنید؛ نمی‌تواند بعد از امروز باشد.', 'signedOn');
   ensure(Number.isSafeInteger(input.documentId) && input.documentId > 0, 'فایل قرارداد امضاشده را بگذارید.', 'file');
   await deps.db.tx(async () => {
     const m = await deps.db.q.selectFrom('mandates').select(['id', 'party_id', 'status', 'created_by', 'created_at']).where('party_id', '=', partyId).where('status', '=', 'draft').forUpdate().executeTakeFirst();
     if (!m) throw new NotFound('قرارداد کارگزاری هنوز تنظیم نشده است.');
-    ensure(m.created_by !== actor.userId, 'تنظیم‌کننده امضا را ثبت نمی‌کند؛ نفر دوم لازم است.', 'form');
     ensure(input.signedOn >= m.created_at.slice(0, 10), 'روز امضا نمی‌تواند پیش از تنظیم قرارداد باشد.', 'signedOn');
     const doc = await deps.db.q.selectFrom('documents').select('id').where('id', '=', input.documentId)
       .where('owner_type', '=', 'party').where('owner_id', '=', partyId).executeTakeFirst();

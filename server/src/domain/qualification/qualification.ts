@@ -6,6 +6,8 @@
  * Penalties are written as a new score row, so the history of every score stays readable.
  * Never: deletes or edits an older score.
  */
+import { partyScope } from '../parties/scope.ts';
+import { deletedForParty } from '../work/deletion.ts';
 import { audit, requirePerm, nowIso, today, type Actor, type Deps } from '../context.ts';
 import { ensure } from '../../lib/errors.ts';
 import { assertParty, getParty, partyContacts } from '../parties/parties.ts';
@@ -130,6 +132,8 @@ export async function partyProfile(deps: Deps, actor: Actor, id: number) {
     defaultScoreRole: await defaultScoreRole(deps, id),
     referrerName: p.referrerPartyId ? (await deps.db.q.selectFrom('parties').select('name').where('id', '=', p.referrerPartyId).executeTakeFirst())?.name ?? null : null,
     referrals: await deps.db.q.selectFrom('parties').select(['id', 'name']).where('referrer_party_id', '=', id).orderBy('id').execute(),
+    scope: await partyScope(deps, id),
+    deleted: await deletedForParty(deps, actor, id),
     accountOwner: (await deps.db.q.selectFrom('parties as p').innerJoin('users as u', 'u.id', 'p.account_owner_user_id').select(['u.id', 'u.display_name as name']).where('p.id', '=', id).executeTakeFirst()) ?? null,
   };
 }

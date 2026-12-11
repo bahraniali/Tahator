@@ -3,6 +3,18 @@
 ## How to resume
 Read CLAUDE.md, then this file. `npm run gate -- --e2e` must pass before any change is called done. Open questions are at the bottom.
 
+## State on 2026-12-11 (0.6.2 work, decision 0039)
+The owner's list after 0.6.1:
+- needs picked from the goods-and-services table with unit and «نقدی/تهاتری»;
+- supplier scope and area with the three best suggestions;
+- the expert recording party steps;
+- hard delete with a history line;
+- clear offer buttons;
+- real error causes;
+- icons.
+
+Built on branch claude/project-thread-6bkvu8 with migration 0026. Gate green with e2e, tested only with fakes. Waiting for the owner's answer on the four-eyes card for brokerage signatures (built with the recommended option).
+
 ## State on 2026-12-11 (0.6 core reset, decision 0037)
 The CEO meeting chose «جایگزینی هسته» and the owner answered every decision card (see 0037). The case board, template tasks, RFQ, quotes, proformas and child cases are gone. Work is now نیاز → پیشنهاد (versioned) → توافق (five fixed steps that move on by themselves), with a brokerage contract per party (both sides), commercial-manager approval of small cash purchases, and «کارهای من» from providers. The pilot switches (liquidity, investors, dispute ladder) are off by default. Gate green with e2e, tested only with fakes. Next: the commercial manager reviews it with a sales expert on a phone; then the staff guide in docs/guide is rewritten for the new flow.
 

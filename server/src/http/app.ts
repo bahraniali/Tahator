@@ -11,6 +11,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import type { Deps } from '../domain/context.ts';
+import { randomBytes } from 'node:crypto';
 import { DomainError, Forbidden, NotFound, Unauthenticated } from '../lib/errors.ts';
 import { APP_VERSION } from '../version.ts';
 import { log } from '../lib/log.ts';
@@ -157,8 +158,39 @@ export function sendError(res: ServerResponse, e: unknown, routeName: string): v
   else if ((e as { status?: number }).status === 404) sendJson(res, 404, { message: 'پیدا نشد.' });
   else if ((e as { type?: string }).type === 'entity.too.large') sendJson(res, 422, { message: 'حجم داده بیشتر از حد مجاز است.', errors: { file: 'حجم داده بیشتر از حد مجاز است.' } });
   else {
-    log('error', 'request_failed', { route: routeName, error: (e as Error).message });
-    sendJson(res, 500, { message: 'خطای پیش‌بینی‌نشده‌ای پیش آمد. دوباره امتحان کنید؛ اگر تکرار شد به پشتیبانی خبر دهید.' });
+    const ref = randomBytes(3).toString('hex').toUpperCase();
+    const known = dbErrorMessage(e);
+    log('error', 'request_failed', { route: routeName, ref, code: (e as { code?: string }).code ?? null, error: (e as Error).message });
+    const message = `${known?.message ?? 'خطای پیش‌بینی‌نشده‌ای پیش آمد. دوباره امتحان کنید؛ اگر تکرار شد کد پیگیری را به پشتیبانی بدهید.'} (کد پیگیری: ${ref})`;
+    sendJson(res, known?.status ?? 500, { message, ref });
+  }
+}
+
+/**
+ * The plain cause of a database refusal, so the person learns what went wrong instead of «خطای پیش‌بینی‌نشده» (owner, 0.6.1 feedback).
+ * Only the kind of refusal is told; never table names, SQL or values.
+ */
+export function dbErrorMessage(e: unknown): { status: number; message: string } | null {
+  const code = (e as { code?: string }).code ?? '';
+  switch (code) {
+    case 'ER_DUP_ENTRY': return { status: 409, message: 'این مورد قبلاً ثبت شده است؛ تکراری ثبت نمی‌شود.' };
+    case 'ER_ROW_IS_REFERENCED':
+    case 'ER_ROW_IS_REFERENCED_2': return { status: 409, message: 'این مورد جای دیگری به کار رفته است و حذف یا عوض نمی‌شود.' };
+    case 'ER_NO_REFERENCED_ROW':
+    case 'ER_NO_REFERENCED_ROW_2': return { status: 409, message: 'یکی از موارد انتخاب‌شده دیگر وجود ندارد؛ صفحه را تازه کنید و دوباره انتخاب کنید.' };
+    case 'ER_DATA_TOO_LONG': return { status: 422, message: 'یکی از نوشته‌ها از اندازهٔ مجاز بلندتر است؛ کوتاه‌ترش کنید.' };
+    case 'ER_WARN_DATA_OUT_OF_RANGE':
+    case 'ER_DATA_OUT_OF_RANGE': return { status: 422, message: 'یکی از عددها از اندازهٔ مجاز بزرگ‌تر است.' };
+    case 'ER_CONSTRAINT_FAILED':
+    case 'ER_CHECK_CONSTRAINT_VIOLATED': return { status: 422, message: 'یکی از مقدارها مجاز نیست (مثلاً منفی یا بیش از حد)؛ مقدارها را دوباره ببینید.' };
+    case 'ER_TRUNCATED_WRONG_VALUE':
+    case 'ER_TRUNCATED_WRONG_VALUE_FOR_FIELD': return { status: 422, message: 'یکی از مقدارها شکل درستی ندارد (مثلاً تاریخ یا عدد).' };
+    case 'ER_LOCK_WAIT_TIMEOUT':
+    case 'ER_LOCK_DEADLOCK': return { status: 503, message: 'سامانه همین لحظه سرِ همین مورد مشغول بود؛ چند ثانیه بعد دوباره بزنید.' };
+    case 'ECONNREFUSED':
+    case 'PROTOCOL_CONNECTION_LOST':
+    case 'ER_CON_COUNT_ERROR': return { status: 503, message: 'پایگاه داده در دسترس نیست؛ چند دقیقه بعد دوباره امتحان کنید و اگر ماند به پشتیبانی خبر دهید.' };
+    default: return null;
   }
 }
 

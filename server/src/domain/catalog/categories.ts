@@ -1,5 +1,6 @@
 /**
- * The fixed two-level category tree of goods and services: a top category (آهن‌آلات) and its subcategories (میلگرد), each with suggested units.
+ * The fixed two-level category tree of goods and services: a top category (آهن‌آلات) and its subcategories (میلگرد), each with its units;
+ * the first unit is the item's default (decision 0039).
  *
  * Rules: offerings and requests point at an active node; the admin may add a node or switch one off, never delete or rename a used one;
  * a name given as text is resolved to a node (a top category before a subcategory of the same name).
@@ -79,4 +80,16 @@ export async function setCategoryActive(deps: Deps, actor: Actor, id: number, ac
   const r = await deps.db.q.updateTable('categories').set({ active: active ? 1 : 0 }).where('id', '=', id).executeTakeFirst();
   ensure(Number(r.numUpdatedRows) === 1, 'دسته پیدا نشد.', 'id');
   await audit(deps, actor, active ? 'category.on' : 'category.off', 'category', id);
+}
+
+/** Sets a node's units in order; the first is its default (a need's amount starts in it). */
+export async function setCategoryUnits(deps: Deps, actor: Actor, id: number, units: string[]): Promise<void> {
+  requirePerm(actor, 'settings.write');
+  const list = [...new Set((units ?? []).map((u) => String(u).replace(/[،,]/g, ' ').trim()).filter(Boolean))];
+  ensure(list.length > 0 && list.every((u) => u.length <= 30), 'دست‌کم یک واحد بنویسید؛ اولی واحد پیش‌فرض است.', 'units');
+  const text = list.join('، ');
+  ensure(text.length <= 120, 'واحدها بیش از اندازه است.', 'units');
+  const r = await deps.db.q.updateTable('categories').set({ units: text }).where('id', '=', id).executeTakeFirst();
+  ensure(Number(r.numUpdatedRows) === 1, 'دسته پیدا نشد.', 'id');
+  await audit(deps, actor, 'category.units', 'category', id, { units: text });
 }

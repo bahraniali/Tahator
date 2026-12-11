@@ -1,8 +1,9 @@
 /**
  * Picks a category from the fixed tree in two taps: a top category card, then a subcategory card; search finds any subcategory.
  *
- * Rules: always a subcategory; kind (goods or service) narrows the tree when the form knows it; the chosen node's units come back
- * so the form can suggest a unit; RTL sheet like every picker (decision 0020).
+ * Rules: always a subcategory, unless `allowOther`: then «سایر …» inside a group gives the group itself, and «در فهرست نیست» gives the value
+ * OTHER with no node (the form then asks for a name; decision 0039); kind (goods or service) narrows the tree when the form knows it; the
+ * chosen node's units come back so the form can suggest a unit; RTL sheet like every picker (decision 0020).
  * Never: free text; a switched-off category.
  */
 import { useContext, useEffect, useRef, useState } from 'react';
@@ -20,9 +21,12 @@ export function loadCategories(fresh = false): Promise<CategoryNode[]> {
   return cache;
 }
 
+/** The value of «در فهرست نیست» (no category). */
+export const OTHER = 'other';
+
 const norm = (t: string) => t.replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/‌/g, ' ').toLowerCase();
 
-export function CategoryPicker(props: { value: string; onChange: (id: string, node: CategoryNode | null) => void; kind?: 'goods' | 'service'; id?: string }) {
+export function CategoryPicker(props: { value: string; onChange: (id: string, node: CategoryNode | null) => void; kind?: 'goods' | 'service'; id?: string; allowOther?: boolean; prompt?: string }) {
   const title = useContext(FieldLabelCtx) || 'دسته';
   const [tree, setTree] = useState<CategoryNode[] | null>(null);
   const [err, setErr] = useState(false);
@@ -42,6 +46,8 @@ export function CategoryPicker(props: { value: string; onChange: (id: string, no
   const all = tree ?? [];
   let chosen: { top: CategoryNode; sub: CategoryNode } | null = null;
   for (const t of all) for (const c of t.children) if (String(c.id) === props.value) chosen = { top: t, sub: c };
+  const chosenTop = !chosen ? all.find((t) => String(t.id) === props.value) ?? null : null;
+  const shown = chosen ? `${chosen.top.name} › ${chosen.sub.name}` : chosenTop ? `${chosenTop.name} › سایر` : props.value === OTHER ? 'سایر (در فهرست نیست)' : null;
   const tops = all.filter((t) => t.kind === kind);
   const hits = q ? all.filter((t) => !props.kind || t.kind === props.kind).flatMap((t) => t.children.filter((c) => norm(`${t.name} ${c.name}`).includes(norm(q))).map((c) => ({ t, c }))) : [];
   const close = () => { setOpen(false); setTop(null); setQ(''); };
@@ -50,9 +56,9 @@ export function CategoryPicker(props: { value: string; onChange: (id: string, no
   return (
     <>
       <button type="button" id={props.id} data-picker="category" aria-haspopup="dialog" aria-expanded={open} disabled={!tree && !err}
-        onClick={() => { if (err) { setErr(false); loadCategories(true).then(setTree, () => setErr(true)); return; } setTop(chosen?.top ?? null); setOpen(true); }}
-        className={`${triggerCls} w-full ${chosen ? '' : 'text-muted'}`}>
-        <span className="truncate">{err ? 'فهرست دسته‌ها نیامد؛ دوباره بزنید' : !tree ? 'در حال آمدن فهرست…' : chosen ? `${chosen.top.name} › ${chosen.sub.name}` : 'انتخاب دسته'}</span>
+        onClick={() => { if (err) { setErr(false); loadCategories(true).then(setTree, () => setErr(true)); return; } setTop(chosen?.top ?? chosenTop ?? null); setOpen(true); }}
+        className={`${triggerCls} w-full ${shown ? '' : 'text-muted'}`}>
+        <span className="flex items-center gap-2 truncate"><Icon of={props.value === OTHER || chosenTop ? 'otherItem' : 'category'} className="text-muted" />{err ? 'فهرست دسته‌ها نیامد؛ دوباره بزنید' : !tree ? 'در حال آمدن فهرست…' : shown ?? props.prompt ?? 'انتخاب دسته'}</span>
         <span aria-hidden="true" className="shrink-0 text-muted">▾</span>
       </button>
       {createPortal(
@@ -74,6 +80,7 @@ export function CategoryPicker(props: { value: string; onChange: (id: string, no
               {q ? (
                 <div role="listbox" aria-label={title} className="flex flex-col gap-1">
                   {hits.length === 0 && <p className="p-3 text-center text-sm text-muted">چیزی پیدا نشد</p>}
+                  {props.allowOther && <button type="button" role="option" aria-selected={props.value === OTHER} onClick={() => { props.onChange(OTHER, null); close(); }} className={`${card} gap-2 border-dashed border-line text-muted`}><Icon of="otherItem" />در فهرست نیست: سایر</button>}
                   {hits.map(({ t, c }) => (
                     <button key={c.id} type="button" role="option" aria-selected={String(c.id) === props.value} onClick={() => pick(c)} className={`${card} justify-between border-transparent hover:bg-sunken`}>
                       <span>{c.name}</span><span className="text-sm text-muted">{t.name}</span>
@@ -86,6 +93,10 @@ export function CategoryPicker(props: { value: string; onChange: (id: string, no
                     const on = String(c.id) === props.value;
                     return <button key={c.id} type="button" role="option" aria-selected={on} onClick={() => pick(c)} className={`${card} ${on ? 'border-brand bg-brand-soft font-bold text-brand' : 'border-line bg-surface'}`}>{c.name}</button>;
                   })}
+                  {props.allowOther && (
+                    <button type="button" role="option" aria-selected={String(top.id) === props.value} onClick={() => pick(top)}
+                      className={`${card} gap-2 border-dashed ${String(top.id) === props.value ? 'border-brand bg-brand-soft font-bold text-brand' : 'border-line text-muted'}`}><Icon of="otherItem" />سایر {top.name}</button>
+                  )}
                 </div>
               ) : (
                 <div role="listbox" aria-label="دسته‌ها" className="grid grid-cols-2 gap-2">
@@ -97,6 +108,10 @@ export function CategoryPicker(props: { value: string; onChange: (id: string, no
                       </button>
                     );
                   })}
+                  {props.allowOther && (
+                    <button type="button" role="option" aria-selected={props.value === OTHER} onClick={() => { props.onChange(OTHER, null); close(); }}
+                      className={`${card} col-span-2 gap-2 border-dashed ${props.value === OTHER ? 'border-brand bg-brand-soft font-bold text-brand' : 'border-line text-muted'}`}><Icon of="otherItem" />در فهرست نیست: سایر</button>
+                  )}
                 </div>
               )}
             </div>

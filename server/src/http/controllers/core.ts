@@ -9,7 +9,9 @@ import { createPartyUser, createStaffUser, listUsers, login, logout, setRoles, s
 import { addContact, createParty, listParties, removeContact, revealSealed, updatePartyProfile, type PartyRole, type ProfileInput } from '../../domain/parties/parties.ts';
 import { addUnits, createAsset, createProject, createProjectWithUnits, listAssets, listProjects, projectDetail, setAssetTradable, setProgress, updateProjectFacts, type AssetKind, type ConstructionStage, type ProjectFacts, type UnitInput, type UsageKind } from '../../domain/projects/projects.ts';
 import { createOffering, listOfferings, type OfferingLineInput } from '../../domain/catalog/catalog.ts';
-import { addCategory, listCategories, setCategoryActive, type CategoryKind } from '../../domain/catalog/categories.ts';
+import { addCategory, listCategories, setCategoryActive, setCategoryUnits, type CategoryKind } from '../../domain/catalog/categories.ts';
+import { deleteAgreement, deleteNeed } from '../../domain/work/deletion.ts';
+import { setPartyScope } from '../../domain/parties/scope.ts';
 import { createRequest, listRequests, type Direction } from '../../domain/requests/requests.ts';
 import { advanceStage, exitCase, moveBack, setHold } from '../../domain/board/cases.ts';
 import { askForOffers, createNeed, listNeeds, needDetail, recordOffer, respondToOffer, reviewOfferPrice, sendOffersToBuilder, setAccountOwner, setNeedDropped, takeRequest, updateNeed, withdrawOffer, type NeedInput, type NeedMode, type OfferInput, type OfferSource } from '../../domain/work/needs.ts';
@@ -141,6 +143,8 @@ on('parties.accountOwner', { kind: 'staff', perm: 'parties.write' }, async (ctx)
 const needInput = (ctx: Ctx): NeedInput => ({
   builderPartyId: b.optNum(ctx, 'builderPartyId'), projectId: b.optNum(ctx, 'projectId') ?? null, title: b.str(ctx, 'title'), categoryId: b.optNum(ctx, 'categoryId') ?? null,
   category: b.optStr(ctx, 'category'), mode: (b.optStr(ctx, 'mode') ?? null) as NeedMode | null, quantity: b.optStr(ctx, 'quantity') ?? null, estValueRials: b.optNum(ctx, 'estValueRials') ?? null,
+  modes: Array.isArray(ctx.body.modes) ? b.arr<string>(ctx, 'modes').map(String) as ('cash' | 'barter')[] : null, spec: b.optStr(ctx, 'spec') ?? null,
+  qty: b.optStr(ctx, 'qty') ?? b.optNum(ctx, 'qty') ?? null, unit: b.optStr(ctx, 'unit') ?? null,
   note: b.optStr(ctx, 'note') ?? null, ownerUserId: b.optNum(ctx, 'ownerUserId') ?? null,
 });
 const offerInput = (ctx: Ctx): OfferInput => ({
@@ -155,6 +159,10 @@ on('needs.create', { kind: 'staff', perm: 'offers.write' }, async (ctx) => ({ id
 on('needs.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await needDetail(ctx.deps, ctx.actor, idParam(ctx)));
 on('needs.update', { kind: 'staff', perm: 'offers.write' }, async (ctx) => { await updateNeed(ctx.deps, ctx.actor, idParam(ctx), needInput(ctx)); return { ok: true }; });
 on('needs.drop', { kind: 'staff', perm: 'offers.write' }, async (ctx) => { await setNeedDropped(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'dropped'), b.optStr(ctx, 'reason')); return { ok: true }; });
+on('needs.delete', { kind: 'staff', perm: 'offers.write' }, async (ctx) => { await deleteNeed(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'reason')); return { ok: true }; });
+on('agreements.delete', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await deleteAgreement(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'reason')); return { ok: true }; });
+on('parties.scope', { kind: 'staff', perm: 'parties.write' }, async (ctx) => { await setPartyScope(ctx.deps, ctx.actor, idParam(ctx), { categoryIds: b.arr<number>(ctx, 'categoryIds').map(Number), regions: b.arr<string>(ctx, 'regions').map(String) }); return { ok: true }; });
+on('categories.units', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await setCategoryUnits(ctx.deps, ctx.actor, idParam(ctx), b.arr<string>(ctx, 'units').map(String)); return { ok: true }; });
 on('needs.ask', { kind: 'staff', perm: 'offers.write' }, async (ctx) => ({ added: await askForOffers(ctx.deps, ctx.actor, idParam(ctx), b.arr<number>(ctx, 'supplierPartyIds').map(Number)) }));
 on('needs.offer', { kind: 'staff', perm: 'offers.write' }, async (ctx) => ({ id: await recordOffer(ctx.deps, ctx.actor, idParam(ctx), offerInput(ctx)) }));
 on('needs.send', { kind: 'staff', perm: 'offers.write' }, async (ctx) => ({ sent: await sendOffersToBuilder(ctx.deps, ctx.actor, idParam(ctx), b.arr<number>(ctx, 'offerIds').map(Number)) }));

@@ -16,7 +16,7 @@ import { createPortal } from 'react-dom';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
-export function Button(props: { children?: ReactNode; onClick?: () => void; type?: 'button' | 'submit'; variant?: 'primary' | 'secondary' | 'danger' | 'ghost'; busy?: boolean; disabled?: boolean; className?: string; title?: string }) {
+export function Button(props: { children?: ReactNode; onClick?: () => void; type?: 'button' | 'submit'; variant?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'quiet'; busy?: boolean; disabled?: boolean; className?: string; title?: string; icon?: IconName }) {
   const v = props.variant ?? 'primary';
   const [showSpin, setShowSpin] = useState(false);
   useEffect(() => {
@@ -33,10 +33,11 @@ export function Button(props: { children?: ReactNode; onClick?: () => void; type
         v === 'secondary' && 'border border-line bg-surface text-ink hover:bg-sunken',
         v === 'danger' && 'bg-bad text-on-brand hover:opacity-90',
         v === 'ghost' && 'text-brand hover:bg-brand-soft',
+        v === 'quiet' && 'px-3 text-[14px] font-medium text-muted hover:bg-sunken hover:text-ink',
         props.className,
       )}
     >
-      {showSpin && <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}
+      {showSpin ? <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" /> : props.icon && <Icon of={props.icon} />}
       {props.children}
     </button>
   );
@@ -73,7 +74,7 @@ export function Textarea(props: { value: string; onChange: (v: string) => void; 
 /** The label of the enclosing Field, so a picker sheet can title itself without the page repeating it. */
 export const FieldLabelCtx = createContext<string>('');
 
-type Opt = { value: string; label: string };
+type Opt = { value: string; label: string; icon?: IconName };
 /** «+ طرف تازه» inside a picker: makes the missing record without leaving the form (0.3). */
 export type CreateOpt = { label: string; onClick: () => void };
 
@@ -90,12 +91,12 @@ function CreateButton(props: { create: CreateOpt; wide?: boolean }) {
  * A choice without a native drop-down (decision 0020): up to four options are inline cards in one tap;
  * more open a bottom sheet of large rows, with search from ten. Always RTL, always 44 px targets.
  */
-export function Select(props: { value: string; onChange: (v: string) => void; options: Opt[]; id?: string; placeholder?: string; label?: string; create?: CreateOpt }) {
+export function Select(props: { value: string; onChange: (v: string) => void; options: Opt[]; id?: string; placeholder?: string; label?: string; create?: CreateOpt; searchable?: boolean }) {
   const label = useContext(FieldLabelCtx) || props.label || props.placeholder || 'انتخاب';
   // «انتخاب کنید» only prompts; any other placeholder («همه نقش‌ها») is a real choice with the empty value.
   const prompt = props.placeholder === UI_LABEL.choose;
   const all: Opt[] = props.placeholder !== undefined && !prompt ? [{ value: '', label: props.placeholder }, ...props.options] : props.options;
-  if (all.length <= 4) {
+  if (all.length <= 4 && !props.searchable) {
     return (
       <div id={props.id} role="radiogroup" aria-label={label} data-picker="cards" className="flex flex-wrap gap-2">
         {all.map((o) => {
@@ -103,7 +104,7 @@ export function Select(props: { value: string; onChange: (v: string) => void; op
           return (
             <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => props.onChange(o.value)}
               className={cx('press min-h-11 rounded-ctl border px-3 text-start text-[15px] font-medium', on ? 'border-brand bg-brand-soft text-brand' : 'border-line bg-surface text-ink', o.value === '' && !on && 'text-muted')}>
-              {o.label}
+              <span className="inline-flex items-center gap-1.5">{o.icon && <Icon of={o.icon} />}{o.label}</span>
             </button>
           );
         })}
@@ -111,7 +112,7 @@ export function Select(props: { value: string; onChange: (v: string) => void; op
       </div>
     );
   }
-  return <SheetPicker id={props.id} title={label} value={props.value} options={all} onChange={props.onChange} search={all.length >= 10} prompt={props.placeholder} create={props.create} />;
+  return <SheetPicker id={props.id} title={label} value={props.value} options={all} onChange={props.onChange} search={props.searchable || all.length >= 10} prompt={props.placeholder} create={props.create} />;
 }
 
 /** A field-looking button that opens a bottom sheet of options; `cols` lays short options (numbers, months) out as a grid. */
@@ -163,7 +164,7 @@ export function SheetPicker(props: { value: string; onChange: (v: string) => voi
                   <button key={o.value} type="button" role="option" aria-selected={on} onClick={() => pick(o.value)}
                     className={cx('press flex min-h-12 items-center gap-2 rounded-ctl border px-3 text-[15px]', props.cols ? 'justify-center' : 'justify-between text-start',
                       on ? 'border-brand bg-brand-soft font-bold text-brand' : 'border-transparent hover:bg-sunken', o.value === '' && 'text-muted')}>
-                    <span>{o.label}</span>
+                    <span className="inline-flex items-center gap-2">{o.icon && <Icon of={o.icon} />}{o.label}</span>
                     {on && !props.cols && <Icon of="selected" />}
                   </button>
                 );
@@ -379,18 +380,23 @@ export function useForm<V extends Record<string, unknown>>(initial: V) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const key = useRef(crypto.randomUUID());
-  const set = <K extends keyof V>(k: K, v: V[K]) => setValues((x) => ({ ...x, [k]: v }));
+  // a changed field drops its own message (it may be fixed now); the others stay until the next save
+  const set = <K extends keyof V>(k: K, v: V[K]) => {
+    setValues((x) => ({ ...x, [k]: v }));
+    setErrors((x) => (x[k as string] ? { ...x, [k as string]: '' } : x));
+  };
   const submit = (fn: (values: V, idemKey: string) => Promise<void>) => async (e?: FormEvent) => {
     e?.preventDefault();
     if (busy) return;
+    const form = (e?.currentTarget ?? null) as HTMLElement | null;
     setBusy(true);
     setErrors({});
     try {
       await fn(values, key.current);
       key.current = crypto.randomUUID();
     } catch (err) {
-      if (err instanceof ApiError) setErrors({ ...err.errors, form: Object.keys(err.errors).length ? '' : err.message });
-      else setErrors({ form: (err as Error).message });
+      setErrors(formErrors(err, Object.keys(initial)));
+      scrollToError(form);
     } finally {
       setBusy(false);
     }
@@ -398,8 +404,28 @@ export function useForm<V extends Record<string, unknown>>(initial: V) {
   return { values, set, setValues, errors, busy, submit, reset: () => { setValues(initial); setErrors({}); } };
 }
 
+/**
+ * The messages of a failed save: each on its field, and the server's own reason on the form whenever no field of this form shows it
+ * (a field the form does not have, or no field at all), so the real cause is never hidden.
+ */
+export function formErrors(err: unknown, fields: string[]): Record<string, string> {
+  if (!(err instanceof ApiError)) return { form: (err as Error).message || 'کار انجام نشد. دوباره امتحان کنید.' };
+  const shown = Object.keys(err.errors).filter((k) => k !== 'form' && fields.includes(k));
+  return { ...err.errors, form: shown.length ? '' : err.message };
+}
+
+/** Brings the first error message of a form (or of the page) into view after it renders. */
+export function scrollToError(root: HTMLElement | null) {
+  requestAnimationFrame(() => {
+    const el = (root ?? document).querySelector<HTMLElement>('[role="alert"]');
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+}
+
 export function FormError(props: { message?: string }) {
-  return props.message ? <p className="rounded-ctl bg-bad-soft p-3 text-sm text-bad" role="alert">{props.message}</p> : null;
+  const ref = useRef<HTMLParagraphElement | null>(null);
+  useEffect(() => { if (props.message) ref.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [props.message]);
+  return props.message ? <p ref={ref} className="flex items-start gap-2 rounded-ctl bg-bad-soft p-3 text-sm text-bad" role="alert"><Icon of="warning" className="mt-0.5" />{props.message}</p> : null;
 }
 
 /** A list that is a table on desktop and cards on a phone. */
@@ -506,6 +532,27 @@ export function Segmented(props: { options: { key: string; label: string; to?: s
     </div>
   );
 }
+
+/** Several of a few choices («نقدی» and «تهاتری»): each card toggles with a check; `min` keeps that many picked. */
+export function Chips(props: { options: Opt[]; value: string[]; onChange: (v: string[]) => void; label?: string; id?: string; min?: number }) {
+  const label = useContext(FieldLabelCtx) || props.label || '';
+  return (
+    <div id={props.id} role="group" aria-label={label} data-picker="chips" className="flex flex-wrap gap-2">
+      {props.options.map((o) => {
+        const on = props.value.includes(o.value);
+        const next = on ? props.value.filter((x) => x !== o.value) : [...props.value, o.value];
+        return (
+          <button key={o.value} type="button" role="checkbox" aria-checked={on} data-value={o.value}
+            onClick={() => { if (on && next.length < (props.min ?? 0)) return; props.onChange(next); }}
+            className={cx('press flex min-h-11 items-center gap-1.5 rounded-ctl border px-3 text-[15px] font-medium', on ? 'border-brand bg-brand-soft text-brand' : 'border-line bg-surface text-ink')}>
+            <Icon of={on ? 'selected' : o.icon ?? 'add'} />{o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+Chips.isPicker = true;
 
 /** A progress ring that draws itself once: done out of total, with the count in the middle. */
 export function Ring(props: { done: number; total: number; label: string; size?: number }) {

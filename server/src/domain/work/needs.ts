@@ -18,14 +18,26 @@ import { idOf } from '../../db/db.ts';
 import { alert } from '../alerts.ts';
 import { hasSignedMandate } from '../deals/mandates.ts';
 import { sql } from 'kysely';
+import { currentScore } from '../qualification/qualification.ts';
 
 export type NeedMode = 'barter' | 'cash' | 'both';
 export type OfferSource = 'portal' | 'phone' | 'file' | 'price_list' | 'visit';
 export const OFFER_SOURCES: OfferSource[] = ['portal', 'phone', 'file', 'price_list', 'visit'];
 
 export interface NeedInput {
-  builderPartyId?: number; projectId?: number | null; title: string; categoryId?: number | null; category?: string; mode?: NeedMode | null;
-  quantity?: string | null; estValueRials?: number | null; note?: string | null; ownerUserId?: number | null;
+  builderPartyId?: number; projectId?: number | null; title?: string; categoryId?: number | null; category?: string; mode?: NeedMode | null;
+  /** «نقدی» and «تهاتری» as a multi-choice; both mean either way. Wins over `mode` when given. */
+  modes?: ('cash' | 'barter')[] | null;
+  /** What exactly (۸ نفره، سایز ۱۶): added to the item's name to make the title. */
+  spec?: string | null;
+  quantity?: string | null; qty?: number | string | null; unit?: string | null; estValueRials?: number | null; note?: string | null; ownerUserId?: number | null;
+}
+
+/** The two payment ways picked on the form, as the stored mode; none picked is an error. */
+export function modeOf(modes: readonly string[]): NeedMode {
+  const set = new Set(modes);
+  ensure(set.size > 0 && [...set].every((m) => m === 'cash' || m === 'barter'), 'دست‌کم یکی از نقدی یا تهاتری را انتخاب کنید.', 'modes');
+  return set.size === 2 ? 'both' : (set.has('cash') ? 'cash' : 'barter');
 }
 
 interface NeedRow { id: number; builder_party_id: number; project_id: number | null; title: string; status: string; agreement_id: number | null; owner_user_id: number | null }
@@ -37,17 +49,31 @@ async function getNeed(deps: Deps, id: number): Promise<NeedRow> {
 }
 
 async function checkNeedInput(deps: Deps, builderPartyId: number, input: NeedInput) {
-  ensure(input.title?.trim().length >= 2, 'بنویسید چه چیزی لازم است.', 'title');
-  if (input.mode != null) ensure(['barter', 'cash', 'both'].includes(input.mode), 'روش پرداخت را انتخاب کنید.', 'mode');
+  const mode = input.modes ? modeOf(input.modes) : input.mode ?? null;
+  if (mode != null) ensure(['barter', 'cash', 'both'].includes(mode), 'روش پرداخت را انتخاب کنید.', 'modes');
   if (input.estValueRials != null) ensure(isValidRials(input.estValueRials) && input.estValueRials >= 0, 'ارزش تقریبی را درست وارد کنید.', 'estValueRials');
   if (input.projectId) {
     const p = await deps.db.q.selectFrom('projects').select('builder_party_id').where('id', '=', input.projectId).executeTakeFirst();
     ensure(p && p.builder_party_id === builderPartyId, 'این پروژه مال همین سازنده نیست.', 'projectId');
   }
   const cat = input.categoryId || input.category ? await resolveCategory(deps, { categoryId: input.categoryId ?? null, category: input.category ?? null }) : null;
+  const node = cat ? await deps.db.q.selectFrom('categories').select(['name', 'parent_id', 'units']).where('id', '=', cat.id).executeTakeFirstOrThrow() : null;
+  const spec = input.spec?.trim().slice(0, 120) || '';
+  // an item of the table names the need itself; a top category or nothing («سایر») needs the title typed
+  let title = input.title?.trim() ?? '';
+  if (node && node.parent_id != null) title = spec ? `${node.name} ${spec}` : title || node.name;
+  else if (spec && !title) title = spec;
+  ensure(title.length >= 2, node ? 'بنویسید دقیقاً چه چیزی لازم است.' : 'کالا یا خدمت را از فهرست انتخاب کنید، یا در «سایر» نامش را بنویسید.', node ? 'spec' : 'title');
+  const rawQty = input.qty == null || input.qty === '' ? null : Number(String(input.qty).replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٫,]/g, '.'));
+  if (rawQty != null) ensure(Number.isFinite(rawQty) && rawQty > 0 && rawQty < 1e12, 'مقدار را به عدد بنویسید.', 'qty');
+  const units = node?.units ? node.units.split('، ').filter(Boolean) : [];
+  const unit = input.unit?.trim().slice(0, 30) || (rawQty != null ? units[0] ?? null : null);
+  if (rawQty != null) ensure(unit, 'واحد مقدار را انتخاب کنید.', 'unit');
+  const qtyText = rawQty != null ? `${rawQty.toLocaleString('fa-IR', { maximumFractionDigits: 3 })} ${unit}` : input.quantity?.trim().slice(0, 100) || null;
   return {
-    title: input.title.trim().slice(0, 200), project_id: input.projectId ?? null, category_id: cat?.id ?? null, mode: input.mode ?? null,
-    quantity: input.quantity?.trim().slice(0, 100) || null, est_value_rials: input.estValueRials ?? null, note: input.note?.trim() || null,
+    title: title.slice(0, 200), project_id: input.projectId ?? null, category_id: cat?.id ?? null, mode,
+    quantity: qtyText, qty: rawQty != null ? String(rawQty) : null, unit: rawQty != null ? unit : null,
+    est_value_rials: input.estValueRials ?? null, note: input.note?.trim() || null,
   };
 }
 
@@ -321,16 +347,60 @@ export async function needDetail(deps: Deps, actor: Actor, needId: number) {
     .where('o.need_id', '=', needId).orderBy('o.supplier_party_id').orderBy('o.version', 'desc').execute();
   const asked = await q.selectFrom('offer_requests as r').innerJoin('parties as s', 's.id', 'r.supplier_party_id')
     .select(['r.supplier_party_id as supplierPartyId', 's.name as supplierName', 'r.sent_at as sentAt']).where('r.need_id', '=', needId).orderBy('r.id').execute();
-  const askedIds = new Set(asked.map((a) => a.supplierPartyId));
-  const suggested = (await q.selectFrom('parties as s').innerJoin('party_roles as pr', 'pr.party_id', 's.id')
-    .select(['s.id', 's.name', sql<number>`(SELECT COUNT(*) FROM offerings f WHERE f.supplier_party_id = s.id AND f.active = 1 ${n.categoryId ? sql`AND f.category_id = ${n.categoryId}` : sql``})`.as('fit')])
-    .where('pr.role', 'in', ['supplier', 'service_provider']).where('s.is_platform', '=', 0).where('s.id', '<>', n.builderPartyId)
-    .groupBy(['s.id', 's.name']).orderBy(sql`fit`, 'desc').orderBy('s.name').limit(30).execute())
-    .filter((s) => !askedIds.has(s.id)).map((s) => ({ id: s.id, name: s.name, fit: Number(s.fit) > 0 }));
+  const suggested = await suggestSuppliers(deps, { categoryId: n.categoryId, projectId: n.projectId, builderPartyId: n.builderPartyId, exclude: asked.map((a) => a.supplierPartyId) });
   return {
     need: { ...n, asked: Number(n.asked), current: Number(n.current), unsent: Number(n.unsent), waiting: Number(n.waiting), liked: Number(n.liked), step, stepLabel: NEED_STEP_LABEL[step] },
     offers, asked, suggested, builderMandateSigned: await hasSignedMandate(deps, n.builderPartyId),
   };
+}
+
+/** A word of a place, for matching a project's city with a supplier's area (ی/ک, spaces and «استان» ignored). */
+const placeKey = (t: string) => t.replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/استان/g, '').replace(/[\s\u200c]+/g, '').toLowerCase();
+
+export interface SupplierFit { id: number; name: string; fit: 'item' | 'group'; place: 'same' | 'everywhere' | 'other' | 'unknown'; score: number | null; tier: string | null; reasons: { kind: 'item' | 'place' | 'score'; text: string }[] }
+
+/**
+ * The suppliers that fit a need best, at most `limit` (3 by default): only those whose activity scope or catalog covers the need's
+ * item (or its group), ranked by how close the item is, then by working in the project's city, then by their score. A need without
+ * an item from the table gets no suggestions (the picker's search finds anyone).
+ */
+export async function suggestSuppliers(deps: Deps, input: { categoryId: number | null; projectId?: number | null; builderPartyId?: number; exclude?: number[]; limit?: number }): Promise<SupplierFit[]> {
+  if (!input.categoryId) return [];
+  const q = deps.db.q;
+  const node = await q.selectFrom('categories').select(['id', 'parent_id']).where('id', '=', input.categoryId).executeTakeFirst();
+  if (!node) return [];
+  const top = node.parent_id ?? node.id;
+  const group = (await q.selectFrom('categories').select('id').where((eb) => eb.or([eb('id', '=', top), eb('parent_id', '=', top)])).execute()).map((r) => r.id);
+  const rows = await q.selectFrom('parties as s').innerJoin('party_roles as pr', 'pr.party_id', 's.id')
+    .select(['s.id', 's.name', 's.regions', 's.city',
+      sql<number>`(SELECT COUNT(*) FROM party_categories pc WHERE pc.party_id = s.id AND (pc.category_id = ${node.id} OR (pc.category_id = ${top} AND ${node.parent_id != null ? 1 : 0} = 1)))`.as('scopeItem'),
+      sql<number>`(SELECT COUNT(*) FROM offerings f WHERE f.supplier_party_id = s.id AND f.active = 1 AND f.category_id = ${node.id})`.as('soldItem'),
+      sql<number>`(SELECT COUNT(*) FROM party_categories pc WHERE pc.party_id = s.id AND pc.category_id IN (${sql.join(group)}))`.as('scopeGroup'),
+      sql<number>`(SELECT COUNT(*) FROM offerings f WHERE f.supplier_party_id = s.id AND f.active = 1 AND f.category_id IN (${sql.join(group)}))`.as('soldGroup')])
+    .where('pr.role', 'in', ['supplier', 'service_provider']).where('s.is_platform', '=', 0)
+    .$if(!!input.builderPartyId, (w) => w.where('s.id', '<>', input.builderPartyId!))
+    .$if(!!input.exclude?.length, (w) => w.where('s.id', 'not in', input.exclude!))
+    .groupBy(['s.id', 's.name', 's.regions', 's.city']).execute();
+  const city = input.projectId ? (await q.selectFrom('projects').select('city').where('id', '=', input.projectId).executeTakeFirst())?.city ?? null : null;
+  const out: (SupplierFit & { rank: number })[] = [];
+  for (const r of rows) {
+    const item = Number(r.scopeItem) + Number(r.soldItem) > 0;
+    const grp = item || Number(r.scopeGroup) + Number(r.soldGroup) > 0;
+    if (!grp) continue;
+    const areas = (r.regions ?? '').split(/[،,]/).map((x) => x.trim()).filter(Boolean);
+    const place: SupplierFit['place'] = !city ? 'unknown' : !areas.length ? (r.city && placeKey(r.city) === placeKey(city) ? 'same' : 'everywhere')
+      : areas.some((a) => placeKey(a) === placeKey(city)) ? 'same' : 'other';
+    if (place === 'other') continue;
+    const sc = await currentScore(deps, r.id);
+    const valid = sc && sc.validUntil >= today(deps) ? sc : null;
+    if (valid?.tier === 'D') continue;
+    const reasons: SupplierFit['reasons'] = [{ kind: 'item', text: item ? 'همین قلم را کار می‌کند' : 'در همین گروه کار می‌کند' }];
+    if (place === 'same') reasons.push({ kind: 'place', text: `در ${city} کار می‌کند` });
+    if (valid) reasons.push({ kind: 'score', text: `امتیاز ${valid.score.toLocaleString('fa-IR')} (${valid.tier})` });
+    out.push({ id: r.id, name: r.name, fit: item ? 'item' : 'group', place, score: valid?.score ?? null, tier: valid?.tier ?? null, reasons,
+      rank: (item ? 1000 : 0) + (place === 'same' ? 300 : 0) + (valid?.score ?? 0) });
+  }
+  return out.sort((x, y) => y.rank - x.rank || x.name.localeCompare(y.name, 'fa')).slice(0, input.limit ?? 3).map(({ rank: _r, ...x }) => x);
 }
 
 // ---- portal ----------------------------------------------------------------------------------------------

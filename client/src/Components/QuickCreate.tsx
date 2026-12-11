@@ -10,18 +10,24 @@ import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
 import { Button, DateField, Dialog, Field, FormError, Input, Select, Textarea, useForm, useLoad } from './ui.tsx';
 import { can, useMe } from '../main.tsx';
+import { CategoryPicker } from './CategoryPicker.tsx';
 import { NAV_LABEL, PARTY_ROLE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 
 export interface PartyOpt { id: number; name: string; roles: string[]; isPlatform: boolean }
 interface ProjectOpt { id: number; name: string }
 
 export function NewParty(props: { open: boolean; onClose: () => void; onDone: (id: number) => void; roles?: string[] }) {
-  const blank = { kind: 'company', name: '', nationalId: '', phone: '', bankAccount: '', city: '', address: '', activity: '', referrerPartyId: '', notes: '', roles: props.roles ?? ([] as string[]) };
+  const blank = { kind: 'company', name: '', nationalId: '', phone: '', bankAccount: '', city: '', address: '', activity: '', referrerPartyId: '', notes: '', roles: props.roles ?? ([] as string[]), scopeId: '', regions: '' };
   const f = useForm(blank);
+  const supplier = f.values.roles.includes('supplier') || f.values.roles.includes('service_provider');
   const toggle = (r: string) => f.set('roles', f.values.roles.includes(r) ? f.values.roles.filter((x) => x !== r) : [...f.values.roles, r]);
   return (
     <Dialog open={props.open} onClose={props.onClose} title="طرف تازه">
-      <form className="space-y-3" onSubmit={f.submit(async ({ referrerPartyId, ...v }, key) => { const r = await post<{ id: number }>('parties.create', {}, { ...v, referrerPartyId: referrerPartyId ? Number(referrerPartyId) : undefined }, key); f.setValues(blank); props.onDone(r.id); })}>
+      <form className="space-y-3" onSubmit={f.submit(async ({ referrerPartyId, scopeId, regions, ...v }, key) => {
+        const r = await post<{ id: number }>('parties.create', {}, { ...v, referrerPartyId: referrerPartyId ? Number(referrerPartyId) : undefined }, key);
+        if (supplier && (scopeId || regions.trim())) await post('parties.scope', { id: r.id }, { categoryIds: scopeId ? [Number(scopeId)] : [], regions: regions.split(/[،,]/).map((x) => x.trim()).filter(Boolean) });
+        f.setValues(blank); props.onDone(r.id);
+      })}>
         <Field label="نوع"><Select value={f.values.kind} onChange={(v) => f.set('kind', v)} options={[{ value: 'company', label: 'شرکت (حقوقی)' }, { value: 'person', label: 'شخص (حقیقی)' }]} /></Field>
         <Field label="نام" error={f.errors.name}><Input id="np-name" value={f.values.name} onChange={(v) => f.set('name', v)} /></Field>
         <fieldset>
@@ -40,7 +46,10 @@ export function NewParty(props: { open: boolean; onClose: () => void; onDone: (i
         <Field label="شماره شبا" error={f.errors.bankAccount}><Input value={f.values.bankAccount} onChange={(v) => f.set('bankAccount', v)} dir="ltr" /></Field>
         <Field label="شهر"><Input value={f.values.city} onChange={(v) => f.set('city', v)} /></Field>
         <Field label="نشانی"><Input value={f.values.address} onChange={(v) => f.set('address', v)} /></Field>
-        <Field label="زمینهٔ کار"><Input id="np-activity" value={f.values.activity} onChange={(v) => f.set('activity', v)} /></Field>
+        {supplier ? <>
+          <Field label="حوزهٔ کار (از فهرست کالا و خدمات)" hint="بقیهٔ حوزه‌ها را بعداً در صفحهٔ همین طرف اضافه کنید." error={f.errors.categoryIds}><CategoryPicker id="np-scope" value={f.values.scopeId} onChange={(id) => f.set('scopeId', id)} /></Field>
+          <Field label="شهرها یا استان‌هایی که کار می‌کند" hint="با «،» جدا کنید؛ خالی یعنی همه‌جا." error={f.errors.regions}><Input id="np-regions" value={f.values.regions} onChange={(v) => f.set('regions', v)} /></Field>
+        </> : <Field label="زمینهٔ کار"><Input id="np-activity" value={f.values.activity} onChange={(v) => f.set('activity', v)} /></Field>}
         {!f.values.roles.includes('referrer') && <Field label={PARTY_ROLE_LABEL.referrer} error={f.errors.referrerPartyId}><ReferrerSelect active={props.open} value={f.values.referrerPartyId} onChange={(v) => f.set('referrerPartyId', v)} /></Field>}
         <Field label="یادداشت"><Textarea value={f.values.notes} onChange={(v) => f.set('notes', v)} /></Field>
         <FormError message={f.errors.form} />
@@ -84,7 +93,7 @@ export function NewProject(props: { open: boolean; onClose: () => void; onDone: 
  * A party choice with «+ طرف تازه». `roles` keeps parties that hold any of them (and gives a new party the first one);
  * `exclude` drops ids; the platform itself is left out unless `withPlatform`. `active` false skips loading (a closed dialog).
  */
-export function PartyPicker(props: { value: string; onChange: (v: string) => void; roles?: string[]; exclude?: number[]; withPlatform?: boolean; active?: boolean; id?: string; placeholder?: string }) {
+export function PartyPicker(props: { value: string; onChange: (v: string) => void; roles?: string[]; exclude?: number[]; withPlatform?: boolean; active?: boolean; id?: string; placeholder?: string; searchable?: boolean; onCreated?: (id: number) => void }) {
   const me = useMe();
   const active = props.active ?? true;
   const list = useLoad(() => (active ? get<PartyOpt[]>('parties.list') : Promise.resolve([] as PartyOpt[])), [active]);
@@ -94,11 +103,11 @@ export function PartyPicker(props: { value: string; onChange: (v: string) => voi
     .map((p) => ({ value: String(p.id), label: p.name }));
   return (
     <>
-      <Select id={props.id} value={props.value} onChange={props.onChange} placeholder={props.placeholder ?? UI_LABEL.choose} options={opts}
+      <Select id={props.id} value={props.value} onChange={props.onChange} placeholder={props.placeholder ?? UI_LABEL.choose} options={opts} searchable={props.searchable}
         create={can(me, 'parties.write') ? { label: 'طرف تازه', onClick: () => setMaking(true) } : undefined} />
       {can(me, 'parties.write') && (
         <NewParty open={making} roles={props.roles?.slice(0, 1)} onClose={() => setMaking(false)}
-          onDone={(id) => { setMaking(false); list.reload(); props.onChange(String(id)); }} />
+          onDone={(id) => { setMaking(false); list.reload(); props.onChange(String(id)); props.onCreated?.(id); }} />
       )}
     </>
   );

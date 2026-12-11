@@ -9,7 +9,7 @@
  * value minus retention; a paused obligation (in dispute) takes no evidence and no review.
  * Never: accepts an obligation without evidence; releases retention while a dispute is open.
  */
-import { audit, nowIso, requirePerm, today, type Actor, type Deps, type Role } from '../context.ts';
+import { audit, can, canActForParty, nowIso, requirePerm, today, type Actor, type Deps, type Role } from '../context.ts';
 import { DomainError, ensure, Forbidden, NotFound } from '../../lib/errors.ts';
 import { assertCaseVisible, caseEvent, getCaseRow, moveOnIfReady, onEnterStage, registerGate, type CaseRow } from '../board/cases.ts';
 import { registerInboxProvider } from '../board/inbox.ts';
@@ -98,7 +98,7 @@ export async function submitEvidence(deps: Deps, actor: Actor, obligationId: num
     const o = await getObligation(deps, obligationId);
     if (actor.kind === 'party') {
       if (o.obligor_party_id !== actor.partyId) throw new NotFound('تعهد پیدا نشد.');
-    } else requirePerm(actor, 'evidence.write');
+    } else if (!can(actor, 'evidence.write') && !canActForParty(actor)) throw new Forbidden();
     ensure(!o.paused, 'تعهد در اختلاف است؛ مدرک تازه نمی‌گیرد.', 'form');
     ensure(o.state !== 'accepted', 'این تعهد قبلاً تأیید شده است.', 'form');
     ensure(input.documentId || input.note?.trim(), 'عکس، فایل یا توضیح بفرستید.', 'note');

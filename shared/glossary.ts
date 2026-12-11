@@ -99,7 +99,7 @@ export const TODO_VIEW_LABEL = { today: 'امروز', mine: 'کارهای من',
 /** The four phases of a case (decision 0030) and the need cards of a request. */
 export const PHASE_LABEL: Record<string, string> = { request: 'درخواست', assessment: 'ارزیابی', agreement: 'توافق', monitoring: 'پایش' };
 export const PRICE_REVIEW_LABEL: Record<string, string> = { fair: 'قیمت مناسب', high: 'گران', low: 'ارزان؛ کیفیت بررسی شود' };
-export const NEED_MODE_LABEL: Record<string, string> = { barter: 'تهاتری', cash: 'نقدی', both: 'تهاتری یا نقدی' };
+export const NEED_MODE_LABEL: Record<string, string> = { barter: 'تهاتری', cash: 'نقدی', both: 'نقدی و تهاتری' };
 export const NEED_AGAINST_LABEL: Record<string, string> = { own_property: 'در برابر ملک همین پروژه', other_asset: 'در برابر دارایی دیگر' };
 export const NEED_STATUS_LABEL: Record<string, string> = { open: 'باز', done: 'به اجرا رسید', dropped: 'کنار رفت' };
 /** Where an offer came from. */
