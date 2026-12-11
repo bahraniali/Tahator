@@ -1,0 +1,33 @@
+{
+  "version": "0.6.0",
+  "commit": "4e091390a13f60e5d92c3edea8bf380bbac9ad43",
+  "node": ">=22.13",
+  "mariadb": ">=10.11",
+  "migrations": [
+    "0001_base.sql",
+    "0002_cases_and_board.sql",
+    "0003_deals_ledger_contracts.sql",
+    "0004_execution.sql",
+    "0005_disputes.sql",
+    "0006_liquidity_intermediary.sql",
+    "0007_app_settings.sql",
+    "0008_categories.sql",
+    "0009_contract_library.sql",
+    "0010_proformas.sql",
+    "0011_roles.sql",
+    "0012_document_kinds.sql",
+    "0013_currencies_options.sql",
+    "0014_todos.sql",
+    "0015_contract_builder.sql",
+    "0016_monitoring.sql",
+    "0017_bale_link.sql",
+    "0018_request_model.sql",
+    "0019_people.sql",
+    "0020_need_rfq.sql",
+    "0021_mandate_valuation.sql",
+    "0022_deal_cases.sql",
+    "0023_mandate_signature.sql",
+    "0024_contract_groups.sql",
+    "0025_core_reset.sql"
+  ]
+}
