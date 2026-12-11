@@ -85,6 +85,14 @@ export function can(actor: Actor, perm: Permission): boolean {
   return actor.roles.some((r) => r !== 'party' && !!ROLE_PERMISSIONS[r as StaffRole]?.includes(perm));
 }
 
+/**
+ * Records a step that belongs to a party (its signature, its answer, its delivery report) when the party works by phone or in person
+ * (decision 0039): legal with contracts.write, or the case expert with deals.write.
+ */
+export function canActForParty(actor: Actor): boolean {
+  return can(actor, 'contracts.write') || can(actor, 'deals.write');
+}
+
 /** Throws Forbidden unless the actor holds the permission. */
 export function requirePerm(actor: Actor, perm: Permission): void {
   if (!can(actor, perm)) throw new Forbidden();

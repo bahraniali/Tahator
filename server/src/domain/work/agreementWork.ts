@@ -7,7 +7,7 @@
  * command; the brokerage contracts of both parties show from the terms stage on, as work that can be done in parallel.
  * Never: decides permissions in the page; lets a row say «done» that its gate does not see as done.
  */
-import { can, today, type Actor, type Deps, type Permission, type StaffRole } from '../context.ts';
+import { can, canActForParty, today, type Actor, type Deps, type Permission, type StaffRole } from '../context.ts';
 import { type CaseRow } from '../board/cases.ts';
 import { dealBalance, dealOfCase } from '../deals/deals.ts';
 import { approverOf } from '../deals/approval.ts';
@@ -40,7 +40,7 @@ export interface WorkRow {
   target: WorkTarget;
 }
 
-interface Draft { key: string; title: string; done: boolean; role: StaffRole | 'owner'; perm: Permission | null; after?: string | null; early?: boolean; notBy?: number | null; target: WorkTarget }
+interface Draft { key: string; title: string; done: boolean; role: StaffRole | 'owner'; perm: Permission | 'party' | null; after?: string | null; early?: boolean; notBy?: number | null; target: WorkTarget }
 
 const PARTY_SIDES = new Set(['builder', 'supplier']);
 
@@ -58,8 +58,8 @@ export async function agreementWork(deps: Deps, actor: Actor, c: CaseRow): Promi
       const m = await mandateOfParty(deps, p.id);
       if (!m) drafts.push({ key: `mandate-draft-${p.id}`, title: `تنظیم قرارداد کارگزاری «${p.name}»`, done: false, role: 'owner', perm: 'deals.write', early, target: { to: 'party', partyId: p.id } });
       else drafts.push({
-        key: `mandate-sign-${p.id}`, title: `ثبت امضای قرارداد کارگزاری «${p.name}»`, done: m.status === 'signed', role: 'legal', perm: 'contracts.write', early,
-        notBy: m.status === 'signed' ? null : m.createdBy, target: { to: 'party', partyId: p.id },
+        key: `mandate-sign-${p.id}`, title: `ثبت امضای قرارداد کارگزاری «${p.name}»`, done: m.status === 'signed', role: 'owner', perm: 'party', early,
+        target: { to: 'party', partyId: p.id },
       });
     }
   };
@@ -89,7 +89,7 @@ export async function agreementWork(deps: Deps, actor: Actor, c: CaseRow): Promi
     const signed = !!k && k.status !== 'draft';
     drafts.push({ key: 'contract-draft', title: 'تنظیم متن قرارداد', done: !!k, role: 'legal', perm: 'contracts.write', target: { to: 'contract' } });
     drafts.push({
-      key: 'contract-sign', title: 'ثبت امضای قرارداد (نفر دوم)', done: signed, role: 'legal', perm: 'contracts.write', notBy: k && !signed ? k.created_by : null,
+      key: 'contract-sign', title: 'ثبت امضای قرارداد طرفین', done: signed, role: 'owner', perm: 'party', notBy: k && !signed ? k.created_by : null,
       after: !k ? 'تنظیم متن قرارداد' : !mandatesDone ? 'قرارداد کارگزاری هر دو طرف' : null, target: { to: 'contract' },
     });
     if (c.kind !== 'purchase') {
@@ -110,7 +110,7 @@ export async function agreementWork(deps: Deps, actor: Actor, c: CaseRow): Promi
 
   return drafts.map((d) => {
     const after = d.done ? null : d.after ?? null;
-    const allowed = !d.done && !after && (!d.perm || can(actor, d.perm)) && d.notBy !== actor.userId;
+    const allowed = !d.done && !after && (!d.perm || (d.perm === 'party' ? canActForParty(actor) : can(actor, d.perm))) && d.notBy !== actor.userId;
     const owns = d.role === 'owner' ? c.owner_user_id === actor.userId : actor.roles.includes(d.role);
     return { key: d.key, title: d.title, done: d.done, role: d.role, after, early: !!d.early, canAct: allowed, mine: allowed && owns, target: d.target };
   });

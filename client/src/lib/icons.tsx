@@ -7,6 +7,24 @@
  * Never: uses an icon alone for a status or an action whose meaning is not universal; gives two meanings the same icon.
  */
 import type { ComponentType } from 'react';
+import IconEqual from '@tabler/icons-react/icons/IconEqual';
+import IconArrowBigUpLines from '@tabler/icons-react/icons/IconArrowBigUpLines';
+import IconArrowBigDownLines from '@tabler/icons-react/icons/IconArrowBigDownLines';
+import IconThumbUp from '@tabler/icons-react/icons/IconThumbUp';
+import IconThumbDown from '@tabler/icons-react/icons/IconThumbDown';
+import IconVersions from '@tabler/icons-react/icons/IconVersions';
+import IconCircleMinus from '@tabler/icons-react/icons/IconCircleMinus';
+import IconSend from '@tabler/icons-react/icons/IconSend';
+import IconMessage2Question from '@tabler/icons-react/icons/IconMessage2Question';
+import IconWallet from '@tabler/icons-react/icons/IconWallet';
+import IconArrowsExchange from '@tabler/icons-react/icons/IconArrowsExchange';
+import IconCategory2 from '@tabler/icons-react/icons/IconCategory2';
+import IconSearch from '@tabler/icons-react/icons/IconSearch';
+import IconRuler2 from '@tabler/icons-react/icons/IconRuler2';
+import IconPhone from '@tabler/icons-react/icons/IconPhone';
+import IconWritingSign from '@tabler/icons-react/icons/IconWritingSign';
+import IconStar from '@tabler/icons-react/icons/IconStar';
+import IconFileDescription from '@tabler/icons-react/icons/IconFileDescription';
 import IconAlertTriangle from '@tabler/icons-react/icons/IconAlertTriangle';
 import IconLibrary from '@tabler/icons-react/icons/IconLibrary';
 import IconReportMoney from '@tabler/icons-react/icons/IconReportMoney';
@@ -156,6 +174,24 @@ const ICONS = {
   tier: IconAward,
   warning: IconAlertOctagon,
   income: IconTrendingUp,
+  priceFair: IconEqual,
+  priceHigh: IconArrowBigUpLines,
+  priceLow: IconArrowBigDownLines,
+  liked: IconThumbUp,
+  declined: IconThumbDown,
+  newVersion: IconVersions,
+  withdraw: IconCircleMinus,
+  send: IconSend,
+  ask: IconMessage2Question,
+  payCash: IconWallet,
+  payBarter: IconArrowsExchange,
+  otherItem: IconCategory2,
+  search: IconSearch,
+  unit: IconRuler2,
+  phone: IconPhone,
+  signParty: IconWritingSign,
+  score: IconStar,
+  agreement: IconFileDescription,
 } satisfies Record<string, TablerIcon>;
 
 export type IconName = keyof typeof ICONS;

@@ -77,8 +77,9 @@ on('contracts.builder', { kind: 'staff', perm: 'contracts.write' }, async (ctx) 
 on('contracts.preview', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => await previewContract(ctx.deps, ctx.actor, idParam(ctx), choices(ctx)));
 on('contracts.legal', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await legalReview(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
 on('contracts.verify', { kind: 'public' }, async (ctx) => await verifyContract(ctx.deps, ctx.params.code ?? ''));
+on('contracts.amendDecide', { kind: 'staff' }, async (ctx) => { await decideAmendment(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'accept'), b.optStr(ctx, 'reason'), b.num(ctx, 'partyId')); return { ok: true }; });
 on('portal.amendDecide', { kind: 'party' }, async (ctx) => { await decideAmendment(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'accept'), b.optStr(ctx, 'reason')); return { ok: true }; });
-on('contracts.sign', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await signContract(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('contracts.sign', { kind: 'staff' }, async (ctx) => { await signContract(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
 on('contracts.register', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await registerContract(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'code')); return { ok: true }; });
 on('contracts.amend', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => ({ id: await amendContract(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'reason'), choices(ctx)) }));
 
@@ -91,7 +92,7 @@ on('settings.setFeatures', { kind: 'staff', perm: 'settings.write' }, async (ctx
 on('settings.setCommitteeLimit', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await setCommitteeLimit(ctx.deps, ctx.actor, b.num(ctx, 'limitRials')); return { ok: true }; });
 on('parties.mandate', { kind: 'staff', perm: 'parties.read' }, async (ctx) => ({ mandate: await mandateOfParty(ctx.deps, idParam(ctx)) }));
 on('parties.mandateDraft', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({ id: await draftMandate(ctx.deps, ctx.actor, idParam(ctx), { side: b.str(ctx, 'side') === 'supplier' ? 'supplier' : 'builder', feeBp: b.num(ctx, 'feeBp'), scope: b.optStr(ctx, 'scope') }) }));
-on('parties.mandateSign', { kind: 'staff', perm: 'contracts.write' }, async (ctx) => { await signMandate(ctx.deps, ctx.actor, idParam(ctx), { documentId: b.num(ctx, 'documentId'), signedOn: b.str(ctx, 'signedOn') }); return { ok: true }; });
+on('parties.mandateSign', { kind: 'staff' }, async (ctx) => { await signMandate(ctx.deps, ctx.actor, idParam(ctx), { documentId: b.num(ctx, 'documentId'), signedOn: b.str(ctx, 'signedOn') }); return { ok: true }; });
 on('valuations.property', { kind: 'staff', perm: 'valuation.write' }, async (ctx) => ({
   id: await valueProperty(ctx.deps, ctx.actor, { subjectType: b.str(ctx, 'subjectType') === 'project' ? 'project' : 'asset', subjectId: b.num(ctx, 'subjectId'), valueRials: b.num(ctx, 'valueRials'), validUntil: b.optStr(ctx, 'validUntil'), note: b.optStr(ctx, 'note') }),
 }));

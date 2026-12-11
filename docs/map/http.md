@@ -4,6 +4,7 @@
 
 - agreements.approvePurchase ← Pages/AgreementShow.tsx
 - agreements.create ← Pages/NeedShow.tsx
+- agreements.delete ← Pages/AgreementShow.tsx
 - agreements.link ← Pages/AgreementShow.tsx
 - agreements.list ← Pages/AgreementShow.tsx
 - agreements.show
@@ -23,6 +24,7 @@
 - categories.active ← Pages/Categories.tsx
 - categories.add ← Pages/Categories.tsx
 - categories.list ← Components/CategoryPicker.tsx
+- categories.units ← Pages/Categories.tsx
 - documents.download ← Components/Files.tsx, Components/Mandate.tsx, Components/Obligation.tsx, Pages/NeedShow.tsx
 - documents.list ← Components/Files.tsx
 - documents.put
@@ -31,6 +33,7 @@
 - nav.counts ← Components/Shell.tsx
 - needs.ask ← Pages/NeedShow.tsx
 - needs.create ← Pages/Needs.tsx
+- needs.delete ← Pages/NeedShow.tsx
 - needs.drop ← Pages/NeedShow.tsx
 - needs.list
 - needs.offer
@@ -48,10 +51,11 @@
 - parties.contactAdd ← Pages/Parties.tsx
 - parties.contactRemove ← Pages/Parties.tsx
 - parties.create ← Components/QuickCreate.tsx
-- parties.list ← Components/QuickCreate.tsx, Pages/Investors.tsx
+- parties.list ← Components/QuickCreate.tsx, Components/SupplierSuggest.tsx, Pages/Investors.tsx
 - parties.portalUser ← Pages/Parties.tsx
 - parties.profile ← Pages/Parties.tsx
 - parties.reveal ← Pages/Parties.tsx
+- parties.scope ← Components/PartyScope.tsx, Components/QuickCreate.tsx
 - parties.show
 - portal.offer
 - portal.offerRespond ← Pages/Portal.tsx
@@ -86,6 +90,7 @@
 ## `server/src/http/controllers/deals.ts`
 
 - contracts.amend ← Pages/case/ContractBuilder.tsx
+- contracts.amendDecide ← Pages/case/ContractPanel.tsx
 - contracts.builder ← Pages/case/ContractBuilder.tsx
 - contracts.draft ← Pages/case/ContractBuilder.tsx
 - contracts.legal ← Pages/case/ContractPanel.tsx
@@ -230,6 +235,7 @@
 - `server/src/domain/notifications/bale.ts` ← core.ts
 - `server/src/domain/notifications/notifications.ts` ← core.ts
 - `server/src/domain/parties/parties.ts` ← core.ts
+- `server/src/domain/parties/scope.ts` ← core.ts
 - `server/src/domain/portal/portal.ts` ← portal.ts
 - `server/src/domain/projects/projects.ts` ← core.ts
 - `server/src/domain/qualification/qualification.ts` ← core.ts, deals.ts
@@ -245,4 +251,5 @@
 - `server/src/domain/system/updates.ts` ← system.ts
 - `server/src/domain/tasks/todos.ts` ← core.ts
 - `server/src/domain/work/agreements.ts` ← core.ts
+- `server/src/domain/work/deletion.ts` ← core.ts
 - `server/src/domain/work/needs.ts` ← core.ts

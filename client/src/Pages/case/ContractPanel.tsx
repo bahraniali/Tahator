@@ -7,7 +7,8 @@
  */
 import { useState } from 'react';
 import { post } from '../../lib/api.ts';
-import { Badge, Button, Card, Empty, ErrorBox, Field, Input, MetaRow, Skeleton, useForm, useToast } from '../../Components/ui.tsx';
+import { Badge, Button, Card, Empty, ErrorBox, Field, FormError, Input, MetaRow, Skeleton, useForm, useToast } from '../../Components/ui.tsx';
+import { InlineReason } from '../../Components/InlineReason.tsx';
 import { CONTRACT_STATUS_LABEL, UI_LABEL } from '../../../../shared/glossary.ts';
 import { can, useMe } from '../../main.tsx';
 import { showInstant } from '../../../../shared/time.ts';
@@ -30,6 +31,8 @@ export function ContractPanel(props: { c: CaseRef; onChange: () => void }) {
   const d = q.data;
   if (!d.deal) return <Empty icon="open" title="هنوز معامله‌ای نیست" />;
   const write = can(me, 'contracts.write') && props.c.status === 'active';
+  // the parties' own steps (their signature, their answer to an amendment) may be recorded by legal or the case expert (decision 0039)
+  const forParty = (can(me, 'contracts.write') || can(me, 'deals.write')) && props.c.status === 'active';
   const act = async (name: string, fn: () => Promise<unknown>, ok: string) => {
     setBusy(name);
     try { await fn(); toast({ tone: 'ok', text: ok }); q.reload(); props.onChange(); } catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setBusy(null); }
@@ -58,6 +61,7 @@ export function ContractPanel(props: { c: CaseRef; onChange: () => void }) {
             <div className="mt-1 text-sm">
               {k.acceptances?.map((a) => <p key={a.name}>{a.name}: {a.decision === 'accept' ? 'پذیرفت' : `نپذیرفت (${a.reason ?? ''})`}</p>)}
               {!!k.waitingFor?.length && <p className="text-warn">منتظر پذیرش: {k.waitingFor.join('، ')}</p>}
+              {forParty && k.unanswered?.map((p) => <PartyAnswer key={p.id} contractId={k.id} party={p} onDone={() => { q.reload(); props.onChange(); }} />)}
             </div>
           )}
           {k.verifyCode && <p className="mt-1 text-xs text-muted">کد استعلام: <a className="num text-brand underline" href={`/verify/${k.verifyCode}`} target="_blank" rel="noreferrer">{k.verifyCode}</a></p>}
@@ -67,7 +71,12 @@ export function ContractPanel(props: { c: CaseRef; onChange: () => void }) {
             <pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{k.body}</pre>
           </details>
           {write && k.status === 'draft' && k.needsLegal && !k.legalAt && <Button className="mt-3" variant="secondary" busy={busy === `legal${k.id}`} onClick={() => act(`legal${k.id}`, () => post('contracts.legal', { id: k.id }, {}), 'بازبینی حقوقی ثبت شد.')}>بازبینی حقوقی (نفر دوم)</Button>}
-          {write && k.status === 'draft' && <Button className="mt-3" busy={busy === `sign${k.id}`} onClick={() => act(`sign${k.id}`, () => post('contracts.sign', { id: k.id }, {}), 'امضا شد؛ سهم‌ها قفل شد.')}><Icon of="signed" />امضا (نفر دوم)</Button>}
+          {forParty && k.status === 'draft' && (
+            <div className="mt-3 space-y-1">
+              <Button icon="signParty" busy={busy === `sign${k.id}`} onClick={() => act(`sign${k.id}`, () => post('contracts.sign', { id: k.id }, {}), 'امضای طرفین ثبت شد؛ سهم‌ها قفل شد.')}>ثبت امضای طرفین</Button>
+              <p className="text-xs text-muted">وقتی هر دو طرف (حضوری یا با پیک) متن را امضا کردند بزنید؛ تنظیم‌کنندهٔ متن نمی‌تواند ثبت کند.</p>
+            </div>
+          )}
           {write && k.status === 'signed' && <RegisterForm id={k.id} onDone={() => { q.reload(); props.onChange(); }} />}
           {write && (k.status === 'signed' || k.status === 'registered') && !draft && <Button className="mt-3" variant="ghost" onClick={() => setBuilder({ mode: 'amend', amendOf: k.id })}>الحاقیه</Button>}
         </Card>
@@ -75,6 +84,30 @@ export function ContractPanel(props: { c: CaseRef; onChange: () => void }) {
       {current && <Files ownerType="contract" ownerId={current.id} title="پیوست‌ها" />}
       {builder && <ContractBuilder d={d} mode={builder.mode} amendOf={builder.amendOf} start={builder.mode === 'amend' ? current?.choices ?? null : null}
         onClose={() => setBuilder(null)} onDone={() => { setBuilder(null); toast({ tone: 'ok', text: builder.mode === 'amend' ? 'الحاقیه ساخته شد؛ طرف‌ها در درگاه می‌پذیرند.' : 'پیش‌نویس ساخته شد.' }); q.reload(); props.onChange(); }} />}
+    </div>
+  );
+}
+
+/** A party's answer to an amendment, told by phone or in person, recorded by legal or the expert. */
+function PartyAnswer(props: { contractId: number; party: { id: number; name: string }; onDone: () => void }) {
+  const [no, setNo] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const send = async (accept: boolean, reason?: string) => {
+    setBusy(true); setErr(null);
+    try { await post('contracts.amendDecide', { id: props.contractId }, { partyId: props.party.id, accept, reason }); props.onDone(); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-2 rounded-ctl border border-line p-2" data-party-answer={props.party.id}>
+      <p className="mb-1.5 text-sm font-medium">پاسخ «{props.party.name}» به الحاقیه (تلفنی یا حضوری)</p>
+      {no ? <InlineReason label="چرا نپذیرفت؟" busy={busy} onCancel={() => setNo(false)} onSubmit={(r) => send(false, r)} /> : (
+        <div className="grid grid-cols-2 gap-2">
+          <Button icon="liked" busy={busy} onClick={() => send(true)}>پذیرفت</Button>
+          <Button icon="declined" variant="secondary" onClick={() => setNo(true)}>نپذیرفت</Button>
+        </div>
+      )}
+      {err && <FormError message={err} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 # Client modules
 
-- `client/src/Components/CategoryPicker.tsx` — Picks a category from the fixed tree in two taps — exports: CategoryNode, loadCategories, CategoryPicker
+- `client/src/Components/CategoryPicker.tsx` — Picks a category from the fixed tree in two taps — exports: CategoryNode, loadCategories, OTHER, CategoryPicker
   - calls: categories.list
 - `client/src/Components/Currency.tsx` — Foreign amounts in forms — exports: CurrencyRow, RIAL, useCurrencies, toMinor, AmountField
   - calls: currencies.list
@@ -16,15 +16,19 @@
 - `client/src/Components/OfferDialog.tsx` — The offer form — exports: OfferDialog
 - `client/src/Components/OfferingOptions.tsx` — Options of a catalog item (رنگ، ابعاد، برند…) — exports: OfferingOptions, OptionsFold
   - calls: options.active, options.add, options.list
+- `client/src/Components/PartyScope.tsx` — A supplier's activity scope on its page (decision 0039) — exports: Scope, ScopeCard, DeletedLine, DeletedHistory
+  - calls: parties.scope
 - `client/src/Components/QuickCreate.tsx` — Make a party or a project without leaving the form you are in — exports: PartyOpt, NewParty, NewProject, PartyPicker, ProjectPicker
-  - calls: parties.create, parties.list, projects.create, projects.list
+  - calls: parties.create, parties.list, parties.scope, projects.create, projects.list
 - `client/src/Components/Shell.tsx` — The frame around every page — exports: Brand, BrandMark, Shell
   - calls: auth.logout, nav.counts
+- `client/src/Components/SupplierSuggest.tsx` — The few suppliers that fit a need (at most three, from the server's suggestSuppliers) as tappable cards with why they fit, and every other supplier through search or «+ طرف تازه» (owner, 0.6.1 feedback; decision 0039) — exports: SupplierFit, SupplierChooser
+  - calls: parties.list
 - `client/src/Components/Todos.tsx` — Free tasks on a phone — exports: Todo, TodoList, TodoForm
   - calls: todos.check, todos.create, todos.list, todos.people, todos.state, todos.tick, todos.update
-- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, triggerCls, Input, Textarea, FieldLabelCtx, CreateOpt, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Ring
+- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, triggerCls, Input, Textarea, FieldLabelCtx, CreateOpt, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, formErrors, scrollToError, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Chips, Ring
 - `client/src/Pages/AgreementShow.tsx` — One agreement — exports: AgreementShow
-  - calls: agreements.approvePurchase, agreements.link, agreements.list, cases.advance, cases.back, cases.exit, cases.hold
+  - calls: agreements.approvePurchase, agreements.delete, agreements.link, agreements.list, cases.advance, cases.back, cases.exit, cases.hold
 - `client/src/Pages/Agreements.tsx` — «توافق‌ها» — exports: Agreements
 - `client/src/Pages/Appearance.tsx` — Settings → «ظاهر» — exports: Appearance
   - calls: appearance.brand, identity.font, identity.fontRemove, identity.logoRemove, identity.name
@@ -33,7 +37,7 @@
 - `client/src/Pages/Catalog.tsx` — What suppliers offer — exports: Catalog
   - calls: offerings.create
 - `client/src/Pages/Categories.tsx` — Settings → «دسته‌بندی‌ها» — exports: Categories
-  - calls: categories.active, categories.add
+  - calls: categories.active, categories.add, categories.units
 - `client/src/Pages/ContractLibrary.tsx` — Settings → «قراردادها» — exports: ContractLibrary
   - calls: library.clause, library.clauseVersion, library.decide, library.template
 - `client/src/Pages/Currencies.tsx` — Settings → «واحدهای پول» — exports: Currencies
@@ -49,7 +53,7 @@
   - calls: auth.login
 - `client/src/Pages/MonthlyReport.tsx` — The monthly report of a case (Persian calendar month) — exports: MonthlyReport
 - `client/src/Pages/NeedShow.tsx` — One need — exports: NeedShow
-  - calls: agreements.create, documents.download, needs.ask, needs.drop, needs.send, offers.respond, offers.reviewPrice, offers.withdraw
+  - calls: agreements.create, documents.download, needs.ask, needs.delete, needs.drop, needs.send, offers.respond, offers.reviewPrice, offers.withdraw
 - `client/src/Pages/Needs.tsx` — «نیازها» — exports: NeedRow, Needs, NewNeed
   - calls: needs.create
 - `client/src/Pages/NotFound.tsx` — The page for an address that does not exist or is not yours — exports: NotFound
@@ -84,7 +88,7 @@
 - `client/src/Pages/case/ContractBuilder.tsx` — The contract builder — exports: ContractBuilder
   - calls: contracts.amend, contracts.builder, contracts.draft, contracts.preview
 - `client/src/Pages/case/ContractPanel.tsx` — The contract tab — exports: ContractPanel
-  - calls: contracts.legal, contracts.register, contracts.sign
+  - calls: contracts.amendDecide, contracts.legal, contracts.register, contracts.sign
 - `client/src/Pages/case/DealPanel.tsx` — The deal tab — exports: Leg, ContractChoices, DealData, useDeal, DealPanel
   - calls: assets.list, deals.addLeg, deals.balance, deals.committee, deals.create, deals.forCase, deals.guarantee, deals.lockAssets, deals.removeLeg, deals.valuation, guarantees.release, intermediary.full, intermediary.guarantee, legs.fxSettle
 - `client/src/Pages/case/ObligationsPanel.tsx` — The obligations tab of a case — exports: ObligationsPanel

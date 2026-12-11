@@ -13,7 +13,7 @@
  * Never: rewrites a signed contract; lets a contract exist for an unapproved deal; signs an amendment a party has not accepted.
  */
 import { postReferrerCommission } from '../ledger/commission.ts';
-import { audit, requirePerm, nowIso, today, type Actor, type Deps } from '../context.ts';
+import { audit, canActForParty, requirePerm, nowIso, today, type Actor, type Deps } from '../context.ts';
 import { ensure, Forbidden, NotFound } from '../../lib/errors.ts';
 import { randomBytes } from 'node:crypto';
 import { sha256 } from '../../lib/crypto.ts';
@@ -259,9 +259,9 @@ export async function draftContract(deps: Deps, actor: Actor, dealId: number, ch
     });
 }
 
-/** Signs a draft: a different person from the drafter; commits the asset shares in the same transaction. */
+/** Records that both sides signed a draft (legal or the case expert), a different person from the drafter; commits the asset shares in the same transaction. */
 export async function signContract(deps: Deps, actor: Actor, contractId: number): Promise<void> {
-  requirePerm(actor, 'contracts.write');
+  if (!canActForParty(actor)) throw new Forbidden();
   await deps.db.tx(async () => {
         const k = await getContract(deps, contractId);
         ensure(k.status === 'draft', 'فقط پیش‌نویس امضا می‌شود.', 'form');
@@ -328,8 +328,15 @@ async function contractParties(deps: Deps, contractId: number): Promise<{ id: nu
 }
 
 async function partiesYetToAccept(deps: Deps, contractId: number): Promise<string[]> {
-  const ok = new Set((await deps.db.q.selectFrom('contract_acceptances').select('party_id').where('contract_id', '=', contractId).where('decision', '=', 'accept').execute()).map((r) => r.party_id));
-  return (await contractParties(deps, contractId)).filter((p) => !ok.has(p.id)).map((p) => p.name);
+  return (await partiesYetToDecide(deps, contractId, true)).map((p) => p.name);
+}
+
+/** The parties who have not accepted an amendment yet (or, with `acceptedOnly` false, have not answered at all). */
+async function partiesYetToDecide(deps: Deps, contractId: number, acceptedOnly = false): Promise<{ id: number; name: string }[]> {
+  let q = deps.db.q.selectFrom('contract_acceptances').select('party_id').where('contract_id', '=', contractId);
+  if (acceptedOnly) q = q.where('decision', '=', 'accept');
+  const done = new Set((await q.execute()).map((r) => r.party_id));
+  return (await contractParties(deps, contractId)).filter((p) => !done.has(p.id));
 }
 
 /** Legal review of a text with a special clause, by someone other than the drafter. */
@@ -347,21 +354,27 @@ export async function legalReview(deps: Deps, actor: Actor, contractId: number):
   });
 }
 
-/** A party accepts or rejects an amendment of its own case (portal). */
-export async function decideAmendment(deps: Deps, actor: Actor, contractId: number, accept: boolean, reason?: string): Promise<void> {
-  if (actor.kind !== 'party' || !actor.partyId) throw new Forbidden();
+/**
+ * A party accepts or rejects an amendment of its own case: from its portal, or recorded by legal or the case expert after a call or a
+ * meeting (then `partyId` names the party; decision 0039).
+ */
+export async function decideAmendment(deps: Deps, actor: Actor, contractId: number, accept: boolean, reason?: string, onBehalfOf?: number): Promise<void> {
+  const staff = actor.kind === 'staff';
+  if (staff) { if (!canActForParty(actor)) throw new Forbidden(); ensure(onBehalfOf, 'بنویسید پاسخ کدام طرف است.', 'partyId'); }
+  else if (actor.kind !== 'party' || !actor.partyId) throw new Forbidden();
+  const partyId: number = staff ? Number(onBehalfOf) : actor.partyId!;
   await deps.db.tx(async () => {
     const k = await deps.db.q.selectFrom('contracts').select(['id', 'status', 'previous_id', 'deal_id']).where('id', '=', contractId).executeTakeFirst();
-    const mine = k ? (await contractParties(deps, k.id)).some((p) => p.id === actor.partyId) : false;
+    const mine = k ? (await contractParties(deps, k.id)).some((p) => p.id === partyId) : false;
     if (!k || !mine || !k.previous_id) throw new NotFound('الحاقیه پیدا نشد.');
     ensure(k.status === 'draft', 'این الحاقیه دیگر منتظر تصمیم نیست.', 'form');
     ensure(accept || reason?.trim(), 'دلیل نپذیرفتن را بنویسید.', 'reason');
-    const old = await deps.db.q.selectFrom('contract_acceptances').select('decision').where('contract_id', '=', k.id).where('party_id', '=', actor.partyId!).executeTakeFirst();
-    ensure(!old, 'شما قبلاً تصمیم گرفته‌اید.', 'form');
-    await deps.db.q.insertInto('contract_acceptances').values({ contract_id: k.id, party_id: actor.partyId!, decision: accept ? 'accept' : 'reject', reason: reason?.trim() || null, user_id: actor.userId, at: nowIso(deps) }).execute();
+    const old = await deps.db.q.selectFrom('contract_acceptances').select('decision').where('contract_id', '=', k.id).where('party_id', '=', partyId).executeTakeFirst();
+    ensure(!old, staff ? 'پاسخ این طرف قبلاً ثبت شده است.' : 'شما قبلاً تصمیم گرفته‌اید.', 'form');
+    await deps.db.q.insertInto('contract_acceptances').values({ contract_id: k.id, party_id: partyId, decision: accept ? 'accept' : 'reject', reason: reason?.trim() || null, user_id: actor.userId, at: nowIso(deps) }).execute();
     const d = await getDeal(deps, k.deal_id);
-    const name = (await deps.db.q.selectFrom('parties').select('name').where('id', '=', actor.partyId!).executeTakeFirstOrThrow()).name;
-    await caseEvent(deps, actor, d.case_id, 'contract', accept ? `${name} الحاقیه را پذیرفت.` : `${name} الحاقیه را نپذیرفت: ${reason!.trim()}`);
+    const name = (await deps.db.q.selectFrom('parties').select('name').where('id', '=', partyId).executeTakeFirstOrThrow()).name;
+    await caseEvent(deps, actor, d.case_id, 'contract', `${accept ? `${name} الحاقیه را پذیرفت` : `${name} الحاقیه را نپذیرفت: ${reason!.trim()}`}${staff ? ` (ثبت ${actor.name})` : ''}.`);
     await alert(deps, { role: 'legal' }, accept ? 'الحاقیه پذیرفته شد' : 'الحاقیه رد شد', `${name} — پرونده ${(await getCaseRow(deps, d.case_id)).number}`, `/agreements/${d.case_id}?tab=contract`, `amend-decide:${k.id}:${actor.partyId}`);
   });
 }
@@ -412,8 +425,9 @@ export async function contractsOfDeal(deps: Deps, dealId: number) {
   const out = [];
   for (const r of rows) {
     const waiting = r.previousId && r.status === 'draft' ? await partiesYetToAccept(deps, r.id) : [];
+    const unanswered = r.previousId && r.status === 'draft' ? await partiesYetToDecide(deps, r.id) : [];
     out.push({ ...r, needsLegal: !!r.needsLegal, choices: r.choices ? JSON.parse(r.choices) as ContractChoices : null,
-      acceptances: acc.filter((a) => a.contract_id === r.id).map((a) => ({ name: a.name, decision: a.decision, reason: a.reason })), waitingFor: waiting });
+      acceptances: acc.filter((a) => a.contract_id === r.id).map((a) => ({ name: a.name, decision: a.decision, reason: a.reason })), waitingFor: waiting, unanswered });
   }
   return out;
 }

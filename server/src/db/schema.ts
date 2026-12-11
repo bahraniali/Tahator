@@ -5,6 +5,8 @@
 
 import type { ColumnType } from "kysely";
 
+export type Decimal = ColumnType<string, number | string>;
+
 export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
@@ -433,11 +435,13 @@ export interface Needs {
   note: Generated<string | null>;
   owner_user_id: Generated<number | null>;
   project_id: Generated<number | null>;
+  qty: Generated<Decimal | null>;
   quantity: Generated<string | null>;
   request_id: Generated<number | null>;
   status: Generated<string>;
   status_reason: Generated<string | null>;
   title: string;
+  unit: Generated<string | null>;
   updated_at: string;
 }
 
@@ -586,6 +590,12 @@ export interface Parties {
   notes: Generated<string | null>;
   phone: Generated<string | null>;
   referrer_party_id: Generated<number | null>;
+  regions: Generated<string | null>;
+}
+
+export interface PartyCategories {
+  category_id: number;
+  party_id: number;
 }
 
 export interface PartyContacts {
@@ -834,6 +844,7 @@ export interface DB {
   offerings: Offerings;
   offers: Offers;
   parties: Parties;
+  party_categories: PartyCategories;
   party_contacts: PartyContacts;
   party_roles: PartyRoles;
   party_scores: PartyScores;

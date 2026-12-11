@@ -114,16 +114,29 @@ try {
   record('کارشناس: طرف تازه از داخل فرم نیاز', b.taps(), 'سازنده → طرف تازه → نام و نقش → ذخیره؛ همان طرف انتخاب می‌شود');
   b.reset();
   await choose(b.page, b.page.locator('#nn-builder'), 'ساختمان‌سازی سپیدار');
-  await b.page.fill('#nn-title', 'نمای سنگی ۸۰۰ متر');
+  // saving without an item says why, on the form, in view (0039)
+  await b.page.getByRole('dialog', { name: 'نیاز تازه' }).getByRole('button', { name: 'ثبت' }).click();
+  await b.page.getByRole('dialog', { name: 'نیاز تازه' }).getByRole('alert').filter({ hasText: 'سایر' }).first().waitFor();
+  // the need is an item of the goods-and-services table; its title is made from it; the amount is in the item's unit; both ways of paying
+  await b.tap(b.page.locator('#nn-item'));
+  await b.tap(b.page.locator('dialog[open]').getByRole('option', { name: /^تأسیسات مکانیکی/ }));
+  await b.tap(b.page.locator('dialog[open]').getByRole('option', { name: 'موتورخانه', exact: true }));
+  await b.page.fill('#nn-spec', 'برج سپیدار');
+  await b.page.getByText('عنوان: موتورخانه برج سپیدار').waitFor();
+  await b.tap(b.page.locator('#nn-modes [data-value="cash"]'));
+  await b.page.fill('#nn-qty', '1');
   await check(b.page, '02c-new-need');
   await b.tap(b.page.getByRole('dialog', { name: 'نیاز تازه' }).getByRole('button', { name: 'ثبت' }));
   await b.page.waitForURL(/\/needs\/\d+/);
   await b.page.getByText('از تأمین‌کننده قیمت بخواهید').first().waitFor(); // the need's one next step
   await b.tap(b.page.getByRole('button', { name: 'قیمت بخواهید' }).first());
-  await b.page.getByRole('checkbox', { name: /تأسیسات پارس/ }).check();
-  await b.tap(b.page.getByRole('dialog', { name: 'از چه کسانی قیمت بخواهیم؟' }).getByRole('button', { name: 'فرستادن' }));
+  // only the suppliers that fit (scope and city) are suggested, with why; any other is found by search
+  await b.page.locator('[data-suggest]').first().waitFor();
+  await check(b.page, '03a-ask-suggested');
+  await b.tap(b.page.getByRole('checkbox', { name: /تأسیسات پارس/ }));
+  await b.tap(b.page.getByRole('dialog', { name: 'از چه کسانی قیمت بخواهیم؟' }).getByRole('button', { name: /^فرستادن/ }));
   await b.page.getByText('منتظر پیشنهاد تأمین‌کننده').first().waitFor();
-  record('کارشناس: نیاز تازه و قیمت‌خواهی از تأمین‌کننده', b.taps(), 'نیاز تازه → سازنده و عنوان → ثبت → قیمت بخواهید → تأمین‌کننده → فرستادن');
+  record('کارشناس: نیاز تازه و قیمت‌خواهی از تأمین‌کننده', b.taps(), 'نیاز تازه → سازنده، قلم از فهرست، مشخصات، پرداخت، مقدار → ثبت → قیمت بخواهید → پیشنهاد ما → فرستادن');
   await check(b.page, '03-need-asked');
   const needUrl = b.page.url();
 
@@ -388,11 +401,11 @@ try {
   await a.page.waitForTimeout(300);
   await a.page.goto(`${base}/catalog`);
   await a.page.getByRole('button', { name: /تازه/ }).first().click();
-  await a.page.locator('[data-picker="category"]').click();
+  await a.page.locator('[data-picker="category"]:visible').click();
   await a.page.locator('dialog[open]').getByRole('option', { name: /آهن‌آلات/ }).click();
   await check(a.page, '29-category-picker');
   await a.page.locator('dialog[open]').getByRole('option', { name: 'میلگرد', exact: true }).click();
-  await a.page.locator('[data-picker="category"]', { hasText: 'آهن‌آلات › میلگرد' }).waitFor();
+  await a.page.locator('[data-picker="category"]:visible', { hasText: 'آهن‌آلات › میلگرد' }).waitFor();
   // manual dispute from a phone call: «+ جدید» → «اختلاف» → case → obligation → against → channel and text → its own page
   await a.page.goto(`${base}/`);
   await a.page.getByRole('button', { name: 'جدید' }).first().click();
@@ -455,7 +468,7 @@ try {
   // the builder's brokerage contract is signed on its party page; then the name shows and the expert makes the agreement in one tap
   s.reset();
   await s.page.goto(`${base}/portal`);
-  await s.tap(s.page.locator('li').filter({ hasText: 'نمای سنگی ۸۰۰ متر' }).getByRole('button', { name: 'دادن قیمت' }));
+  await s.tap(s.page.locator('li').filter({ hasText: 'موتورخانه برج سپیدار' }).getByRole('button', { name: 'دادن قیمت' }));
   await s.page.getByLabel('مبلغ کالا').fill('5000000000');
   await s.page.getByLabel('چند درصد با ملک (تهاتر)').fill('100');
   await s.page.getByLabel('مدت تحویل (روز)').fill('45');
@@ -466,6 +479,9 @@ try {
   await check(s.page, '40-supplier-priced');
   b.reset();
   await b.page.goto(needUrl);
+  // the offer's actions: the next step on top, price review grouped, «نسخهٔ تازه» and «پس گرفتن» quiet at the bottom (0039)
+  await b.page.locator('[data-offer-more]').first().waitFor();
+  await check(b.page, '40b-offer-actions');
   await b.tap(b.page.getByRole('button', { name: /^فرستادن .* پیشنهاد برای سازنده/ }));
   await b.page.getByText('منتظر پاسخ سازنده').first().waitFor();
   record('کارشناس: فرستادن پیشنهاد برای سازنده', b.taps(), 'یک لمس روی «کار بعدی»');
@@ -484,13 +500,13 @@ try {
   await b.page.getByRole('dialog', { name: 'قرارداد کارگزاری' }).getByRole('button', { name: 'ثبت' }).click();
   await b.page.getByText('منتظر امضا').first().waitFor();
   const partyUrl = b.page.url();
-  const lg = await session('legal1');
-  await lg.page.goto(partyUrl);
-  await lg.tap(lg.page.getByRole('button', { name: 'ثبت امضا' }));
-  await lg.page.locator('#ms-file:visible').setInputFiles({ name: 'mandate.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 signed mandate') });
-  await lg.tap(lg.page.getByRole('dialog', { name: 'ثبت امضای قرارداد کارگزاری' }).getByRole('button', { name: 'ثبت امضا' }));
-  await lg.page.getByText('امضا شد', { exact: true }).waitFor();
-  await check(lg.page, '42-mandate-signed');
+  // the expert who drafted it records the builder's signature with the signed scan (the builder signed in person; 0039)
+  void partyUrl;
+  await b.tap(b.page.getByRole('button', { name: 'ثبت امضای طرف' }));
+  await b.page.locator('#ms-file:visible').setInputFiles({ name: 'mandate.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 signed mandate') });
+  await b.tap(b.page.getByRole('dialog', { name: 'ثبت امضای قرارداد کارگزاری' }).getByRole('button', { name: 'ثبت امضا' }));
+  await b.page.getByText('امضا شد', { exact: true }).waitFor();
+  await check(b.page, '42-mandate-signed');
   await bu2.page.reload();
   await bu2.page.locator('text=تأسیسات پارس >> visible=true').first().waitFor();
   b.reset();

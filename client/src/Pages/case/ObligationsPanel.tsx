@@ -48,7 +48,7 @@ export function ObligationsPanel(props: { c: CaseRef; onChange: () => void }) {
       <ul className="space-y-2">
         {list.map((o) => (
           <ObligationCard key={o.id} o={o} myName={me.name} onChange={reload}
-            canSend={can(me, 'evidence.write') && props.c.status === 'active'} canReview={can(me, 'obligations.review') && reviewer(o)} canDispute={can(me, 'disputes.write') && props.c.status === 'active'} canReport={can(me, 'evidence.write') && props.c.status === 'active'} />
+            canSend={(can(me, 'evidence.write') || can(me, 'deals.write')) && props.c.status === 'active'} canReview={can(me, 'obligations.review') && reviewer(o)} canDispute={can(me, 'disputes.write') && props.c.status === 'active'} canReport={can(me, 'evidence.write') && props.c.status === 'active'} />
         ))}
       </ul>
     </div>

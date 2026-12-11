@@ -8,10 +8,11 @@
 import { useState } from 'react';
 import { href, post } from '../lib/api.ts';
 import { Link, navigate } from '../lib/router.tsx';
-import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, MetaRow, Money, PageHeader, Skeleton, StatusPill, useForm, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Card, Dialog, Empty, ErrorBox, FormError, MetaRow, Money, PageHeader, Skeleton, StatusPill, useForm, useToast } from '../Components/ui.tsx';
 import { InlineReason } from '../Components/InlineReason.tsx';
-import { PartyPicker } from '../Components/QuickCreate.tsx';
+import { Icon } from '../lib/icons.tsx';
 import { OfferDialog } from '../Components/OfferDialog.tsx';
+import { SupplierChooser, type SupplierFit } from '../Components/SupplierSuggest.tsx';
 import { can, useMe } from '../main.tsx';
 import { NAV_LABEL, NEED_MODE_LABEL, NEED_STATUS_LABEL, OFFER_RESPONSE_LABEL, OFFER_SOURCE_LABEL, PRICE_REVIEW_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
@@ -28,7 +29,7 @@ interface NeedData {
     builderPartyId: number; builderName: string; projectId: number | null; projectName: string | null; ownerName: string | null; agreementId: number | null; agreementNumber: string | null;
     step: string; stepLabel: string; unsent: number; liked: number;
   };
-  offers: Offer[]; asked: { supplierPartyId: number; supplierName: string; sentAt: string }[]; suggested: { id: number; name: string; fit: boolean }[]; builderMandateSigned: boolean;
+  offers: Offer[]; asked: { supplierPartyId: number; supplierName: string; sentAt: string }[]; suggested: SupplierFit[]; builderMandateSigned: boolean;
 }
 
 const total = (o: Offer) => o.goodsRials + o.servicesRials;
@@ -63,7 +64,7 @@ export function NeedShow() {
       {!q.data.builderMandateSigned && n.status === 'open' && (
         <p className="rounded-ctl bg-warn-soft p-3 text-sm text-warn">قرارداد کارگزاری سازنده هنوز امضا نشده؛ سازنده پیشنهادها را بی‌نام می‌بیند. <Link to={`/parties/${n.builderPartyId}`} className="underline">پروندهٔ سازنده</Link></p>
       )}
-      <Card title={`پیشنهادها (${bySupplier.size.toLocaleString('fa-IR')})`} actions={open && write ? <Button variant="secondary" onClick={() => setOfferFor({ revise: false })}>ثبت پیشنهاد</Button> : undefined}>
+      <Card title={`پیشنهادها (${bySupplier.size.toLocaleString('fa-IR')})`} actions={open && write ? <Button variant="secondary" icon="add" className="whitespace-nowrap" onClick={() => setOfferFor({ revise: false })}>ثبت پیشنهاد</Button> : undefined}>
         {bySupplier.size === 0 ? <Empty icon="prices" title="هنوز پیشنهادی نیست" text={asked.length ? 'منتظر قیمت تأمین‌کننده‌ها هستیم؛ پیشنهاد تلفنی را هم می‌شود همین‌جا ثبت کرد.' : 'اول از چند تأمین‌کننده قیمت بخواهید.'} /> : (
           <ul className="space-y-3">
             {[...bySupplier.values()].map((list) => <SupplierOffers key={list[0]!.supplierPartyId} list={list} open={open} write={write}
@@ -71,7 +72,7 @@ export function NeedShow() {
           </ul>
         )}
       </Card>
-      <Card title={`از چه کسانی قیمت خواستیم (${asked.length.toLocaleString('fa-IR')})`} actions={open && write ? <Button variant="secondary" onClick={() => setAsking(true)}>قیمت بخواهید</Button> : undefined}>
+      <Card title={`از چه کسانی قیمت خواستیم (${asked.length.toLocaleString('fa-IR')})`} actions={open && write ? <Button variant="secondary" icon="ask" className="whitespace-nowrap" onClick={() => setAsking(true)}>قیمت بخواهید</Button> : undefined}>
         {asked.length === 0 ? <p className="text-sm text-muted">هنوز از کسی قیمت نخواسته‌اید.</p> : (
           <ul className="divide-y divide-line text-sm">{asked.map((a) => (
             <li key={a.supplierPartyId} className="flex min-h-11 items-center justify-between gap-2">
@@ -80,10 +81,12 @@ export function NeedShow() {
             </li>))}</ul>
         )}
       </Card>
-      {open && write && <DropNeed id={n.id} title={n.title} onChange={q.reload} />}
+      {open && write && <NeedEnd id={n.id} title={n.title} onChange={q.reload} />}
       {n.status === 'dropped' && <p className="text-sm text-muted">{NEED_STATUS_LABEL.dropped}{n.statusReason ? `: ${n.statusReason}` : ''}</p>}
-      <AskDialog open={asking} needId={n.id} suggested={q.data.suggested} onClose={() => setAsking(false)} onDone={() => { setAsking(false); q.reload(); }} />
-      {offerFor && <OfferDialog needId={n.id} supplierPartyId={offerFor.supplierPartyId} revise={offerFor.revise} exclude={[n.builderPartyId]}
+      <AskDialog open={asking} needId={n.id} suggested={q.data.suggested} exclude={[n.builderPartyId, ...asked.map((a) => a.supplierPartyId)]} onClose={() => setAsking(false)} onDone={() => { setAsking(false); q.reload(); }} />
+      {offerFor && <OfferDialog needId={n.id} supplierPartyId={offerFor.supplierPartyId} revise={offerFor.revise} exclude={[n.builderPartyId, ...bySupplier.keys()]}
+        suggested={[...asked.filter((a) => !bySupplier.has(a.supplierPartyId)).map((a): SupplierFit => ({ id: a.supplierPartyId, name: a.supplierName, fit: 'item', place: 'unknown', score: null, tier: null, reasons: [{ kind: 'item', text: 'از او قیمت خواسته‌ایم' }] })),
+          ...q.data.suggested].slice(0, 3)}
         onClose={() => setOfferFor(null)} onDone={() => { setOfferFor(null); q.reload(); }} />}
     </div>
   );
@@ -100,16 +103,16 @@ function NextStep(props: { d: NeedData; write: boolean; onAsk: () => void; onOff
   let action = null;
   if (n.agreementId) action = <Link to={`/agreements/${n.agreementId}`} className="font-medium text-brand">دیدن توافق <bdi className="num">{n.agreementNumber}</bdi></Link>;
   else if (!props.write || n.status !== 'open') action = null;
-  else if (n.step === 'ask') action = <Button onClick={props.onAsk}>قیمت بخواهید</Button>;
-  else if (n.step === 'waiting_offers') action = <Button variant="secondary" onClick={props.onOffer}>ثبت پیشنهاد رسیده</Button>;
-  else if (n.step === 'send') action = <Button busy={busy} onClick={() => run(async () => { await post('needs.send', { id: n.id }, { offerIds: unsent.map((o) => o.id) }); props.onChange(); })}>فرستادن {unsent.length.toLocaleString('fa-IR')} پیشنهاد برای سازنده</Button>;
+  else if (n.step === 'ask') action = <Button icon="ask" onClick={props.onAsk}>قیمت بخواهید</Button>;
+  else if (n.step === 'waiting_offers') action = <Button variant="secondary" icon="add" onClick={props.onOffer}>ثبت پیشنهاد رسیده</Button>;
+  else if (n.step === 'send') action = <Button icon="send" busy={busy} onClick={() => run(async () => { await post('needs.send', { id: n.id }, { offerIds: unsent.map((o) => o.id) }); props.onChange(); })}>فرستادن {unsent.length.toLocaleString('fa-IR')} پیشنهاد برای سازنده</Button>;
   else if (n.step === 'agree') action = (
     <div className="flex flex-wrap gap-2">{liked.map((o) => (
-      <Button key={o.id} busy={busy} onClick={() => run(async () => { const r = await post<{ id: number }>('agreements.create', {}, { offerIds: [o.id] }); navigate(`/agreements/${r.id}`); })}>
+      <Button key={o.id} icon="agreement" busy={busy} onClick={() => run(async () => { const r = await post<{ id: number }>('agreements.create', {}, { offerIds: [o.id] }); navigate(`/agreements/${r.id}`); })}>
         ساختن توافق با {o.supplierName}
       </Button>))}</div>
   );
-  else if (n.step === 'declined') action = <Button variant="secondary" onClick={props.onAsk}>از تأمین‌کنندهٔ دیگر قیمت بخواهید</Button>;
+  else if (n.step === 'declined') action = <Button variant="secondary" icon="ask" onClick={props.onAsk}>از تأمین‌کنندهٔ دیگر قیمت بخواهید</Button>;
   return (
     <Card>
       <p className="mb-2 flex flex-wrap items-center gap-2"><span className="text-sm text-muted">کار بعدی:</span><span className="font-semibold">{n.stepLabel}</span></p>
@@ -169,15 +172,32 @@ function CurrentOffer(props: { o: Offer; open: boolean; write: boolean; onRevise
         {o.builderResponse && <Badge tone={o.builderResponse === 'liked' ? 'ok' : 'bad'}>{OFFER_RESPONSE_LABEL[o.builderResponse]}{o.builderNote ? `: ${o.builderNote}` : ''}</Badge>}
         {o.documentId && <a className="flex min-h-11 items-center text-sm text-brand underline" href={href('documents.download', { id: o.documentId })} target="_blank" rel="noopener">فایل پیشنهاد</a>}
       </div>
-      {props.open && (
-        <div className="flex flex-wrap gap-2">
-          {can(me, 'prices.write') && !o.priceReview && (['fair', 'high', 'low'] as const).map((v) => <Button key={v} variant="ghost" busy={busy} onClick={() => review(v)}>{PRICE_REVIEW_LABEL[v]}</Button>)}
-          {props.write && o.sentAt && !o.builderResponse && <>
-            <Button variant="secondary" busy={busy} onClick={() => run(async () => { await post('offers.respond', { id: o.id }, { response: 'liked' }); })}>سازنده پسندید</Button>
-            <Button variant="ghost" onClick={() => setAsk('declined')}>سازنده نپسندید</Button>
-          </>}
-          {props.write && <Button variant="ghost" onClick={props.onRevise}>نسخهٔ تازه</Button>}
-          {props.write && <Button variant="ghost" onClick={() => setAsk('withdraw')}>پس گرفتن</Button>}
+      {props.open && can(me, 'prices.write') && !o.priceReview && (
+        <div className="rounded-ctl bg-sunken p-2" data-offer-review>
+          <p className="mb-1.5 text-xs font-medium text-muted">نظر مالی دربارهٔ قیمت</p>
+          <div role="group" aria-label="نظر مالی دربارهٔ قیمت" className="grid grid-cols-3 gap-1.5">
+            {([['fair', 'مناسب', 'priceFair'], ['high', 'گران', 'priceHigh'], ['low', 'ارزان', 'priceLow']] as const).map(([v, label, icon]) => (
+              <button key={v} type="button" disabled={busy} onClick={() => review(v)} title={PRICE_REVIEW_LABEL[v]}
+                className="press flex min-h-11 items-center justify-center gap-1.5 rounded-ctl border border-line bg-surface text-sm font-semibold text-ink disabled:opacity-60">
+                <Icon of={icon} />{label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {props.open && props.write && o.sentAt && !o.builderResponse && (
+        <div className="space-y-1.5" data-offer-response>
+          <p className="text-xs font-medium text-muted">پاسخ سازنده (اگر تلفنی یا حضوری گفت، همین‌جا ثبت کنید)</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button icon="liked" busy={busy} onClick={() => run(async () => { await post('offers.respond', { id: o.id }, { response: 'liked' }); })}>پسندید</Button>
+            <Button icon="declined" variant="secondary" onClick={() => setAsk('declined')}>نپسندید</Button>
+          </div>
+        </div>
+      )}
+      {props.open && props.write && (
+        <div className="flex flex-wrap items-center gap-1 border-t border-line pt-2" data-offer-more>
+          <Button variant="quiet" icon="newVersion" onClick={props.onRevise}>نسخهٔ تازه</Button>
+          <Button variant="quiet" icon="withdraw" className="hover:!text-bad" onClick={() => setAsk('withdraw')}>پس گرفتن</Button>
         </div>
       )}
       {ask && <InlineReason label={ask === 'withdraw' ? 'چرا پس گرفته شد؟' : 'سازنده چه گفت؟'} busy={busy} onCancel={() => setAsk(null)}
@@ -187,37 +207,61 @@ function CurrentOffer(props: { o: Offer; open: boolean; write: boolean; onRevise
   );
 }
 
-/** Ask suppliers for a price: the ones who sell this category first; a new supplier can be added from the picker. */
-function AskDialog(props: { open: boolean; needId: number; suggested: { id: number; name: string; fit: boolean }[]; onClose: () => void; onDone: () => void }) {
-  const f = useForm({ picked: [] as number[], other: '' });
-  const toggle = (id: number) => f.set('picked', f.values.picked.includes(id) ? f.values.picked.filter((x) => x !== id) : [...f.values.picked, id]);
+/** Ask suppliers for a price: the three that fit the need best (scope, area, score), any other by search or «+ طرف تازه». */
+function AskDialog(props: { open: boolean; needId: number; suggested: SupplierFit[]; exclude: number[]; onClose: () => void; onDone: () => void }) {
+  const f = useForm({ picked: [] as number[] });
   return (
     <Dialog open={props.open} onClose={props.onClose} title="از چه کسانی قیمت بخواهیم؟">
       <form className="space-y-3" onSubmit={f.submit(async (v, key) => {
-        const ids = [...v.picked, ...(Number(v.other) ? [Number(v.other)] : [])];
-        await post('needs.ask', { id: props.needId }, { supplierPartyIds: ids }, key); f.reset(); props.onDone();
+        await post('needs.ask', { id: props.needId }, { supplierPartyIds: v.picked }, key); f.reset(); props.onDone();
       })}>
-        {props.suggested.length > 0 && (
-          <ul className="space-y-1">{props.suggested.map((s) => (
-            <li key={s.id}><label className="flex min-h-11 items-center gap-2">
-              <input type="checkbox" className="size-5" checked={f.values.picked.includes(s.id)} onChange={() => toggle(s.id)} />
-              <span>{s.name}</span>{s.fit && <Badge tone="ok">همین دسته را می‌فروشد</Badge>}
-            </label></li>))}</ul>
-        )}
-        <Field label="تأمین‌کنندهٔ دیگر" error={f.errors.supplierPartyIds}>
-          <PartyPicker active={props.open} roles={['supplier', 'service_provider']} exclude={f.values.picked} value={f.values.other} onChange={(v) => f.set('other', v)} placeholder="هیچ" />
-        </Field>
+        <SupplierChooser active={props.open} suggested={props.suggested} exclude={props.exclude} value={f.values.picked} onChange={(x) => f.set('picked', x)} />
+        {f.errors.suppliers && <p className="text-sm text-bad" role="alert">{f.errors.suppliers}</p>}
         <p className="text-xs text-muted">تأمین‌کننده‌ای که حساب درگاه دارد، درخواست را در درگاه خودش می‌بیند و قیمت می‌دهد.</p>
         <FormError message={f.errors.form} />
-        <div className="flex gap-2"><Button type="submit" busy={f.busy} disabled={!f.values.picked.length && !f.values.other}>فرستادن</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
+        <div className="flex gap-2">
+          <Button type="submit" icon="ask" busy={f.busy} disabled={!f.values.picked.length}>
+            {f.values.picked.length ? `فرستادن برای ${f.values.picked.length.toLocaleString('fa-IR')} تأمین‌کننده` : 'یکی را انتخاب کنید'}
+          </Button>
+          <Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button>
+        </div>
       </form>
     </Dialog>
   );
 }
 
-function DropNeed(props: { id: number; title: string; onChange: () => void }) {
+/** Delete the need for good (only the history line on the builder's page stays), or set it aside with undo. */
+function NeedEnd(props: { id: number; title: string; onChange: () => void }) {
+  const [ask, setAsk] = useState<null | 'drop' | 'delete'>(null);
+  const [err, setErr] = useState<string | null>(null);
   const toast = useToast();
-  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const del = async (reason: string) => {
+    setBusy(true); setErr(null);
+    try {
+      await post('needs.delete', { id: props.id }, { reason });
+      toast({ tone: 'ok', text: `«${props.title}» حذف شد؛ در تاریخچهٔ سازنده ثبت ماند.` });
+      navigate('/needs');
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  if (ask === 'drop') return <DropNeed id={props.id} title={props.title} onChange={props.onChange} open onCancel={() => setAsk(null)} />;
+  if (ask === 'delete') return (
+    <div className="space-y-2">
+      <InlineReason label="چرا این نیاز کامل حذف می‌شود؟ (پیشنهادها و درخواست‌های قیمتش هم پاک می‌شوند)" busy={busy} onCancel={() => setAsk(null)} onSubmit={del} />
+      <FormError message={err ?? undefined} />
+    </div>
+  );
+  return (
+    <div className="flex flex-wrap gap-1">
+      <Button variant="quiet" icon="onHold" onClick={() => setAsk('drop')}>کنار گذاشتن</Button>
+      <Button variant="quiet" icon="remove" className="hover:!text-bad" onClick={() => setAsk('delete')}>حذف کامل</Button>
+    </div>
+  );
+}
+
+function DropNeed(props: { id: number; title: string; onChange: () => void; open?: boolean; onCancel?: () => void }) {
+  const toast = useToast();
+  const [ask, setAsk] = useState(!!props.open);
   const [busy, setBusy] = useState(false);
   const drop = async (reason: string) => {
     setBusy(true);
@@ -227,6 +271,6 @@ function DropNeed(props: { id: number; title: string; onChange: () => void }) {
       props.onChange();
     } finally { setBusy(false); setAsk(false); }
   };
-  return ask ? <InlineReason label="چرا کنار می‌رود؟" busy={busy} onCancel={() => setAsk(false)} onSubmit={drop} />
+  return ask ? <InlineReason label="چرا کنار می‌رود؟" busy={busy} onCancel={() => { setAsk(false); props.onCancel?.(); }} onSubmit={drop} />
     : <Button variant="ghost" onClick={() => setAsk(true)}>کنار گذاشتن این نیاز</Button>;
 }

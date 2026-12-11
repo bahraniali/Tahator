@@ -170,8 +170,11 @@ test('the agreement page and «کارهای من» read one work list: whose job
   assert.equal(w.find((r) => r.key === 'contract-sign')!.after, 'تنظیم متن قرارداد');
   const k = await draftContract(d, c.legal1, (await dealOfCase(d, caseId))!.id);
   assert.equal((await agreementDetail(d, c.legal1, caseId)).work.find((r) => r.key === 'contract-sign')!.canAct, false, 'four eyes: the drafter does not sign');
-  assert.equal((await agreementDetail(d, c.legal2, caseId)).work.find((r) => r.key === 'contract-sign')!.mine, true);
-  await signContract(d, c.legal2, k);
+  assert.equal((await agreementDetail(d, c.legal2, caseId)).work.find((r) => r.key === 'contract-sign')!.canAct, true, 'legal may record it');
+  const owner = (await getCaseRow(d, caseId)).owner_user_id;
+  assert.equal(owner, c.broker.userId);
+  assert.equal((await agreementDetail(d, c.broker, caseId)).work.find((r) => r.key === 'contract-sign')!.mine, true, 'recording both sides\' signature is the expert\'s job (0039)');
+  await signContract(d, c.broker, k);
   assert.equal((await getCaseRow(d, caseId)).stage_key, 'contract', 'without a guarantee the barter waits');
   const fin = await agreementDetail(d, c.finance1, caseId);
   assert.equal(fin.next?.row.key, 'guarantee');
