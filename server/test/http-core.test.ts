@@ -55,7 +55,7 @@ test('portal user gets 404 on staff routes; health and up answer', async () => {
     const c = s.client();
     await c.login(await usernameOf(w, portal.userId), 'password-12345');
     assert.equal((await c.call('GET', '/api/parties')).status, 404);
-    assert.equal((await c.call('GET', '/api/board/barter')).status, 404);
+    assert.equal((await c.call('GET', '/api/needs')).status, 404);
     const up = await fetch(`${s.base}/up`);
     assert.equal(up.status, 200);
     assert.ok(up.headers.get('x-app-version'));

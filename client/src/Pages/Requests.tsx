@@ -1,8 +1,9 @@
 /**
- * New requests (from staff or the portal): who wants what, how urgent, and one tap to open a case; matching suggestions per request.
+ * «ورودی»: new requests (from staff or the portal): who wants what, how urgent, and one tap to take it (a builder's need becomes a need;
+ * a supplier's offer of goods is noted); matching suggestions per request (decision 0037).
  *
- * Rules: urgent first; each request shows its source; opening a case moves it off this list.
- * Never: opens two cases for one request (the server refuses; the button turns busy at once).
+ * Rules: urgent first; each request shows its source; taking it moves it off this list.
+ * Never: takes one request twice (the server refuses; the button turns busy at once).
  */
 import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
@@ -33,7 +34,7 @@ export function Requests(props: { status: string }) {
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {q.data && (q.data.length === 0 ? <Empty icon="requests" title="درخواستی نیست" /> : (
         <ul className="space-y-2">
-          {q.data.map((r) => <RequestCard key={r.id} r={r} onMatch={() => setMatchFor(r)} />)}
+          {q.data.map((r) => <RequestCard key={r.id} r={r} open={status === 'new'} onMatch={() => setMatchFor(r)} />)}
         </ul>
       ))}
       <NewRequest open={open} onClose={() => setOpen(false)} onDone={() => { setOpen(false); q.reload(); }} />
@@ -42,14 +43,14 @@ export function Requests(props: { status: string }) {
   );
 }
 
-function RequestCard(props: { r: Req; onMatch: () => void }) {
+function RequestCard(props: { r: Req; open: boolean; onMatch: () => void }) {
   const { r } = props;
   const me = useMe();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const openCase = async () => {
+  const take = async () => {
     setBusy(true); setErr(null);
-    try { const x = await post<{ id: number }>('requests.openCase', { id: r.id }, {}); navigate(`/cases/${x.id}`); } catch (e) { setErr((e as Error).message); setBusy(false); }
+    try { const x = await post<{ needId: number | null }>('requests.take', { id: r.id }, {}); navigate(x.needId ? `/needs/${x.needId}` : '/requests'); } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
   return (
     <li className="rounded-card border border-line bg-surface p-3">
@@ -72,8 +73,7 @@ function RequestCard(props: { r: Req; onMatch: () => void }) {
       ]} />
       {err && <p className="mt-2 text-sm text-bad">{err}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
-        {r.caseId ? <Button variant="secondary" onClick={() => navigate(`/cases/${r.caseId}`)}>پرونده</Button>
-          : can(me, 'cases.write') && <Button busy={busy} onClick={openCase}>باز کردن پرونده</Button>}
+        {props.open && can(me, 'offers.write') && <Button busy={busy} onClick={take}>{r.direction === 'offer' ? 'دیده شد' : 'ثبت به‌عنوان نیاز'}</Button>}
         {r.direction !== 'purchase' && <Button variant="ghost" onClick={props.onMatch}>طرف مناسب</Button>}
       </div>
     </li>

@@ -2,8 +2,8 @@
  * Execution and monitoring: obligations built from a contracted deal's legs, evidence (photos with time and place),
  * review by a second person, health colours, staged release of asset shares, retention, and deadline alerts.
  *
- * Rules: entering «اجرا» (phase «پایش») turns every leg into one obligation (goods → delivery approved by the inspector, service → work with
- * 10 % retention, cash → payment approved by finance, asset share → transfer approved by legal at handover);
+ * Rules: entering «اجرا و تحویل» turns every leg into one obligation (goods → delivery approved by the inspector, service → work with
+ * 10 % retention, cash → payment approved by finance, asset share → transfer approved by legal; the agreement moves to settlement once all are accepted);
  * evidence carries a client key, so an offline phone that sends twice records once; the reviewer is never the person who sent the evidence;
  * an accepted obligation posts to the ledger once (ref obligation:<id>) and releases the obligor's asset share in proportion to accepted
  * value minus retention; a paused obligation (in dispute) takes no evidence and no review.
@@ -11,9 +11,9 @@
  */
 import { audit, nowIso, requirePerm, today, type Actor, type Deps, type Role } from '../context.ts';
 import { DomainError, ensure, Forbidden, NotFound } from '../../lib/errors.ts';
-import { assertCaseVisible, autoDone, caseEvent, getCaseRow, onEnterStage, registerGate, type CaseRow } from '../board/cases.ts';
+import { assertCaseVisible, caseEvent, getCaseRow, moveOnIfReady, onEnterStage, registerGate, type CaseRow } from '../board/cases.ts';
 import { registerInboxProvider } from '../board/inbox.ts';
-import { dealIdsForCase, dealOfCase, getDeal, isFractionalParent, legsOf } from '../deals/deals.ts';
+import { dealIdsForCase, dealOfCase, getDeal, legsOf } from '../deals/deals.ts';
 import { balance, postJournal } from '../ledger/ledger.ts';
 import { alert } from '../alerts.ts';
 import { registerScheduler } from '../../worker/worker.ts';
@@ -66,13 +66,11 @@ export async function generateObligations(deps: Deps, actor: Actor | null, dealI
     n++;
   }
   await q.updateTable('deals').set({ status: 'executing' }).where('id', '=', dealId).where('status', 'in', ['approved', 'contracted']).execute();
-  await autoDone(deps, actor, d.case_id, 'execution', 'obligations');
   await caseEvent(deps, actor, d.case_id, 'obligations', `${n.toLocaleString('fa-IR')} تعهد از اقلام قرارداد ساخته شد.`);
   return n;
 }
 
 onEnterStage('execution', async (deps, actor, c) => {
-  if (isFractionalParent(c)) return;
   const d = await dealOfCase(deps, c.id);
   if (d) await generateObligations(deps, actor, d.id);
 });
@@ -185,11 +183,7 @@ export async function afterAccept(deps: Deps, actor: Actor | null, o: Obligation
     }
   }
   await recomputeRelease(deps, d.id);
-  const rest = await count(q.selectFrom('obligations').select((eb) => eb.fn.countAll<number>().as('n')).where('deal_id', '=', d.id).where('kind', '<>', 'transfer').where('state', '<>', 'accepted'));
-  if (rest === 0) await autoDone(deps, actor, d.case_id, 'execution', 'all_done');
-  const transfers = await q.selectFrom('obligations').select([(eb) => eb.fn.countAll<number>().as('n'), sql<number | null>`SUM(state <> 'accepted')`.as('open')])
-    .where('deal_id', '=', d.id).where('kind', '=', 'transfer').executeTakeFirstOrThrow();
-  if (Number(transfers.n) > 0 && !Number(transfers.open)) await autoDone(deps, actor, d.case_id, 'handover', 'transfer');
+  if (actor) await moveOnIfReady(deps, actor, d.case_id, 'execution');
 }
 
 /** Staged release: each holder's provisional share is released in proportion to the value it has delivered and had accepted, minus retention still held. */
@@ -229,7 +223,6 @@ export async function releaseRetention(deps: Deps, actor: Actor, dealId: number)
       total += held;
     }
     await recomputeRelease(deps, dealId);
-    await autoDone(deps, actor, d.case_id, 'settlement', 'retention');
     await caseEvent(deps, actor, d.case_id, 'retention', 'حسن انجام کار آزاد شد.');
     return total;
   });
@@ -315,17 +308,12 @@ async function openOf(deps: Deps, c: CaseRow, transfer: boolean): Promise<{ n: n
 registerGate('execution', async (deps, c) => {
   const r = await openOf(deps, c, false);
   if (r.n < 0) return 'هنوز تعهدی ساخته نشده است.';
+  const t = await openOf(deps, c, true);
   const out: string[] = [];
   if (r.n > 0) out.push(`${r.n.toLocaleString('fa-IR')} تعهد هنوز تأیید نشده است.`);
+  if (t.n > 0) out.push(`${t.n.toLocaleString('fa-IR')} انتقال سند یا سهم هنوز تأیید نشده است.`);
   if (r.disputed > 0) out.push('اختلاف باز دارد.');
   return out.length ? out.join(' ') : null;
-});
-
-registerGate('handover', async (deps, c) => {
-  const r = await openOf(deps, c, true);
-  if (r.n > 0) return `${r.n.toLocaleString('fa-IR')} انتقال سند یا سهم هنوز تأیید نشده است.`;
-  if (r.disputed > 0) return 'اختلاف باز دارد.';
-  return null;
 });
 
 registerInboxProvider(async (deps, actor) => {
@@ -344,7 +332,7 @@ registerInboxProvider(async (deps, actor) => {
   const rows = await deps.db.q.selectFrom('obligations as o').innerJoin('deals as d', 'd.id', 'o.deal_id').innerJoin('cases as c', 'c.id', 'd.case_id').innerJoin('parties as p', 'p.id', 'o.obligor_party_id')
     .select(['o.title', 'o.due_day', 'c.id as case_id', 'c.number', 'p.name as obligor'])
     .where('o.state', 'in', ['open', 'rejected']).where('o.paused', '=', 0).where('o.due_day', '<', t).orderBy('o.due_day').limit(50).execute();
-  return rows.map((o) => ({ kind: 'late', title: `دیرکرد «${o.title}» — ${o.number}`, because: `${o.obligor} از مهلت ${showDay(o.due_day)} گذشته است؛ پیگیری یا اخطار لازم است`, link: `/cases/${o.case_id}?tab=obligations`, dueDay: o.due_day, urgency: 0 }));
+  return rows.map((o) => ({ kind: 'late', title: `دیرکرد «${o.title}» — ${o.number}`, because: `${o.obligor} از مهلت ${showDay(o.due_day)} گذشته است؛ پیگیری یا اخطار لازم است`, link: `/agreements/${o.case_id}?tab=obligations`, dueDay: o.due_day, urgency: 0 }));
 });
 
 /** Daily deadline check: 7, 3 and 1 days before, and once when late. De-duplicated per obligation and kind. */
@@ -362,7 +350,7 @@ export async function obligationAlerts(deps: Deps): Promise<number> {
     const title = kind === 'late' ? 'تعهد از مهلت گذشت' : `${days.toLocaleString('fa-IR')} روز تا مهلت تعهد`;
     const body = `«${o.title}» — مهلت ${showDay(o.due_day)}`;
     await alert(deps, { partyId: o.obligor_party_id }, title, body, `/portal/cases/${o.case_id}`, `due:${o.id}:${kind}`);
-    if (kind === 'late') await alert(deps, { role: 'broker' }, title, body, `/cases/${o.case_id}?tab=obligations`, `due-staff:${o.id}`);
+    if (kind === 'late') await alert(deps, { role: 'broker' }, title, body, `/agreements/${o.case_id}?tab=obligations`, `due-staff:${o.id}`);
     n++;
   }
   return n;

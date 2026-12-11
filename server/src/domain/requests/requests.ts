@@ -1,14 +1,14 @@
 /**
- * Incoming requests (a supplier offering goods, a builder needing them, or a cash purchase) and opening a case from one.
+ * Incoming requests (a supplier offering goods, a builder needing them, or a cash purchase). Taking one turns it into a need
+ * (work/needs.ts takeRequest).
  *
- * Rules: a request from the portal is always for the requesting party; opening a case links the request and marks it in_case.
+ * Rules: a request from the portal is always for the requesting party.
  * Never: lets a party file a request on behalf of another party.
  */
 import type { Actor, Deps } from '../context.ts';
 import { audit, nowIso, requirePerm } from '../context.ts';
-import { ensure, NotFound } from '../../lib/errors.ts';
+import { ensure } from '../../lib/errors.ts';
 import { assertParty } from '../parties/parties.ts';
-import { openCase, type Side } from '../board/cases.ts';
 import { isValidRials } from '../../../../shared/money.ts';
 import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
@@ -51,29 +51,4 @@ export async function listRequests(deps: Deps, actor: Actor, status: 'new' | 'in
     .where('r.status', '=', status)
     .orderBy(sql`CASE r.urgency WHEN 'urgent' THEN 0 WHEN 'soon' THEN 1 ELSE 2 END`).orderBy('r.id')
     .execute();
-}
-
-/**
- * Opens a case from a request; the requester joins on the side that matches the request. A builder's need or a purchase becomes a request
- * case with its first need card (0.4); a builder with exactly one project gets that project.
- */
-export async function openCaseFromRequest(deps: Deps, actor: Actor, requestId: number): Promise<number> {
-  requirePerm(actor, 'cases.write');
-  return deps.db.tx(async () => {
-    const r = await deps.db.q.selectFrom('requests').select(['id', 'party_id', 'direction', 'title', 'status', 'category_id', 'description', 'est_value_rials']).where('id', '=', requestId).forUpdate().executeTakeFirst();
-    if (!r) throw new NotFound('درخواست پیدا نشد.');
-    ensure(r.status === 'new', 'برای این درخواست قبلاً پرونده باز شده است.', 'form');
-    const side: Side = r.direction === 'offer' ? 'supplier' : r.direction === 'need' ? 'builder' : 'buyer';
-    const projects = r.direction === 'need' ? await deps.db.q.selectFrom('projects').select('id').where('builder_party_id', '=', r.party_id).limit(2).execute() : [];
-    const needs = r.direction === 'offer' ? [] : [{
-      title: r.title, mode: r.direction === 'purchase' ? 'cash' as const : 'barter' as const, against: r.direction === 'purchase' ? undefined : 'own_property' as const,
-      categoryId: r.category_id ?? undefined, estValueRials: r.est_value_rials ?? undefined, note: r.description ?? undefined,
-    }];
-    const caseId = await openCase(deps, actor, {
-      kind: r.direction === 'purchase' ? 'purchase' : 'barter', parties: [{ partyId: r.party_id, side }], requestId: r.id, needs,
-      projectId: projects.length === 1 ? projects[0]!.id : undefined, title: r.direction === 'offer' ? r.title : undefined,
-    });
-    await deps.db.q.updateTable('requests').set({ status: 'in_case', case_id: caseId }).where('id', '=', r.id).execute();
-    return caseId;
-  });
 }

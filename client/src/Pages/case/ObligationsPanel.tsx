@@ -9,14 +9,14 @@ import { get, post } from '../../lib/api.ts';
 import { Button, Card, Empty, ErrorBox, Skeleton, StatusPill, useLoad, useToast } from '../../Components/ui.tsx';
 import { ObligationCard, type Obligation } from '../../Components/Obligation.tsx';
 import { can, useMe } from '../../main.tsx';
-import type { CaseData } from '../CaseShow.tsx';
+import type { CaseRef } from './ref.ts';
 import { STATUS_LABEL } from '../../../../shared/glossary.ts';
 import { HealthBar, type Health } from '../../Components/Health.tsx';
 import { Link } from '../../lib/router.tsx';
 
 interface Data { obligations: Obligation[]; summary: { total: number; accepted: number; red: number; yellow: number }; dealId: number | null; dealStatus: string | null; stageKey: string; health?: Health }
 
-export function ObligationsPanel(props: { c: CaseData; onChange: () => void }) {
+export function ObligationsPanel(props: { c: CaseRef; onChange: () => void }) {
   const me = useMe();
   const toast = useToast();
   const q = useLoad(() => get<Data>('obligations.forCase', { id: props.c.id }), [props.c.id]);
@@ -36,7 +36,7 @@ export function ObligationsPanel(props: { c: CaseData; onChange: () => void }) {
   };
   return (
     <div className="space-y-4">
-      <Card actions={<Link to={`/cases/${props.c.id}/report`} className="flex min-h-11 items-center text-sm text-brand">گزارش ماهانه</Link>}>
+      <Card actions={<Link to={`/agreements/${props.c.id}/report`} className="flex min-h-11 items-center text-sm text-brand">گزارش ماهانه</Link>}>
         <HealthBar h={d.health} />
         <div className="flex flex-wrap gap-2 text-sm">
           <StatusPill status="done" label={`${d.summary.accepted.toLocaleString('fa-IR')} از ${d.summary.total.toLocaleString('fa-IR')} انجام شد`} />

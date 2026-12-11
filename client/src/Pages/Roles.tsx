@@ -56,6 +56,44 @@ function CommitteeLimit() {
   );
 }
 
+const FEATURE_TEXT: Record<string, [string, string]> = {
+  liquidity: ['نقدشوندگی', 'بازخرید، انتقال و خرید سهم تأمین‌کننده'],
+  investors: ['سرمایه‌گذاران', 'حساب سرمایه، سقف ریسک و واسطه‌گری مالی'],
+  dispute_ladder: ['نردبان اختلاف', 'پله‌های بعد از ثبت مشکل روی تعهد، با مهلت و جریمه'],
+};
+
+/** Parts of the product the pilot keeps off (decision 0037); turning one on shows its menu and pages again. */
+function Features() {
+  const me = useMe();
+  const toast = useToast();
+  const cur = useLoad(() => get<{ on: string[]; all: string[] }>('settings.features'));
+  const [busy, setBusy] = useState('');
+  if (!cur.data) return null;
+  const flip = async (f: string) => {
+    const next = cur.data!.on.includes(f) ? cur.data!.on.filter((x) => x !== f) : [...cur.data!.on, f];
+    setBusy(f);
+    try { await post('settings.setFeatures', {}, { on: next }); toast({ tone: 'ok', text: 'ثبت شد. صفحه را دوباره باز کنید تا منو عوض شود.' }); cur.reload(); }
+    catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setBusy(''); }
+  };
+  return (
+    <Card title="بخش‌های اضافه">
+      <ul className="divide-y divide-line">
+        {cur.data.all.map((f) => {
+          const on = cur.data!.on.includes(f);
+          return (
+            <li key={f} className="flex min-h-11 items-center gap-2 py-1">
+              <span className="flex-1"><span className="block font-semibold">{FEATURE_TEXT[f]?.[0] ?? f}</span><span className="block text-xs text-muted">{FEATURE_TEXT[f]?.[1]}</span></span>
+              {can(me, 'settings.write')
+                ? <Button variant={on ? 'primary' : 'secondary'} busy={busy === f} onClick={() => flip(f)}>{on ? 'روشن' : 'خاموش'}</Button>
+                : <Badge>{on ? 'روشن' : 'خاموش'}</Badge>}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
 export function Roles() {
   const q = usePageData<Data>();
   const [edit, setEdit] = useState<RoleInfo | 'new' | null>(null);
@@ -67,6 +105,7 @@ export function Roles() {
         <Link to="/users" className="flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-brand"><Icon of="users" /> {NAV_LABEL.users}</Link>
       </>} />
       <CommitteeLimit />
+      <Features />
       {!q.data ? <Skeleton lines={6} /> : (
         <div className="grid gap-3 md:grid-cols-2">
           {q.data.roles.map((r) => <RoleCard key={r.role} r={r} data={q.data!} onEdit={() => setEdit(r)} onChange={q.reload} />)}

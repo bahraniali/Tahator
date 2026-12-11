@@ -6,34 +6,30 @@
   - calls: currencies.list
 - `client/src/Components/Files.tsx` — Files of one record — exports: fileToBase64, Files
   - calls: documents.download, documents.list
-- `client/src/Components/FlowStrip.tsx` — One need card's own flowchart (decision 0036) — exports: Flow, FlowStrip
 - `client/src/Components/Health.tsx` — The health score of a contract as one bar with its number and word («خوب», «نیازمند توجه», «در خطر»), plus late and received counts — exports: Health, HealthBar
 - `client/src/Components/InlineReason.tsx` — A one-line reason asked in place (under the row that needs it), instead of a dialog — exports: InlineReason
-- `client/src/Components/Mandate.tsx` — The builder's brokerage contract on a barter request (decision 0033) — exports: MandateCard
-  - calls: documents.download, mandates.draft, mandates.show, mandates.sign
+- `client/src/Components/Mandate.tsx` — A party's brokerage contract (decisions 0033, 0037) — exports: MandateCard
+  - calls: documents.download, parties.mandate, parties.mandateDraft, parties.mandateSign
 - `client/src/Components/NewMenu.tsx` — «+ جدید» — exports: newItemsFor, NewMenu
 - `client/src/Components/Obligation.tsx` — One obligation as a card, used on the case page, the inspector's page and the portal — exports: Obligation, ObligationCard
   - calls: disputes.open, documents.download, obligations.progress, obligations.received, obligations.review
+- `client/src/Components/OfferDialog.tsx` — The offer form — exports: OfferDialog
 - `client/src/Components/OfferingOptions.tsx` — Options of a catalog item (رنگ، ابعاد، برند…) — exports: OfferingOptions, OptionsFold
   - calls: options.active, options.add, options.list
 - `client/src/Components/QuickCreate.tsx` — Make a party or a project without leaving the form you are in — exports: PartyOpt, NewParty, NewProject, PartyPicker, ProjectPicker
   - calls: parties.create, parties.list, projects.create, projects.list
-- `client/src/Components/RequestParts.tsx` — Parts of a request (decision 0030) — exports: Person, ExpertsPicker, NeedForm, emptyNeed, needBody, NeedFields, RemoveButton
-  - calls: experts.options
 - `client/src/Components/Shell.tsx` — The frame around every page — exports: Brand, BrandMark, Shell
   - calls: auth.logout, nav.counts
 - `client/src/Components/Todos.tsx` — Free tasks on a phone — exports: Todo, TodoList, TodoForm
   - calls: todos.check, todos.create, todos.list, todos.people, todos.state, todos.tick, todos.update
 - `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, triggerCls, Input, Textarea, FieldLabelCtx, CreateOpt, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Ring
+- `client/src/Pages/AgreementShow.tsx` — One agreement — exports: AgreementShow
+  - calls: agreements.approvePurchase, agreements.link, agreements.list, cases.advance, cases.back, cases.exit, cases.hold
+- `client/src/Pages/Agreements.tsx` — «توافق‌ها» — exports: Agreements
 - `client/src/Pages/Appearance.tsx` — Settings → «ظاهر» — exports: Appearance
   - calls: appearance.brand, identity.font, identity.fontRemove, identity.logoRemove, identity.name
 - `client/src/Pages/Bale.tsx` — Settings → «اتصال بله» — exports: Bale
   - calls: bale.start, bale.status, bale.unlink
-- `client/src/Pages/Board.tsx` — The board — exports: Board
-- `client/src/Pages/CaseShow.tsx` — One case — exports: Task, Need, CaseData, CaseShow
-  - calls: cases.addNeed, cases.addParty, cases.advance, cases.back, cases.dealCase, cases.exit, cases.experts, cases.hold, cases.project, cases.type, documents.download, needs.drop, needs.update, tasks.state
-- `client/src/Pages/CaseWizard.tsx` — «پروندهٔ تازه» in three steps on the phone (decision 0036) — exports: CaseWizard
-  - calls: cases.create, projects.list
 - `client/src/Pages/Catalog.tsx` — What suppliers offer — exports: Catalog
   - calls: offerings.create
 - `client/src/Pages/Categories.tsx` — Settings → «دسته‌بندی‌ها» — exports: Categories
@@ -52,13 +48,17 @@
 - `client/src/Pages/Login.tsx` — Sign-in for staff and parties — exports: Login
   - calls: auth.login
 - `client/src/Pages/MonthlyReport.tsx` — The monthly report of a case (Persian calendar month) — exports: MonthlyReport
+- `client/src/Pages/NeedShow.tsx` — One need — exports: NeedShow
+  - calls: agreements.create, documents.download, needs.ask, needs.drop, needs.send, offers.respond, offers.reviewPrice, offers.withdraw
+- `client/src/Pages/Needs.tsx` — «نیازها» — exports: NeedRow, Needs, NewNeed
+  - calls: needs.create
 - `client/src/Pages/NotFound.tsx` — The page for an address that does not exist or is not yours — exports: NotFound
 - `client/src/Pages/Notifications.tsx` — «اعلان‌ها» — exports: Notifications
   - calls: notifications.read
 - `client/src/Pages/Parties.tsx` — Parties (builders, suppliers, service providers, landowners, investors, buyers, referrers) — exports: Parties, PartyShow
-  - calls: parties.contactAdd, parties.contactRemove, parties.portalUser, parties.profile, parties.reveal, parties.score
+  - calls: parties.accountOwner, parties.contactAdd, parties.contactRemove, parties.portalUser, parties.profile, parties.reveal, parties.score, todos.people
 - `client/src/Pages/Portal.tsx` — The party portal (builder, supplier, investor, buyer) — exports: PortalHome, PortalCase
-  - calls: liquidity.request, portal.amendDecide, portal.export, portal.proformaDecide, portal.request, proformas.ofCase, proformas.show, rfqs.quote, rfqs.show
+  - calls: liquidity.request, portal.amendDecide, portal.export, portal.offerRespond, portal.request
 - `client/src/Pages/Prices.tsx` — Settings → «فهرست قیمت» — exports: Prices
   - calls: prices.set
 - `client/src/Pages/ProjectShow.tsx` — One project — exports: ProjectShow
@@ -69,15 +69,13 @@
   - calls: assets.create, projects.progress
 - `client/src/Pages/Reports.tsx` — The owner's one-screen summary — exports: Reports
   - calls: reports.export
-- `client/src/Pages/Requests.tsx` — New requests (from staff or the portal) — exports: Requests
-  - calls: requests.create, requests.matches, requests.openCase
-- `client/src/Pages/Rfq.tsx` — A request for quotes (one per need card) — exports: RfqShow
-  - calls: rfqs.award, rfqs.quote, rfqs.reviewPrice
+- `client/src/Pages/Requests.tsx` — «ورودی» — exports: Requests
+  - calls: requests.create, requests.matches, requests.take
 - `client/src/Pages/Roles.tsx` — Settings → «نقش‌ها» — exports: RoleInfo, roleLabel, Roles
-  - calls: roles.active, roles.create, roles.reset, roles.save, settings.committeeLimit, settings.setCommitteeLimit
+  - calls: roles.active, roles.create, roles.reset, roles.save, settings.committeeLimit, settings.features, settings.setCommitteeLimit, settings.setFeatures
 - `client/src/Pages/Setup.tsx` — First run on a new server (/setup) — exports: Setup
   - calls: setup.complete
-- `client/src/Pages/Today.tsx` — «امروز» — exports: Today
+- `client/src/Pages/Today.tsx` — «کارهای من» — exports: Today
 - `client/src/Pages/Updates.tsx` — Settings → «به‌روزرسانی» — exports: Updates
   - calls: updates.cancel, updates.install, updates.rollback
 - `client/src/Pages/Users.tsx` — Staff and portal users — exports: Users
@@ -88,13 +86,10 @@
 - `client/src/Pages/case/ContractPanel.tsx` — The contract tab — exports: ContractPanel
   - calls: contracts.legal, contracts.register, contracts.sign
 - `client/src/Pages/case/DealPanel.tsx` — The deal tab — exports: Leg, ContractChoices, DealData, useDeal, DealPanel
-  - calls: assets.list, cases.child, deals.addLeg, deals.balance, deals.committee, deals.create, deals.forCase, deals.guarantee, deals.lockAssets, deals.removeLeg, deals.valuation, guarantees.release, intermediary.full, intermediary.guarantee, legs.fxSettle
+  - calls: assets.list, deals.addLeg, deals.balance, deals.committee, deals.create, deals.forCase, deals.guarantee, deals.lockAssets, deals.removeLeg, deals.valuation, guarantees.release, intermediary.full, intermediary.guarantee, legs.fxSettle
 - `client/src/Pages/case/ObligationsPanel.tsx` — The obligations tab of a case — exports: ObligationsPanel
   - calls: deals.retention, obligations.forCase
-- `client/src/Pages/case/ProformaPanel.tsx` — The case's «پیش‌فاکتور» tab, built like ordering from a menu — exports: Proforma, ProformaPanel
-  - calls: documents.download, proformas.create, proformas.line, proformas.menu, proformas.ofCase, proformas.removeLine, proformas.show
-- `client/src/Pages/case/RfqPanel.tsx` — The case's request-for-quotes tab (purchase and barter, decision 0032) — exports: RfqPanel
-  - calls: parties.list, rfqs.create
+- `client/src/Pages/case/ref.ts` — What the agreement panels need to know about the agreement they sit in — exports: CaseRef
 - `client/src/lib/api.ts` — Calls the server — exports: setCsrf, ApiError, OFFLINE, get, post, postFile, href
 - `client/src/lib/icons.tsx` — The only door to icons (Tabler Icons, MIT) — exports: IconName, Icon
 - `client/src/lib/motion.ts` — Motion helpers (decision 0018) — exports: useCountUp
@@ -104,7 +99,7 @@
 - `client/src/lib/page.ts` — Page props from Inertia — exports: usePageData, useQueryState
 - `client/src/lib/router.tsx` — Navigation over Inertia — exports: navigate, usePath, matchPath, registerPrefetch, Link, useQuery
 - `client/src/main.tsx` — The app entry — exports: Me, useMe, can
-- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, AXIS_LABEL, SCORE_ROLE_LABEL, USAGE_KIND_LABEL, CONSTRUCTION_STAGE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, PRICE_REVIEW_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL, NEED_FLOW_LABEL, CASE_TIMELINE_LABEL, CASE_DOCUMENTS
+- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, AXIS_LABEL, SCORE_ROLE_LABEL, USAGE_KIND_LABEL, CONSTRUCTION_STAGE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, PRICE_REVIEW_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL, OFFER_SOURCE_LABEL, OFFER_RESPONSE_LABEL, AGREEMENT_KIND_LABEL, NEED_FLOW_LABEL, CASE_TIMELINE_LABEL, CASE_DOCUMENTS
 - `shared/money.ts` — Money rules shared by server and client — exports: MAX_RIALS, isValidRials, formatToman, compactToman, compactParts, parseTomanToRials, FULL_SHARE_BP, applyBp
 - `shared/routes.ts` — Named routes shared by server and client — exports: PAGES, API, ROUTES, PageName, ApiName, RouteName, route
 - `shared/theme.ts` — Appearance — exports: BrandPreset, BRAND_PRESETS, DEFAULT_BRAND, THEME_MODES, ThemeMode, THEME_COOKIE, DEFAULT_MODE, SURFACES, mix, brandVars, presetOf, FONT_WEIGHTS, FontWeight, FontPreset, FONT_PRESETS, DEFAULT_FONT, CUSTOM_FONT_FAMILY, FONT_FALLBACK

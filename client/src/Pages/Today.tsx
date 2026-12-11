@@ -1,5 +1,5 @@
 /**
- * «امروز»: everything waiting for this person, most urgent first, each with the reason it is here;
+ * «کارهای من»: everything waiting for this person, most urgent first, each with the reason it is here; below it what waits on others;
  * beside it the free tasks: mine, the ones I gave to others, and the team's (managers).
  *
  * Rules: every item says why it is on the list and links to the place to act; the view sits in the address (?view=) so a reminder opens it.
@@ -14,7 +14,7 @@ import { usePageData } from '../lib/page.ts';
 import { TodoForm, TodoList } from '../Components/Todos.tsx';
 import { TODO_VIEW_LABEL } from '../../../shared/glossary.ts';
 
-interface Item { kind: string; title: string; because: string; link: string; dueDay: string | null; urgency: number }
+interface Item { kind: string; title: string; because: string; link: string; dueDay: string | null; urgency: number; waiting?: boolean }
 
 export function Today() {
   const me = useMe();
@@ -33,22 +33,33 @@ export function Today() {
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {q.data && (q.data.length === 0
         ? <Empty icon="done" title="کاری نمانده" />
-        : (
-          <ul className="space-y-2">
-            {q.data.map((i, n) => (
-              <li key={n}>
-                <Link to={i.link} className="block rounded-card border border-line bg-surface p-3 shadow-sm hover:bg-sunken">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="font-medium">{i.title}</span>
-                    {i.urgency === 0 ? <StatusPill status="late" /> : i.urgency === 1 ? <StatusPill status="nearDue" /> : null}
-                  </div>
-                  <MetaRow className="mt-1" items={[{ icon: 'cases', text: i.because }, !!i.dueDay && { icon: 'due', label: 'مهلت', text: showDay(i.dueDay) }]} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ))}
+        : <>
+          <ItemList items={q.data.filter((i) => !i.waiting)} />
+          {q.data.every((i) => i.waiting) && <Empty icon="done" title="کاری با شما نمانده" />}
+          {q.data.some((i) => i.waiting) && <>
+            <h2 className="pt-2 text-sm font-semibold text-muted">منتظر دیگران</h2>
+            <ItemList items={q.data.filter((i) => i.waiting)} />
+          </>}
+        </>)}
       </>}
     </div>
+  );
+}
+
+function ItemList(props: { items: Item[] }) {
+  return (
+    <ul className="space-y-2">
+      {props.items.map((i, n) => (
+        <li key={n}>
+          <Link to={i.link} className={`block rounded-card border border-line p-3 shadow-sm hover:bg-sunken ${i.waiting ? 'bg-sunken' : 'bg-surface'}`}>
+            <div className="flex items-start justify-between gap-2">
+              <span className="font-medium">{i.title}</span>
+              {i.urgency === 0 ? <StatusPill status="late" /> : i.urgency === 1 ? <StatusPill status="nearDue" /> : null}
+            </div>
+            <MetaRow className="mt-1" items={[{ icon: 'cases', text: i.because }, !!i.dueDay && { icon: 'due', label: 'مهلت', text: showDay(i.dueDay) }]} />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

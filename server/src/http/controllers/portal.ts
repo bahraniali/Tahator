@@ -1,5 +1,5 @@
 /**
- * Routes for phase 5 (the party portal) and phase 6 (liquidity, investors, intermediary positions, fractional children, matching).
+ * Routes for phase 5 (the party portal) and phase 6 (liquidity, investors, intermediary positions, matching).
  *
  * Rules: portal routes take only party actors; the domain filters every row by the actor's own party.
  * Never: decides a rule here.
@@ -9,7 +9,6 @@ import { portalCase, portalExport, portalHome } from '../../domain/portal/portal
 import { createRequest, type Direction } from '../../domain/requests/requests.ts';
 import { executeLiquidity, listLiquidity, makeOffer, requestLiquidity, startFullIntermediary } from '../../domain/liquidity/liquidity.ts';
 import { closePosition, contribute, investorsOverview, platformGuarantee, setLimit, type Scope } from '../../domain/liquidity/capital.ts';
-import { createChildCase } from '../../domain/board/fractional.ts';
 import { matchesFor } from '../../domain/requests/matching.ts';
 
 on('portal.home', { kind: 'party' }, async (ctx) => await portalHome(ctx.deps, ctx.actor));
@@ -38,5 +37,4 @@ on('positions.close', { kind: 'staff', perm: 'investors.write' }, async (ctx) =>
   return { ok: true };
 });
 
-on('cases.child', { kind: 'staff', perm: 'cases.write' }, async (ctx) => ({ id: await createChildCase(ctx.deps, ctx.actor, idParam(ctx), { supplierPartyId: b.num(ctx, 'supplierPartyId'), title: b.optStr(ctx, 'title') }) }));
 on('requests.matches', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await matchesFor(ctx.deps, ctx.actor, idParam(ctx)));

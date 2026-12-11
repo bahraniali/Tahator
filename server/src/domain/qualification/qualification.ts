@@ -2,17 +2,16 @@
  * Qualification: a score from five axes, a tier (A–D), a deal limit and a validity date for each party.
  *
  * Rules: a builder and a supplier are scored on their own five axes (decision 0031); each axis is 0–20, the score is their sum minus penalties from past disputes; tier A ≥ 80, B ≥ 65, C ≥ 50, else D;
- * a D party or an expired score blocks the qualification stage; a stage is skipped when every party already holds a valid score.
+ * a D party or an expired score keeps an agreement in its terms stage.
  * Penalties are written as a new score row, so the history of every score stays readable.
  * Never: deletes or edits an older score.
  */
 import { audit, requirePerm, nowIso, today, type Actor, type Deps } from '../context.ts';
 import { ensure } from '../../lib/errors.ts';
 import { assertParty, getParty, partyContacts } from '../parties/parties.ts';
-import { autoDone, registerGate, registerSkipRule, registerTaskCheck, type CaseRow } from '../board/cases.ts';
+import { registerGate, type CaseRow } from '../board/cases.ts';
 import { addDays } from '../../../../shared/time.ts';
 import { isValidRials } from '../../../../shared/money.ts';
-import { everyAsync } from '../../lib/async.ts';
 import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
 
@@ -74,11 +73,6 @@ export async function scoreParty(deps: Deps, actor: Actor, partyId: number, inpu
       party_id: partyId, role, axes: JSON.stringify(axes), score, tier, limit_rials: limit, penalty, computed_by: actor.userId, computed_at: nowIso(deps), valid_until: addDays(today(deps), SCORE_VALID_DAYS),
     }).executeTakeFirstOrThrow());
     await audit(deps, actor, 'party.score', 'party', partyId, { score, tier });
-    const waiting = await deps.db.q.selectFrom('cases as c').innerJoin('case_parties as cp', 'cp.case_id', 'c.id').select('c.id')
-      .where('cp.party_id', '=', partyId).where('c.status', '=', 'active').where('c.stage_key', '=', 'qualification').execute();
-    for (const c of waiting) {
-      if (await allPartiesScored(deps, c.id)) await autoDone(deps, actor, c.id, 'qualification', 'score');
-    }
     return id;
   });
 }
@@ -104,15 +98,10 @@ async function casePartyIds(deps: Deps, caseId: number): Promise<number[]> {
   return rows.map((r) => r.party_id);
 }
 
-async function allPartiesScored(deps: Deps, caseId: number): Promise<boolean> {
-  const ids = await casePartyIds(deps, caseId);
-  return ids.length > 0 && (await everyAsync(ids, async (p) => (await currentScore(deps, p)) !== null));
-}
-
-/** Why the qualification stage cannot close: parties without a valid score, or with tier D. */
+/** Why an agreement cannot leave its terms: parties without a valid score, or with tier D. */
 async function qualificationGate(deps: Deps, c: CaseRow): Promise<string | null> {
   const ids = await casePartyIds(deps, c.id);
-  if (ids.length === 0) return 'هنوز طرفی به پرونده اضافه نشده است.';
+  if (ids.length === 0) return 'هنوز طرفی به توافق اضافه نشده است.';
   const bad: string[] = [];
   for (const id of ids) {
     const s = await currentScore(deps, id);
@@ -124,14 +113,8 @@ async function qualificationGate(deps: Deps, c: CaseRow): Promise<string | null>
   return bad.length ? bad.join(' ') : null;
 }
 
-registerGate('qualification', qualificationGate);
-/** A supplier joins in the agreement phase; it is checked by the same rule before the deal goes to the committee. */
-registerGate('structuring', qualificationGate);
-registerTaskCheck('qualification', 'score', async (deps, c) => await allPartiesScored(deps, c.id));
-registerSkipRule('all_parties_qualified', async (deps, c) => {
-  const ids = await casePartyIds(deps, c.id);
-  return ids.length >= 2 && (await everyAsync(ids, (p) => isQualified(deps, p)));
-});
+/** Every party of an agreement needs a valid score that is not D before the terms are settled (0037). */
+registerGate('terms', qualificationGate);
 
 /** A party's page: profile, score, cases and whether it can sign in to the portal. */
 export async function partyProfile(deps: Deps, actor: Actor, id: number) {
@@ -147,6 +130,7 @@ export async function partyProfile(deps: Deps, actor: Actor, id: number) {
     defaultScoreRole: await defaultScoreRole(deps, id),
     referrerName: p.referrerPartyId ? (await deps.db.q.selectFrom('parties').select('name').where('id', '=', p.referrerPartyId).executeTakeFirst())?.name ?? null : null,
     referrals: await deps.db.q.selectFrom('parties').select(['id', 'name']).where('referrer_party_id', '=', id).orderBy('id').execute(),
+    accountOwner: (await deps.db.q.selectFrom('parties as p').innerJoin('users as u', 'u.id', 'p.account_owner_user_id').select(['u.id', 'u.display_name as name']).where('p.id', '=', id).executeTakeFirst()) ?? null,
   };
 }
 

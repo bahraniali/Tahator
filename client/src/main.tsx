@@ -1,7 +1,7 @@
 /**
  * The app entry: Inertia shows the page the server named, with its props; who is signed in comes with every page.
  *
- * Rules: daily pages (today, board, case) load with the app; rare pages load in the background as chunks;
+ * Rules: daily pages (my work, needs, agreements) load with the app; rare pages load in the background as chunks;
  * a party user never sees a staff page (the server also refuses, this only avoids a dead screen).
  * Never: decides permissions here; the server decides, the UI only hides what would be refused.
  */
@@ -16,11 +16,13 @@ import { ToastHost } from './Components/ui.tsx';
 import { Shell, type Brand } from './Components/Shell.tsx';
 import { Login } from './Pages/Login.tsx';
 import { Today } from './Pages/Today.tsx';
-import { Board } from './Pages/Board.tsx';
-import { CaseShow } from './Pages/CaseShow.tsx';
+import { Needs } from './Pages/Needs.tsx';
+import { NeedShow } from './Pages/NeedShow.tsx';
+import { Agreements } from './Pages/Agreements.tsx';
+import { AgreementShow } from './Pages/AgreementShow.tsx';
 import { NotFound } from './Pages/NotFound.tsx';
 
-export interface Me { userId: number; name: string; kind: 'staff' | 'party'; roles: string[]; roleNames?: string[]; partyId: number | null; permissions: string[]; barterTypes: { key: string; label: string }[]; csrf?: string }
+export interface Me { userId: number; name: string; kind: 'staff' | 'party'; roles: string[]; roleNames?: string[]; partyId: number | null; permissions: string[]; features?: string[]; csrf?: string }
 const MeCtx = createContext<Me | null>(null);
 export const useMe = () => useContext(MeCtx)!;
 export const can = (me: Me, perm: string) => me.permissions.includes(perm);
@@ -31,7 +33,6 @@ const load = {
   projects: () => import('./Pages/Projects.tsx'),
   catalog: () => import('./Pages/Catalog.tsx'),
   users: () => import('./Pages/Users.tsx'),
-  rfq: () => import('./Pages/Rfq.tsx'),
   inspect: () => import('./Pages/Inspect.tsx'),
   disputes: () => import('./Pages/Disputes.tsx'),
   liquidity: () => import('./Pages/Liquidity.tsx'),
@@ -52,7 +53,6 @@ const load = {
   currencies: () => import('./Pages/Currencies.tsx'),
   projectShow: () => import('./Pages/ProjectShow.tsx'),
   projectWizard: () => import('./Pages/ProjectWizard.tsx'),
-  caseWizard: () => import('./Pages/CaseWizard.tsx'),
 };
 
 registerPrefetch('/requests', load.requests);
@@ -60,7 +60,6 @@ registerPrefetch('/parties', load.parties);
 registerPrefetch('/projects', load.projects);
 registerPrefetch('/catalog', load.catalog);
 registerPrefetch('/users', load.users);
-registerPrefetch('/rfqs', load.rfq);
 registerPrefetch('/inspect', load.inspect);
 registerPrefetch('/disputes', load.disputes);
 registerPrefetch('/liquidity', load.liquidity);
@@ -76,15 +75,16 @@ const PAGES: Record<string, () => AnyPage | Promise<AnyPage>> = {
   Login: () => LoginPage,
   NotFound: () => NotFound,
   Today: () => Today,
-  Board: () => Board,
-  CaseShow: () => CaseShow,
+  Needs: () => Needs,
+  NeedShow: () => NeedShow,
+  Agreements: () => Agreements,
+  AgreementShow: () => AgreementShow,
   Requests: () => load.requests().then((m) => m.Requests),
   Parties: () => load.parties().then((m) => m.Parties),
   PartyShow: () => load.parties().then((m) => m.PartyShow),
   Projects: () => load.projects().then((m) => m.Projects),
   Catalog: () => load.catalog().then((m) => m.Catalog),
   Users: () => load.users().then((m) => m.Users),
-  RfqShow: () => load.rfq().then((m) => m.RfqShow),
   Inspect: () => load.inspect().then((m) => m.Inspect),
   Disputes: () => load.disputes().then((m) => m.Disputes),
   DisputeShow: () => load.disputes().then((m) => m.DisputeShow),
@@ -107,7 +107,6 @@ const PAGES: Record<string, () => AnyPage | Promise<AnyPage>> = {
   Currencies: () => load.currencies().then((m) => m.Currencies),
   ProjectShow: () => load.projectShow().then((m) => m.ProjectShow),
   ProjectWizard: () => load.projectWizard().then((m) => m.ProjectWizard),
-  CaseWizard: () => load.caseWizard().then((m) => m.CaseWizard),
 };
 
 function LoginPage(props: { brand?: Brand | null; firstRun?: boolean }) {

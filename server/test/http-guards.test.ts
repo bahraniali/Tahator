@@ -28,10 +28,10 @@ test('pages: no session goes to sign-in, a party gets the not-found page on staf
   const broker = await w.staff(['broker']);
   const s = await serve(w);
   try {
-    const anon = await fetch(`${s.base}/board/barter`, { redirect: 'manual' });
+    const anon = await fetch(`${s.base}/needs`, { redirect: 'manual' });
     assert.equal(anon.status, 303);
     assert.equal(anon.headers.get('location'), '/login');
-    const anonX = await fetch(`${s.base}/board/barter`, { redirect: 'manual', headers: { 'X-Inertia': 'true' } });
+    const anonX = await fetch(`${s.base}/needs`, { redirect: 'manual', headers: { 'X-Inertia': 'true' } });
     assert.equal(anonX.status, 409);
     assert.equal(anonX.headers.get('x-inertia-location'), '/login');
     const login = await fetch(`${s.base}/login`);
@@ -54,10 +54,10 @@ test('pages: no session goes to sign-in, a party gets the not-found page on staf
       const r = await st.call('GET', route(pg.name, { id: 1 }));
       assert.equal(r.status, 404, `${pg.name} answered ${r.status} to staff`);
     }
-    const board = await st.call('GET', '/board/barter', undefined, { 'X-Inertia': 'true' });
-    assert.equal(board.json.component, 'Board');
-    assert.ok(Array.isArray(board.json.props.data.phases));
-    const stale = await st.call('GET', '/board/barter', undefined, { 'X-Inertia': 'true', 'X-Inertia-Version': 'old' });
+    const board = await st.call('GET', '/needs', undefined, { 'X-Inertia': 'true' });
+    assert.equal(board.json.component, 'Needs');
+    assert.ok(Array.isArray(board.json.props.data));
+    const stale = await st.call('GET', '/needs', undefined, { 'X-Inertia': 'true', 'X-Inertia-Version': 'old' });
     assert.equal(stale.status, 409);
     assert.equal((await st.call('GET', '/login', undefined, { 'X-Inertia': 'true' })).status, 409, 'signed in: the sign-in page sends home');
   } finally {

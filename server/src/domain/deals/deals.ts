@@ -6,23 +6,22 @@
  * an automatic cash «difference» leg closes the gap; a package offering becomes one leg per goods line and per service line,
  * because they are delivered and approved separately; a share of an asset is committed inside one write-locked transaction,
  * so the same unit is never promised twice; only a draft deal changes; the committee approves a balanced deal and must write
- * a reason when a party is above its limit; for a fractional case the mother case's gates look at all its children's deals.
- * Never: edits an approved deal's legs (a change goes back to structuring); commits more than 100 % of an asset.
+ * a reason when a party is above its limit; an asset share needs a valuation younger than its validity (3 months by default).
+ * Never: edits an approved deal's legs (a change goes back to the terms); commits more than 100 % of an asset.
  */
 import { audit, requirePerm, nowIso, today, type Actor, type Deps } from '../context.ts';
 import { DomainError, ensure, NotFound } from '../../lib/errors.ts';
-import { autoDone, assertCaseVisible, assertPhaseAtLeast, caseEvent, endCase, getCaseRow, sendBack, onEnterStage, registerGate, registerTaskCheck, CLOSED, type CaseRow } from '../board/cases.ts';
+import { assertCaseVisible, caseEvent, endCase, getCaseRow, sendBack, onEnterStage, registerGate, moveOnIfReady, CLOSED, type CaseRow } from '../board/cases.ts';
 import { commitShare, freeShareBp } from '../projects/projects.ts';
 import { platformPartyId } from '../parties/parties.ts';
 import { limitBreaches } from '../qualification/qualification.ts';
 import { dealBalances } from '../ledger/ledger.ts';
 import { isValidRials, FULL_SHARE_BP } from '../../../../shared/money.ts';
-import { filterAsync, mapAsync, everyAsync } from '../../lib/async.ts';
+import { mapAsync, everyAsync } from '../../lib/async.ts';
 import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
 import { convert } from '../ledger/currencies.ts';
-import { assertMandate, validPropertyValuation } from './mandates.ts';
-import { legsFromWinners } from './dealCases.ts';
+import { validPropertyValuation } from './mandates.ts';
 
 export type LegKind = 'goods' | 'service' | 'cash' | 'asset_share' | 'credit';
 export type DealKind = 'barter' | 'purchase' | 'buy_share' | 'guarantee' | 'full_intermediary';
@@ -51,18 +50,8 @@ export async function legsOf(deps: Deps, dealId: number): Promise<LegRow[]> {
   return (await deps.db.q.selectFrom('deal_legs').selectAll().where('deal_id', '=', dealId).orderBy('id').execute()) as LegRow[];
 }
 
-/** True when a case is the mother of a fractional barter (one asset shared by several suppliers in child cases). */
-export function isFractionalParent(c: CaseRow): boolean {
-  return c.barter_type === 'fractional' && c.parent_case_id == null;
-}
-
-/** The deals a case's gates look at: its own deal, or all its children's deals for a fractional mother case. */
+/** The deals an agreement's gates look at: its live deal. */
 export async function dealIdsForCase(deps: Deps, c: CaseRow): Promise<number[]> {
-  if (isFractionalParent(c)) {
-    const rows = await deps.db.q.selectFrom('deals as d').innerJoin('cases as ch', 'ch.id', 'd.case_id').select('d.id')
-      .where('ch.parent_case_id', '=', c.id).where('ch.status', 'not in', ['rejected', 'cancelled']).where('d.status', '<>', 'cancelled').orderBy('d.id').execute();
-    return rows.map((r) => r.id);
-  }
   const d = await dealOfCase(deps, c.id);
   return d ? [d.id] : [];
 }
@@ -73,7 +62,7 @@ function assertDraft(d: DealRow): void {
 
 async function assertCaseParty(deps: Deps, caseId: number, partyId: number, field: string): Promise<void> {
   const inCase = await deps.db.q.selectFrom('case_parties').select('case_id').where('case_id', '=', caseId).where('party_id', '=', partyId).executeTakeFirst();
-  if (!inCase) throw new DomainError('این طرف در پرونده نیست؛ اول اضافه‌اش کنید.', field);
+  if (!inCase) throw new DomainError('این طرف در توافق نیست؛ اول اضافه‌اش کنید.', field);
 }
 
 /** Starts the deal of a case (one live deal per case). */
@@ -82,11 +71,7 @@ export async function createDeal(deps: Deps, actor: Actor, caseId: number, input
   return deps.db.tx(async () => {
     const c = await getCaseRow(deps, caseId);
     ensure(c.status === 'active', 'این پرونده بسته است.', 'form');
-    ensure(!isFractionalParent(c), 'در تهاتر چندطرفه، هر تأمین‌کننده معامله خودش را در زیرپرونده دارد.', 'form');
-    ensure(!(await deps.db.q.selectFrom('case_needs').select('id').where('case_id', '=', caseId).where('deal_case_id', 'is not', null).executeTakeFirst()),
-      'این درخواست معامله‌هایش را جدا، برای هر تأمین‌کننده، دارد.', 'form');
-    await assertPhaseAtLeast(deps, c, 'agreement', 'ساختن معامله');
-    await assertMandate(deps, c);
+    ensure(c.stage_key === 'terms', 'معامله فقط در مرحلهٔ «شرایط توافق» ساخته می‌شود.', 'form');
     ensure(!(await dealOfCase(deps, caseId)), 'این پرونده معامله دارد.', 'form');
     const method = input.valuationMethod ?? 'fixed';
     ensure(['fixed', 'indexed', 'area'].includes(method), 'روش ارزش‌گذاری را انتخاب کنید.', 'valuationMethod');
@@ -96,8 +81,6 @@ export async function createDeal(deps: Deps, actor: Actor, caseId: number, input
       case_id: caseId, kind, valuation_method: method, index_name: input.indexName?.trim() ?? null, index_base: input.indexBase ?? null, created_at: nowIso(deps),
     }).executeTakeFirstOrThrow());
     await caseEvent(deps, actor, caseId, 'deal', 'ساختار معامله شروع شد.');
-    // a deal case starts with the winning quotes of its cards as legs (0034)
-    if (c.parent_case_id && !isFractionalParent(c)) await legsFromWinners(deps, actor, c, id);
     return id;
   });
 }
@@ -221,7 +204,6 @@ export async function balanceDeal(deps: Deps, actor: Actor, dealId: number): Pro
       if (p.netRials === 0) payers.shift();
       if (q.netRials === 0) payees.shift();
     }
-    await autoDone(deps, actor, d.case_id, 'structuring', 'balance');
     await caseEvent(deps, actor, d.case_id, 'deal', added ? `معامله با ${added.toLocaleString('fa-IR')} قلم مابه‌التفاوت نقدی تراز شد.` : 'معامله از قبل تراز بود.');
     return added;
   });
@@ -245,7 +227,6 @@ export async function recordValuation(deps: Deps, actor: Actor, dealId: number, 
       subject_type: input.subjectType, subject_id: input.subjectId, method: d.valuation_method, value_rials: input.valueRials, index_name: d.index_name, index_base: d.index_base,
       note: input.note?.trim() || null, appraiser_user_id: actor.userId, day: today(deps), created_at: nowIso(deps),
     }).executeTakeFirstOrThrow());
-    await autoDone(deps, actor, d.case_id, 'structuring', 'valuation');
     await audit(deps, actor, 'valuation.record', input.subjectType, input.subjectId, { valueRials: input.valueRials });
     return id;
   });
@@ -258,7 +239,7 @@ export async function committeeDecide(deps: Deps, actor: Actor, dealId: number, 
   await deps.db.tx(async () => {
     const d = await getDeal(deps, dealId);
     const c = await getCaseRow(deps, d.case_id);
-    ensure(c.status === 'active' && c.stage_key === 'committee', 'پرونده در مرحله کمیته ریسک نیست.', 'decision');
+    ensure(c.status === 'active' && c.stage_key === 'approval', 'این توافق در مرحلهٔ «تأیید» نیست.', 'decision');
     assertDraft(d);
     const conditions = input.conditions?.trim() || null;
     if (input.decision === 'approve') {
@@ -266,14 +247,14 @@ export async function committeeDecide(deps: Deps, actor: Actor, dealId: number, 
       const breaches = await limitBreaches(deps, dealId);
       if (breaches.length) ensure(conditions, `${breaches.join(' ')} برای تأیید، دلیل و شرط کمیته را بنویسید.`, 'conditions');
     } else ensure(conditions, input.decision === 'revise' ? 'بنویسید چه چیزی باید اصلاح شود.' : 'دلیل رد را بنویسید.', 'conditions');
-    await deps.db.q.insertInto('committee_decisions').values({ case_id: c.id, deal_id: dealId, decision: input.decision, conditions, decided_by: actor.userId, at: nowIso(deps) }).execute();
+    await deps.db.q.insertInto('committee_decisions').values({ case_id: c.id, deal_id: dealId, decision: input.decision, conditions, decided_by: actor.userId, by_role: 'committee', at: nowIso(deps) }).execute();
     await audit(deps, actor, `committee.${input.decision}`, 'deal', dealId);
     if (input.decision === 'approve') {
       await deps.db.q.updateTable('deals').set({ status: 'approved' }).where('id', '=', dealId).execute();
-      await autoDone(deps, actor, c.id, 'committee', 'decision');
       await caseEvent(deps, actor, c.id, 'committee', `کمیته معامله را تأیید کرد${conditions ? `؛ شرط: ${conditions}` : ''}.`);
+      await moveOnIfReady(deps, actor, c.id, 'approval');
     } else if (input.decision === 'revise') {
-      await sendBack(deps, actor, c.id, 'structuring', `کمیته اصلاح خواست: ${conditions}`);
+      await sendBack(deps, actor, c.id, 'terms', `کمیته اصلاح خواست: ${conditions}`);
     } else {
       await endCase(deps, actor, c.id, 'rejected', `کمیته رد کرد: ${conditions}`);
     }
@@ -303,7 +284,6 @@ export async function commitDealShares(deps: Deps, actor: Actor, dealId: number)
       n++;
     }
     if (n) await caseEvent(deps, actor, d.case_id, 'lock', `${n.toLocaleString('fa-IR')} سهم دارایی به نام گیرنده‌ها قفل شد.`);
-    if (await allSharesLocked(deps, dealId)) await autoDone(deps, actor, d.case_id, 'contract', 'lock');
     return n;
   });
 }
@@ -325,7 +305,6 @@ export async function addGuarantee(deps: Deps, actor: Actor, dealId: number, inp
     const id = idOf(await deps.db.q.insertInto('guarantees').values({
       deal_id: dealId, party_id: input.partyId, kind: input.kind, amount_rials: input.amountRials, due_day: input.dueDay ?? null, reference: input.reference?.trim() || null, created_at: nowIso(deps),
     }).executeTakeFirstOrThrow());
-    await autoDone(deps, actor, d.case_id, 'contract', 'guarantee_received');
     await audit(deps, actor, 'guarantee.add', 'deal', dealId, { kind: input.kind });
     await caseEvent(deps, actor, d.case_id, 'guarantee', 'ضمانت ثبت شد.');
     return id;
@@ -341,11 +320,9 @@ export async function releaseGuarantee(deps: Deps, actor: Actor, guaranteeId: nu
     ensure(g.status === 'held', 'این ضمانت قبلاً آزاد یا ضبط شده است.', 'form');
     const d = await getDeal(deps, g.deal_id);
     const c = await getCaseRow(deps, d.case_id);
-    ensure(['handover', 'settlement'].includes(c.stage_key) || c.status !== 'active' || d.status === 'cancelled', 'ضمانت فقط پس از تحویل آزاد می‌شود.', 'form');
+    ensure(['settlement'].includes(c.stage_key) || c.status !== 'active' || d.status === 'cancelled', 'ضمانت فقط پس از تحویل آزاد می‌شود.', 'form');
     await deps.db.q.updateTable('guarantees').set({ status: 'released' }).where('id', '=', g.id).execute();
     await audit(deps, actor, 'guarantee.release', 'guarantee', g.id);
-    const held = await deps.db.q.selectFrom('guarantees').select('id').where('deal_id', '=', g.deal_id).where('status', '=', 'held').executeTakeFirst();
-    if (!held) await autoDone(deps, actor, d.case_id, 'handover', 'release_guarantees');
   });
 }
 
@@ -357,17 +334,11 @@ export async function getDealForCase(deps: Deps, actor: Actor, caseId: number) {
   const parties = await q.selectFrom('case_parties as cp').innerJoin('parties as p', 'p.id', 'cp.party_id')
     .select(['p.id as partyId', 'p.name', 'cp.side']).where('cp.case_id', '=', caseId).orderBy('cp.side').execute();
   const partyIds = parties.length ? parties.map((p) => p.partyId) : [0];
-  const children = isFractionalParent(c)
-    ? (await q.selectFrom('cases as ch').leftJoin('deals as d', (j) => j.onRef('d.case_id', '=', 'ch.id').on('d.status', '<>', 'cancelled'))
-      .select(['ch.id as caseId', 'ch.number', 'ch.title', 'ch.stage_key as stageKey', 'd.id as dealId', 'd.status as dealStatus',
-        sql<number | null>`(SELECT SUM(l.share_bp) FROM deal_legs l WHERE l.deal_id = d.id AND l.kind = 'asset_share')`.as('shareBp')])
-      .where('ch.parent_case_id', '=', c.id).orderBy('ch.id').execute()).map((r) => ({ ...r, shareBp: r.shareBp === null ? null : Number(r.shareBp) }))
-    : [];
   const d = await dealOfCase(deps, caseId);
   const assets = await q.selectFrom('assets as a').select(['a.id', 'a.title', 'a.kind', 'a.owner_party_id as ownerPartyId', 'a.base_value_rials as baseValueRials', 'a.status'])
     .where('a.owner_party_id', 'in', partyIds).where('a.status', '<>', 'transferred').orderBy('a.id').execute();
   const base = {
-    caseId, caseKind: c.kind, stageKey: c.stage_key, fractionalParent: isFractionalParent(c), children, parties,
+    caseId, caseKind: c.kind, stageKey: c.stage_key, parties,
     assets: await mapAsync(assets, async (a) => ({ ...a, freeBp: await freeShareBp(deps, a.id) })),
     offerings: await q.selectFrom('offerings').select(['id', 'title', 'kind', 'supplier_party_id as supplierPartyId', 'barter_price_rials as barterPriceRials', 'cash_price_rials as cashPriceRials'])
       .where('active', '=', 1).where('supplier_party_id', 'in', partyIds).orderBy('title').execute(),
@@ -404,32 +375,8 @@ export async function getDealForCase(deps: Deps, actor: Actor, caseId: number) {
 
 // ---- gates and stage hooks -------------------------------------------------------------------------------
 
-/** The structuring tasks that tick themselves when their records exist. */
-registerTaskCheck('structuring', 'counterparty', async (deps, c) =>
-  !!(await deps.db.q.selectFrom('case_parties').select('party_id').where('case_id', '=', c.id).where('side', 'in', ['supplier', 'investor', 'platform']).executeTakeFirst()));
-registerTaskCheck('structuring', 'legs', async (deps, c) => {
-  const d = await dealOfCase(deps, c.id);
-  return !!d && !!(await deps.db.q.selectFrom('deal_legs').select('id').where('deal_id', '=', d.id).executeTakeFirst());
-});
-registerTaskCheck('structuring', 'valuation', async (deps, c) => {
-  const d = await dealOfCase(deps, c.id);
-  if (!d) return false;
-  const legIds = (await deps.db.q.selectFrom('deal_legs').select('id').where('deal_id', '=', d.id).execute()).map((l) => l.id);
-  return legIds.length > 0 && !!(await deps.db.q.selectFrom('valuations').select('id').where('subject_type', '=', 'leg').where('subject_id', 'in', legIds).executeTakeFirst());
-});
-registerTaskCheck('structuring', 'balance', async (deps, c) => {
-  const d = await dealOfCase(deps, c.id);
-  return !!d && (await dealBalance(deps, d.id)).balanced;
-});
-
-registerGate('structuring', async (deps, c) => {
-  if (isFractionalParent(c)) {
-    const kids = await deps.db.q.selectFrom('cases').select(['number', 'stage_key']).where('parent_case_id', '=', c.id).where('status', '=', 'active').orderBy('id').execute();
-    if (kids.length < 2) return 'تهاتر چندطرفه دست‌کم دو زیرپرونده (هر تأمین‌کننده یکی) لازم دارد.';
-    const early = kids.filter((k) => ['intake', 'screening', 'qualification'].includes(k.stage_key));
-    if (early.length) return `زیرپرونده‌های ${early.map((k) => k.number).join('، ')} هنوز از اعتبارسنجی رد نشده‌اند.`;
-    return null;
-  }
+/** The terms gate: a deal with legs that balances. */
+registerGate('terms', async (deps, c) => {
   const d = await dealOfCase(deps, c.id);
   if (!d) return 'هنوز ساختار معامله ساخته نشده است.';
   const b = await dealBalance(deps, d.id);
@@ -441,11 +388,10 @@ registerGate('structuring', async (deps, c) => {
   return null;
 });
 
-registerGate('committee', async (deps, c) => {
-  const ids = await dealIdsForCase(deps, c);
-  if (!ids.length) return 'معامله‌ای برای تصمیم کمیته نیست.';
-  const pending = await filterAsync(ids, async (id) => (await getDeal(deps, id)).status === 'draft');
-  if (pending.length) return isFractionalParent(c) ? 'همه زیرپرونده‌ها باید تأیید کمیته را گرفته باشند.' : 'کمیته هنوز معامله را تأیید نکرده است.';
+registerGate('approval', async (deps, c) => {
+  const d = await dealOfCase(deps, c.id);
+  if (!d) return 'معامله‌ای برای تأیید نیست.';
+  if (d.status === 'draft') return d.kind === 'purchase' ? 'خرید هنوز تأیید نشده است (مدیر بازرگانی، یا کمیته بالای سقف).' : 'کمیته هنوز معامله را تأیید نکرده است.';
   return null;
 });
 
@@ -456,7 +402,7 @@ registerGate('contract', async (deps, c) => {
   for (const id of ids) {
     const d = await getDeal(deps, id);
     const signed = await deps.db.q.selectFrom('contracts').select('id').where('deal_id', '=', id).where('status', 'in', ['signed', 'registered']).executeTakeFirst();
-    if (!signed) reasons.push(isFractionalParent(c) ? 'قرارداد همه زیرپرونده‌ها امضا نشده است.' : 'قرارداد هنوز امضا نشده است.');
+    if (!signed) reasons.push('قرارداد هنوز امضا نشده است.');
     if (!(await allSharesLocked(deps, id))) reasons.push('سهم دارایی هنوز قفل نشده است.');
     const held = await deps.db.q.selectFrom('guarantees').select('id').where('deal_id', '=', id).where('status', '=', 'held').executeTakeFirst();
     if (d.kind !== 'purchase' && !held) reasons.push('هیچ ضمانتی برای این معامله دریافت نشده است.');

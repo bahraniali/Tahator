@@ -7,6 +7,7 @@
  * ends all their sessions at once.
  * Never: stores or logs a password or a raw session token.
  */
+import { enabledFeatures } from '../system/features.ts';
 import type { Actor, Deps, Role, StaffRole } from '../context.ts';
 import { audit, nowIso, requirePerm } from '../context.ts';
 import { assignableRoles, resolveRoles } from './roles.ts';
@@ -189,7 +190,7 @@ export async function actorFromSession(deps: Deps, raw: string | undefined): Pro
   const keys = (await deps.db.q.selectFrom('user_roles').select('role').where('user_id', '=', u.id).execute()).map((r) => r.role as Role);
   if (u.kind !== 'staff') return { actor: { userId: u.id, kind: u.kind, roles: keys, partyId: u.party_id, name: u.display_name }, csrf: s.csrf };
   const { permissions, roles, names } = await resolveRoles(deps, keys);
-  return { actor: { userId: u.id, kind: u.kind, roles, partyId: u.party_id, name: u.display_name, permissions, roleNames: names }, csrf: s.csrf };
+  return { actor: { userId: u.id, kind: u.kind, roles, partyId: u.party_id, name: u.display_name, permissions, roleNames: names, features: await enabledFeatures(deps) }, csrf: s.csrf };
 }
 
 /** Ends a session. */

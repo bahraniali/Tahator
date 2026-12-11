@@ -10,6 +10,7 @@
  * compensation is booked as an adjustment plus a payment obligation from the faulting party, so the deal's ledger still nets to zero.
  * Never: deletes a dispute event; releases a blocked share before resolution.
  */
+import { requireFeature } from '../system/features.ts';
 import { audit, nowIso, requirePerm, today, type Actor, type Deps } from '../context.ts';
 import { DomainError, ensure, NotFound } from '../../lib/errors.ts';
 import { joinCase, assertCaseVisible, caseEvent, endCase, getCaseRow } from '../board/cases.ts';
@@ -82,6 +83,7 @@ export async function openDispute(deps: Deps, actor: Actor, obligationId: number
 
 /** Moves a dispute to the next step with a note. */
 export async function escalate(deps: Deps, actor: Actor, disputeId: number, note: string): Promise<number> {
+  await requireFeature(deps, 'dispute_ladder');
   requirePerm(actor, 'disputes.write');
   ensure(note?.trim(), 'نتیجه و دلیل گام بعد را بنویسید.', 'note');
   return deps.db.tx(async () => {
@@ -98,6 +100,7 @@ export async function escalate(deps: Deps, actor: Actor, disputeId: number, note
 
 /** A repeat breach during a dispute: counted, and the dispute jumps one step. */
 export async function recordBreach(deps: Deps, actor: Actor, disputeId: number, note: string): Promise<number> {
+  await requireFeature(deps, 'dispute_ladder');
   requirePerm(actor, 'disputes.write');
   ensure(note?.trim(), 'تخلف تازه را شرح دهید.', 'note');
   return deps.db.tx(async () => {

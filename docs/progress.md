@@ -3,6 +3,9 @@
 ## How to resume
 Read CLAUDE.md, then this file. `npm run gate -- --e2e` must pass before any change is called done. Open questions are at the bottom.
 
+## State on 2026-12-11 (0.6 core reset, decision 0037)
+The CEO meeting chose «جایگزینی هسته» and the owner answered every decision card (see 0037). The case board, template tasks, RFQ, quotes, proformas and child cases are gone. Work is now نیاز → پیشنهاد (versioned) → توافق (five fixed steps that move on by themselves), with a brokerage contract per party (both sides), commercial-manager approval of small cash purchases, and «کارهای من» from providers. The pilot switches (liquidity, investors, dispute ladder) are off by default. Gate green with e2e, tested only with fakes. Next: the commercial manager reviews it with a sales expert on a phone; then the staff guide in docs/guide is rewritten for the new flow.
+
 ## State on 2026-12-08 (0.1.1 live, 0.2 started)
 0.1.1 runs on the owner's ParsPack server (62.3.41.30, IP only) and the owner tested it. Two product meetings are in the Claude Doc «جلسهٔ نسخهٔ بعد تهاتر»; owner decisions there (section 9): CI signing in git with a second key, quote = both directions from one menu («منوی رستوران»), party only accepts or rejects a quote, prices from finance's price list, no barter cap per project, disputes opened by both parties and staff. Plan: 0.2 + new, fixed categories, manual dispute, RTL pickers (0020), CI signing; 0.3 project wizard, photos/CAD, currencies, menu; 0.4 tasks; 0.5 dynamic contract + two-sided monitoring; 0.6 roles.
 

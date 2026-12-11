@@ -2,6 +2,11 @@
 
 ## `server/src/http/controllers/core.ts`
 
+- agreements.approvePurchase ← Pages/AgreementShow.tsx
+- agreements.create ← Pages/NeedShow.tsx
+- agreements.link ← Pages/AgreementShow.tsx
+- agreements.list ← Pages/AgreementShow.tsx
+- agreements.show
 - assets.create ← Pages/Projects.tsx
 - assets.list ← Pages/case/DealPanel.tsx
 - assets.tradable ← Pages/ProjectShow.tsx
@@ -11,62 +16,64 @@
 - bale.start ← Pages/Bale.tsx
 - bale.status ← Pages/Bale.tsx
 - bale.unlink ← Pages/Bale.tsx
-- board.show
-- cases.addNeed ← Pages/CaseShow.tsx
-- cases.addParty ← Pages/CaseShow.tsx
-- cases.advance ← Pages/CaseShow.tsx
-- cases.back ← Pages/CaseShow.tsx
-- cases.create ← Pages/CaseWizard.tsx
-- cases.exit ← Pages/CaseShow.tsx
-- cases.experts ← Pages/CaseShow.tsx
-- cases.hold ← Pages/CaseShow.tsx
-- cases.project ← Pages/CaseShow.tsx
-- cases.show
-- cases.type ← Pages/CaseShow.tsx
+- cases.advance ← Pages/AgreementShow.tsx
+- cases.back ← Pages/AgreementShow.tsx
+- cases.exit ← Pages/AgreementShow.tsx
+- cases.hold ← Pages/AgreementShow.tsx
 - categories.active ← Pages/Categories.tsx
 - categories.add ← Pages/Categories.tsx
 - categories.list ← Components/CategoryPicker.tsx
-- documents.download ← Components/Files.tsx, Components/Mandate.tsx, Components/Obligation.tsx, Pages/CaseShow.tsx, Pages/case/ProformaPanel.tsx
+- documents.download ← Components/Files.tsx, Components/Mandate.tsx, Components/Obligation.tsx, Pages/NeedShow.tsx
 - documents.list ← Components/Files.tsx
 - documents.put
 - documents.upload ← lib/offline.ts
-- experts.options ← Components/RequestParts.tsx
 - inbox.today
 - nav.counts ← Components/Shell.tsx
-- needs.drop ← Pages/CaseShow.tsx
-- needs.update ← Pages/CaseShow.tsx
+- needs.ask ← Pages/NeedShow.tsx
+- needs.create ← Pages/Needs.tsx
+- needs.drop ← Pages/NeedShow.tsx
+- needs.list
+- needs.offer
+- needs.send ← Pages/NeedShow.tsx
+- needs.show
+- needs.update
 - notifications.list
 - notifications.read ← Pages/Notifications.tsx
 - offerings.create ← Pages/Catalog.tsx
 - offerings.list
+- offers.respond ← Pages/NeedShow.tsx
+- offers.reviewPrice ← Pages/NeedShow.tsx
+- offers.withdraw ← Pages/NeedShow.tsx
+- parties.accountOwner ← Pages/Parties.tsx
 - parties.contactAdd ← Pages/Parties.tsx
 - parties.contactRemove ← Pages/Parties.tsx
 - parties.create ← Components/QuickCreate.tsx
-- parties.list ← Components/QuickCreate.tsx, Pages/Investors.tsx, Pages/case/RfqPanel.tsx
+- parties.list ← Components/QuickCreate.tsx, Pages/Investors.tsx
 - parties.portalUser ← Pages/Parties.tsx
 - parties.profile ← Pages/Parties.tsx
 - parties.reveal ← Pages/Parties.tsx
 - parties.show
+- portal.offer
+- portal.offerRespond ← Pages/Portal.tsx
 - projects.create ← Components/QuickCreate.tsx
 - projects.facts ← Pages/ProjectShow.tsx
-- projects.list ← Components/QuickCreate.tsx, Pages/CaseWizard.tsx, Pages/Investors.tsx
+- projects.list ← Components/QuickCreate.tsx, Pages/Investors.tsx
 - projects.progress ← Pages/Projects.tsx
 - projects.show
 - projects.units ← Pages/ProjectShow.tsx
 - projects.wizard ← Pages/ProjectWizard.tsx
 - requests.create ← Pages/Requests.tsx
 - requests.list
-- requests.openCase ← Pages/Requests.tsx
+- requests.take ← Pages/Requests.tsx
 - roles.active ← Pages/Roles.tsx
 - roles.create ← Pages/Roles.tsx
 - roles.reset ← Pages/Roles.tsx
 - roles.save ← Pages/Roles.tsx
 - roles.show ← Pages/Users.tsx
-- tasks.state ← Pages/CaseShow.tsx
 - todos.check ← Components/Todos.tsx
 - todos.create ← Components/Todos.tsx
 - todos.list ← Components/Todos.tsx
-- todos.people ← Components/Todos.tsx
+- todos.people ← Components/Todos.tsx, Pages/Parties.tsx
 - todos.state ← Components/Todos.tsx
 - todos.tick ← Components/Todos.tsx
 - todos.update ← Components/Todos.tsx
@@ -78,7 +85,6 @@
 
 ## `server/src/http/controllers/deals.ts`
 
-- cases.dealCase ← Pages/CaseShow.tsx
 - contracts.amend ← Pages/case/ContractBuilder.tsx
 - contracts.builder ← Pages/case/ContractBuilder.tsx
 - contracts.draft ← Pages/case/ContractBuilder.tsx
@@ -110,34 +116,20 @@
 - library.decide ← Pages/ContractLibrary.tsx
 - library.show
 - library.template ← Pages/ContractLibrary.tsx
-- mandates.draft ← Components/Mandate.tsx
-- mandates.show ← Components/Mandate.tsx
-- mandates.sign ← Components/Mandate.tsx
 - options.active ← Components/OfferingOptions.tsx
 - options.add ← Components/OfferingOptions.tsx
 - options.list ← Components/OfferingOptions.tsx
+- parties.mandate ← Components/Mandate.tsx
+- parties.mandateDraft ← Components/Mandate.tsx
+- parties.mandateSign ← Components/Mandate.tsx
 - parties.score ← Pages/Parties.tsx
 - portal.amendDecide ← Pages/Portal.tsx
-- portal.proformaDecide ← Pages/Portal.tsx
 - prices.list
 - prices.set ← Pages/Prices.tsx
-- proformas.approve
-- proformas.convert
-- proformas.create ← Pages/case/ProformaPanel.tsx
-- proformas.line ← Pages/case/ProformaPanel.tsx
-- proformas.menu ← Pages/case/ProformaPanel.tsx
-- proformas.ofCase ← Pages/Portal.tsx, Pages/case/ProformaPanel.tsx
-- proformas.removeLine ← Pages/case/ProformaPanel.tsx
-- proformas.send
-- proformas.show ← Pages/Portal.tsx, Pages/case/ProformaPanel.tsx
-- proformas.withdraw
-- rfqs.award ← Pages/Rfq.tsx
-- rfqs.create ← Pages/case/RfqPanel.tsx
-- rfqs.quote ← Pages/Portal.tsx, Pages/Rfq.tsx
-- rfqs.reviewPrice ← Pages/Rfq.tsx
-- rfqs.show ← Pages/Portal.tsx
 - settings.committeeLimit ← Pages/Roles.tsx
+- settings.features ← Pages/Roles.tsx
 - settings.setCommitteeLimit ← Pages/Roles.tsx
+- settings.setFeatures ← Pages/Roles.tsx
 - valuations.property ← Pages/ProjectShow.tsx
 
 ## `server/src/http/controllers/execution.ts`
@@ -171,7 +163,6 @@
 
 ## `server/src/http/controllers/portal.ts`
 
-- cases.child ← Pages/case/DealPanel.tsx
 - intermediary.full ← Pages/case/DealPanel.tsx
 - intermediary.guarantee ← Pages/case/DealPanel.tsx
 - investors.contribute ← Pages/Investors.tsx
@@ -214,12 +205,9 @@
 
 - `server/src/domain/auth/auth.ts` ← core.ts
 - `server/src/domain/auth/roles.ts` ← core.ts
-- `server/src/domain/board/cases.ts` ← core.ts, deals.ts, execution.ts
-- `server/src/domain/board/fractional.ts` ← portal.ts
+- `server/src/domain/board/cases.ts` ← core.ts, execution.ts
 - `server/src/domain/board/inbox.ts` ← core.ts
 - `server/src/domain/board/navCounts.ts` ← core.ts
-- `server/src/domain/board/requestCase.ts` ← core.ts
-- `server/src/domain/board/templates.ts` ← core.ts
 - `server/src/domain/catalog/catalog.ts` ← core.ts
 - `server/src/domain/catalog/categories.ts` ← core.ts
 - `server/src/domain/catalog/options.ts` ← deals.ts
@@ -227,10 +215,9 @@
 - `server/src/domain/context.ts` ← core.ts, pages.ts
 - `server/src/domain/contracts/contracts.ts` ← deals.ts
 - `server/src/domain/contracts/library.ts` ← deals.ts
-- `server/src/domain/deals/dealCases.ts` ← deals.ts
+- `server/src/domain/deals/approval.ts` ← core.ts, deals.ts
 - `server/src/domain/deals/deals.ts` ← deals.ts, execution.ts
 - `server/src/domain/deals/mandates.ts` ← deals.ts
-- `server/src/domain/deals/quotes.ts` ← deals.ts
 - `server/src/domain/disputes/disputes.ts` ← execution.ts
 - `server/src/domain/documents/access.ts` ← core.ts
 - `server/src/domain/documents/documents.ts` ← core.ts
@@ -244,7 +231,6 @@
 - `server/src/domain/notifications/notifications.ts` ← core.ts
 - `server/src/domain/parties/parties.ts` ← core.ts
 - `server/src/domain/portal/portal.ts` ← portal.ts
-- `server/src/domain/procurement/procurement.ts` ← deals.ts
 - `server/src/domain/projects/projects.ts` ← core.ts
 - `server/src/domain/qualification/qualification.ts` ← core.ts, deals.ts
 - `server/src/domain/register.ts` ← index.ts
@@ -253,7 +239,10 @@
 - `server/src/domain/requests/matching.ts` ← portal.ts
 - `server/src/domain/requests/requests.ts` ← core.ts, portal.ts
 - `server/src/domain/system/appearance.ts` ← system.ts
+- `server/src/domain/system/features.ts` ← deals.ts
 - `server/src/domain/system/firstRun.ts` ← system.ts
 - `server/src/domain/system/identity.ts` ← system.ts
 - `server/src/domain/system/updates.ts` ← system.ts
 - `server/src/domain/tasks/todos.ts` ← core.ts
+- `server/src/domain/work/agreements.ts` ← core.ts
+- `server/src/domain/work/needs.ts` ← core.ts

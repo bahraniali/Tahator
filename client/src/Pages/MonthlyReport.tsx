@@ -34,12 +34,12 @@ export function MonthlyReport() {
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={8} />;
   const r = q.data;
-  const base = me.kind === 'party' ? `/portal/cases/${r.caseId}` : `/cases/${r.caseId}`;
+  const base = me.kind === 'party' ? `/portal/cases/${r.caseId}` : `/agreements/${r.caseId}`;
   const state = (o: Report['obligations'][number]) => (o.state === 'accepted' ? 'done' : o.state === 'submitted' ? 'waiting' : o.state === 'rejected' ? 'rejected' : o.dueDay < r.to && o.dueDay < new Date().toISOString().slice(0, 10) ? 'late' : 'onTrack') as 'done';
   return (
     <div className="report space-y-4">
       <PageHeader title={`گزارش ${r.monthName}`} subtitle={`${r.number} — ${r.title}`}
-        actions={<Link to={base} className="flex min-h-11 items-center text-sm text-brand print:hidden">بازگشت به پرونده</Link>} />
+        actions={<Link to={base} className="flex min-h-11 items-center text-sm text-brand print:hidden">بازگشت</Link>} />
       <div className="flex flex-wrap gap-2 print:hidden">
         <Button variant="secondary" onClick={() => navigate(`${base}/report?month=${shift(r.month, -1)}`)}>ماه قبل</Button>
         <Button variant="secondary" onClick={() => navigate(`${base}/report?month=${shift(r.month, 1)}`)}>ماه بعد</Button>

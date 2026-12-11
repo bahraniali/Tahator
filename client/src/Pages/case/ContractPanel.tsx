@@ -12,14 +12,14 @@ import { CONTRACT_STATUS_LABEL, UI_LABEL } from '../../../../shared/glossary.ts'
 import { can, useMe } from '../../main.tsx';
 import { showInstant } from '../../../../shared/time.ts';
 import { Files } from '../../Components/Files.tsx';
-import type { CaseData } from '../CaseShow.tsx';
+import type { CaseRef } from './ref.ts';
 import { Icon } from '../../lib/icons.tsx';
 import { useDeal } from './DealPanel.tsx';
 import { ContractBuilder } from './ContractBuilder.tsx';
 
 const TONE: Record<string, 'neutral' | 'ok' | 'warn' | 'bad' | 'brand'> = { draft: 'warn', signed: 'ok', registered: 'ok', void: 'neutral' };
 
-export function ContractPanel(props: { c: CaseData; onChange: () => void }) {
+export function ContractPanel(props: { c: CaseRef; onChange: () => void }) {
   const q = useDeal(props.c.id);
   const me = useMe();
   const toast = useToast();

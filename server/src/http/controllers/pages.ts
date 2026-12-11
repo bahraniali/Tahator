@@ -22,15 +22,16 @@ const homeOf = (actor: Actor | null) => (actor?.kind === 'party' ? 'PortalHome' 
 page('page.home', { kind: 'auth' }, homeOf,
   async (ctx) => ({ data: await callRoute(ctx.actor.kind === 'party' ? 'portal.home' : homeOf(ctx.actor) === 'Reports' ? 'reports.summary' : 'inbox.today', ctx) }));
 page('page.today', staff, 'Today', async (ctx) => ({ data: await callRoute('inbox.today', ctx) }));
-page('page.board', staff, 'Board', async (ctx) => ({ kind: ctx.params.kind === 'purchase' ? 'purchase' : 'barter', data: await callRoute('board.show', ctx) }));
-page('page.case', staff, 'CaseShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('cases.show', ctx) }));
+page('page.needs', staff, 'Needs', async (ctx) => ({ status: ctx.query.get('status') ?? 'open', mine: ctx.query.get('mine') ?? '', data: await callRoute('needs.list', ctx) }));
+page('page.need', staff, 'NeedShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('needs.show', ctx) }));
+page('page.agreements', staff, 'Agreements', async (ctx) => ({ status: ctx.query.get('status') ?? 'active', mine: ctx.query.get('mine') ?? '', data: await callRoute('agreements.list', ctx) }));
+page('page.case', staff, 'AgreementShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('agreements.show', ctx) }));
 page('page.requests', staff, 'Requests', async (ctx) => ({ status: ctx.query.get('status') ?? 'new', data: await callRoute('requests.list', ctx) }));
 page('page.parties', staff, 'Parties', async (ctx) => ({ role: ctx.query.get('role') ?? '', q: ctx.query.get('q') ?? '', data: await callRoute('parties.list', ctx) }));
 page('page.party', staff, 'PartyShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('parties.show', ctx) }));
 page('page.projects', staff, 'Projects', async (ctx) => ({ projects: await callRoute('projects.list', ctx), assets: await callRoute('assets.list', ctx) }));
 page('page.project', staff, 'ProjectShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('projects.show', ctx) }));
 page('page.projectWizard', staff, 'ProjectWizard', async () => ({}));
-page('page.caseWizard', staff, 'CaseWizard', async () => ({}));
 page('page.catalog', staff, 'Catalog', async (ctx) => ({ data: await callRoute('offerings.list', ctx) }));
 page('page.users', staff, 'Users', async (ctx) => ({ data: await callRoute('users.list', ctx) }));
 page('page.categories', staff, 'Categories', async (ctx) => { ctx.query.set('all', '1'); return { data: await callRoute('categories.list', ctx) }; });
@@ -40,7 +41,6 @@ page('page.bale', { kind: 'auth' }, 'Bale', async (ctx) => ({ data: await callRo
 page('page.notifications', { kind: 'auth' }, 'Notifications', async (ctx) => ({ data: await callRoute('notifications.list', ctx) }));
 page('page.currencies', staff, 'Currencies', async (ctx) => ({ data: await callRoute('currencies.list', ctx) }));
 page('page.roles', staff, 'Roles', async (ctx) => ({ data: await callRoute('roles.show', ctx) }));
-page('page.rfq', staff, 'RfqShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('rfqs.show', ctx) }));
 page('page.inspect', staff, 'Inspect', async (ctx) => ({ data: await callRoute('obligations.mine', ctx) }));
 page('page.disputes', staff, 'Disputes', async (ctx) => ({ status: ctx.query.get('status') ?? 'open', data: await callRoute('disputes.list', ctx) }));
 page('page.dispute', staff, 'DisputeShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('disputes.show', ctx) }));

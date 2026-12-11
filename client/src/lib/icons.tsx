@@ -22,6 +22,7 @@ import IconBuildingSkyscraper from '@tabler/icons-react/icons/IconBuildingSkyscr
 import IconCalendarCheck from '@tabler/icons-react/icons/IconCalendarCheck';
 import IconCash from '@tabler/icons-react/icons/IconCash';
 import IconClipboardCheck from '@tabler/icons-react/icons/IconClipboardCheck';
+import IconClipboardList from '@tabler/icons-react/icons/IconClipboardList';
 import IconDots from '@tabler/icons-react/icons/IconDots';
 import IconFolders from '@tabler/icons-react/icons/IconFolders';
 import IconInbox from '@tabler/icons-react/icons/IconInbox';
@@ -86,6 +87,7 @@ const ICONS = {
   today: IconCalendarCheck,
   dashboard: IconLayoutDashboard,
   cases: IconFolders,
+  needs: IconClipboardList,
   requests: IconInbox,
   parties: IconUsers,
   review: IconClipboardCheck,
