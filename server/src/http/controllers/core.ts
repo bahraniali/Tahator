@@ -16,7 +16,7 @@ import { createRequest, listRequests, type Direction } from '../../domain/reques
 import { advanceStage, exitCase, moveBack, setHold } from '../../domain/board/cases.ts';
 import { askForOffers, createNeed, listNeeds, needDetail, recordOffer, respondToOffer, reviewOfferPrice, sendOffersToBuilder, setAccountOwner, setNeedDropped, takeRequest, updateNeed, withdrawOffer, type NeedInput, type NeedMode, type OfferInput, type OfferSource } from '../../domain/work/needs.ts';
 import { agreementDetail, createAgreement, linkAgreements, listAgreements } from '../../domain/work/agreements.ts';
-import { approvePurchase } from '../../domain/deals/approval.ts';
+import { approvePurchase, approveTerms } from '../../domain/deals/approval.ts';
 import { todayInbox } from '../../domain/board/inbox.ts';
 import { documentMeta, listDocuments, MAX_FILE_BYTES, readDocument, storeDocument, type OwnerType } from '../../domain/documents/documents.ts';
 import { assertOwnerAccess } from '../../domain/documents/access.ts';
@@ -182,6 +182,7 @@ on('agreements.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => awai
 on('agreements.create', { kind: 'staff', perm: 'cases.write' }, async (ctx) => ({ id: await createAgreement(ctx.deps, ctx.actor, { offerIds: b.arr<number>(ctx, 'offerIds').map(Number), title: b.optStr(ctx, 'title') }) }));
 on('agreements.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await agreementDetail(ctx.deps, ctx.actor, idParam(ctx)));
 on('agreements.link', { kind: 'staff', perm: 'cases.write' }, async (ctx) => { await linkAgreements(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'otherId'), b.str(ctx, 'reason')); return { ok: true }; });
+on('agreements.approveTerms', { kind: 'staff', perm: 'valuation.write' }, async (ctx) => { await approveTerms(ctx.deps, ctx.actor, idParam(ctx), b.optStr(ctx, 'note')); return { ok: true }; });
 on('agreements.approvePurchase', { kind: 'staff', perm: 'purchases.approve' }, async (ctx) => {
   const d = b.str(ctx, 'decision');
   await approvePurchase(ctx.deps, ctx.actor, idParam(ctx), { decision: (d === 'revise' || d === 'reject' ? d : 'approve'), note: b.optStr(ctx, 'note') });

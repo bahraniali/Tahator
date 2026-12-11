@@ -1,21 +1,21 @@
 /**
- * Deals inside an agreement (decision 0037): qualification at the terms gate, deal structure and balance, packages split into goods and
- * services, the committee, contracts (four eyes, brokerage contracts, frozen text, amendments), guarantees, asset locking that never
- * double-commits, the ledger, and a cash purchase approved by the commercial manager.
+ * Deals inside an agreement (decisions 0037, 0041): deal structure and balance, packages split into goods and services, the pricing
+ * expert's approval of the terms, contracts (brokerage contracts, frozen text, amendments), guarantees, asset locking that never
+ * double-commits, the ledger, and a cash purchase the case expert drives alone.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
 import { B, barterCase, cast, likedOffer, mandates, next, qualify, toExecution } from './scenario.ts';
 import { valueProperty } from '../src/domain/deals/mandates.ts';
-import { gateBlockers, getCaseRow } from '../src/domain/board/cases.ts';
-import { currentScore, scoreParty, partyProfile } from '../src/domain/qualification/qualification.ts';
-import { addGuarantee, addLeg, balanceDeal, committeeDecide, dealBalance, dealOfCase, getDealForCase, lockAssets, removeLeg } from '../src/domain/deals/deals.ts';
+import { gateBlockers, getCaseRow, sendBack as moveBack } from '../src/domain/board/cases.ts';
+import { scoreParty, partyProfile } from '../src/domain/qualification/qualification.ts';
+import { addGuarantee, addLeg, balanceDeal, dealBalance, dealOfCase, getDealForCase, lockAssets, removeLeg } from '../src/domain/deals/deals.ts';
 import { amendContract, draftContract, registerContract, signContract } from '../src/domain/contracts/contracts.ts';
 import { postJournal, accountsSummary } from '../src/domain/ledger/ledger.ts';
 import { createAsset } from '../src/domain/projects/projects.ts';
 import { createAgreement } from '../src/domain/work/agreements.ts';
-import { approvePurchase, setCommitteeLimit } from '../src/domain/deals/approval.ts';
+import { approveTerms } from '../src/domain/deals/approval.ts';
 
 const stage = async (c: Awaited<ReturnType<typeof cast>>, id: number) => (await getCaseRow(c.w.deps, id)).stage_key;
 const blockers = async (c: Awaited<ReturnType<typeof cast>>, id: number) => (await gateBlockers(c.w.deps, await getCaseRow(c.w.deps, id))).join(' ');
@@ -30,18 +30,14 @@ async function balancedAgreement(c: Awaited<ReturnType<typeof cast>>, shareBp = 
   return { id, dealId };
 }
 
-test('qualification: every party needs a valid score that is not D before the terms are settled', async () => {
+test('no risk scoring at the terms (0041): unscored parties are fine; the terms wait only for the balance and the pricing expert', async () => {
   const c = await cast();
   const { id } = await balancedAgreement(c);
   assert.equal(await stage(c, id), 'terms');
-  assert.match((await caught(async () => await next(c, id)))!.message, /امتیاز اعتبارسنجی ندارد/);
-  await scoreParty(c.w.deps, c.risk, c.builder, { axes: { legal: 10, financial: 8, technical: 9, history: 10, project: 9, delivery: 9 } });
-  assert.equal((await currentScore(c.w.deps, c.builder))!.tier, 'D');
-  await qualify(c, c.supplier);
-  assert.match((await caught(async () => await next(c, id)))!.message, /رتبه D/);
-  await qualify(c, c.builder, 15);
-  assert.equal((await currentScore(c.w.deps, c.builder))!.tier, 'B');
-  assert.equal(await next(c, id), 'approval', 'the committee limit is 0, so the committee decides');
+  assert.match((await caught(async () => await next(c, id)))!.message, /مبلغ و مفاد هنوز تأیید نشده/);
+  assert.equal((await caught(async () => await approveTerms(c.w.deps, c.commercial, id)))?.name, 'Forbidden');
+  await approveTerms(c.w.deps, c.appraiser, id);
+  assert.equal(await stage(c, id), 'contract', 'the approval passes the old approval stage and opens the contract');
   assert.equal((await caught(async () => await scoreParty(c.w.deps, c.broker, c.builder, { axes: {} })))?.name, 'Forbidden');
   assert.match((await caught(async () => await scoreParty(c.w.deps, c.risk, c.builder, { axes: { legal: 30 } })))!.message, /۰ تا ۲۰/);
   assert.equal((await partyProfile(c.w.deps, c.w.admin, c.builder)).cases.length, 1);
@@ -72,31 +68,31 @@ test('deal: the offer becomes a goods leg and a service leg; balance adds the ca
   assert.match((await caught(async () => await addLeg(c.w.deps, c.broker, dealId, { fromPartyId: outsider, toPartyId: c.builder, kind: 'goods', title: 'x', valueRials: B })))!.message, /در توافق نیست/);
 });
 
-test('committee: approve needs balance and a reason above the limit; revise sends back; deal freezes after approval', async () => {
+test('approving the terms needs a balanced deal; it freezes the legs; going back to the terms opens them again (0041)', async () => {
   const c = await cast();
-  await qualify(c, c.builder);
-  await scoreParty(c.w.deps, c.risk, c.supplier, { axes: { legal: 13, financial: 13, technical: 13, history: 13, project: 13, capacity: 13 }, limitRials: 50 * B });
-  const { id, dealId } = await balancedAgreement(c, 8000, 80 * B);
-  assert.match((await caught(async () => await committeeDecide(c.w.deps, c.committee, dealId, { decision: 'approve' })))!.message, /«تأیید» نیست/);
-  assert.equal(await next(c, id), 'approval');
-  assert.equal((await caught(async () => await committeeDecide(c.w.deps, c.broker, dealId, { decision: 'approve' })))?.name, 'Forbidden');
-  assert.match((await caught(async () => await committeeDecide(c.w.deps, c.committee, dealId, { decision: 'approve' })))!.message, /سقف اعتبار/);
-  await committeeDecide(c.w.deps, c.committee, dealId, { decision: 'revise', conditions: 'سهم را ۷۰٪ کنید' });
-  assert.equal(await stage(c, id), 'terms');
-  await next(c, id);
-  await committeeDecide(c.w.deps, c.committee, dealId, { decision: 'approve', conditions: 'ضمانت بانکی معادل ۱۰۰٪' });
+  const { offerId } = await likedOffer(c);
+  const id = await createAgreement(c.w.deps, c.broker, { offerIds: [offerId] });
+  const dealId = (await dealOfCase(c.w.deps, id))!.id;
+  await addLeg(c.w.deps, c.broker, dealId, { fromPartyId: c.builder, toPartyId: c.supplier, kind: 'asset_share', assetId: c.unit, shareBp: 8000, valueRials: 70 * B });
+  assert.match((await caught(async () => await approveTerms(c.w.deps, c.broker, id)))!.message, /تراز نیست/);
+  await balanceDeal(c.w.deps, c.broker, dealId);
+  await approveTerms(c.w.deps, c.broker, id); // the case expert may approve too
   assert.equal(await stage(c, id), 'contract', 'the approval moves the agreement on by itself');
+  const row = await c.w.deps.db.q.selectFrom('committee_decisions').select(['by_role', 'decision']).where('case_id', '=', id).executeTakeFirstOrThrow();
+  assert.deepEqual(row, { by_role: 'appraiser', decision: 'approve' });
   assert.match((await caught(async () => await addLeg(c.w.deps, c.broker, dealId, { fromPartyId: c.supplier, toPartyId: c.builder, kind: 'goods', title: 'x', valueRials: B })))!.message, /تأیید شده/);
-  assert.match((await caught(async () => await removeLeg(c.w.deps, c.broker, (await getDealForCase(c.w.deps, c.broker, id)).legs[0]!.id)))!.message, /تأیید شده/);
+  await moveBack(c.w.deps, c.broker, id, 'terms', 'سازنده متراژ را عوض کرد');
+  assert.equal(await stage(c, id), 'terms');
+  assert.equal((await dealOfCase(c.w.deps, id))!.status, 'draft', 'going back reopens the deal');
+  await removeLeg(c.w.deps, c.broker, (await getDealForCase(c.w.deps, c.broker, id)).legs.find((l) => l.kind === 'asset_share')!.id);
 });
 
-test('contract: brokerage contracts, four eyes, shares locked on signing, guarantee required, frozen text, amendment as a new version', async () => {
+test('contract: brokerage contracts, the drafter records the signature, shares locked on signing, guarantee required, frozen text, amendment as a new version', async () => {
   const c = await cast();
   await qualify(c, c.builder); await qualify(c, c.supplier);
   const { id, dealId } = await balancedAgreement(c, 8000, 80 * B);
   assert.match((await caught(async () => await draftContract(c.w.deps, c.legal1, dealId)))!.message, /تأییدشده/);
-  await next(c, id);
-  await committeeDecide(c.w.deps, c.committee, dealId, { decision: 'approve' });
+  await approveTerms(c.w.deps, c.appraiser, id);
   const gate = await blockers(c, id);
   assert.match(gate, /امضا نشده/);
   assert.match(gate, /قفل نشده/);
@@ -107,8 +103,7 @@ test('contract: brokerage contracts, four eyes, shares locked on signing, guaran
   assert.match(body, /خدمات موتورخانه/);
   assert.match((await caught(async () => await signContract(c.w.deps, c.legal2, k)))!.message, /قرارداد کارگزاری «ساختمان‌سازی نارون»، «تأسیسات پارس»/);
   await mandates(c);
-  assert.match((await caught(async () => await signContract(c.w.deps, c.legal1, k)))!.message, /نفر دوم/);
-  await signContract(c.w.deps, c.legal2, k);
+  await signContract(c.w.deps, c.legal1, k); // the drafter records the signature too (no four eyes, 0041)
   assert.equal(await stage(c, id), 'contract', 'without a guarantee the agreement waits at the contract stage');
   assert.equal((await c.w.deps.db.get<{ s: number }>("SELECT SUM(share_bp) s FROM asset_shares WHERE asset_id = ? AND status = 'provisional'", c.unit))!.s, 8000);
   await assert.rejects(async () => await c.w.deps.db.run("UPDATE contracts SET body = 'x' WHERE id = ?", k), /never rewritten/);
@@ -175,10 +170,8 @@ test('ledger: journals must balance, are written once per ref, and can never be 
   assert.equal((await caught(async () => await accountsSummary(c.w.deps, c.broker)))?.name, 'Forbidden');
 });
 
-test('cash purchase: an offer without property becomes a purchase; below the limit the commercial manager approves; no guarantee needed', async () => {
+test('cash purchase: an offer without property becomes a purchase; the case expert drives it alone to execution; no guarantee needed', async () => {
   const c = await cast();
-  await qualify(c, c.builder); await qualify(c, c.supplier);
-  await setCommitteeLimit(c.w.deps, c.w.admin, 100 * B);
   const { offerId } = await likedOffer(c, { goodsRials: 55 * B, servicesRials: 15 * B, propertyBp: 0 });
   const id = await createAgreement(c.w.deps, c.broker, { offerIds: [offerId] });
   const row = await getCaseRow(c.w.deps, id);
@@ -187,39 +180,10 @@ test('cash purchase: an offer without property becomes a purchase; below the lim
   const dealId = (await dealOfCase(c.w.deps, id))!.id;
   assert.deepEqual((await getDealForCase(c.w.deps, c.broker, id)).legs.map((l) => [l.kind, l.valueRials]), [['goods', 55 * B], ['service', 15 * B], ['cash', 70 * B]]);
   assert.equal((await dealBalance(c.w.deps, dealId)).balanced, true);
-  assert.equal(await next(c, id), 'approval', 'a purchase is never approved automatically');
-  assert.equal((await caught(() => approvePurchase(c.w.deps, c.committee, id, { decision: 'approve' })))?.name, 'Forbidden');
-  await committeeDecide(c.w.deps, c.committee, dealId, { decision: 'approve' });
-  assert.equal(await stage(c, id), 'contract', 'the committee may always decide in place of the commercial manager');
-  await mandates(c);
-  const k = await draftContract(c.w.deps, c.legal1, dealId);
-  await signContract(c.w.deps, c.legal2, k);
-  assert.equal(await stage(c, id), 'execution', 'a purchase needs no guarantee');
-});
-
-test('purchase approval: the commercial manager below the limit (not the agreement owner); the committee above it', async () => {
-  const c = await cast();
-  await qualify(c, c.builder); await qualify(c, c.supplier);
-  await setCommitteeLimit(c.w.deps, c.w.admin, 100 * B);
-  const { offerId } = await likedOffer(c, { goodsRials: 55 * B, servicesRials: 15 * B, propertyBp: 0 });
-  const id = await createAgreement(c.w.deps, c.broker, { offerIds: [offerId] });
-  await next(c, id);
-  const ownerCommercial = { ...c.commercial, userId: c.broker.userId };
-  assert.match((await caught(() => approvePurchase(c.w.deps, ownerCommercial, id, { decision: 'approve' })))!.message, /نفر دوم/);
-  assert.match((await caught(() => approvePurchase(c.w.deps, c.commercial, id, { decision: 'reject' })))!.message, /دلیل/);
-  await approvePurchase(c.w.deps, c.commercial, id, { decision: 'revise', note: 'مدت تحویل کوتاه‌تر' });
-  assert.equal(await stage(c, id), 'terms');
-  await next(c, id);
-  await approvePurchase(c.w.deps, c.commercial, id, { decision: 'approve' });
+  await approveTerms(c.w.deps, c.broker, id);
   assert.equal(await stage(c, id), 'contract');
-  const row = await c.w.deps.db.q.selectFrom('committee_decisions').select(['by_role', 'decision']).where('case_id', '=', id).orderBy('id', 'desc').executeTakeFirstOrThrow();
-  assert.deepEqual(row, { by_role: 'commercial', decision: 'approve' });
-  // above the limit the commercial manager cannot approve
-  await setCommitteeLimit(c.w.deps, c.w.admin, 50 * B);
-  const s2 = await c.w.party(['supplier'], 'تأمین دوم');
-  await qualify(c, s2);
-  const big = await likedOffer(c, { supplierPartyId: s2, goodsRials: 55 * B, servicesRials: 15 * B, propertyBp: 0 }, 'تأسیسات برقی');
-  const id2 = await createAgreement(c.w.deps, c.broker, { offerIds: [big.offerId] });
-  await next(c, id2);
-  assert.match((await caught(() => approvePurchase(c.w.deps, c.commercial, id2, { decision: 'approve' })))!.message, /کمیته تأیید می‌کند/);
+  await mandates(c);
+  const k = await draftContract(c.w.deps, c.broker, dealId);
+  await signContract(c.w.deps, c.broker, k);
+  assert.equal(await stage(c, id), 'execution', 'a purchase needs no guarantee');
 });

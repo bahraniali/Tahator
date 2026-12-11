@@ -338,7 +338,7 @@ export async function getDealForCase(deps: Deps, actor: Actor, caseId: number) {
     .select(['p.id as partyId', 'p.name', 'cp.side']).where('cp.case_id', '=', caseId).orderBy('cp.side').execute();
   const partyIds = parties.length ? parties.map((p) => p.partyId) : [0];
   const d = await dealOfCase(deps, caseId);
-  const assets = await q.selectFrom('assets as a').select(['a.id', 'a.title', 'a.kind', 'a.owner_party_id as ownerPartyId', 'a.base_value_rials as baseValueRials', 'a.status'])
+  const assets = await q.selectFrom('assets as a').select(['a.id', 'a.title', 'a.kind', 'a.owner_party_id as ownerPartyId', 'a.base_value_rials as baseValueRials', 'a.status', 'a.area_m2_x100 as areaM2x100'])
     .where('a.owner_party_id', 'in', partyIds).where('a.status', '<>', 'transferred').orderBy('a.id').execute();
   const base = {
     caseId, caseKind: c.kind, stageKey: c.stage_key, parties,
@@ -386,8 +386,9 @@ registerGate('terms', async (deps, c) => {
   if (!b.parties.length) return 'هنوز قلمی برای معامله تعریف نشده است.';
   if (!b.balanced) {
     const owe = b.parties.filter((p) => p.netRials > 0).map((p) => `«${p.name}»`).join(' و ');
-    return `معامله تراز نیست: ${owe} بیشتر می‌گیرد تا می‌دهد؛ «تراز با مابه‌التفاوت نقدی» را بزنید یا اقلام را اصلاح کنید.`;
+    return `معامله تراز نیست: ${owe} بیشتر می‌گیرد تا می‌دهد؛ فرق را با نقد یا متراژ پوشش دهید.`;
   }
+  if (d.status === 'draft') return 'مبلغ و مفاد هنوز تأیید نشده است.';
   return null;
 });
 

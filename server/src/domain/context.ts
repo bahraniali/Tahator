@@ -23,7 +23,9 @@ export type Permission =
 /** Which permissions each staff role carries. Admin carries all of them. */
 export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   admin: [],
-  broker: ['parties.read', 'parties.write', 'projects.write', 'catalog.write', 'requests.write', 'cases.read', 'cases.write', 'tasks.write', 'deals.write', 'offers.write', 'documents.read', 'reports.read'],
+  // the case expert moves every step of an agreement forward by itself (decision 0041): terms, contract, guarantees, delivery
+  broker: ['parties.read', 'parties.write', 'projects.write', 'catalog.write', 'requests.write', 'cases.read', 'cases.write', 'tasks.write', 'deals.write', 'offers.write', 'documents.read', 'reports.read',
+    'valuation.write', 'guarantees.write', 'obligations.review', 'evidence.write'],
   /** «کارشناس پذیرش» (0030): takes a builder's request — builder, project, need cards — and chooses the case experts; no deals or money. */
   intake: ['parties.read', 'parties.write', 'projects.write', 'requests.write', 'cases.read', 'cases.write', 'tasks.write', 'documents.read'],
   risk: ['parties.read', 'sealed.read', 'qualification.write', 'cases.read', 'tasks.write', 'documents.read'],

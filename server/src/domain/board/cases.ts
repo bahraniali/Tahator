@@ -38,6 +38,11 @@ export const ENDED = '$ended';
 /** Hooks run after an agreement enters a stage (for example: execution builds obligations). */
 export type StageHook = (deps: Deps, actor: Actor, c: CaseRow) => Promise<void>;
 const enterHooks = new Map<string, StageHook[]>();
+const backHooks = new Map<string, StageHook[]>();
+/** Runs when an agreement is sent back to a stage (the terms reopen the deal for changes). */
+export function onBackTo(stageKey: string, hook: StageHook): void {
+  backHooks.set(stageKey, [...(backHooks.get(stageKey) ?? []), hook]);
+}
 export function onEnterStage(stageKey: string, hook: StageHook): void {
   enterHooks.set(stageKey, [...(enterHooks.get(stageKey) ?? []), hook]);
 }
@@ -187,7 +192,8 @@ export async function sendBack(deps: Deps, actor: Actor, caseId: number, toStage
     ensure(stage.backTo?.includes(toStage), 'از این مرحله فقط به مرحله‌های مجاز می‌شود برگشت.', 'toStage');
     const target = all.find((s) => s.key === toStage)!;
     await deps.db.q.updateTable('cases').set({ stage_key: target.key, stage_entered_at: nowIso(deps) }).where('id', '=', c.id).execute();
-    await event(deps, actor, c.id, 'back', `برگشت به «${target.name}»: ${reason.trim()}`);
+    await event(deps, actor, c.id, 'back', `برگشت به «${stageTitle(target)}»: ${reason.trim()}`);
+    for (const h of backHooks.get(target.key) ?? []) await h(deps, actor, { ...c, stage_key: target.key });
   });
 }
 
@@ -238,6 +244,12 @@ export async function partyOnSide(deps: Deps, caseId: number, side: Side): Promi
 /** The lifecycle as steps for a page: done, current or still to come. */
 export async function lifecycle(deps: Deps, c: CaseRow) {
   const { index, all } = await stageOf(deps, c);
-  return all.map((s, i) => ({ key: s.key, name: s.name, state: c.status === 'closed' || i < index ? 'done' : i === index && c.status === 'active' ? 'current' : 'todo' }));
+  return all.map((s, i) => ({ key: s.key, name: stageTitle(s), state: c.status === 'closed' || i < index ? 'done' : i === index && c.status === 'active' ? 'current' : 'todo' }))
+    .filter((s) => s.key !== 'approval');
+}
+
+/** The stage names people see (0041): «معامله» for the terms, «قرارداد و تضامین» for the contract; the approval stage is always passed. */
+export function stageTitle(s: StageDef): string {
+  return s.key === 'terms' ? 'معامله' : s.key === 'contract' ? 'قرارداد و تضامین' : s.name;
 }
 

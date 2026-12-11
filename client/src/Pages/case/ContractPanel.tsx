@@ -41,13 +41,13 @@ export function ContractPanel(props: { c: CaseRef; onChange: () => void }) {
   const draft = d.contracts.find((k) => k.status === 'draft');
   return (
     <div className="space-y-4">
-      {write && d.deal.status === 'approved' && !draft && !current && (
+      {forParty && d.deal.status === 'approved' && !draft && !current && (
         <Card title="قرارداد تازه">
           <p className="mb-2 flex items-center gap-1 text-sm text-warn"><Icon of="warning" size="badge" />قالب نمونه است؛ وکیل تأیید کند.</p>
           <Button onClick={() => setBuilder({ mode: 'draft' })}><Icon of="contracts" />قراردادساز</Button>
         </Card>
       )}
-      {d.contracts.length === 0 && !(write && d.deal.status === 'approved') && <Empty icon="open" title="قراردادی نیست" />}
+      {d.contracts.length === 0 && !(forParty && d.deal.status === 'approved') && <Empty icon="open" title="قراردادی نیست" />}
       {d.contracts.map((k) => (
         <Card key={k.id} title={`نسخه ${k.version.toLocaleString('fa-IR')}`} actions={<Badge tone={TONE[k.status]}>{CONTRACT_STATUS_LABEL[k.status]}</Badge>}>
           <MetaRow items={[
@@ -70,7 +70,7 @@ export function ContractPanel(props: { c: CaseRef; onChange: () => void }) {
             <summary className="cursor-pointer text-sm text-brand">متن قرارداد</summary>
             <pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{k.body}</pre>
           </details>
-          {write && k.status === 'draft' && k.needsLegal && !k.legalAt && <Button className="mt-3" variant="secondary" busy={busy === `legal${k.id}`} onClick={() => act(`legal${k.id}`, () => post('contracts.legal', { id: k.id }, {}), 'بازبینی حقوقی ثبت شد.')}>بازبینی حقوقی (نفر دوم)</Button>}
+          {write && k.status === 'draft' && k.needsLegal && !k.legalAt && <Button className="mt-3" variant="secondary" busy={busy === `legal${k.id}`} onClick={() => act(`legal${k.id}`, () => post('contracts.legal', { id: k.id }, {}), 'بازبینی حقوقی ثبت شد.')}>بازبینی حقوقی</Button>}
           {forParty && k.status === 'draft' && (
             <div className="mt-3 space-y-1">
               <Button icon="signParty" busy={busy === `sign${k.id}`} onClick={() => act(`sign${k.id}`, () => post('contracts.sign', { id: k.id }, {}), 'امضای طرفین ثبت شد؛ سهم‌ها قفل شد.')}>ثبت امضای طرفین</Button>

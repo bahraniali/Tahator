@@ -209,7 +209,7 @@ const newCode = () => randomBytes(9).toString('base64url').replace(/[-_]/g, 'x')
 
 /** The text a choice would give, without saving (the builder's preview). */
 export async function previewContract(deps: Deps, actor: Actor, dealId: number, choices?: ContractChoices): Promise<{ body: string; needsLegal: boolean }> {
-  requirePerm(actor, 'contracts.write');
+  if (!canActForParty(actor)) throw new Forbidden(); // legal or the case expert (0041)
   const ch = await cleanChoices(deps, choices);
   const tpl = await templateFor(deps, dealId, ch);
   return { body: await render(deps, dealId, tpl.body, ch, '••••••••••••'), needsLegal: !!ch?.custom?.length };
@@ -248,7 +248,7 @@ async function newVersion(deps: Deps, actor: Actor, dealId: number, previousId: 
 
 /** Drafts the contract of an approved deal (a fresh draft replaces an unsigned one). */
 export async function draftContract(deps: Deps, actor: Actor, dealId: number, choices?: ContractChoices): Promise<number> {
-  requirePerm(actor, 'contracts.write');
+  if (!canActForParty(actor)) throw new Forbidden(); // legal or the case expert (0041)
   const ch = await cleanChoices(deps, choices);
   return await deps.db.tx(async () => {
       const d = await getDeal(deps, dealId);
@@ -259,13 +259,12 @@ export async function draftContract(deps: Deps, actor: Actor, dealId: number, ch
     });
 }
 
-/** Records that both sides signed a draft (legal or the case expert), a different person from the drafter; commits the asset shares in the same transaction. */
+/** Records that both sides signed a draft (legal or the case expert, the drafter too; decision 0041); commits the asset shares in the same transaction. */
 export async function signContract(deps: Deps, actor: Actor, contractId: number): Promise<void> {
   if (!canActForParty(actor)) throw new Forbidden();
   await deps.db.tx(async () => {
         const k = await getContract(deps, contractId);
         ensure(k.status === 'draft', 'فقط پیش‌نویس امضا می‌شود.', 'form');
-        ensure(k.created_by !== actor.userId, 'تنظیم‌کننده قرارداد امضا را ثبت نمی‌کند؛ نفر دوم لازم است.', 'form');
         const d = await getDeal(deps, k.deal_id);
         ensure(['approved', 'contracted', 'executing'].includes(d.status), 'معامله در وضعیتی نیست که قرارداد امضا شود.', 'form');
         ensure(sha256(k.body) === k.sha256, 'متن قرارداد با اثر انگشت ذخیره‌شده نمی‌خواند.', 'form');
@@ -339,7 +338,7 @@ async function partiesYetToDecide(deps: Deps, contractId: number, acceptedOnly =
   return (await contractParties(deps, contractId)).filter((p) => !done.has(p.id));
 }
 
-/** Legal review of a text with a special clause, by someone other than the drafter. */
+/** Legal review of a text with a special clause (the drafter may record it; decision 0041). */
 export async function legalReview(deps: Deps, actor: Actor, contractId: number): Promise<void> {
   requirePerm(actor, 'contracts.write');
   await deps.db.tx(async () => {
@@ -347,7 +346,6 @@ export async function legalReview(deps: Deps, actor: Actor, contractId: number):
     if (!k) throw new NotFound('قرارداد پیدا نشد.');
     ensure(k.status === 'draft', 'فقط پیش‌نویس بازبینی می‌شود.', 'form');
     ensure(k.needs_legal && !k.legal_by, 'این متن بازبینی حقوقی لازم ندارد یا انجام شده.', 'form');
-    ensure(k.created_by !== actor.userId, 'بازبینی حقوقی را نفر دوم انجام می‌دهد.', 'form');
     await deps.db.q.updateTable('contracts').set({ legal_by: actor.userId, legal_at: nowIso(deps) }).where('id', '=', k.id).execute();
     await audit(deps, actor, 'contract.legal', 'contract', k.id);
     await caseEvent(deps, actor, (await getDeal(deps, k.deal_id)).case_id, 'contract', 'بازبینی حقوقی بند ویژه انجام شد.');
@@ -392,7 +390,7 @@ export async function verifyContract(deps: Deps, code: string) {
 
 /** What the builder needs: templates, approved clauses, and earlier contracts with the same parties («مثل قرارداد قبلی»). */
 export async function builderData(deps: Deps, actor: Actor, dealId: number) {
-  requirePerm(actor, 'contracts.write');
+  if (!canActForParty(actor)) throw new Forbidden(); // legal or the case expert (0041)
   await ensureContractTemplates(deps);
   const d = await getDeal(deps, dealId);
   const templates = (await deps.db.q.selectFrom('contract_templates').select(['key', 'name']).where('status', '=', 'approved').where('key', 'in', BUILDER_TEMPLATES).orderBy('key').orderBy('version', 'desc').execute())

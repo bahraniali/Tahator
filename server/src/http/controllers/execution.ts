@@ -19,7 +19,7 @@ on('obligations.forCase', { kind: 'staff', perm: 'cases.read' }, async (ctx) => 
   const d = await dealOfCase(ctx.deps, c.id);
   return { ...(await obligationsForCase(ctx.deps, ctx.actor, c.id)), dealId: d?.id ?? null, dealStatus: d?.status ?? null, stageKey: c.stage_key, health: await caseHealth(ctx.deps, ctx.actor, c.id) };
 });
-on('obligations.received', { kind: 'party' }, async (ctx) => { await confirmReceipt(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
+on('obligations.received', { kind: 'auth' }, async (ctx) => { await confirmReceipt(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
 on('obligations.progress', { kind: 'auth' }, async (ctx) => ({ id: await reportProgress(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'pct'), b.optStr(ctx, 'note')) }));
 on('cases.report', { kind: 'auth' }, async (ctx) => await monthlyReport(ctx.deps, ctx.actor, idParam(ctx), ctx.query.get('month') ?? undefined));
 on('obligations.mine', { kind: 'staff', perm: 'obligations.review' }, async (ctx) => await myInspections(ctx.deps, ctx.actor));

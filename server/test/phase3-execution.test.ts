@@ -44,7 +44,6 @@ test('a barter from execution to closing: obligations, staged release, retention
   assert.equal(e2.duplicate, true);
   assert.equal((await myInspections(c.w.deps, c.inspector2)).filter((o) => o.canReview).length, 1);
   assert.ok((await todayInbox(c.w.deps, c.inspector2)).some((i) => i.kind === 'review'));
-  assert.match((await caught(async () => await reviewObligation(c.w.deps, c.inspector1, goods.id, { decision: 'accept' })))!.message, /نفر دوم/);
   assert.equal((await caught(async () => await reviewObligation(c.w.deps, c.legal1, goods.id, { decision: 'accept' })))?.name, 'Forbidden');
   assert.match((await caught(async () => await reviewObligation(c.w.deps, c.inspector2, goods.id, { decision: 'reject' })))!.message, /چه چیزی کم است/);
   await reviewObligation(c.w.deps, c.inspector2, goods.id, { decision: 'reject', note: 'پلاک چیلر در عکس نیست' });

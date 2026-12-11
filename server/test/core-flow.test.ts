@@ -6,7 +6,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
-import { B, cast, mandate, mandates, next, qualify, likedOffer, toContract } from './scenario.ts';
+import { B, cast, mandate, mandates, likedOffer, toContract } from './scenario.ts';
 import {
   askForOffers, builderNeeds, createNeed, listNeeds, needDetail, recordOffer, respondToOffer, sendOffersToBuilder, setAccountOwner, setNeedDropped, supplierRequests, takeRequest, withdrawOffer,
 } from '../src/domain/work/needs.ts';
@@ -14,7 +14,7 @@ import { agreementDetail, createAgreement, linkAgreements } from '../src/domain/
 import { createRequest } from '../src/domain/requests/requests.ts';
 import { exitCase, getCaseRow } from '../src/domain/board/cases.ts';
 import { addGuarantee, addLeg, balanceDeal, dealOfCase } from '../src/domain/deals/deals.ts';
-import { setCommitteeLimit } from '../src/domain/deals/approval.ts';
+import { approveTerms } from '../src/domain/deals/approval.ts';
 import { todayInbox } from '../src/domain/board/inbox.ts';
 import { draftContract, signContract } from '../src/domain/contracts/contracts.ts';
 
@@ -84,30 +84,29 @@ test('a need from a request goes to the builder\'s account owner; suppliers answ
   const a = await agreementDetail(d, c.broker, id);
   assert.equal(a.agreement.kind, 'barter');
   assert.equal(a.offers[0]!.version, 2, 'the agreed version is kept');
-  assert.deepEqual(a.steps.map((s) => s.state), ['current', 'todo', 'todo', 'todo', 'todo']);
+  assert.deepEqual(a.steps.map((s) => [s.name, s.state]), [['معامله', 'current'], ['قرارداد و تضامین', 'todo'], ['اجرا و تحویل', 'todo'], ['تسویه', 'todo']]);
 });
 
-test('a barter below the committee limit skips approval and is approved automatically; the contract waits for both brokerage contracts', async () => {
+test('the pricing expert approves a balanced barter and it goes straight to the contract; the contract waits for both brokerage contracts', async () => {
   const c = await cast();
   const d = c.w.deps;
-  await setCommitteeLimit(d, c.w.admin, 200 * B);
-  await qualify(c, c.builder); await qualify(c, c.supplier);
   const { offerId } = await likedOffer(c);
   const id = await createAgreement(d, c.broker, { offerIds: [offerId] });
   const dealId = (await dealOfCase(d, id))!.id;
   await addLeg(d, c.broker, dealId, { fromPartyId: c.builder, toPartyId: c.supplier, kind: 'asset_share', assetId: c.unit, shareBp: 10000, valueRials: 100 * B });
   await balanceDeal(d, c.broker, dealId);
-  assert.equal(await next(c, id), 'contract');
-  const decision = await d.db.q.selectFrom('committee_decisions').select(['automatic', 'by_role']).where('deal_id', '=', dealId).executeTakeFirstOrThrow();
-  assert.deepEqual(decision, { automatic: 1, by_role: 'automatic' });
+  assert.ok((await todayInbox(d, c.appraiser)).some((i) => i.title.startsWith('تأیید مبلغ و مفاد')), 'the approval is on the pricing expert\'s «کارهای من»');
+  await approveTerms(d, c.appraiser, id);
+  assert.equal((await getCaseRow(d, id)).stage_key, 'contract');
+  const decision = await d.db.q.selectFrom('committee_decisions').select(['by_role', 'decision']).where('deal_id', '=', dealId).executeTakeFirstOrThrow();
+  assert.deepEqual(decision, { by_role: 'appraiser', decision: 'approve' });
   const a = await agreementDetail(d, c.broker, id);
   assert.deepEqual(a.missingMandates, ['«ساختمان‌سازی نارون»', '«تأسیسات پارس»']);
   assert.ok((await todayInbox(d, c.broker)).some((i) => i.title.startsWith('تنظیم قرارداد کارگزاری')), 'the owner drafts the missing brokerage contracts');
-  assert.ok((await todayInbox(d, c.legal1)).some((i) => i.title.startsWith('تنظیم متن قرارداد')), 'legal drafts the contract meanwhile');
-  assert.ok(!(await todayInbox(d, c.legal1)).some((i) => i.title.startsWith('ثبت امضای قرارداد (نفر دوم)')), 'signing waits for the draft');
+  assert.ok((await todayInbox(d, c.broker)).some((i) => i.title.startsWith('تنظیم متن قرارداد')), 'the case expert drafts the contract');
   await mandates(c);
   assert.deepEqual((await agreementDetail(d, c.broker, id)).missingMandates, []);
-  assert.ok(await draftContract(d, c.legal1, dealId));
+  assert.ok(await draftContract(d, c.broker, dealId));
 });
 
 test('cancelling an agreement gives its needs back and holds the agreement linked to it until its expert decides', async () => {
@@ -145,40 +144,31 @@ test('a quick need needs only the builder and what it needs; another builder\'s 
   assert.equal((await caught(() => createNeed(d, c.inspector1, { builderPartyId: c.builder, title: 'x' })))!.name, 'Forbidden');
 });
 
-test('the agreement page and «کارهای من» read one work list: whose job each row is, four eyes, and execution starting once from the last record', async () => {
+test('the agreement page and «کارهای من» read one work list: whose job each row is; the case expert can do every row; execution starts once from the last record', async () => {
   const c = await cast();
   const d = c.w.deps;
-  await qualify(c, c.builder);
-  await qualify(c, c.supplier);
-  // a cash purchase made from an offer is balanced at once: its owner sends it, and the commercial manager sees the approval as their job
+  // a cash purchase made from an offer is balanced at once: the approval of the amount and terms is the pricing expert's job
   const { offerId } = await likedOffer(c, { propertyBp: 0 });
   const p = await createAgreement(d, c.broker, { offerIds: [offerId] });
-  await setCommitteeLimit(d, c.w.admin, 1000 * B);
   let w = (await agreementDetail(d, c.broker, p)).work;
-  assert.equal(w.find((r) => r.key === 'send')!.mine, true, 'the owner sends a balanced purchase for approval');
+  assert.equal(w.find((r) => r.key === 'balance')!.done, true);
+  assert.equal(w.find((r) => r.key === 'approve-terms')!.canAct, true, 'the case expert may approve the terms too');
   assert.ok(w.filter((r) => r.early).every((r) => r.key.startsWith('mandate')), 'brokerage contracts show early, as parallel work');
-  assert.equal(await next(c, p), 'approval');
-  const mgr = await agreementDetail(d, c.commercial, p);
-  assert.deepEqual(mgr.next, { mine: true, row: mgr.work.find((r) => r.key === 'approve') });
-  assert.ok((await todayInbox(d, c.commercial)).some((i) => i.link === `/agreements/${p}` && /تأیید خرید نقدی/.test(i.title)), 'the same row is on «کارهای من»');
-  assert.equal((await agreementDetail(d, c.broker, p)).work.find((r) => r.key === 'approve')!.canAct, false, 'the owner does not approve its own purchase');
+  const pe = await agreementDetail(d, c.appraiser, p);
+  assert.deepEqual(pe.next, { mine: true, row: pe.work.find((r) => r.key === 'approve-terms') });
 
-  await setCommitteeLimit(d, c.w.admin, 0);
-  // a barter in the contract stage: the drafter of the contract cannot record its signature; the guarantee arriving after signing starts execution
+  // a barter in the contract stage: the case expert drafts the contract, records both signatures and the guarantee; that starts execution
   const { caseId } = await toContract(c);
-  w = (await agreementDetail(d, c.legal1, caseId)).work;
+  w = (await agreementDetail(d, c.broker, caseId)).work;
   assert.equal(w.find((r) => r.key === 'contract-sign')!.after, 'تنظیم متن قرارداد');
-  const k = await draftContract(d, c.legal1, (await dealOfCase(d, caseId))!.id);
-  assert.equal((await agreementDetail(d, c.legal1, caseId)).work.find((r) => r.key === 'contract-sign')!.canAct, false, 'four eyes: the drafter does not sign');
-  assert.equal((await agreementDetail(d, c.legal2, caseId)).work.find((r) => r.key === 'contract-sign')!.canAct, true, 'legal may record it');
-  const owner = (await getCaseRow(d, caseId)).owner_user_id;
-  assert.equal(owner, c.broker.userId);
-  assert.equal((await agreementDetail(d, c.broker, caseId)).work.find((r) => r.key === 'contract-sign')!.mine, true, 'recording both sides\' signature is the expert\'s job (0039)');
+  assert.equal(w.find((r) => r.key === 'contract-draft')!.mine, true);
+  const k = await draftContract(d, c.broker, (await dealOfCase(d, caseId))!.id);
+  assert.equal((await agreementDetail(d, c.broker, caseId)).work.find((r) => r.key === 'contract-sign')!.mine, true, 'the drafter records the signature (no four eyes, 0041)');
   await signContract(d, c.broker, k);
   assert.equal((await getCaseRow(d, caseId)).stage_key, 'contract', 'without a guarantee the barter waits');
-  const fin = await agreementDetail(d, c.finance1, caseId);
-  assert.equal(fin.next?.row.key, 'guarantee');
-  assert.equal(fin.next?.mine, true);
-  await addGuarantee(d, c.finance1, (await dealOfCase(d, caseId))!.id, { partyId: c.supplier, kind: 'cheque', amountRials: 30 * B });
+  const own = await agreementDetail(d, c.broker, caseId);
+  assert.equal(own.next?.row.key, 'guarantee');
+  assert.equal(own.next?.mine, true);
+  await addGuarantee(d, c.broker, (await dealOfCase(d, caseId))!.id, { partyId: c.supplier, kind: 'cheque', amountRials: 30 * B });
   assert.equal((await getCaseRow(d, caseId)).stage_key, 'execution', 'the last record of the contract stage starts execution');
 });

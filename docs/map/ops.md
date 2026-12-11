@@ -28,6 +28,7 @@
 - `server/migrations/0024_contract_groups.sql` — 0.5 (process review, owner's choice «دو قرارداد جدا ولی به‌هم‌بسته»): need cards won by different suppliers can go into
 - `server/migrations/0025_core_reset.sql` — 0.6 (decision 0037, the CEO meeting «بازنگری کل ورک‌فلو»): the work no longer moves through a case with a stage board.
 - `server/migrations/0026_catalog_needs_scope.sql` — Owner feedback on 0.6.1 (decision 0039): a need is picked from the goods-and-services table with an amount in that item's unit;
+- `server/migrations/0027_terms_by_pricing_expert.sql` — The amount and terms of an agreement are approved by the pricing expert («کارشناس قیمت‌گذاری»), the case expert or an admin (decision 0041):
 
 ## Scripts
 
@@ -86,3 +87,4 @@
 - `docs/decisions/0038-agreement-work-list.md` — 0038 One work list per agreement stage
 - `docs/decisions/0039-catalog-needs-supplier-scope-party-steps.md` — 0039 Needs from the catalog, supplier scope, the expert records party steps, hard delete, real error causes
 - `docs/decisions/0040-offer-rows-and-sheet.md` — 0040 Offers as one short row per supplier, with a detail sheet
+- `docs/decisions/0041-simple-deal-step-expert-drives-all.md` — 0041 A simple «معامله» step; no risk committee; the case expert moves every step

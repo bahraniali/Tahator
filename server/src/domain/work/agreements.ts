@@ -11,7 +11,7 @@
 import { audit, nowIso, requirePerm, today, type Actor, type Deps } from '../context.ts';
 import { ensure } from '../../lib/errors.ts';
 import {
-  assertCaseVisible, caseEvent, CLOSED, ENDED, gateBlockers, getCaseRow, holdCase, lifecycle, onEnterStage, openCase, stageOf, type CaseRow,
+  assertCaseVisible, caseEvent, CLOSED, ENDED, gateBlockers, getCaseRow, holdCase, lifecycle, onEnterStage, openCase, stageOf, stageTitle, type CaseRow,
 } from '../board/cases.ts';
 import { addLeg, createDeal, dealOfCase } from '../deals/deals.ts';
 import { approverOf } from '../deals/approval.ts';
@@ -118,7 +118,7 @@ export async function agreementDetail(deps: Deps, actor: Actor, caseId: number) 
   return {
     work, next: nextOf(work),
     agreement: {
-      id: c.id, number: c.number, kind: c.kind, title: c.title, stageKey: c.stage_key, stageName: stage.name, status: c.status, statusReason: c.status_reason,
+      id: c.id, number: c.number, kind: c.kind, title: c.title, stageKey: c.stage_key, stageName: stageTitle(stage), status: c.status, statusReason: c.status_reason,
       onHold: !!c.on_hold, onHoldReason: c.on_hold_reason, disputed: !!c.disputed, projectId: c.project_id, ownerUserId: c.owner_user_id, createdAt: c.created_at,
       backTo: stage.backTo ?? [],
     },
@@ -151,7 +151,7 @@ export async function listAgreements(deps: Deps, actor: Actor, filter: { status?
   const out = [];
   for (const r of rows) {
     const { stage } = await stageOf(deps, { ...(r as unknown as CaseRow), stage_key: r.stageKey, template_id: r.template_id });
-    out.push({ ...r, stageName: stage.name, onHold: !!r.onHold, disputed: !!r.disputed });
+    out.push({ ...r, stageName: stageTitle(stage), onHold: !!r.onHold, disputed: !!r.disputed });
   }
   return out;
 }

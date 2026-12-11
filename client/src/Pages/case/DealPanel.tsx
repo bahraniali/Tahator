@@ -17,12 +17,12 @@ import type { CaseRef } from './ref.ts';
 import { Icon } from '../../lib/icons.tsx';
 import { PartyPicker } from '../../Components/QuickCreate.tsx';
 
-export interface Leg { id: number; fromPartyId: number; fromName: string; toPartyId: number; toName: string; kind: string; title: string; assetId: number | null; assetTitle: string | null; shareBp: number | null; valueRials: number; dueDay: string | null; condition: string | null; autoBalance: boolean; currency?: string | null; amountMinor?: number | null; rateRials?: number | null; settleRateRials?: number | null }
+export interface Leg { areaM2x100?: number | null; id: number; fromPartyId: number; fromName: string; toPartyId: number; toName: string; kind: string; title: string; assetId: number | null; assetTitle: string | null; shareBp: number | null; valueRials: number; dueDay: string | null; condition: string | null; autoBalance: boolean; currency?: string | null; amountMinor?: number | null; rateRials?: number | null; settleRateRials?: number | null }
 export interface ContractChoices { templateKey?: string; clauses?: { key: string; values?: Record<string, string> }[]; custom?: { title: string; body: string }[]; startDay?: string; endDay?: string; place?: string }
 export interface DealData {
   caseId: number; caseKind: string; stageKey: string;
   parties: { partyId: number; name: string; side: string }[];
-  assets: { id: number; title: string; kind: string; ownerPartyId: number; baseValueRials: number; status: string; freeBp: number }[];
+  assets: { id: number; title: string; kind: string; ownerPartyId: number; baseValueRials: number; status: string; freeBp: number; areaM2x100?: number | null }[];
   offerings: { id: number; title: string; kind: string; supplierPartyId: number; barterPriceRials: number | null; cashPriceRials: number | null }[];
   deal: { id: number; kind: string; status: string; valuationMethod: string; indexName: string | null } | null;
   legs: Leg[]; balance: { balanced: boolean; parties: { partyId: number; name: string; givesRials: number; getsRials: number; netRials: number }[] };
@@ -278,7 +278,7 @@ function Committee(props: { d: DealData; onDone: () => void }) {
   );
 }
 
-function Guarantees(props: { d: DealData; active: boolean; onDone: () => void }) {
+export function Guarantees(props: { d: DealData; active: boolean; onDone: () => void }) {
   const me = useMe();
   const toast = useToast();
   const f = useForm({ partyId: '', kind: 'cheque', amountRials: null as number | null, dueDay: '', reference: '' });
@@ -286,7 +286,7 @@ function Guarantees(props: { d: DealData; active: boolean; onDone: () => void })
   const editable = can(me, 'guarantees.write') && props.active && props.d.deal!.status !== 'draft';
   if (!editable && !props.d.guarantees.length) return null;
   return (
-    <Card title="ضمانت‌ها">
+    <Card title="تضامین">
       <ul className="space-y-1 text-sm">
         {props.d.guarantees.map((g) => (
           <li key={g.id} className="flex flex-wrap items-center justify-between gap-2">

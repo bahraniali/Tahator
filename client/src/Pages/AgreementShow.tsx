@@ -16,7 +16,7 @@ import { Icon } from '../lib/icons.tsx';
 import { MandateCard } from '../Components/Mandate.tsx';
 import { Files } from '../Components/Files.tsx';
 import { showInstant } from '../../../shared/time.ts';
-import { DealPanel } from './case/DealPanel.tsx';
+import { DealSection } from './case/DealSimple.tsx';
 import { ContractPanel } from './case/ContractPanel.tsx';
 import { ObligationsPanel } from './case/ObligationsPanel.tsx';
 import { usePageData } from '../lib/page.ts';
@@ -129,7 +129,7 @@ function AgreementDetails(props: { d: AgreementData; open?: string; setOpen: (k?
   const { open, setOpen } = props;
   const ref = { id: props.d.agreement.id, status: props.d.agreement.status };
   const sections = [
-    { key: 'deal', label: 'اقلام، تصمیم‌ها و ضمانت‌ها', panel: <DealPanel c={ref} onChange={props.onChange} /> },
+    { key: 'deal', label: 'معامله و تضامین', panel: <DealSection c={ref} onChange={props.onChange} /> },
     { key: 'contract', label: 'سند قرارداد', panel: <ContractPanel c={ref} onChange={props.onChange} /> },
     { key: 'obligations', label: 'تعهدها', panel: <ObligationsPanel c={ref} onChange={props.onChange} /> },
     { key: 'files', label: 'طرف‌ها و فایل‌ها', panel: <PartiesDetails d={props.d} /> },

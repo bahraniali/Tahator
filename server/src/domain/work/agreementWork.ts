@@ -3,16 +3,13 @@
  * the viewer may do it, and where it is done. The agreement page and «کارهای من» both read this list (one rule in one place).
  *
  * Rules: rows come from records, never stored; a row is «mine» when one of my roles owns it and I may do it, after four eyes
- * (the one who drafted a contract or a brokerage contract does not record its signature); the server checks the same rules again on the
- * command; the brokerage contracts of both parties show from the terms stage on, as work that can be done in parallel.
+ * (no four eyes: the case expert moves every step, decision 0041); the server checks the same rules again on the command; the brokerage contracts of both parties show from the terms stage on, as work that can be done in parallel.
  * Never: decides permissions in the page; lets a row say «done» that its gate does not see as done.
  */
-import { can, canActForParty, today, type Actor, type Deps, type Permission, type StaffRole } from '../context.ts';
+import { can, canActForParty, type Actor, type Deps, type Permission, type StaffRole } from '../context.ts';
 import { type CaseRow } from '../board/cases.ts';
 import { dealBalance, dealOfCase } from '../deals/deals.ts';
-import { approverOf } from '../deals/approval.ts';
 import { mandateOfParty } from '../deals/mandates.ts';
-import { currentScore } from '../qualification/qualification.ts';
 import { dealBalances } from '../ledger/ledger.ts';
 
 /** Where a row is done: a section of the agreement page, a party's page, or a button on the stage card. */
@@ -65,21 +62,11 @@ export async function agreementWork(deps: Deps, actor: Actor, c: CaseRow): Promi
   };
 
   if (c.stage_key === 'terms') {
-    for (const p of parties) {
-      const s = await currentScore(deps, p.id);
-      const ok = !!s && s.validUntil >= today(deps) && s.tier !== 'D';
-      drafts.push({ key: `score-${p.id}`, title: s && s.tier === 'D' ? `«${p.name}» رتبه D دارد؛ توافق با او پیش نمی‌رود` : `اعتبارسنجی «${p.name}»`, done: ok, role: 'risk', perm: 'qualification.write', target: { to: 'party', partyId: p.id } });
-    }
+    // «معامله» (0041): the amount, how the builder pays, the balance, then the pricing expert approves and the contract opens
     const b = deal ? await dealBalance(deps, deal.id) : null;
-    const balanced = !!b && b.parties.length > 0 && b.balanced;
-    drafts.push({ key: 'balance', title: c.kind === 'barter' ? 'سهم ملکی سازنده و تراز معامله' : 'تراز معامله', done: balanced, role: 'owner', perm: 'deals.write', target: { to: 'deal' } });
-    const first = drafts.find((d) => !d.done);
-    drafts.push({ key: 'send', title: 'فرستادن برای تأیید', done: false, role: 'owner', perm: 'cases.write', after: first ? first.title : null, target: { to: 'send' } });
-    await mandateRows(true);
-  } else if (c.stage_key === 'approval') {
-    const who = await approverOf(deps, c);
-    if (who === 'commercial') drafts.push({ key: 'approve', title: 'تأیید خرید نقدی', done: false, role: 'commercial', perm: 'purchases.approve', notBy: c.owner_user_id, target: { to: 'approve' } });
-    else drafts.push({ key: 'committee', title: 'تصمیم کمیته', done: false, role: 'committee', perm: 'committee.decide', target: { to: 'deal' } });
+    const balanced = !!b && b.parties.length > 1 && b.balanced;
+    drafts.push({ key: 'balance', title: 'مبلغ معامله و پرداخت سازنده، تراز', done: balanced, role: 'owner', perm: 'deals.write', target: { to: 'deal' } });
+    drafts.push({ key: 'approve-terms', title: 'تأیید مبلغ و مفاد', done: false, role: 'appraiser', perm: 'valuation.write', after: balanced ? null : 'مبلغ معامله و پرداخت سازنده، تراز', target: { to: 'deal' } });
     await mandateRows(true);
   } else if (c.stage_key === 'contract' && deal) {
     await mandateRows(false);
@@ -87,14 +74,14 @@ export async function agreementWork(deps: Deps, actor: Actor, c: CaseRow): Promi
     const k = await q.selectFrom('contracts').select(['id', 'status', 'created_by']).where('deal_id', '=', deal.id).where('status', 'in', ['draft', 'signed', 'registered'])
       .orderBy('id', 'desc').executeTakeFirst();
     const signed = !!k && k.status !== 'draft';
-    drafts.push({ key: 'contract-draft', title: 'تنظیم متن قرارداد', done: !!k, role: 'legal', perm: 'contracts.write', target: { to: 'contract' } });
+    drafts.push({ key: 'contract-draft', title: 'تنظیم متن قرارداد', done: !!k, role: 'owner', perm: 'party', target: { to: 'contract' } });
     drafts.push({
-      key: 'contract-sign', title: 'ثبت امضای قرارداد طرفین', done: signed, role: 'owner', perm: 'party', notBy: k && !signed ? k.created_by : null,
+      key: 'contract-sign', title: 'ثبت امضای قرارداد طرفین', done: signed, role: 'owner', perm: 'party',
       after: !k ? 'تنظیم متن قرارداد' : !mandatesDone ? 'قرارداد کارگزاری هر دو طرف' : null, target: { to: 'contract' },
     });
     if (c.kind !== 'purchase') {
       const held = await q.selectFrom('guarantees').select('id').where('deal_id', '=', deal.id).where('status', '=', 'held').executeTakeFirst();
-      drafts.push({ key: 'guarantee', title: 'دریافت ضمانت', done: !!held, role: 'finance', perm: 'guarantees.write', target: { to: 'deal' } });
+      drafts.push({ key: 'guarantee', title: 'دریافت تضمین', done: !!held, role: 'owner', perm: 'guarantees.write', target: { to: 'deal' } });
     }
   } else if (c.stage_key === 'execution' && deal) {
     const open = await q.selectFrom('obligations').select(['kind', 'state']).where('deal_id', '=', deal.id).where('state', '<>', 'accepted').execute();

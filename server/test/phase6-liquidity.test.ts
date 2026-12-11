@@ -5,10 +5,11 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
-import { B, cast, mandates, next, qualify, toExecution } from './scenario.ts';
+import { B, cast, mandates, qualify, toExecution } from './scenario.ts';
 import type { Cast } from './scenario.ts';
 import { getCaseRow, openCase } from '../src/domain/board/cases.ts';
-import { committeeDecide, getDealForCase, addGuarantee, dealBalance } from '../src/domain/deals/deals.ts';
+import { getDealForCase, addGuarantee, dealBalance } from '../src/domain/deals/deals.ts';
+import { approveTerms } from '../src/domain/deals/approval.ts';
 import { draftContract, signContract } from '../src/domain/contracts/contracts.ts';
 import { obligationsForCase, reviewObligation, submitEvidence } from '../src/domain/execution/obligations.ts';
 import { executeLiquidity, listLiquidity, makeOffer, requestLiquidity, startFullIntermediary } from '../src/domain/liquidity/liquidity.ts';
@@ -130,8 +131,7 @@ test('full intermediary (shape 3): one balanced deal with the platform on both s
   assert.equal((await dealBalance(c.w.deps, dealId)).balanced, true);
   assert.equal((await getCaseRow(c.w.deps, caseId)).kind, 'intermediary');
   await qualify(c, c.builder); await qualify(c, c.supplier); await mandates(c);
-  assert.equal(await next(c, caseId), 'approval');
-  await committeeDecide(c.w.deps, c.committee, dealId, { decision: 'approve' });
+  await approveTerms(c.w.deps, c.appraiser, caseId);
   await addGuarantee(c.w.deps, c.finance1, dealId, { partyId: c.supplier, kind: 'cheque', amountRials: 70 * B });
   await signContract(c.w.deps, c.legal2, await draftContract(c.w.deps, c.legal1, dealId));
   assert.equal((await getCaseRow(c.w.deps, caseId)).stage_key, 'execution');

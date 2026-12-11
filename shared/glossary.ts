@@ -18,7 +18,7 @@ export const SCORE_ROLE_LABEL: Record<string, string> = { builder: 'به‌عن�
 export const USAGE_KIND_LABEL: Record<string, string> = { residential: 'مسکونی', commercial: 'تجاری', office: 'اداری', mixed: 'مختلط' };
 export const CONSTRUCTION_STAGE_LABEL: Record<string, string> = { permit: 'پروانه', excavation: 'گودبرداری', foundation: 'فونداسیون', skeleton: 'اسکلت', roof: 'سقف‌ها', finishing: 'نازک‌کاری', done: 'تمام‌شده' };
 export const STAFF_ROLE_LABEL: Record<string, string> = {
-  admin: 'مدیر سامانه', broker: 'کارشناس', intake: 'کارشناس پذیرش', risk: 'کارشناس اعتبارسنجی', appraiser: 'ارزیاب', committee: 'کمیته ریسک', commercial: 'مدیر بازرگانی', legal: 'حقوقی', finance: 'مالی', inspector: 'ناظر', viewer: 'مدیرعامل (فقط دیدن)', party: 'طرف معامله',
+  admin: 'مدیر سامانه', broker: 'کارشناس', intake: 'کارشناس پذیرش', risk: 'کارشناس اعتبارسنجی', appraiser: 'کارشناس قیمت‌گذاری', committee: 'کمیته ریسک', commercial: 'مدیر بازرگانی', legal: 'حقوقی', finance: 'مالی', inspector: 'ناظر', viewer: 'مدیرعامل (فقط دیدن)', party: 'طرف معامله',
 };
 export const SIDE_LABEL: Record<string, string> = { builder: 'سازنده', supplier: 'تأمین‌کننده', buyer: 'خریدار', investor: 'سرمایه‌گذار', platform: 'مجموعه ما', landowner: 'مالک زمین' };
 export const ASSET_KIND_LABEL: Record<string, string> = {

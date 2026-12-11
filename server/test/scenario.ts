@@ -16,7 +16,8 @@ import { draftMandate, hasSignedMandate, signMandate, valueProperty } from '../s
 import { storeDocument } from '../src/domain/documents/documents.ts';
 import { createNeed, recordOffer, respondToOffer, type OfferInput } from '../src/domain/work/needs.ts';
 import { createAgreement } from '../src/domain/work/agreements.ts';
-import { addGuarantee, addLeg, balanceDeal, committeeDecide, dealOfCase, recordValuation } from '../src/domain/deals/deals.ts';
+import { addGuarantee, addLeg, balanceDeal, dealOfCase, recordValuation } from '../src/domain/deals/deals.ts';
+import { approveTerms } from '../src/domain/deals/approval.ts';
 import { draftContract, signContract } from '../src/domain/contracts/contracts.ts';
 
 export const B = 1_000_000_000; // 100 million toman in rials, a readable unit for tests
@@ -104,8 +105,7 @@ export async function toContract(c: Cast, opts: { shareBp?: number; unitValue?: 
   const [shareLeg] = await addLeg(w.deps, c.broker, dealId, { fromPartyId: c.builder, toPartyId: c.supplier, kind: 'asset_share', assetId: c.unit, shareBp: opts.shareBp ?? 10000, valueRials: opts.unitValue ?? 100 * B });
   await recordValuation(w.deps, c.appraiser, dealId, { subjectType: 'leg', subjectId: shareLeg!, valueRials: opts.unitValue ?? 100 * B });
   await balanceDeal(w.deps, c.broker, dealId);
-  await next(c, caseId); // terms → approval (the committee limit is 0: the committee decides)
-  await committeeDecide(w.deps, c.committee, dealId, { decision: 'approve' }); // → contract
+  await approveTerms(w.deps, c.appraiser, caseId); // the pricing expert approves the amount and terms → contract (0041)
   return { caseId, dealId };
 }
 
