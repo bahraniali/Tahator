@@ -53,7 +53,7 @@ function LiqCard(props: { r: Row; onChange: () => void }) {
             { icon: 'builder', label: 'سازنده', text: r.builderName },
             { icon: 'share', text: <>آزادشده {pct(r.releasedBp)}</> },
             { icon: 'when', text: showInstant(r.createdAt) },
-            !!r.caseId && { icon: 'cases', text: <Link to={`/cases/${r.caseId}`} className="text-brand">پرونده</Link> },
+            !!r.caseId && { icon: 'cases', text: <Link to={`/agreements/${r.caseId}`} className="text-brand">پرونده</Link> },
           ]} />
         </div>
         <span className="flex gap-1"><Badge tone={live ? 'warn' : 'ok'}>{LIQUIDITY_STATUS_LABEL[r.status]}</Badge><Badge>{LIQUIDITY_METHOD_LABEL[r.method]}</Badge></span>

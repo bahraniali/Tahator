@@ -150,7 +150,7 @@ export function DisputeShow(props: { id: number }) {
   return (
     <div className="space-y-4">
       <PageHeader title={`اختلاف ${d.id.toLocaleString('fa-IR')}`}
-        actions={<><Link to={`/cases/${d.caseId}?tab=obligations`} className="flex min-h-11 items-center gap-1 text-sm text-brand"><Icon of="cases" size="badge" /><bdi className="num">{d.caseNumber}</bdi></Link>{d.canWrite && <a className="flex min-h-11 items-center text-sm text-brand" href={href('disputes.bundle', { id: d.id })} target="_blank" rel="noopener" aria-label="بسته مدارک برای کارشناس یا داور">بسته مدارک</a>}</>} />
+        actions={<><Link to={`/agreements/${d.caseId}?tab=obligations`} className="flex min-h-11 items-center gap-1 text-sm text-brand"><Icon of="cases" size="badge" /><bdi className="num">{d.caseNumber}</bdi></Link>{d.canWrite && <a className="flex min-h-11 items-center text-sm text-brand" href={href('disputes.bundle', { id: d.id })} target="_blank" rel="noopener" aria-label="بسته مدارک برای کارشناس یا داور">بسته مدارک</a>}</>} />
       <ol className="flex gap-1 overflow-x-auto text-xs" aria-label="گام‌های اختلاف">
         {[1, 2, 3, 4, 5].map((s) => <li key={s} className={`whitespace-nowrap rounded-full px-3 py-1 ${s < d.step || !open ? 'bg-ok-soft text-ok' : s === d.step ? 'bg-brand text-on-brand' : 'bg-sunken text-muted'}`}>{s.toLocaleString('fa-IR')}. {DISPUTE_STEP_LABEL[s]}</li>)}
       </ol>

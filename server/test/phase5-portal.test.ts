@@ -9,7 +9,7 @@ import { cast, toExecution } from './scenario.ts';
 import { portalCase, portalExport, portalHome } from '../src/domain/portal/portal.ts';
 import { createRequest, listRequests } from '../src/domain/requests/requests.ts';
 import { submitEvidence } from '../src/domain/execution/obligations.ts';
-import { getCase } from '../src/domain/board/cases.ts';
+import { agreementDetail } from '../src/domain/work/agreements.ts';
 
 test('portal: own cases only, signed contract visible, to-do list, evidence and requests from the phone, full export', async () => {
   const c = await cast();
@@ -21,8 +21,8 @@ test('portal: own cases only, signed contract visible, to-do list, evidence and 
 
   const home = await portalHome(c.w.deps, supplierUser);
   assert.equal(home.cases.length, 1);
-  assert.equal(home.cases[0]!.stageName, 'اجرا');
-  assert.ok(home.todo.some((t) => t.title.includes('چیلر')));
+  assert.equal(home.cases[0]!.stageName, 'اجرا و تحویل');
+  assert.ok(home.todo.some((t) => t.title.includes('موتورخانه')));
   assert.equal(home.shares.length, 1);
   assert.equal(home.score?.tier, 'A');
 
@@ -33,7 +33,7 @@ test('portal: own cases only, signed contract visible, to-do list, evidence and 
   assert.equal(JSON.stringify(view).includes('national'), false);
 
   assert.equal((await caught(async () => await portalCase(c.w.deps, otherUser, caseId)))?.name, 'NotFound');
-  assert.equal((await caught(async () => await getCase(c.w.deps, otherUser, caseId)))?.name, 'NotFound');
+  assert.equal((await caught(async () => await agreementDetail(c.w.deps, otherUser, caseId)))?.name, 'NotFound');
   assert.equal((await portalHome(c.w.deps, otherUser)).cases.length, 0);
   assert.equal((await caught(async () => await portalHome(c.w.deps, c.broker)))?.name, 'Forbidden');
 

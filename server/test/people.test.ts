@@ -5,11 +5,11 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
-import { cast, barterCase, toAgreement } from './scenario.ts';
+import { cast, barterCase } from './scenario.ts';
 import { addContact, createParty, getParty, partyContacts, removeContact, updatePartyProfile } from '../src/domain/parties/parties.ts';
 import { currentScore, partyProfile, scoreParty } from '../src/domain/qualification/qualification.ts';
 import { projectDetail, setAssetTradable, updateProjectFacts } from '../src/domain/projects/projects.ts';
-import { addLeg, createDeal } from '../src/domain/deals/deals.ts';
+import { addLeg, dealOfCase } from '../src/domain/deals/deals.ts';
 import { portalHome } from '../src/domain/portal/portal.ts';
 
 test('a party keeps its address, manager, activity and contact people; the referrer must hold the referrer role', async () => {
@@ -54,8 +54,7 @@ test('a project keeps its facts; a unit the builder will not trade cannot go int
   assert.equal(p.totalAreaM2x100, 240050);
   assert.equal(p.declaredUnitCount, 20);
   const id = await barterCase(c);
-  await toAgreement(c, id);
-  const deal = await createDeal(w.deps, c.broker, id);
+  const deal = (await dealOfCase(w.deps, id))!.id;
   await setAssetTradable(w.deps, w.admin, c.unit, false);
   assert.equal((await projectDetail(w.deps, w.admin, c.project)).floors[0]!.units[0]!.tradable, false);
   assert.match((await caught(() => addLeg(w.deps, c.broker, deal, { fromPartyId: c.builder, toPartyId: c.supplier, kind: 'asset_share', assetId: c.unit, shareBp: 5000, valueRials: 50_000_000_000 })))!.message, /تهاتر نمی‌دهد/);
@@ -63,7 +62,7 @@ test('a project keeps its facts; a unit the builder will not trade cannot go int
   await addLeg(w.deps, c.broker, deal, { fromPartyId: c.builder, toPartyId: c.supplier, kind: 'asset_share', assetId: c.unit, shareBp: 5000, valueRials: 50_000_000_000 });
 });
 
-test('a referrer sees on its portal the parties it introduced and the phase of their requests, nothing more', async () => {
+test('a referrer sees on its portal the parties it introduced and the stage of their agreements, nothing more', async () => {
   const c = await cast();
   const { w } = c;
   const agent = await createParty(w.deps, w.admin, { kind: 'person', name: 'مشاور املاک کاج', roles: ['referrer'] });
@@ -72,7 +71,7 @@ test('a referrer sees on its portal the parties it introduced and the phase of t
   const home = await portalHome(w.deps, await w.portal(agent));
   assert.equal(home.referrals.length, 1);
   assert.equal(home.referrals[0]!.name, 'ساختمان‌سازی نارون');
-  assert.equal(home.referrals[0]!.requests[0]!.phase, 'درخواست');
+  assert.equal(home.referrals[0]!.requests[0]!.phase, 'شرایط توافق');
   assert.deepEqual(Object.keys(home.referrals[0]!.requests[0]!).sort(), ['number', 'phase', 'status']);
   assert.equal(home.cases.length, 0, 'the referrer is not a side of the case');
 });

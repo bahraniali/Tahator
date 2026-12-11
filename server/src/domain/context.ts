@@ -10,24 +10,26 @@ import type { AppKeys } from '../lib/crypto.ts';
 import { Forbidden } from '../lib/errors.ts';
 import { todayTehran } from '../../../shared/time.ts';
 
-export type StaffRole = 'admin' | 'broker' | 'intake' | 'risk' | 'appraiser' | 'committee' | 'legal' | 'finance' | 'inspector' | 'viewer';
+export type StaffRole = 'admin' | 'broker' | 'intake' | 'risk' | 'appraiser' | 'committee' | 'commercial' | 'legal' | 'finance' | 'inspector' | 'viewer';
 export type Role = StaffRole | 'party';
 
 export type Permission =
   | 'users.manage' | 'parties.read' | 'parties.write' | 'sealed.read' | 'projects.write' | 'catalog.write'
   | 'requests.write' | 'cases.read' | 'cases.write' | 'tasks.write' | 'deals.write' | 'valuation.write'
   | 'qualification.write' | 'committee.decide' | 'contracts.write' | 'ledger.read' | 'ledger.write'
-  | 'guarantees.write' | 'obligations.review' | 'evidence.write' | 'disputes.write' | 'procurement.write'
-  | 'liquidity.write' | 'investors.write' | 'reports.read' | 'documents.read' | 'system.update' | 'settings.write' | 'prices.write';
+  | 'guarantees.write' | 'obligations.review' | 'evidence.write' | 'disputes.write' | 'offers.write'
+  | 'liquidity.write' | 'investors.write' | 'reports.read' | 'documents.read' | 'system.update' | 'settings.write' | 'prices.write' | 'purchases.approve';
 
 /** Which permissions each staff role carries. Admin carries all of them. */
 export const ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   admin: [],
-  broker: ['parties.read', 'parties.write', 'projects.write', 'catalog.write', 'requests.write', 'cases.read', 'cases.write', 'tasks.write', 'deals.write', 'procurement.write', 'documents.read', 'reports.read'],
+  broker: ['parties.read', 'parties.write', 'projects.write', 'catalog.write', 'requests.write', 'cases.read', 'cases.write', 'tasks.write', 'deals.write', 'offers.write', 'documents.read', 'reports.read'],
   /** «کارشناس پذیرش» (0030): takes a builder's request — builder, project, need cards — and chooses the case experts; no deals or money. */
   intake: ['parties.read', 'parties.write', 'projects.write', 'requests.write', 'cases.read', 'cases.write', 'tasks.write', 'documents.read'],
   risk: ['parties.read', 'sealed.read', 'qualification.write', 'cases.read', 'tasks.write', 'documents.read'],
   appraiser: ['parties.read', 'valuation.write', 'cases.read', 'tasks.write', 'documents.read'],
+  /** «مدیر بازرگانی» (0037): approves cash purchases below the committee limit; follows the needs and offers. */
+  commercial: ['parties.read', 'purchases.approve', 'cases.read', 'tasks.write', 'reports.read', 'documents.read'],
   committee: ['parties.read', 'committee.decide', 'cases.read', 'tasks.write', 'ledger.read', 'reports.read', 'documents.read'],
   legal: ['parties.read', 'sealed.read', 'contracts.write', 'evidence.write', 'obligations.review', 'disputes.write', 'cases.read', 'cases.write', 'tasks.write', 'guarantees.write', 'documents.read'],
   finance: ['parties.read', 'sealed.read', 'ledger.read', 'ledger.write', 'guarantees.write', 'obligations.review', 'evidence.write', 'investors.write', 'liquidity.write', 'prices.write', 'cases.read', 'tasks.write', 'reports.read', 'documents.read'],

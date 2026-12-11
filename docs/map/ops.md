@@ -26,6 +26,7 @@
 - `server/migrations/0022_deal_cases.sql` — 0.4 phase 5 (decision 0034): one request, several deals: each winning supplier's cards go into a deal case of their own;
 - `server/migrations/0023_mandate_signature.sql` — 0.5 (process review, owner's note on «امضای سازنده ثبت شد»): recording the builder's signature on the brokerage contract
 - `server/migrations/0024_contract_groups.sql` — 0.5 (process review, owner's choice «دو قرارداد جدا ولی به‌هم‌بسته»): need cards won by different suppliers can go into
+- `server/migrations/0025_core_reset.sql` — 0.6 (decision 0037, the CEO meeting «بازنگری کل ورک‌فلو»): the work no longer moves through a case with a stage board.
 
 ## Scripts
 
@@ -33,7 +34,7 @@
 - `scripts/build-release.mjs` — Builds a release folder from a clean checkout of main: runs the full gate, packs what the server needs (server source, migrations,
 - `scripts/build-setup-page.mjs` — Builds the phone server-setup page (deploy/setup/server-setup.html) from its template, the user-data maker, the first-boot script
 - `scripts/db-types.ts` — Regenerates server/src/db/schema.ts (the Kysely types) from the migrations: migrates a scratch database, runs kysely-codegen on it,
-- `scripts/e2e-seed.ts` — Seeds an end-to-end test installation (a temporary folder only): staff with each role, a builder, two suppliers with portal access,
+- `scripts/e2e-seed.ts` — Seeds an end-to-end test installation (a temporary folder only): staff with each role, two builders and a supplier with portal access,
 - `scripts/e2e.mjs` — Browser test on a phone-sized screen (390×844) and a desktop: seeds a temporary installation, starts the real server,
 - `scripts/gate.mjs` — The local gate: typecheck (incremental), the Kysely types against the migrations, all tests (Vitest, one MariaDB database per worker),
 - `scripts/map.mjs` — Builds the code map in docs/map.md and docs/map/*.md from the code itself (parsed with the TypeScript compiler, never run):
@@ -80,3 +81,4 @@
 - `docs/decisions/0034-one-request-several-deals-committee-limit.md` — 0034 One request, several deals; a committee limit; the draft contract on the portal
 - `docs/decisions/0035-old-path-removed-staff-guide.md` — 0035 The old path is removed; portal requests feed the new request; staff guide
 - `docs/decisions/0036-one-timeline-need-flowcharts-wizard-linked-contracts.md` — 0036 One timeline per case, a flowchart per need, the case wizard, linked contracts
+- `docs/decisions/0037-core-reset-needs-offers-agreements.md` — 0037 Core reset: needs, offers and agreements instead of the case board

@@ -16,8 +16,7 @@ import type { Me } from '../main.tsx';
 interface NewItem { key: string; label: string; text: string; icon: IconName; to: string; perm?: string; party?: boolean }
 
 const ITEMS: NewItem[] = [
-  { key: 'barter', label: 'پرونده تهاتر', text: 'کالا یا خدمت در برابر واحد یا زمین', icon: 'cases', to: '/board/barter?new=1', perm: 'cases.write' },
-  { key: 'purchase', label: 'خرید نقدی', text: 'استعلام و خرید برای پروژه', icon: 'value', to: '/board/purchase?new=1', perm: 'cases.write' },
+  { key: 'need', label: 'نیاز سازنده', text: 'کالا یا خدمتی که سازنده لازم دارد', icon: 'needs', to: '/needs?new=1', perm: 'offers.write' },
   { key: 'request', label: 'درخواست', text: 'پیشنهاد یا نیاز یک طرف', icon: 'requests', to: '/requests?new=1', perm: 'requests.write' },
   { key: 'party', label: 'طرف', text: 'سازنده، تأمین‌کننده، مالک زمین…', icon: 'parties', to: '/parties?new=1', perm: 'parties.write' },
   { key: 'project', label: 'پروژه', text: 'پروژه با واحدها و دارایی‌ها', icon: 'projects', to: '/project-wizard', perm: 'projects.write' },

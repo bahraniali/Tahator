@@ -33,7 +33,7 @@ export async function confirmReceipt(deps: Deps, actor: Actor, obligationId: num
     await audit(deps, actor, 'obligation.received', 'obligation', o.id);
     await caseEvent(deps, actor, o.case_id, 'obligations', `گیرنده دریافت «${o.title}» را تأیید کرد.`);
     await alert(deps, { partyId: o.obligor_party_id }, 'گیرنده دریافت را تأیید کرد', `«${o.title}»`, `/portal/cases/${o.case_id}`, `received:${o.id}:obligor`);
-    await alert(deps, { role: 'broker' }, 'دریافت تأیید شد', `«${o.title}»`, `/cases/${o.case_id}?tab=obligations`, `received:${o.id}:staff`);
+    await alert(deps, { role: 'broker' }, 'دریافت تأیید شد', `«${o.title}»`, `/agreements/${o.case_id}?tab=obligations`, `received:${o.id}:staff`);
   });
 }
 

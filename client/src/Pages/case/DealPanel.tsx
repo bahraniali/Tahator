@@ -1,6 +1,6 @@
 /**
  * The deal tab: legs (who gives what to whom), balance with the automatic cash difference, valuations, the committee's decision,
- * guarantees, locked shares, the platform's guarantee or full-intermediary role, and child cases of a fractional barter.
+ * guarantees, locked shares and the platform's guarantee or full-intermediary role.
  *
  * Rules: the balance line says in plain words who receives more than it gives; legs change only while the deal is a draft;
  * a package offering adds its goods and services as separate legs; the free share of each asset is shown before choosing.
@@ -9,20 +9,18 @@
 import { useState } from 'react';
 import { get, post } from '../../lib/api.ts';
 import { AmountField, RIAL, toMinor, useCurrencies } from '../../Components/Currency.tsx';
-import { Link } from '../../lib/router.tsx';
 import { DateField, Badge, Button, Card, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, Select, Skeleton, StatusPill, Textarea, useForm, useLoad, useToast } from '../../Components/ui.tsx';
 import { can, useMe } from '../../main.tsx';
 import { COMMITTEE_DECISION_LABEL, DEAL_STATUS_LABEL, GUARANTEE_KIND_LABEL, LEG_KIND_LABEL, SHARE_STATUS_LABEL, SIDE_LABEL, UI_LABEL, VALUATION_LABEL } from '../../../../shared/glossary.ts';
 import { showDay } from '../../../../shared/time.ts';
-import type { CaseData } from '../CaseShow.tsx';
+import type { CaseRef } from './ref.ts';
 import { Icon } from '../../lib/icons.tsx';
 import { PartyPicker } from '../../Components/QuickCreate.tsx';
 
 export interface Leg { id: number; fromPartyId: number; fromName: string; toPartyId: number; toName: string; kind: string; title: string; assetId: number | null; assetTitle: string | null; shareBp: number | null; valueRials: number; dueDay: string | null; condition: string | null; autoBalance: boolean; currency?: string | null; amountMinor?: number | null; rateRials?: number | null; settleRateRials?: number | null }
 export interface ContractChoices { templateKey?: string; clauses?: { key: string; values?: Record<string, string> }[]; custom?: { title: string; body: string }[]; startDay?: string; endDay?: string; place?: string }
 export interface DealData {
-  caseId: number; caseKind: string; stageKey: string; fractionalParent: boolean;
-  children: { caseId: number; number: string; title: string; stageKey: string; dealId: number | null; dealStatus: string | null; shareBp: number | null }[];
+  caseId: number; caseKind: string; stageKey: string;
   parties: { partyId: number; name: string; side: string }[];
   assets: { id: number; title: string; kind: string; ownerPartyId: number; baseValueRials: number; status: string; freeBp: number }[];
   offerings: { id: number; title: string; kind: string; supplierPartyId: number; barterPriceRials: number | null; cashPriceRials: number | null }[];
@@ -38,7 +36,6 @@ export interface DealData {
     previousId?: number | null; needsLegal?: boolean; legalAt?: string | null; verifyCode?: string | null; amendReason?: string | null; choices?: ContractChoices | null;
     acceptances?: { name: string; decision: string; reason: string | null }[]; waitingFor?: string[];
   }[];
-  rfqs: { id: number; title: string; status: string; mode: string; needId: number | null; needTitle: string | null; invited: number; quoted: number }[];
 }
 
 const pct = (bp: number | null) => (bp == null ? '—' : `${(bp / 100).toLocaleString('fa-IR', { maximumFractionDigits: 2 })}٪`);
@@ -47,7 +44,7 @@ export function useDeal(caseId: number) {
   return useLoad(() => get<DealData>('deals.forCase', { id: caseId }), [caseId]);
 }
 
-export function DealPanel(props: { c: CaseData; onChange: () => void }) {
+export function DealPanel(props: { c: CaseRef; onChange: () => void }) {
   const q = useDeal(props.c.id);
   const me = useMe();
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
@@ -55,14 +52,13 @@ export function DealPanel(props: { c: CaseData; onChange: () => void }) {
   const d = q.data;
   const reload = () => { q.reload(); props.onChange(); };
   const active = props.c.status === 'active';
-  if (d.fractionalParent) return <Children d={d} active={active} onChange={reload} />;
   if (!d.deal) {
     return (
       <div className="space-y-4">
         {active && can(me, 'deals.write') && d.caseKind !== 'purchase' ? <NewDeal caseId={d.caseId} onDone={reload} /> : (
           <Empty icon="open" title="هنوز معامله‌ای نیست" />
         )}
-        {active && can(me, 'investors.write') && d.caseKind !== 'purchase' && ['intake', 'screening', 'qualification', 'structuring'].includes(d.stageKey) && <FullIntermediary d={d} onDone={reload} />}
+        {active && can(me, 'investors.write') && d.caseKind !== 'purchase' && d.stageKey === 'terms' && !d.deal && <FullIntermediary d={d} onDone={reload} />}
       </div>
     );
   }
@@ -265,7 +261,7 @@ function Valuation(props: { d: DealData; onDone: () => void }) {
 function Committee(props: { d: DealData; onDone: () => void }) {
   const me = useMe();
   const f = useForm({ decision: 'approve', conditions: '' });
-  const show = props.d.stageKey === 'committee' && props.d.deal!.status === 'draft' && can(me, 'committee.decide');
+  const show = props.d.stageKey === 'approval' && props.d.deal!.status === 'draft' && can(me, 'committee.decide');
   if (!show && !props.d.decisions.length) return null;
   return (
     <Card title="کمیته ریسک">
@@ -296,7 +292,7 @@ function Guarantees(props: { d: DealData; active: boolean; onDone: () => void })
           <li key={g.id} className="flex flex-wrap items-center justify-between gap-2">
             <span>{GUARANTEE_KIND_LABEL[g.kind]} · {g.partyName} · <Money rials={g.amountRials} />{g.reference ? ` · ${g.reference}` : ''}</span>
             <span className="flex items-center gap-2"><Badge tone={g.status === 'held' ? 'brand' : g.status === 'seized' ? 'bad' : 'ok'}>{g.status === 'held' ? 'نزد مجموعه' : g.status === 'seized' ? 'ضبط شد' : 'آزاد شد'}</Badge>
-              {editable && g.status === 'held' && ['handover', 'settlement'].includes(props.d.stageKey) && <button className="min-h-11 px-1 text-xs text-brand underline" onClick={() => release(g.id)}>آزاد کردن</button>}</span>
+              {editable && g.status === 'held' && props.d.stageKey === 'settlement' && <button className="min-h-11 px-1 text-xs text-brand underline" onClick={() => release(g.id)}>آزاد کردن</button>}</span>
           </li>
         ))}
       </ul>
@@ -369,30 +365,3 @@ function FullIntermediary(props: { d: DealData; onDone: () => void }) {
   );
 }
 
-function Children(props: { d: DealData; active: boolean; onChange: () => void }) {
-  const me = useMe();
-  const f = useForm({ supplierPartyId: '' });
-  const total = props.d.children.reduce((s, ch) => s + (ch.shareBp ?? 0), 0);
-  return (
-    <div className="space-y-4">
-      <Card title="زیرپرونده‌ها" actions={<Badge tone={total > 10000 ? 'bad' : 'brand'}>جمع سهم {pct(total)}</Badge>}>
-        {props.d.children.length === 0 ? <p className="text-sm text-muted">زیرپرونده‌ای نیست</p> : (
-          <ul className="divide-y divide-line text-sm">
-            {props.d.children.map((ch) => (
-              <li key={ch.caseId} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <Link to={`/cases/${ch.caseId}?tab=deal`} className="text-brand"><bdi className="num">{ch.number}</bdi> · {ch.title}</Link>
-                <span className="flex gap-1">{ch.shareBp ? <Badge>{pct(ch.shareBp)}</Badge> : null}<Badge tone={ch.dealStatus && ch.dealStatus !== 'draft' ? 'ok' : 'neutral'}>{ch.dealStatus ? DEAL_STATUS_LABEL[ch.dealStatus] : 'بدون معامله'}</Badge></span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {props.active && can(me, 'cases.write') && ['intake', 'screening', 'qualification', 'structuring'].includes(props.d.stageKey) && (
-          <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={f.submit(async (v, key) => { await post('cases.child', { id: props.d.caseId }, { supplierPartyId: Number(v.supplierPartyId) }, key); f.reset(); props.onChange(); })}>
-            <div className="min-w-60 flex-1"><Field label="تأمین‌کننده" error={f.errors.supplierPartyId ?? f.errors.form}><PartyPicker roles={['supplier', 'service_provider']} value={f.values.supplierPartyId} onChange={(v) => f.set('supplierPartyId', v)} /></Field></div>
-            <Button type="submit" busy={f.busy}>زیرپرونده تازه</Button>
-          </form>
-        )}
-      </Card>
-    </div>
-  );
-}

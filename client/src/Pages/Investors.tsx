@@ -122,7 +122,7 @@ function PositionRow(props: { p: Overview['positions'][number]; canClose: boolea
       <p className="text-muted">ریسک <Money rials={p.exposureRials} /> · از صندوق <Money rials={p.investedRials} />{p.feeRials ? <> · کارمزد <Money rials={p.feeRials} /></> : null}</p>
       <MetaRow items={[
         p.allocations.length > 0 && { icon: 'investors', label: 'سهم سرمایه‌گذاران', text: p.allocations.map((a) => `${a.investorName} ${(a.amountRials / 10).toLocaleString('fa-IR')} تومان`).join('، ') },
-        !!p.caseId && { icon: 'cases', text: <Link to={`/cases/${p.caseId}`} className="text-brand">پرونده</Link> },
+        !!p.caseId && { icon: 'cases', text: <Link to={`/agreements/${p.caseId}`} className="text-brand">پرونده</Link> },
       ]} />
       {props.canClose && p.status === 'open' && !open && <Button className="mt-2" variant="secondary" onClick={() => setOpen(true)}>بستن موقعیت</Button>}
       {open && (

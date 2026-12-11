@@ -7,9 +7,10 @@
  * Never: shows a sealed value in a list.
  */
 import { useState } from 'react';
-import { post } from '../lib/api.ts';
+import { get, post } from '../lib/api.ts';
+import { MandateCard } from '../Components/Mandate.tsx';
 import { Link, navigate, useQuery } from '../lib/router.tsx';
-import { Badge, Button, Card, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Textarea, useForm, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Card, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { can, useMe } from '../main.tsx';
 import { AXIS_LABEL, NAV_LABEL, PARTY_ROLE_LABEL, SCORE_ROLE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
@@ -26,7 +27,7 @@ interface Score { role: string | null; score: number; tier: string; limitRials: 
 interface Contact { id: number; name: string; job: string | null; phone: string | null }
 interface PartyFull extends Party {
   score: Score | null; cases: { id: number; number: string; title: string; side: string; status: string }[]; hasPortalUser: boolean;
-  contacts: Contact[]; referrerName: string | null; referrals: { id: number; name: string }[]; scoreAxes: Record<string, string[]>; defaultScoreRole: string;
+  contacts: Contact[]; referrerName: string | null; referrals: { id: number; name: string }[]; scoreAxes: Record<string, string[]>; defaultScoreRole: string; accountOwner: { id: number; name: string } | null;
 }
 
 export function Parties(props: { role: string; q: string }) {
@@ -132,9 +133,13 @@ export function PartyShow(props: { id: number }) {
           </div>
         ) : <p className="flex items-center gap-1 text-sm text-warn"><Icon of="warning" size="badge" />بدون رتبه؛ پرونده از اعتبارسنجی رد نمی‌شود.</p>}
       </Card>
+      <AccountOwner partyId={p.id} owner={p.accountOwner} onDone={q.reload} />
+      {p.roles.includes('builder') && <MandateCard partyId={p.id} side="builder" />}
+      {!p.roles.includes('builder') && (p.roles.includes('supplier') || p.roles.includes('service_provider')) && <MandateCard partyId={p.id} side="supplier" />}
+      {p.roles.includes('builder') && <Link to={`/needs?builderPartyId=${p.id}`} className="flex min-h-11 items-center text-sm text-brand">نیازهای این سازنده</Link>}
       <Card title={NAV_LABEL.cases}>
-        {p.cases.length === 0 ? <p className="text-sm text-muted">پرونده‌ای نیست</p> : (
-          <ul className="space-y-1 text-sm">{p.cases.map((c) => <li key={`${c.id}-${c.side}`}><Link to={`/cases/${c.id}`} className="flex min-h-11 items-center text-brand"><bdi className="num">{c.number}</bdi>&nbsp;· {c.title}</Link></li>)}</ul>
+        {p.cases.length === 0 ? <p className="text-sm text-muted">توافقی نیست</p> : (
+          <ul className="space-y-1 text-sm">{p.cases.map((c) => <li key={`${c.id}-${c.side}`}><Link to={`/agreements/${c.id}`} className="flex min-h-11 items-center text-brand"><bdi className="num">{c.number}</bdi>&nbsp;· {c.title}</Link></li>)}</ul>
         )}
       </Card>
       <Files ownerType="party" ownerId={p.id} title="مدارک" />
@@ -224,5 +229,25 @@ function PortalUserDialog(props: { open: boolean; party: Party; onClose: () => v
         <div className="flex gap-2"><Button type="submit" busy={f.busy}>ساختن</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
       </form>
     </Dialog>
+  );
+}
+
+/** «مسئول حساب»: the colleague who looks after this party; its new needs go to them (0037). */
+function AccountOwner(props: { partyId: number; owner: { id: number; name: string } | null; onDone: () => void }) {
+  const me = useMe();
+  const [open, setOpen] = useState(false);
+  const people = useLoad(() => (open ? get<{ id: number; name: string }[]>('todos.people') : Promise.resolve([])), [open]);
+  const [pick, setPick] = useState('');
+  return (
+    <Card title="مسئول حساب" actions={can(me, 'parties.write') && !open ? <Button variant="secondary" onClick={() => setOpen(true)}>{props.owner ? UI_LABEL.edit : 'تعیین'}</Button> : undefined}>
+      {!open && <p className="text-sm">{props.owner ? props.owner.name : <span className="text-muted">تعیین نشده؛ نیاز تازه به کسی می‌رسد که آن را ثبت کند.</span>}</p>}
+      {open && (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-60 flex-1"><Field label="همکار"><Select value={pick || String(props.owner?.id ?? '')} onChange={setPick} options={(people.data ?? []).map((x) => ({ value: String(x.id), label: x.name }))} placeholder="انتخاب کنید" /></Field></div>
+          <Button onClick={async () => { await post('parties.accountOwner', { id: props.partyId }, { userId: Number(pick) || undefined }); setOpen(false); props.onDone(); }}>{UI_LABEL.save}</Button>
+          <Button variant="secondary" onClick={() => setOpen(false)}>{UI_LABEL.close}</Button>
+        </div>
+      )}
+    </Card>
   );
 }

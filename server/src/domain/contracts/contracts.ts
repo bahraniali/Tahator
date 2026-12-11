@@ -9,6 +9,7 @@
  * The builder (decision 0028) picks the template, the clauses with their numbers, special clauses, period and place; a special clause needs a
  * legal review by someone other than the drafter before signing; every version has a public verification code; an amendment is signed only
  * after every party of the case accepts it in the portal.
+ * Signing needs a signed brokerage contract («قرارداد کارگزاری») with every builder and supplier of the agreement (decision 0037).
  * Never: rewrites a signed contract; lets a contract exist for an unapproved deal; signs an amendment a party has not accepted.
  */
 import { postReferrerCommission } from '../ledger/commission.ts';
@@ -16,7 +17,8 @@ import { audit, requirePerm, nowIso, today, type Actor, type Deps } from '../con
 import { ensure, Forbidden, NotFound } from '../../lib/errors.ts';
 import { randomBytes } from 'node:crypto';
 import { sha256 } from '../../lib/crypto.ts';
-import { autoDone, caseEvent, getCaseRow } from '../board/cases.ts';
+import { caseEvent, getCaseRow, moveOnIfReady } from '../board/cases.ts';
+import { missingMandates } from '../deals/mandates.ts';
 import { commitDealShares, getDeal, legsOf } from '../deals/deals.ts';
 import { formatToman } from '../../../../shared/money.ts';
 import { showDay } from '../../../../shared/time.ts';
@@ -252,7 +254,6 @@ export async function draftContract(deps: Deps, actor: Actor, dealId: number, ch
       const d = await getDeal(deps, dealId);
       ensure(d.status === 'approved', d.status === 'draft' ? 'قرارداد فقط برای معامله تأییدشده تنظیم می‌شود.' : 'این معامله قرارداد امضاشده دارد؛ برای تغییر، الحاقیه بزنید.', 'form');
       const id = await newVersion(deps, actor, dealId, null, ch);
-      await autoDone(deps, actor, d.case_id, 'contract', 'draft');
       await caseEvent(deps, actor, d.case_id, 'contract', ch?.custom?.length ? 'پیش‌نویس قرارداد با بند ویژه تنظیم شد؛ بازبینی حقوقی لازم است.' : 'پیش‌نویس قرارداد تنظیم شد.');
       return id;
     });
@@ -274,6 +275,8 @@ export async function signContract(deps: Deps, actor: Actor, contractId: number)
           const waiting = await partiesYetToAccept(deps, k.id);
           ensure(!waiting.length, `الحاقیه هنوز پذیرفته نشده: ${waiting.join('، ')}`, 'form');
         }
+        const unsigned = await missingMandates(deps, d.case_id);
+        ensure(!unsigned.length, `قرارداد کارگزاری ${unsigned.join('، ')} هنوز امضا نشده است.`, 'form');
         await commitDealShares(deps, actor, d.id);
         await deps.db.q.updateTable('contracts').set({ status: 'signed', signed_at: nowIso(deps), signed_by: actor.userId }).where('id', '=', k.id).execute();
         if (k.previous_id) await deps.db.q.updateTable('contracts').set({ status: 'void' }).where('id', '=', k.previous_id).execute();
@@ -281,9 +284,9 @@ export async function signContract(deps: Deps, actor: Actor, contractId: number)
           await deps.db.q.updateTable('deals').set({ status: 'contracted' }).where('id', '=', d.id).execute();
           await postReferrerCommission(deps, actor, d.id);
         }
-        await autoDone(deps, actor, d.case_id, 'contract', 'sign');
         await audit(deps, actor, 'contract.sign', 'contract', k.id, { sha256: k.sha256 });
         await caseEvent(deps, actor, d.case_id, 'contract', `قرارداد نسخه ${k.version.toLocaleString('fa-IR')} امضا شد.`);
+        await moveOnIfReady(deps, actor, d.case_id, 'contract');
       });
 }
 
@@ -296,7 +299,6 @@ export async function registerContract(deps: Deps, actor: Actor, contractId: num
         ensure(k.status === 'signed', 'فقط قرارداد امضاشده ثبت می‌شود.', 'form');
         await deps.db.q.updateTable('contracts').set({ status: 'registered', registration_code: code.trim() }).where('id', '=', k.id).execute();
         const d = await getDeal(deps, k.deal_id);
-        await autoDone(deps, actor, d.case_id, 'contract', 'register');
         await caseEvent(deps, actor, d.case_id, 'contract', 'قرارداد در دفترخانه ثبت شد.');
       });
 }
@@ -360,7 +362,7 @@ export async function decideAmendment(deps: Deps, actor: Actor, contractId: numb
     const d = await getDeal(deps, k.deal_id);
     const name = (await deps.db.q.selectFrom('parties').select('name').where('id', '=', actor.partyId!).executeTakeFirstOrThrow()).name;
     await caseEvent(deps, actor, d.case_id, 'contract', accept ? `${name} الحاقیه را پذیرفت.` : `${name} الحاقیه را نپذیرفت: ${reason!.trim()}`);
-    await alert(deps, { role: 'legal' }, accept ? 'الحاقیه پذیرفته شد' : 'الحاقیه رد شد', `${name} — پرونده ${(await getCaseRow(deps, d.case_id)).number}`, `/cases/${d.case_id}?tab=contract`, `amend-decide:${k.id}:${actor.partyId}`);
+    await alert(deps, { role: 'legal' }, accept ? 'الحاقیه پذیرفته شد' : 'الحاقیه رد شد', `${name} — پرونده ${(await getCaseRow(deps, d.case_id)).number}`, `/agreements/${d.case_id}?tab=contract`, `amend-decide:${k.id}:${actor.partyId}`);
   });
 }
 

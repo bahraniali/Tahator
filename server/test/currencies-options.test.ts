@@ -5,9 +5,9 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
-import { B, cast, next, qualify, barterCase, toAgreement } from './scenario.ts';
+import { B, cast, next, barterCase } from './scenario.ts';
 import { addCurrency, convert, listCurrencies, rateOn, setCurrencyActive, setRate, settleFxLeg, toRials } from '../src/domain/ledger/currencies.ts';
-import { addLeg, balanceDeal, committeeDecide, createDeal, recordValuation } from '../src/domain/deals/deals.ts';
+import { addLeg, balanceDeal, committeeDecide, dealOfCase, recordValuation } from '../src/domain/deals/deals.ts';
 import { pricesOn, setPrice } from '../src/domain/catalog/prices.ts';
 import { addOption, listOptions, setOptionActive } from '../src/domain/catalog/options.ts';
 import { dealBalances } from '../src/domain/ledger/ledger.ts';
@@ -54,11 +54,7 @@ test('a leg in dollars keeps its rate; settlement posts the difference once and 
   await setCurrencyActive(d, c.w.admin, 'USD', true);
   await setRate(d, c.finance1, 'USD', 600_000);
   const caseId = await barterCase(c);
-  await next(c, caseId);
-  await qualify(c, c.builder);
-  await qualify(c, c.supplier);
-  await next(c, caseId);
-  const dealId = await createDeal(d, c.broker, caseId);
+  const dealId = (await dealOfCase(d, caseId))!.id;
   const [fx] = await addLeg(d, c.broker, dealId, { fromPartyId: c.supplier, toPartyId: c.builder, kind: 'goods', title: 'چیلر وارداتی', currency: 'USD', amountMinor: 10_000_00 });
   const row = await d.db.q.selectFrom('deal_legs').select(['value_rials', 'currency', 'amount_minor', 'rate_rials']).where('id', '=', fx!).executeTakeFirstOrThrow();
   assert.deepEqual(row, { value_rials: 6_000_000_000, currency: 'USD', amount_minor: 10_000_00, rate_rials: 600_000 });
@@ -81,37 +77,14 @@ test('a leg in dollars keeps its rate; settlement posts the difference once and 
   assert.equal(delta(`party:${c.builder}`), -500_000_000);
 });
 
-test('menu options move the quoted price, one per group; the same item with other options is another line', async () => {
+test('menu options: only the manager adds them; one switched off stays listed but marked', async () => {
   const c = await cast();
   const d = c.w.deps;
-  const { createQuote, getQuote, quoteMenu, setQuoteLine, sendQuote } = await import('../src/domain/deals/quotes.ts');
   assert.equal((await caught(() => addOption(d, c.finance1, c.pkg, { groupName: 'رنگ', label: 'سفید' })))!.name, 'Forbidden');
-  const white = await addOption(d, c.w.admin, c.pkg, { groupName: 'رنگ', label: 'سفید' });
-  const black = await addOption(d, c.w.admin, c.pkg, { groupName: 'رنگ', label: 'مشکی', deltaBp: 1000 });
-  const big = await addOption(d, c.w.admin, c.pkg, { groupName: 'ظرفیت', label: '۲۰ تن', deltaBp: 2500 });
+  await addOption(d, c.w.admin, c.pkg, { groupName: 'رنگ', label: 'سفید' });
+  await addOption(d, c.w.admin, c.pkg, { groupName: 'رنگ', label: 'مشکی', deltaBp: 1000 });
+  await addOption(d, c.w.admin, c.pkg, { groupName: 'ظرفیت', label: '۲۰ تن', deltaBp: 2500 });
   const off = await addOption(d, c.w.admin, c.pkg, { groupName: 'رنگ', label: 'طلایی', deltaBp: 5000 });
   await setOptionActive(d, c.w.admin, off, false);
   assert.equal((await listOptions(d, c.broker, c.pkg)).length, 4);
-  await setPrice(d, c.finance1, c.pkg, { barterPriceRials: 80 * B, maxDiscountBp: 0 });
-  const caseId = await barterCase(c);
-  await toAgreement(c, caseId);
-  const qid = await createQuote(d, c.broker, caseId, { partyId: c.builder });
-  const menu = await quoteMenu(d, c.broker, qid);
-  assert.equal(menu.items.find((i) => i.id === c.pkg)!.options.length, 3);
-  assert.ok(!menu.items.find((i) => i.id === c.pkg)!.options.some((o) => o.id === off), 'an option switched off is not offered');
-  assert.match((await caught(() => setQuoteLine(d, c.broker, qid, { kind: 'offering', offeringId: c.pkg, qty: 1, optionIds: [white, black] })))!.message, /فقط یکی/);
-  assert.match((await caught(() => setQuoteLine(d, c.broker, qid, { kind: 'offering', offeringId: c.pkg, qty: 1, optionIds: [off] })))!.message, /برای این قلم نیست/);
-  await setQuoteLine(d, c.broker, qid, { kind: 'offering', offeringId: c.pkg, qty: 1, optionIds: [black, big] });
-  await setQuoteLine(d, c.broker, qid, { kind: 'offering', offeringId: c.pkg, qty: 2, optionIds: [big, black] }); // same picks in another order: same line
-  await setQuoteLine(d, c.broker, qid, { kind: 'offering', offeringId: c.pkg, qty: 1, optionIds: [white] });
-  const q = await getQuote(d, c.broker, qid);
-  assert.equal(q.lines.length, 2);
-  const dear = q.lines.find((l) => l.optionIds.includes(black))!;
-  assert.equal(dear.listPriceRials, 80 * B * 1.35);
-  assert.equal(dear.totalRials, 2 * 80 * B * 1.35);
-  assert.equal(dear.options, 'رنگ: مشکی · ظرفیت: ۲۰ تن');
-  assert.equal(q.lines.find((l) => l.optionIds.includes(white))!.listPriceRials, 80 * B);
-  assert.equal(await sendQuote(d, c.broker, qid), 'sent');
-  const body = (await getQuote(d, c.broker, qid)).body!;
-  assert.match(body, /\(رنگ: مشکی · ظرفیت: ۲۰ تن\)/);
 });

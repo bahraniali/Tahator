@@ -1,22 +1,23 @@
 /**
  * The party portal (builder, supplier, investor, buyer): my cases and where they stand, what I must deliver (with «send proof»),
- * my shares and liquidity requests, invitations to quote, a new request, messages, and «download all my data».
+ * my shares and liquidity requests, price requests (supplier) and offers for my needs (builder), a new request, messages, and «download all my data».
  *
  * Rules: the server filters everything by my party; the case page shows stage names, my legs, the signed contract and my obligations;
  * a proof can be sent from the phone camera, offline too.
  * Never: shows staff tasks, other parties' terms or internal notes.
  */
 import { useState } from 'react';
-import { get, href, post } from '../lib/api.ts';
+import { href, post } from '../lib/api.ts';
 import { Link, useQuery } from '../lib/router.tsx';
-import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Textarea, useForm, useLoad, useToast, type StatusKey } from '../Components/ui.tsx';
+import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Textarea, useForm, useToast, type StatusKey } from '../Components/ui.tsx';
 import { CategoryPicker } from '../Components/CategoryPicker.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { ObligationCard, type Obligation } from '../Components/Obligation.tsx';
 import { HealthBar, type Health } from '../Components/Health.tsx';
-import { FlowStrip, type Flow } from '../Components/FlowStrip.tsx';
+import { OfferDialog } from '../Components/OfferDialog.tsx';
+import { InlineReason } from '../Components/InlineReason.tsx';
 import { useMe } from '../main.tsx';
-import { DIRECTION_LABEL, LEG_KIND_LABEL, LINE_KIND_LABEL, LIQUIDITY_STATUS_LABEL, NAV_LABEL, PRICE_REVIEW_LABEL, REQUEST_STATUS_LABEL, SHARE_STATUS_LABEL, SIDE_LABEL, UI_LABEL, URGENCY_LABEL, ASSET_KIND_LABEL } from '../../../shared/glossary.ts';
+import { DIRECTION_LABEL, LEG_KIND_LABEL, LIQUIDITY_STATUS_LABEL, NAV_LABEL, REQUEST_STATUS_LABEL, SHARE_STATUS_LABEL, SIDE_LABEL, UI_LABEL, URGENCY_LABEL, ASSET_KIND_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
 import { usePageData } from '../lib/page.ts';
 
@@ -27,21 +28,21 @@ interface Home {
   todo: { id: number; caseId: number; caseNumber: string; title: string; dueDay: string; state: string; paused: boolean; health: 'green' | 'yellow' | 'red'; evidenceHint: string | null }[];
   shares: { id: number; assetTitle: string; assetKind: string; shareBp: number; releasedBp: number; status: string; caseId: number | null; liquidityStatus: string | null }[];
   requests: { id: number; direction: string; category: string; title: string; status: string; caseId: number | null; createdAt: string }[];
-  rfqs: { id: number; title: string; needByDay: string | null; status: string; quoted: number }[];
   liquidity: { id: number; expectedRials: number; method: string; status: string; offerRials: number | null }[];
   notifications: { id: number; title: string; body: string; link: string | null; createdAt: string }[];
   referrals: { id: number; name: string; requests: { number: string; status: string; phase: string }[] }[];
-  comparisons: { id: number; title: string; status: string; mode: string; caseNumber: string; needTitle: string | null;
-    quotes: { label: string; totalRials: number; deliveryDays: number; techNote: string | null; acceptsBarter: boolean; priceReview: string | null; tier: string | null; won: boolean }[] }[];
-  needs: { id: number; caseId: number; caseNumber: string; title: string; flow: Flow }[];
+  offers: { named: boolean; needs: { id: number; title: string; quantity: string | null; projectName: string | null; agreementId: number | null; offers: BuilderOffer[] }[] };
+  priceRequests: { needId: number; title: string; quantity: string | null; categoryName: string | null; open: boolean; askedAt: string; offerId: number | null; version: number | null;
+    goodsRials: number | null; servicesRials: number | null; propertyBp: number | null; deliveryDays: number | null; scopeNote: string | null }[];
 }
+interface BuilderOffer { id: number; supplier: string; version: number; goodsRials: number; servicesRials: number; propertyBp: number; deliveryDays: number; scopeNote: string | null; changeNote: string | null; response: string | null; note: string | null }
 const pct = (bp: number) => `${(bp / 100).toLocaleString('fa-IR', { maximumFractionDigits: 1 })}٪`;
 const HEALTH_STATUS: Record<'green' | 'yellow' | 'red', StatusKey> = { green: 'onTrack', yellow: 'nearDue', red: 'late' };
 
 export function PortalHome() {
   const q = usePageData<Home>();
   const [reqOpen, setReqOpen] = useState(useQuery('new') === '1');
-  const [quoteFor, setQuoteFor] = useState<number | null>(null);
+  const [offerFor, setOfferFor] = useState<{ needId: number; revise: boolean } | null>(null);
   const toast = useToast();
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={6} />;
@@ -66,13 +67,19 @@ export function PortalHome() {
           </ul>
         </Card>
       )}
-      {h.rfqs.length > 0 && (
-        <Card title="دعوت به قیمت">
-          <ul className="space-y-2 text-sm">{h.rfqs.map((r) => <li key={r.id} className="flex flex-wrap items-center justify-between gap-2"><span>{r.title}{r.needByDay ? <span className="text-muted"> · تا {showDay(r.needByDay)}</span> : null}</span><Button variant={r.quoted ? 'secondary' : 'primary'} onClick={() => setQuoteFor(r.id)}>{r.quoted ? 'تغییر قیمت' : 'دادن قیمت'}</Button></li>)}</ul>
+      {h.priceRequests.some((r) => r.open) && (
+        <Card title="قیمت بدهید">
+          <ul className="space-y-2 text-sm">{h.priceRequests.filter((r) => r.open).map((r) => (
+            <li key={r.needId} className="flex flex-wrap items-center justify-between gap-2 rounded-ctl border border-line p-2">
+              <span><span className="font-medium">{r.title}</span>{r.quantity ? ` · ${r.quantity}` : ''}{r.categoryName ? <span className="text-muted"> · {r.categoryName}</span> : null}
+                {r.offerId != null && <span className="block text-muted">قیمت شما (نسخهٔ {r.version!.toLocaleString('fa-IR')}): <Money rials={(r.goodsRials ?? 0) + (r.servicesRials ?? 0)} /> · {r.deliveryDays!.toLocaleString('fa-IR')} روز</span>}</span>
+              <Button variant={r.offerId ? 'secondary' : 'primary'} onClick={() => setOfferFor({ needId: r.needId, revise: r.offerId != null })}>{r.offerId ? 'تغییر قیمت' : 'دادن قیمت'}</Button>
+            </li>))}</ul>
         </Card>
       )}
+      {h.offers.needs.length > 0 && <BuilderOffers o={h.offers} onChange={q.reload} />}
       <Card title={NAV_LABEL.portal}>
-        {h.cases.length === 0 ? <Empty icon="cases" title="پرونده‌ای ندارید" /> : (
+        {h.cases.length === 0 ? <Empty icon="cases" title="توافقی ندارید" /> : (
           <ul className="space-y-2">
             {h.cases.map((c) => (
               <li key={c.id}><Link to={`/portal/cases/${c.id}`} className="block rounded-ctl border border-line p-3 hover:bg-sunken">
@@ -107,33 +114,6 @@ export function PortalHome() {
       {h.requests.length > 0 && (
         <Card title="درخواست‌های من"><ul className="space-y-1 text-sm">{h.requests.map((r) => <li key={r.id} className="flex flex-wrap justify-between gap-2"><span>{r.title} · {DIRECTION_LABEL[r.direction]}</span><Badge tone={r.status === 'new' ? 'warn' : 'ok'}>{REQUEST_STATUS_LABEL[r.status] ?? r.status}</Badge></li>)}</ul></Card>
       )}
-      {(h.needs ?? []).length > 0 && (
-        <Card title="نیازهای شما کجاست">
-          <ul className="space-y-3">{h.needs.map((n) => (
-            <li key={n.id} className="text-sm">
-              <p><span className="font-medium">{n.title}</span> <span className="text-xs text-muted">· پرونده <bdi className="num">{n.caseNumber}</bdi></span></p>
-              <FlowStrip flow={n.flow} />
-            </li>))}</ul>
-        </Card>
-      )}
-      {h.comparisons.length > 0 && (
-        <Card title="پیشنهادها برای نیازهای شما">
-          <p className="mb-2 text-sm text-muted">نام تأمین‌کننده‌ها پس از امضای قرارداد کارگزاری دیده می‌شود.</p>
-          <ul className="space-y-3">{h.comparisons.map((r) => (
-            <li key={r.id}>
-              <p className="font-medium">{r.needTitle ?? r.title} <span className="text-sm text-muted">· <bdi className="num">{r.caseNumber}</bdi></span></p>
-              {r.quotes.length === 0 ? <p className="text-sm text-muted">هنوز پیشنهادی نرسیده</p> : (
-                <ul className="mt-1 space-y-1 text-sm">{r.quotes.map((x) => (
-                  <li key={x.label} className={`rounded-ctl border p-2 ${x.won ? 'border-ok' : 'border-line'}`}>
-                    <div className="flex flex-wrap items-center justify-between gap-1"><span className="font-medium">{x.label}</span>
-                      <span className="flex flex-wrap gap-1">{x.tier && <Badge><Icon of="tier" size="badge" />رتبه {x.tier}</Badge>}{x.priceReview && <Badge tone={x.priceReview === 'fair' ? 'ok' : 'warn'}>{PRICE_REVIEW_LABEL[x.priceReview]}</Badge>}{x.won && <Badge tone="ok">انتخاب شد</Badge>}</span></div>
-                    <p><Money rials={x.totalRials} /> · {x.deliveryDays.toLocaleString('fa-IR')} روز{r.mode !== 'cash' && (x.acceptsBarter ? ' · ملک می‌گیرد' : ' · فقط نقدی')}</p>
-                    {x.techNote && <p className="text-muted">{x.techNote}</p>}
-                  </li>))}</ul>
-              )}
-            </li>))}</ul>
-        </Card>
-      )}
       {h.referrals.length > 0 && (
         <Card title="معرفی‌های شما">
           <ul className="space-y-2 text-sm">{h.referrals.map((r) => (
@@ -146,7 +126,7 @@ export function PortalHome() {
         <Card title="پیام‌ها"><ul className="space-y-2 text-sm">{h.notifications.map((n) => <li key={n.id}><p className="font-medium">{n.title}</p><p className="text-muted">{n.body}</p><MetaRow items={[{ icon: 'when', text: showInstant(n.createdAt) }]} /></li>)}</ul></Card>
       )}
       <NewRequest open={reqOpen} onClose={() => setReqOpen(false)} onDone={() => { setReqOpen(false); q.reload(); }} />
-      {quoteFor && <QuoteDialog rfqId={quoteFor} onClose={() => setQuoteFor(null)} onDone={() => { setQuoteFor(null); q.reload(); }} />}
+      {offerFor && <OfferDialog portal needId={offerFor.needId} revise={offerFor.revise} onClose={() => setOfferFor(null)} onDone={() => { setOfferFor(null); toast({ tone: 'ok', text: 'قیمت شما رسید.' }); q.reload(); }} />}
     </div>
   );
 }
@@ -171,24 +151,43 @@ function NewRequest(props: { open: boolean; onClose: () => void; onDone: () => v
   );
 }
 
-function QuoteDialog(props: { rfqId: number; onClose: () => void; onDone: () => void }) {
-  const r = useLoad(() => get<{ title: string; mode: string; items: { id: number; title: string; lineKind: string; quantity: number }[] }>('rfqs.show', { id: props.rfqId }), [props.rfqId]);
-  const f = useForm({ goodsRials: null as number | null, servicesRials: null as number | null, deliveryDays: '', notes: '', techNote: '', acceptsBarter: false });
+/** Offers sent for my needs: like one, or say why not; suppliers are named once my brokerage contract is signed. */
+function BuilderOffers(props: { o: Home['offers']; onChange: () => void }) {
   return (
-    <Dialog open onClose={props.onClose} title={r.data ? r.data.title : 'قیمت'}>
-      {r.data && <ul className="mb-3 text-sm text-muted">{r.data.items.map((i) => <li key={i.id}>{LINE_KIND_LABEL[i.lineKind]}: {i.title} × {i.quantity.toLocaleString('fa-IR')}</li>)}</ul>}
-      <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('rfqs.quote', { id: props.rfqId }, { goodsRials: v.goodsRials ?? 0, servicesRials: v.servicesRials ?? 0, deliveryDays: Number(v.deliveryDays), notes: v.notes, techNote: v.techNote, acceptsBarter: v.acceptsBarter }, key); props.onDone(); })}>
-        {r.data?.mode === 'barter' && <p className="rounded-ctl bg-sunken p-2 text-sm">این استعلام تهاتری است: بهای کار را با ملک سازنده می‌گیرید.</p>}
-        <Field label="مبلغ کالا" error={f.errors.goodsRials}><MoneyInput rials={f.values.goodsRials} onChange={(v) => f.set('goodsRials', v)} /></Field>
-        <Field label="مبلغ خدمات"><MoneyInput rials={f.values.servicesRials} onChange={(v) => f.set('servicesRials', v)} /></Field>
-        <Field label="مدت تحویل (روز)" error={f.errors.deliveryDays}><Input value={f.values.deliveryDays} onChange={(v) => f.set('deliveryDays', v)} inputMode="numeric" dir="ltr" /></Field>
-        <Field label="پیشنهاد فنی" hint="برند، مشخصات، ضمانت"><Input id="q-tech" value={f.values.techNote} onChange={(v) => f.set('techNote', v)} /></Field>
-        {r.data?.mode === 'both' && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={f.values.acceptsBarter} onChange={(e) => f.set('acceptsBarter', e.target.checked)} />ملک هم می‌گیرم (تهاتر)</label>}
-        <Field label="توضیح"><Input value={f.values.notes} onChange={(v) => f.set('notes', v)} /></Field>
-        <FormError message={f.errors.form} />
-        <div className="flex gap-2"><Button type="submit" busy={f.busy}>فرستادن قیمت</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
-      </form>
-    </Dialog>
+    <Card title="پیشنهادها برای نیازهای شما">
+      {!props.o.named && <p className="mb-2 text-sm text-muted">نام تأمین‌کننده‌ها پس از امضای قرارداد کارگزاری دیده می‌شود.</p>}
+      <ul className="space-y-3">{props.o.needs.map((n) => (
+        <li key={n.id}>
+          <p className="font-medium">{n.title}{n.projectName ? <span className="text-sm text-muted"> · {n.projectName}</span> : null}</p>
+          {n.agreementId ? <p className="text-sm text-ok">توافق شد؛ کارشناس با شما تماس می‌گیرد.</p> : n.offers.length === 0 ? <p className="text-sm text-muted">هنوز پیشنهادی برایتان فرستاده نشده</p> : (
+            <ul className="mt-1 space-y-1 text-sm">{n.offers.map((x) => <OfferRow key={x.id} x={x} onChange={props.onChange} />)}</ul>
+          )}
+        </li>))}</ul>
+    </Card>
+  );
+}
+
+function OfferRow(props: { x: BuilderOffer; onChange: () => void }) {
+  const { x } = props;
+  const toast = useToast();
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const respond = async (response: 'liked' | 'declined', note?: string) => {
+    setBusy(true);
+    try { await post('portal.offerRespond', { id: x.id }, { response, note }); toast({ tone: 'ok', text: response === 'liked' ? 'پسندیدید؛ کارشناس توافق را آماده می‌کند.' : 'پاسخ شما رسید.' }); setAsk(false); props.onChange(); }
+    catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setBusy(false); }
+  };
+  return (
+    <li className={`rounded-ctl border p-2 ${x.response === 'liked' ? 'border-ok' : 'border-line'}`}>
+      <div className="flex flex-wrap items-center justify-between gap-1"><span className="font-medium">{x.supplier}</span>
+        {x.response && <Badge tone={x.response === 'liked' ? 'ok' : 'bad'}>{x.response === 'liked' ? 'پسندیدید' : 'نپسندیدید'}</Badge>}</div>
+      <p><Money rials={x.goodsRials + x.servicesRials} /> · {x.deliveryDays.toLocaleString('fa-IR')} روز{x.propertyBp > 0 ? ` · ${pct(x.propertyBp)} با ملک` : ' · نقدی'}</p>
+      {x.scopeNote && <p className="text-muted">{x.scopeNote}</p>}
+      {x.changeNote && <p className="text-xs text-muted">تغییر: {x.changeNote}</p>}
+      {!x.response && (ask ? <InlineReason label="چرا نه؟ (یک خط)" busy={busy} onCancel={() => setAsk(false)} onSubmit={(r) => void respond('declined', r)} /> : (
+        <div className="mt-1 flex gap-2"><Button busy={busy} onClick={() => void respond('liked')}>می‌پسندم</Button><Button variant="secondary" disabled={busy} onClick={() => setAsk(true)}>نه</Button></div>
+      ))}
+    </li>
   );
 }
 
@@ -216,7 +215,6 @@ export function PortalCase(props: { id: number }) {
       <PageHeader title={c.title} actions={<Link to="/portal" className="flex min-h-11 items-center gap-1 text-sm text-brand"><Icon of="cases" size="badge" />{NAV_LABEL.portal}</Link>} />
       <MetaRow className="-mt-2" items={[{ icon: 'regNo', label: 'شماره', text: <bdi className="num">{c.number}</bdi> }, c.disputed && { icon: 'disputes', text: 'در اختلاف' }]} />
       <ol className="flex gap-1 overflow-x-auto pb-1 text-xs">{c.stages.map((s, i) => <li key={s.key} className={`whitespace-nowrap rounded-full px-3 py-1 ${i < idx || c.status === 'closed' ? 'bg-ok-soft text-ok' : i === idx ? 'bg-brand text-on-brand' : 'bg-sunken text-muted'}`}>{s.name}</li>)}</ol>
-      <PortalProformas caseId={c.id} />
       {c.amendment && <AmendmentCard a={c.amendment} onChange={q.reload} />}
       {c.legs.length > 0 && (
         <Card title="می‌دهید و می‌گیرید">
@@ -271,46 +269,5 @@ function AmendmentCard(props: { a: NonNullable<PortalCaseData['amendment']>; onC
         </div>
       ) : <div className="mt-2 flex gap-2"><Button busy={busy} onClick={() => void decide(true)}>الحاقیه را می‌پذیرم</Button><Button variant="secondary" disabled={busy} onClick={() => setReject(true)}>نمی‌پذیرم</Button></div>)}
     </Card>
-  );
-}
-
-interface ProformaRow { id: number; status: string; giveRials: number; takeRials: number; validUntil: string | null }
-
-/** Quotes sent to this party: the frozen text, and «می‌پذیرم» / «نمی‌پذیرم» while it is open (owner decision: accept or reject only). */
-function PortalProformas(props: { caseId: number }) {
-  const list = useLoad(() => get<ProformaRow[]>('proformas.ofCase', { id: props.caseId }), [props.caseId]);
-  if (!list.data?.length) return null;
-  return <Card title="پیش‌فاکتورها"><ul className="space-y-3">{list.data.map((r) => <PortalProforma key={r.id} id={r.id} onChange={list.reload} />)}</ul></Card>;
-}
-
-function PortalProforma(props: { id: number; onChange: () => void }) {
-  const toast = useToast();
-  const q = useLoad(() => get<{ id: number; status: string; body: string | null; validUntil: string | null; giveRials: number; takeRials: number }>('proformas.show', { id: props.id }), [props.id]);
-  const [reject, setReject] = useState(false);
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
-  if (!q.data) return <Skeleton lines={2} />;
-  const p = q.data;
-  const decide = async (accept: boolean) => {
-    setBusy(true);
-    try { await post('portal.proformaDecide', { id: p.id }, { accept, reason: accept ? undefined : reason }); toast({ tone: 'ok', text: accept ? 'پذیرفتید؛ کارشناس پرونده قرارداد را آماده می‌کند.' : 'رد شد؛ کارشناس پرونده خبردار شد.' }); q.reload(); props.onChange(); }
-    catch (e) { toast({ tone: 'bad', text: (e as Error).message }); }
-    finally { setBusy(false); }
-  };
-  const label: Record<string, string> = { sent: 'منتظر پاسخ شما', accepted: 'پذیرفتید', rejected: 'رد کردید', converted: 'پذیرفتید' };
-  return (
-    <li className="rounded-ctl border border-line p-3">
-      <div className="flex items-center justify-between gap-2"><b><Money rials={p.giveRials} /></b><Badge tone={p.status === 'sent' ? 'brand' : p.status === 'rejected' ? 'bad' : 'ok'}>{label[p.status] ?? p.status}</Badge></div>
-      {p.validUntil && p.status === 'sent' && <p className="text-xs text-muted">اعتبار تا {showDay(p.validUntil)}</p>}
-      {p.body && <pre className="mt-2 max-h-[50dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 font-sans text-sm leading-7">{p.body}</pre>}
-      {p.status === 'sent' && (reject ? (
-        <div className="mt-2 space-y-2">
-          <Field label="چرا؟ (اختیاری)"><Textarea value={reason} onChange={setReason} rows={2} /></Field>
-          <div className="flex gap-2"><Button variant="danger" busy={busy} onClick={() => void decide(false)}>رد پیش‌فاکتور</Button><Button variant="secondary" onClick={() => setReject(false)}>{UI_LABEL.back}</Button></div>
-        </div>
-      ) : (
-        <div className="mt-2 flex gap-2"><Button busy={busy} onClick={() => void decide(true)}>می‌پذیرم</Button><Button variant="secondary" disabled={busy} onClick={() => setReject(true)}>نمی‌پذیرم</Button></div>
-      ))}
-    </li>
   );
 }

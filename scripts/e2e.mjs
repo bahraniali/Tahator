@@ -88,78 +88,52 @@ async function choose(page, picker, want) {
 }
 
 try {
-  // 1. broker: today, board, open a new request (project, expert, first need; no counterparty), finish a task with a note, undo it
+  // 1. broker: my work, agreements, a new need (with a new party made inside the form), ask a supplier for a price
   const b = await session('broker');
   await check(b.page, '01-broker-today');
   b.reset();
-  await b.tap(b.page.getByRole('link', { name: /^پرونده‌ها/ }));
-  await b.page.waitForURL(/\/board\/barter/); // an Inertia visit swaps the page when the server answers
+  await b.tap(b.page.getByRole('link', { name: /^توافق‌ها/ }));
+  await b.page.waitForURL(/\/agreements/); // an Inertia visit swaps the page when the server answers
   await b.page.getByText('آسانسور در برابر سهم واحد ۸').waitFor();
-  await check(b.page, '02-board-mobile');
-  // 0.5: a new case is a three-step guide: builder and project, need cards as tabs [نیاز ۱][نیاز ۲][+], documents
-  await b.tap(b.page.getByRole('button', { name: 'درخواست تازه' }));
-  await b.page.waitForURL(/\/case-wizard/);
-  // 0.3: a party that is not in the list yet is made from inside the form, and comes back selected
-  const cwParty = b.page.locator('#cw-party');
-  if ((await cwParty.getAttribute('data-picker')) === 'sheet') await cwParty.click();
+  await check(b.page, '02-agreements-mobile');
+  // 0.6: a builder's need is one short form; a party that is not in the list yet is made from inside it and comes back selected
+  await b.tap(b.page.getByRole('link', { name: /^نیازها/ }));
+  await b.page.waitForURL(/\/needs/);
+  b.reset();
+  await b.tap(b.page.getByRole('button', { name: 'نیاز تازه' }));
+  const nb = b.page.locator('#nn-builder');
+  if ((await nb.getAttribute('data-picker')) === 'sheet') await nb.click();
   await b.tap(b.page.locator('[data-create]:visible').filter({ hasText: 'طرف تازه' }).first());
   await b.page.locator('#np-name:visible').fill('سنگ‌بری زاگرس');
   await b.page.getByRole('checkbox', { name: 'سازنده' }).check();
-  await check(b.page, '02b-new-party-inside-case');
+  await check(b.page, '02b-new-party-inside-need');
   await b.page.getByRole('dialog', { name: 'طرف تازه', exact: true }).getByRole('button', { name: 'ثبت' }).click();
   await b.page.getByRole('dialog', { name: 'طرف تازه', exact: true }).waitFor({ state: 'detached' });
-  const picked = await b.page.locator('#cw-party').evaluate((el) => (el.getAttribute('data-picker') === 'sheet' ? el.textContent : el.querySelector('[aria-checked="true"]')?.textContent) ?? '');
+  const picked = await b.page.locator('#nn-builder').evaluate((el) => (el.getAttribute('data-picker') === 'sheet' ? el.textContent : el.querySelector('[aria-checked="true"]')?.textContent) ?? '');
   if (!picked.includes('سنگ‌بری زاگرس')) throw new Error(`new party not selected: ${picked}`);
-  record('کارشناس: طرف تازه از داخل ویزارد پرونده', b.taps(), 'سازنده → طرف تازه → نام و نقش → ذخیره؛ همان طرف انتخاب می‌شود');
+  record('کارشناس: طرف تازه از داخل فرم نیاز', b.taps(), 'سازنده → طرف تازه → نام و نقش → ذخیره؛ همان طرف انتخاب می‌شود');
   b.reset();
-  await choose(b.page, b.page.locator('#cw-party'), 'ساختمان‌سازی نارون');
-  await b.page.locator('#cw-project').getByText('برج نارون').first().waitFor(); // a builder with one project gets it chosen
-  await b.tap(b.page.getByRole('button', { name: 'سارا کارشناس' }));
-  await b.tap(b.page.getByRole('button', { name: 'بعدی' }));
-  await b.page.fill('#cw-need-0-title', 'نمای سنگی ۸۰۰ متر');
-  await b.tap(b.page.getByRole('button', { name: 'نیاز تازه' }));
-  await b.page.fill('#cw-need-1-title', 'آسانسور ۸ نفره');
-  await check(b.page, '02c-case-wizard-needs');
-  await b.tap(b.page.getByRole('button', { name: 'بعدی' }));
-  await b.page.getByLabel('پروانهٔ ساخت').setInputFiles({ name: 'permit.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 permit') });
-  await b.page.fill('#cw-title', 'نمای سنگی برج نارون');
-  await check(b.page, '02d-case-wizard-documents');
-  await b.tap(b.page.getByRole('button', { name: 'ساختن پرونده' }));
-  await b.page.waitForURL(/\/cases\/\d+/);
-  await b.page.getByText('مسیر پرونده').waitFor();
-  await b.page.getByText('مدارک: ۲ کم است').waitFor();
-  record('کارشناس: پروندهٔ تازه با ویزارد (دو نیاز و یک مدرک)', b.taps(), 'درخواست تازه → سازنده (پروژه خودش) → کارشناس → بعدی → دو کارت نیاز → بعدی → پروانه → ساختن');
-  await check(b.page, '03-new-case');
-  // a tab of a later phase is closed and says when it opens
-  await b.tap(b.page.getByRole('tab', { name: /^معامله/ }));
-  await b.page.getByText('این بخش در مرحلهٔ «توافق» باز می‌شود').waitFor();
-  await check(b.page, '03b-locked-tab');
-  await b.tap(b.page.getByRole('tab', { name: /^نیازها/ }));
-  await b.page.getByText('نمای سنگی ۸۰۰ متر').waitFor();
-  await check(b.page, '03c-needs');
-  await b.tap(b.page.getByRole('tab', { name: /^کارها/ }));
-  b.reset();
-  await b.tap(b.page.getByRole('button', { name: 'انجام شد، با یادداشت' }).first());
-  await b.page.getByLabel('چه کردید؟ (یک خط)').fill('با سازنده تماس گرفتم');
-  await b.tap(b.page.getByRole('button', { name: 'ثبت' }).first());
-  await b.page.getByText('برگرداندن').waitFor();
-  record('کارشناس: انجام یک کار با یادداشت', b.taps(), 'یک لمس، یک خط یادداشت، ثبت؛ ۱۰ ثانیه «برگرداندن» دارد');
-  await b.tap(b.page.getByText('برگرداندن'));
-  await b.page.waitForTimeout(300);
+  await choose(b.page, b.page.locator('#nn-builder'), 'ساختمان‌سازی سپیدار');
+  await b.page.fill('#nn-title', 'نمای سنگی ۸۰۰ متر');
+  await check(b.page, '02c-new-need');
+  await b.tap(b.page.getByRole('dialog', { name: 'نیاز تازه' }).getByRole('button', { name: 'ثبت' }));
+  await b.page.waitForURL(/\/needs\/\d+/);
+  await b.page.getByText('از تأمین‌کننده قیمت بخواهید').first().waitFor(); // the need's one next step
+  await b.tap(b.page.getByRole('button', { name: 'قیمت بخواهید' }).first());
+  await b.page.getByRole('checkbox', { name: /تأسیسات پارس/ }).check();
+  await b.tap(b.page.getByRole('dialog', { name: 'از چه کسانی قیمت بخواهیم؟' }).getByRole('button', { name: 'فرستادن' }));
+  await b.page.getByText('منتظر پیشنهاد تأمین‌کننده').first().waitFor();
+  record('کارشناس: نیاز تازه و قیمت‌خواهی از تأمین‌کننده', b.taps(), 'نیاز تازه → سازنده و عنوان → ثبت → قیمت بخواهید → تأمین‌کننده → فرستادن');
+  await check(b.page, '03-need-asked');
+  const needUrl = b.page.url();
 
   step('deal');
-  // 2. broker: build the deal of the waiting case (elevators for 40 % of unit 8)
+  // 2. broker: complete the deal of the waiting agreement (elevators for 40 % of unit 8)
   b.reset();
-  await b.page.goto(`${base}/cases/${seed.waiting}?tab=deal`);
-  await b.tap(b.page.getByRole('button', { name: 'ساختن معامله' }));
+  await b.page.goto(`${base}/agreements/${seed.waiting}?tab=deal`); // the deal was made with the agreement, with the offer's goods leg
   await b.page.getByText('افزودن قلم').first().waitFor();
   const form = b.page.locator('form').filter({ hasText: 'افزودن قلم' });
   const pickerAt = (n) => form.locator('[data-picker]').nth(n);
-  await choose(b.page, pickerAt(0), 'آسانسور البرز (تأمین‌کننده)');
-  await choose(b.page, pickerAt(1), 'ساختمان‌سازی نارون');
-  await choose(b.page, pickerAt(3), 'دو دستگاه آسانسور ۸ نفره');
-  await b.tap(form.getByRole('button', { name: 'افزودن' }));
-  step('deal: first leg added');
   await b.page.getByText('آسانسور البرز ← ساختمان‌سازی نارون').waitFor();
   await choose(b.page, pickerAt(0), 'ساختمان‌سازی نارون (سازنده)');
   await choose(b.page, pickerAt(1), 'آسانسور البرز');
@@ -172,11 +146,11 @@ try {
   await b.page.getByText('تراز نیست').waitFor();
   await b.tap(b.page.getByRole('button', { name: 'تراز با مابه‌التفاوت نقدی' }));
   await b.page.getByText('تراز است').waitFor();
-  record('کارشناس: ساختن معامله دوقلمی و تراز کردن', b.taps(), 'شامل انتخاب‌ها در فرم نیست؛ فقط لمس دکمه‌ها');
+  record('کارشناس: افزودن سهم ملکی و تراز کردن معامله', b.taps(), 'شامل انتخاب‌ها در فرم نیست؛ فقط لمس دکمه‌ها');
   await check(b.page, '04-deal-balanced');
-  await b.page.goto(`${base}/cases/${seed.live}?tab=contract`);
+  await b.page.goto(`${base}/agreements/${seed.live}?tab=contract`);
   await check(b.page, '05-contract');
-  await b.page.goto(`${base}/cases/${seed.live}?tab=obligations`);
+  await b.page.goto(`${base}/agreements/${seed.live}?tab=obligations`);
   await check(b.page, '06-obligations-broker');
 
   step('portal');
@@ -188,7 +162,7 @@ try {
   await s.page.waitForURL(/\/portal\/cases\/\d+/);
   await s.page.getByText('تعهدها').waitFor();
   await check(s.page, '08-portal-case');
-  const card = s.page.locator('li').filter({ hasText: 'چیلر و پمپ‌ها' }).filter({ has: s.page.getByRole('button', { name: 'فرستادن مدرک' }) }).first();
+  const card = s.page.locator('li').filter({ hasText: 'کالای موتورخانه' }).filter({ has: s.page.getByRole('button', { name: 'فرستادن مدرک' }) }).first();
   const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
   // the button opens the camera directly; the chosen photo opens the send panel
   const chooser = s.page.waitForEvent('filechooser');
@@ -206,7 +180,7 @@ try {
   await s.page.getByText('منتظر تأیید').first().waitFor();
   await check(s.page, '10-portal-sent-after-online');
   // 0.3: the giver reports progress; the receiver (builder) confirms «دریافت شد»; health and the monthly report
-  const prog = s.page.locator('li').filter({ hasText: 'چیلر و پمپ‌ها' }).filter({ has: s.page.getByRole('button', { name: 'گزارش پیشرفت' }) }).first();
+  const prog = s.page.locator('li').filter({ hasText: 'کالای موتورخانه' }).filter({ has: s.page.getByRole('button', { name: 'گزارش پیشرفت' }) }).first();
   await s.tap(prog.getByRole('button', { name: 'گزارش پیشرفت' }));
   const progForm = s.page.locator('li').filter({ has: s.page.getByRole('button', { name: 'ثبت گزارش' }) }).last();
   await progForm.locator('input[inputmode="numeric"]').fill('60');
@@ -247,26 +221,6 @@ try {
   await s.page.getByText('آزادشده:').first().waitFor();
   await check(s.page, '13-portal-share-released');
 
-  step('proforma');
-  // 0.3: a quote from the menu (tap + on a card, the cart bar shows the total), sent; the builder accepts it in the portal
-  b.reset();
-  await b.page.goto(`${base}/cases/${seed.waiting}?tab=proforma`);
-  await b.tap(b.page.getByRole('button', { name: 'پیش‌فاکتور تازه' }));
-  await choose(b.page, b.page.locator('form').filter({ hasText: 'باز کردن منو' }).locator('[data-picker]').first(), 'ساختمان‌سازی نارون (سازنده)');
-  await b.tap(b.page.getByRole('button', { name: 'باز کردن منو' }));
-  await b.tap(b.page.getByRole('button', { name: 'افزودن دو دستگاه آسانسور ۸ نفره' }));
-  await b.page.locator('[data-menu-item="دو دستگاه آسانسور ۸ نفره"]').getByRole('button', { name: 'یکی بیشتر' }).waitFor();
-  await check(b.page, '04b-proforma-menu');
-  await b.tap(b.page.getByRole('button', { name: 'فرستادن' }));
-  await b.page.getByText('پیش‌فاکتور برای طرف فرستاده شد.').waitFor();
-  record('کارشناس: پیش‌فاکتور از منو', b.taps(), 'پیش‌فاکتور تازه → طرف → منو → + → فرستادن');
-  const bu = await session('builder');
-  await bu.page.goto(`${base}/portal/cases/${seed.waiting}`);
-  await bu.page.getByText('پیش‌فاکتورها').waitFor();
-  await check(bu.page, '08b-portal-proforma');
-  await bu.page.getByRole('button', { name: 'می‌پذیرم', exact: true }).click();
-  await bu.page.getByText('پذیرفتید؛', { exact: false }).first().waitFor();
-
   step('free task');
   await b.page.goto(`${base}/today`);
   await b.tap(b.page.getByRole('button', { name: 'کار تازه' }));
@@ -283,7 +237,7 @@ try {
   step('owner pages');
   // 6. owner pages, phone and desktop
   const a = await session('admin');
-  for (const [path, name] of [['/', '13b-admin-dashboard-home'], ['/today', '13c-admin-today'], ['/reports', '14-reports'], ['/investors', '15-investors'], ['/liquidity', '16-liquidity'], ['/disputes', '17-disputes'], ['/parties', '18-parties'], ['/projects', '19-projects'], ['/catalog', '20-catalog'], ['/requests', '21-requests'], ['/users', '22-users'], ['/settings/updates', '23-updates']]) {
+  for (const [path, name] of [['/', '13b-admin-dashboard-home'], ['/today', '13c-admin-today'], ['/reports', '14-reports'], ['/investors', '15-investors'], ['/liquidity', '16-liquidity'], ['/disputes', '17-disputes'], ['/parties', '18-parties'], ['/projects', '19-projects'], ['/catalog', '20-catalog'], ['/requests', '21-requests'], ['/needs', '21b-needs'], ['/users', '22-users'], ['/settings/updates', '23-updates']]) {
     await a.page.goto(base + path);
     await check(a.page, name);
   }
@@ -296,7 +250,7 @@ try {
   await a.page.waitForURL(/\/requests/);
   await a.page.locator('dialog[open]').getByText('درخواست تازه').waitFor();
   const d = await session('admin2', { width: 1366, height: 900 });
-  for (const [path, name] of [['/board/barter', '30-desktop-board'], [`/cases/${seed.live}?tab=deal`, '31-desktop-deal'], ['/reports', '32-desktop-reports'], [`/cases/${seed.live}?tab=obligations`, '33-desktop-obligations']]) {
+  for (const [path, name] of [['/agreements', '30-desktop-agreements'], ['/needs', '30b-desktop-needs'], [`/agreements/${seed.live}?tab=deal`, '31-desktop-deal'], ['/reports', '32-desktop-reports'], [`/agreements/${seed.live}?tab=obligations`, '33-desktop-obligations']]) {
     await d.page.goto(base + path);
     await check(d.page, name);
   }
@@ -338,7 +292,7 @@ try {
   await a.page.getByRole('heading', { name: 'حسن انجام کار' }).waitFor();
   await check(a.page, '27c-clauses');
   // 0.3: the builder makes an amendment of the signed contract in eight steps; the parties then accept it in the portal
-  await a.page.goto(`${base}/cases/${seed.live}?tab=contract`);
+  await a.page.goto(`${base}/agreements/${seed.live}?tab=contract`);
   await a.tap(a.page.getByRole('button', { name: 'الحاقیه' }));
   const cb = a.page.getByRole('dialog', { name: 'الحاقیه' });
   await cb.getByRole('heading', { name: 'نوع قرارداد' }).waitFor();
@@ -481,61 +435,56 @@ try {
   await a.tap(a.page.getByRole('radio', { name: /وزیرمتن/ }));
   await a.page.getByText('فونت عوض شد.').waitFor();
 
-  step('rfq per need card');
-  // 0.4 phase 3: the expert asks for quotes for a need card; the supplier answers with a technical offer; the builder compares by number
-  b.reset();
-  await b.page.goto(`${base}/cases/${seed.assessing}?tab=rfq`);
-  await b.tap(b.page.getByRole('button', { name: 'استعلام تازه' }));
-  await b.page.getByRole('checkbox', { name: 'تأسیسات پارس' }).check();
-  await check(b.page, '40-rfq-for-need');
-  await b.tap(b.page.getByRole('button', { name: 'فرستادن استعلام' }));
-  await b.page.getByRole('link', { name: /نمای کامپوزیت/ }).first().waitFor();
-  record('کارشناس: استعلام برای یک کارت نیاز', b.taps(), 'استعلام تازه → کارت و قلم از روی نیاز پر است → دعوت → فرستادن');
+  step('need to agreement');
+  // 0.6: the supplier prices the need from its portal; the expert sends it to the builder; the builder likes it without seeing the name;
+  // the builder's brokerage contract is signed on its party page; then the name shows and the expert makes the agreement in one tap
   s.reset();
   await s.page.goto(`${base}/portal`);
-  await s.tap(s.page.locator('li').filter({ hasText: 'نمای کامپوزیت' }).getByRole('button', { name: 'دادن قیمت' }));
+  await s.tap(s.page.locator('li').filter({ hasText: 'نمای سنگی ۸۰۰ متر' }).getByRole('button', { name: 'دادن قیمت' }));
   await s.page.getByLabel('مبلغ کالا').fill('5000000000');
+  await s.page.getByLabel('چند درصد با ملک (تهاتر)').fill('100');
   await s.page.getByLabel('مدت تحویل (روز)').fill('45');
-  await s.page.locator('#q-tech').fill('کامپوزیت آلمانی، ضمانت پنج ساله');
-  await s.tap(s.page.getByRole('button', { name: 'فرستادن قیمت' }));
+  await s.page.getByLabel('شرح و شرایط (اختیاری)').fill('سنگ تراورتن، ضمانت پنج ساله');
+  await s.tap(s.page.getByRole('button', { name: 'ثبت' }));
   await s.page.getByRole('button', { name: 'تغییر قیمت' }).first().waitFor();
-  record('تأمین‌کننده: قیمت و پیشنهاد فنی از درگاه', s.taps(), 'دادن قیمت → مبلغ، روز، پیشنهاد فنی → فرستادن');
-  await bu.page.goto(`${base}/portal`);
-  await bu.page.getByText('پیشنهادها برای نیازهای شما').waitFor();
-  await bu.page.getByText('پیشنهاد ۱').first().waitFor();
-  if (await bu.page.getByText('تأسیسات پارس').count()) throw new Error('the builder sees a supplier name before the mandate');
-  await check(bu.page, '41-builder-compares-quotes');
-  // 0.4 phase 4: the expert drafts the brokerage contract, legal records the builder's signature; then the builder sees the names
-  await b.page.goto(`${base}/cases/${seed.assessing}?tab=needs`);
+  record('تأمین‌کننده: قیمت از درگاه', s.taps(), 'دادن قیمت → مبلغ، درصد ملک، روز، شرح → ثبت');
+  await check(s.page, '40-supplier-priced');
+  b.reset();
+  await b.page.goto(needUrl);
+  await b.tap(b.page.getByRole('button', { name: /^فرستادن .* پیشنهاد برای سازنده/ }));
+  await b.page.getByText('منتظر پاسخ سازنده').first().waitFor();
+  record('کارشناس: فرستادن پیشنهاد برای سازنده', b.taps(), 'یک لمس روی «کار بعدی»');
+  const bu2 = await session('builder2');
+  await bu2.page.getByText('پیشنهادها برای نیازهای شما').waitFor();
+  await bu2.page.getByText('پیشنهاددهندهٔ ۱').first().waitFor();
+  if (await bu2.page.getByText('تأسیسات پارس').count()) throw new Error('the builder sees a supplier name before its brokerage contract');
+  await check(bu2.page, '41-builder-sees-offer');
+  await bu2.tap(bu2.page.getByRole('button', { name: 'می‌پسندم' }));
+  await bu2.page.getByText('پسندیدید', { exact: true }).waitFor();
+  await b.page.goto(needUrl);
+  await b.tap(b.page.getByRole('link', { name: 'ساختمان‌سازی سپیدار' }).first());
+  await b.page.waitForURL(/\/parties\/\d+/);
   await b.tap(b.page.getByRole('button', { name: 'تنظیم قرارداد' }));
   await b.page.locator('#md-fee:visible').fill('3');
   await b.page.getByRole('dialog', { name: 'قرارداد کارگزاری' }).getByRole('button', { name: 'ثبت' }).click();
-  await b.page.getByText('منتظر امضای سازنده').waitFor();
+  await b.page.getByText('منتظر امضا').first().waitFor();
+  const partyUrl = b.page.url();
   const lg = await session('legal1');
-  await lg.page.goto(`${base}/cases/${seed.assessing}?tab=needs`);
-  await lg.tap(lg.page.getByRole('button', { name: 'ثبت امضای سازنده' }));
+  await lg.page.goto(partyUrl);
+  await lg.tap(lg.page.getByRole('button', { name: 'ثبت امضا' }));
   await lg.page.locator('#ms-file:visible').setInputFiles({ name: 'mandate.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 signed mandate') });
-  await lg.tap(lg.page.getByRole('dialog', { name: 'ثبت امضای سازنده' }).getByRole('button', { name: 'ثبت امضا' }));
+  await lg.tap(lg.page.getByRole('dialog', { name: 'ثبت امضای قرارداد کارگزاری' }).getByRole('button', { name: 'ثبت امضا' }));
   await lg.page.getByText('امضا شد', { exact: true }).waitFor();
-  await lg.page.getByRole('link', { name: 'فایل امضاشده' }).waitFor();
   await check(lg.page, '42-mandate-signed');
-  await bu.page.reload();
-  await bu.page.locator('text=تأسیسات پارس >> visible=true').first().waitFor();
-
-  step('one request, several deals');
-  // 0.4 phase 5: the expert picks the winner of the card, then opens that supplier's deal case in one tap; admin sets the committee limit
+  await bu2.page.reload();
+  await bu2.page.locator('text=تأسیسات پارس >> visible=true').first().waitFor();
   b.reset();
-  await b.page.goto(`${base}/cases/${seed.assessing}?tab=needs`);
-  await b.tap(b.page.getByRole('link', { name: 'استعلام و پیشنهادها' }));
-  await b.page.waitForURL(/\/rfqs\/\d+/);
-  await b.tap(b.page.getByRole('button', { name: 'انتخاب' }).first());
-  await b.page.waitForURL(/tab=needs/);
-  await b.page.getByText('قدم بعد: ساختن قرارداد با تأسیسات پارس').first().waitFor(); // the card's own flowchart
-  await b.tap(b.page.getByRole('button', { name: 'قرارداد با تأسیسات پارس' }));
-  await b.page.waitForURL((u) => /\/cases\/\d+/.test(u.pathname) && !u.pathname.endsWith(`/${seed.assessing}`));
-  await b.page.getByText('مسیر این قرارداد').waitFor();
-  record('کارشناس: برندهٔ کارت و ساختن قراردادش', b.taps(), 'استعلام و پیشنهادها → انتخاب → قرارداد با برنده');
-  await check(b.page, '43-deal-case-from-winner');
+  await b.page.goto(needUrl);
+  await b.tap(b.page.getByRole('button', { name: 'ساختن توافق با تأسیسات پارس' }));
+  await b.page.waitForURL(/\/agreements\/\d+/);
+  await b.page.getByText('مرحلهٔ «شرایط توافق»').waitFor();
+  record('کارشناس: ساختن توافق از پیشنهاد پسندیده', b.taps(), 'یک لمس روی «کار بعدی»؛ معامله با قلم‌های پیشنهاد ساخته می‌شود');
+  await check(b.page, '43-agreement-from-offer');
   await a.page.goto(`${base}/settings/roles`);
   await a.page.locator('#committee-limit').fill('20000000000');
   await a.tap(a.page.getByRole('button', { name: 'ثبت' }).first());
@@ -543,7 +492,7 @@ try {
 
   step('portal 404');
   // 7. a portal user typing a staff address sees «not found», never staff data
-  await s.page.goto(`${base}/board/barter`);
+  await s.page.goto(`${base}/needs`);
   await s.page.getByText('این صفحه پیدا نشد').waitFor();
 } catch (e) {
   problems.push(`flow failed at «${stepName}»: ${e.message.split('\n')[0]}`); if (process.env.E2E_DEBUG) console.error(e.stack);

@@ -22,7 +22,7 @@ export interface Todo {
   checks: { id: number; label: string; done: boolean }[];
 }
 
-const LINK_TO = { case: (id: number) => `/cases/${id}`, party: (id: number) => `/parties/${id}`, project: (id: number) => `/projects/${id}`, deal: () => '' };
+const LINK_TO = { case: (id: number) => `/agreements/${id}`, party: (id: number) => `/parties/${id}`, project: (id: number) => `/projects/${id}`, deal: () => '' };
 const fa = (n: number) => n.toLocaleString('fa-IR');
 
 export function TodoList(props: { view: 'mine' | 'created' | 'team' | 'link'; linkType?: Todo['linkType']; linkId?: number; empty: string; reloadKey?: number }) {

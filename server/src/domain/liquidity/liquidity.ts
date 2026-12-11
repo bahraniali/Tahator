@@ -217,9 +217,9 @@ export async function startFullIntermediary(deps: Deps, actor: Actor, caseId: nu
   ensure(Number.isInteger(input.shareBp) && input.shareBp > 0 && input.shareBp <= FULL_SHARE_BP, 'سهم باید بین ۰ و ۱۰۰ درصد باشد.', 'shareBp');
   return await deps.db.tx(async () => {
       const c = await getCaseRow(deps, caseId);
-      ensure(c.status === 'active' && ['intake', 'screening', 'qualification', 'structuring'].includes(c.stage_key), 'واسط کامل فقط پیش از کمیته ریسک تعریف می‌شود.', 'form');
+      ensure(c.status === 'active' && c.stage_key === 'terms', 'واسط کامل فقط در مرحلهٔ «شرایط توافق» تعریف می‌شود.', 'form');
       const live = await deps.db.q.selectFrom('deals').select('id').where('case_id', '=', caseId).where('status', '<>', 'cancelled').executeTakeFirst();
-      ensure(!live, 'این پرونده معامله دارد.', 'form');
+      ensure(!live, 'این توافق معامله دارد.', 'form');
       const asset = await deps.db.q.selectFrom('assets').select(['owner_party_id', 'project_id']).where('id', '=', input.assetId).executeTakeFirst();
       if (!asset) throw new NotFound('دارایی پیدا نشد.');
       ensure(asset.owner_party_id === input.builderPartyId, 'این دارایی مال سازنده نیست.', 'assetId');

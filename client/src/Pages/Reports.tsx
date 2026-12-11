@@ -97,7 +97,7 @@ export function Reports() {
       <Segmented label="نوع پرونده" active={kind} onChange={(k) => setKind(k as 'barter' | 'purchase')}
         options={[{ key: 'barter', label: BOARD_KIND_LABEL.barter! }, { key: 'purchase', label: BOARD_KIND_LABEL.purchase! }]} />
 
-      <Link to={isBarter ? '/board/barter' : '/board/purchase'} className="pop press flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-5">
+      <Link to="/agreements" className="pop press flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-5">
         <span className="flex flex-col gap-2">
           <span className="text-sm text-muted">{isBarter ? 'معاملات جاری' : 'خرید نقدی'}</span>
           <HeroMoney key={kind} rials={isBarter ? s.activeDealValueRials : s.purchases.valueRials} />
@@ -135,7 +135,7 @@ export function Reports() {
         )}
       </Card>
 
-      <Card title={isBarter ? 'پرونده‌های تهاتر' : 'پرونده‌های خرید'}><StageList rows={isBarter ? barter : purchase} to={isBarter ? '/board/barter' : '/board/purchase'} /></Card>
+      <Card title={isBarter ? 'توافق‌های تهاتری' : 'خریدهای نقدی'}><StageList rows={isBarter ? barter : purchase} to="/agreements" /></Card>
       {openDisputes > 0 && (
         <Card title={NAV_LABEL.disputes}>
           <Link to="/disputes" className="block space-y-1 text-sm">

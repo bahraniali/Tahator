@@ -3,23 +3,22 @@
  * sends evidence for what it must deliver, raises a request, asks for liquidity, and downloads all of its data for free.
  *
  * Rules: every query here filters by the actor's own party id in SQL; another party's case answers «not found» (404), never «forbidden»;
- * the case view shows stage names (not internal tasks), the legs the party gives or gets, its obligations and the signed contract text;
- * a supplier never sees another supplier's terms in a fractional deal; the builder compares the quotes for its need cards without the
- * suppliers' names until its mandate is signed (decision 0032); a referrer sees the parties it introduced and the phase of their requests, never their terms.
+ * the agreement view shows stage names, the legs the party gives or gets, its obligations and the signed contract text;
+ * a builder sees the offers sent for its needs and likes or declines each, without the suppliers' names until its brokerage contract is signed;
+ * a supplier sees the needs it was asked to price and its own offers only (decision 0037); a referrer sees the parties it introduced and the
+ * stage of their agreements, never their terms.
  * Never: filters private data only in the page; shows staff notes, scores of others or sealed values.
  */
 import { today, type Actor, type Deps } from '../context.ts';
 import { Forbidden } from '../../lib/errors.ts';
-import { assertCaseVisible, caseNeeds, getCaseRow } from '../board/cases.ts';
-import type { FlowStep } from '../board/needFlow.ts';
-import { phaseOf, templateDef } from '../board/templates.ts';
-import { PHASE_LABEL } from '../../../../shared/glossary.ts';
+import { assertCaseVisible, getCaseRow } from '../board/cases.ts';
+import { templateDef } from '../board/templates.ts';
+import { builderNeeds, supplierRequests } from '../work/needs.ts';
 import { dealOfCase } from '../deals/deals.ts';
 import { health, obligationsForCase, type ObligationRow } from '../execution/obligations.ts';
 import { caseHealth } from '../execution/monitoring.ts';
 import { currentScore } from '../qualification/qualification.ts';
 import { getParty } from '../parties/parties.ts';
-import { hasSignedMandate } from '../deals/mandates.ts';
 import { mapAsync } from '../../lib/async.ts';
 import { sql } from 'kysely';
 
@@ -56,23 +55,19 @@ export async function portalHome(deps: Deps, actor: Actor) {
     requests: await q.selectFrom('requests')
       .select(['id', 'direction', 'category', 'title', 'status', 'case_id as caseId', 'created_at as createdAt'])
       .where('party_id', '=', pid).orderBy('id', 'desc').limit(50).execute(),
-    rfqs: (await q.selectFrom('rfq_invites as i').innerJoin('rfqs as r', 'r.id', 'i.rfq_id')
-      .select(['r.id', 'r.title', 'r.need_by_day as needByDay', 'r.status', 'r.mode',
-        sql<number>`EXISTS (SELECT 1 FROM quotes q WHERE q.rfq_id = r.id AND q.supplier_party_id = i.supplier_party_id)`.as('quoted')])
-      .where('i.supplier_party_id', '=', pid).where('r.status', '=', 'open').execute()).map((r) => ({ ...r, quoted: Number(r.quoted) })),
     liquidity: await q.selectFrom('liquidity_requests')
       .select(['id', 'asset_share_id as assetShareId', 'expected_rials as expectedRials', 'method', 'status', 'offer_rials as offerRials', 'created_at as createdAt'])
       .where('party_id', '=', pid).orderBy('id', 'desc').execute(),
-    comparisons: await builderComparisons(deps, pid),
-    needs: await builderNeeds(deps, cases.filter((c) => c.side === 'builder' && c.status === 'active').map((c) => c.id)),
+    offers: await builderNeeds(deps, actor),
+    priceRequests: await supplierRequests(deps, actor),
     referrals: await (async () => {
       const ps = await q.selectFrom('parties').select(['id', 'name']).where('referrer_party_id', '=', pid).orderBy('id', 'desc').execute();
       return await mapAsync(ps, async (p) => {
         const cs = await q.selectFrom('case_parties as cp').innerJoin('cases as c', 'c.id', 'cp.case_id').select(['c.number', 'c.stage_key', 'c.status', 'c.template_id'])
-          .where('cp.party_id', '=', p.id).where('c.parent_case_id', 'is', null).orderBy('c.id', 'desc').execute();
+          .where('cp.party_id', '=', p.id).orderBy('c.id', 'desc').execute();
         return { id: p.id, name: p.name, requests: await mapAsync(cs, async (c) => {
           const st = (await templateDef(deps, c.template_id)).stages.find((x) => x.key === c.stage_key);
-          return { number: c.number, status: c.status, phase: st ? PHASE_LABEL[phaseOf(st)] : '' };
+          return { number: c.number, status: c.status, phase: st?.name ?? '' };
         }) };
       });
     })(),
@@ -80,33 +75,6 @@ export async function portalHome(deps: Deps, actor: Actor) {
       .select(['id', 'title', 'body', 'link', 'created_at as createdAt'])
       .where('party_id', '=', pid).orderBy('id', 'desc').limit(20).execute(),
   };
-}
-
-/** Whether the builder may see who quoted in this case: only once its brokerage contract is signed (decision 0033). */
-export async function supplierNamesVisible(deps: Deps, caseId: number): Promise<boolean> {
-  return await hasSignedMandate(deps, caseId);
-}
-
-/** The quotes for the builder's own need cards side by side: price, days, technical offer, finance's word; suppliers by number only. */
-async function builderComparisons(deps: Deps, pid: number) {
-  const q = deps.db.q;
-  const rfqs = await q.selectFrom('rfqs as r').innerJoin('cases as c', 'c.id', 'r.case_id').leftJoin('case_needs as n', 'n.id', 'r.need_id')
-    .select(['r.id', 'r.title', 'r.status', 'r.mode', 'r.case_id as caseId', 'c.number as caseNumber', 'n.title as needTitle', 'r.awarded_quote_id as awardedQuoteId'])
-    .where('r.buyer_party_id', '=', pid).where('r.status', '<>', 'cancelled').orderBy('r.id', 'desc').limit(30).execute();
-  return await mapAsync(rfqs, async (r) => {
-    const named = await supplierNamesVisible(deps, r.caseId);
-    const quotes = await q.selectFrom('quotes as x').innerJoin('parties as p', 'p.id', 'x.supplier_party_id')
-      .select(['x.id', 'x.supplier_party_id', 'p.name', 'x.goods_rials', 'x.services_rials', 'x.delivery_days', 'x.tech_note', 'x.accepts_barter', 'x.price_review'])
-      .where('x.rfq_id', '=', r.id).orderBy('x.id').execute();
-    return {
-      id: r.id, title: r.title, status: r.status, mode: r.mode, caseNumber: r.caseNumber, needTitle: r.needTitle,
-      quotes: await mapAsync(quotes, async (x, i) => ({
-        label: named ? x.name : `پیشنهاد ${(i + 1).toLocaleString('fa-IR')}`, totalRials: x.goods_rials + x.services_rials, deliveryDays: x.delivery_days,
-        techNote: x.tech_note, acceptsBarter: !!x.accepts_barter, priceReview: x.price_review, tier: (await currentScore(deps, x.supplier_party_id))?.tier ?? null,
-        won: r.awardedQuoteId === x.id,
-      })),
-    };
-  });
 }
 
 /** One case as the party sees it. */
@@ -156,22 +124,4 @@ export async function portalExport(deps: Deps, actor: Actor) {
   const home = await portalHome(deps, actor);
   const cases = (await mapAsync(home.cases, async (c) => await portalCase(deps, actor, c.id)));
   return { exportedAt: new Date(deps.clock()).toISOString(), party: home.party, shares: home.shares, requests: home.requests, liquidity: home.liquidity, notifications: home.notifications, cases, partyId: pid };
-}
-
-const PORTAL_FLOW_TEXT: Record<FlowStep, string> = {
-  rfq: 'کارشناس از تأمین‌کننده‌ها استعلام می‌گیرد.', quotes: 'پیشنهادها می‌رسند و قیمتشان بررسی می‌شود.', winner: 'برنده انتخاب شد؛ قرارداد در راه است.',
-  contract: 'قرارداد تنظیم و امضا می‌شود.', delivery: 'تحویل و پایش تعهدها.', done: 'انجام شد.',
-};
-
-/** A builder's open need cards on its top-level requests, each with its flowchart step in plain words (no supplier names, 0036). */
-async function builderNeeds(deps: Deps, caseIds: number[]) {
-  const tops = caseIds.length ? await deps.db.q.selectFrom('cases').select(['id', 'number']).where('id', 'in', caseIds).where('parent_case_id', 'is', null).execute() : [];
-  const out: { id: number; caseId: number; caseNumber: string; title: string; flow: { step: FlowStep | null; waitingOn: null; next: string | null } }[] = [];
-  for (const c of tops) {
-    for (const n of await caseNeeds(deps, c.id)) {
-      if (n.status === 'dropped' || !n.flow.step) continue;
-      out.push({ id: n.id, caseId: c.id, caseNumber: c.number, title: n.title, flow: { step: n.flow.step, waitingOn: null, next: PORTAL_FLOW_TEXT[n.flow.step] } });
-    }
-  }
-  return out;
 }

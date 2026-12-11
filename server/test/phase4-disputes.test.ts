@@ -6,7 +6,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
 import { B, cast, next, toExecution } from './scenario.ts';
-import { getCase } from '../src/domain/board/cases.ts';
+import { getCaseRow } from '../src/domain/board/cases.ts';
 import { getDealForCase, releaseGuarantee } from '../src/domain/deals/deals.ts';
 import { obligationsForCase, releaseRetention, reviewObligation, submitEvidence } from '../src/domain/execution/obligations.ts';
 import { closeDispute, disputeCandidates, escalate, evidenceBundle, listDisputes, openDispute, recordBreach, resolveDispute, showDispute } from '../src/domain/disputes/disputes.ts';
@@ -32,7 +32,7 @@ test('opening a dispute pauses the obligation, freezes the share, marks the case
   assert.equal(d.step, 1);
   assert.equal(d.stepDueDay, '2026-12-14');
   assert.equal(d.againstPartyId, c.supplier);
-  assert.equal((await getCase(c.w.deps, c.w.admin, caseId)).disputed, true);
+  assert.equal(!!(await getCaseRow(c.w.deps, caseId)).disputed, true);
   assert.equal((await getDealForCase(c.w.deps, c.broker, caseId)).shares[0]!.status, 'blocked');
   assert.match((await caught(async () => await submitEvidence(c.w.deps, c.inspector1, goods.id, { clientKey: key(), note: 'x' })))!.message, /اختلاف/);
   assert.match((await caught(async () => await openDispute(c.w.deps, c.legal1, goods.id, { summary: 'دوباره' })))!.message, /اختلاف باز/);
@@ -54,7 +54,7 @@ test('settlement outcome: corrective obligation, new due day, penalty; the dispu
   const id = await openDispute(c.w.deps, c.legal1, goods.id, { summary: 'تأخیر تحویل' });
   await resolveDispute(c.w.deps, c.legal1, id, { outcome: 'settlement', note: 'تحویل تا دو هفته با تعویض پمپ', correctiveTitle: 'تعویض پمپ معیوب', newDueDay: '2026-12-21' });
   assert.equal((await currentScore(c.w.deps, c.supplier))!.score, before - 5);
-  assert.equal((await getCase(c.w.deps, c.w.admin, caseId)).disputed, false);
+  assert.equal(!!(await getCaseRow(c.w.deps, caseId)).disputed, false);
   const obl = (await obligationsForCase(c.w.deps, c.broker, caseId)).obligations;
   const corrective = obl.find((o) => o.kind === 'corrective')!;
   assert.equal(corrective.dueDay, '2026-12-21');
@@ -82,10 +82,9 @@ test('compensation after acceptance: value goes to suspense, comes back, an adju
   await submitEvidence(c.w.deps, c.finance1, pay.id, { clientKey: key(), note: 'واریز شد' });
   await reviewObligation(c.w.deps, c.finance2, pay.id, { decision: 'accept' });
   await submitEvidence(c.w.deps, c.legal1, transfer.id, { clientKey: key(), note: 'سند' });
-  await reviewObligation(c.w.deps, c.legal2, transfer.id, { decision: 'accept' });
-  await next(c, caseId); // → handover
+  await reviewObligation(c.w.deps, c.legal2, transfer.id, { decision: 'accept' }); // → settlement
+  assert.equal((await getCaseRow(c.w.deps, caseId)).stage_key, 'settlement');
   for (const g of (await getDealForCase(c.w.deps, c.broker, caseId)).guarantees) await releaseGuarantee(c.w.deps, c.finance1, g.id);
-  await next(c, caseId); // → settlement
   await releaseRetention(c.w.deps, c.finance1, dealId);
   assert.deepEqual(await dealBalances(c.w.deps, dealId), [], 'after compensation the deal still nets to zero');
   assert.equal(await next(c, caseId), 'closed');
@@ -115,10 +114,10 @@ test('termination: unearned shares return, the faulting party\'s guarantee is se
   for (const n of ['اخطار', 'میانجی', 'کارشناس']) await escalate(c.w.deps, c.legal1, id, n);
   const html = await evidenceBundle(c.w.deps, c.legal1, id);
   assert.match(html, /SHA-256/);
-  assert.match(html, /چیلر/);
+  assert.match(html, /موتورخانه/);
   assert.ok(!html.includes('<script'));
   await resolveDispute(c.w.deps, c.legal1, id, { outcome: 'termination', note: 'رأی داور: فسخ' });
-  assert.equal((await getCase(c.w.deps, c.w.admin, caseId)).status, 'cancelled');
+  assert.equal((await getCaseRow(c.w.deps, caseId)).status, 'cancelled');
   assert.equal((await c.w.deps.db.get<{ status: string }>('SELECT status FROM assets WHERE id = ?', c.unit))!.status, 'free');
   assert.equal((await c.w.deps.db.get<{ status: string }>('SELECT status FROM guarantees WHERE deal_id = ?', dealId))!.status, 'seized');
   assert.equal((await currentScore(c.w.deps, c.supplier))!.tier, 'B', '90 − 25 = 65');
