@@ -479,11 +479,15 @@ try {
   await check(s.page, '40-supplier-priced');
   b.reset();
   await b.page.goto(needUrl);
-  // the offer's actions: the next step on top, price review grouped, «نسخهٔ تازه» and «پس گرفتن» quiet at the bottom (0039)
-  await b.page.locator('[data-offer-more]').first().waitFor();
-  await check(b.page, '40b-offer-actions');
+  // one short row per supplier; tapping it opens the sheet with every detail and action (design ج, 0040)
+  await b.page.locator('[data-offer-row]').first().waitFor();
+  await check(b.page, '40a-offer-rows');
+  await b.tap(b.page.locator('[data-offer-row]').first());
+  await b.page.locator('[data-offer-more]:visible').first().waitFor();
+  await check(b.page, '40b-offer-sheet');
+  await b.page.getByRole('dialog').getByRole('button', { name: 'بستن' }).first().click();
   await b.tap(b.page.getByRole('button', { name: /^فرستادن .* پیشنهاد برای سازنده/ }));
-  await b.page.getByText('منتظر پاسخ سازنده').first().waitFor();
+  await b.page.getByText('منتظر سازنده', { exact: true }).first().waitFor();
   record('کارشناس: فرستادن پیشنهاد برای سازنده', b.taps(), 'یک لمس روی «کار بعدی»');
   const bu2 = await session('builder2');
   await bu2.page.getByText('پیشنهادها برای نیازهای شما').waitFor();

@@ -1,5 +1,6 @@
 /**
- * One need: its one next step on top, the suppliers asked, the offers by supplier with every version, and the agreement once it is made (decision 0037).
+ * One need: its one next step on top, the suppliers asked, the offers as one short row per supplier (tap → a sheet with every detail and action),
+ * and the agreement once it is made (decisions 0037, 0040).
  *
  * Rules: the next step comes from the server; an offer's new version needs a one-line reason; a liked offer becomes an agreement with one tap;
  * dropping a need is undone from the toast.
@@ -8,13 +9,13 @@
 import { useState } from 'react';
 import { href, post } from '../lib/api.ts';
 import { Link, navigate } from '../lib/router.tsx';
-import { Badge, Button, Card, Dialog, Empty, ErrorBox, FormError, MetaRow, Money, PageHeader, Skeleton, StatusPill, useForm, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Card, Dialog, Empty, ErrorBox, FormError, MetaRow, Money, PageHeader, Skeleton, useForm, useToast } from '../Components/ui.tsx';
 import { InlineReason } from '../Components/InlineReason.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { OfferDialog } from '../Components/OfferDialog.tsx';
 import { SupplierChooser, type SupplierFit } from '../Components/SupplierSuggest.tsx';
 import { can, useMe } from '../main.tsx';
-import { NAV_LABEL, NEED_MODE_LABEL, NEED_STATUS_LABEL, OFFER_RESPONSE_LABEL, OFFER_SOURCE_LABEL, PRICE_REVIEW_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
+import { NAV_LABEL, NEED_MODE_LABEL, NEED_STATUS_LABEL, OFFER_SOURCE_LABEL, PRICE_REVIEW_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
 import { usePageData } from '../lib/page.ts';
 
@@ -41,12 +42,15 @@ export function NeedShow() {
   const write = can(me, 'offers.write');
   const [asking, setAsking] = useState(false);
   const [offerFor, setOfferFor] = useState<{ supplierPartyId?: number; revise: boolean } | null>(null);
+  const [shown, setShown] = useState<number | null>(null);
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={6} />;
   const { need: n, offers, asked } = q.data;
   const open = n.status === 'open' && !n.agreementId;
   const bySupplier = new Map<number, Offer[]>();
   for (const o of offers) bySupplier.set(o.supplierPartyId, [...(bySupplier.get(o.supplierPartyId) ?? []), o]);
+  const rows = [...bySupplier.values()].sort(byCheapest);
+  const shownList = shown == null ? null : bySupplier.get(shown) ?? null;
   return (
     <div className="space-y-3">
       <PageHeader title={n.title} actions={<Link to="/needs" className="flex min-h-11 items-center text-sm text-brand">{NAV_LABEL.needs}</Link>} />
@@ -66,9 +70,8 @@ export function NeedShow() {
       )}
       <Card title={`پیشنهادها (${bySupplier.size.toLocaleString('fa-IR')})`} actions={open && write ? <Button variant="secondary" icon="add" className="whitespace-nowrap" onClick={() => setOfferFor({ revise: false })}>ثبت پیشنهاد</Button> : undefined}>
         {bySupplier.size === 0 ? <Empty icon="prices" title="هنوز پیشنهادی نیست" text={asked.length ? 'منتظر قیمت تأمین‌کننده‌ها هستیم؛ پیشنهاد تلفنی را هم می‌شود همین‌جا ثبت کرد.' : 'اول از چند تأمین‌کننده قیمت بخواهید.'} /> : (
-          <ul className="space-y-3">
-            {[...bySupplier.values()].map((list) => <SupplierOffers key={list[0]!.supplierPartyId} list={list} open={open} write={write}
-              onRevise={() => setOfferFor({ supplierPartyId: list[0]!.supplierPartyId, revise: true })} onChange={q.reload} />)}
+          <ul className="-mx-1 divide-y divide-line">
+            {rows.map((list) => <OfferRow key={list[0]!.supplierPartyId} list={list} onOpen={() => setShown(list[0]!.supplierPartyId)} />)}
           </ul>
         )}
       </Card>
@@ -84,6 +87,8 @@ export function NeedShow() {
       {open && write && <NeedEnd id={n.id} title={n.title} onChange={q.reload} />}
       {n.status === 'dropped' && <p className="text-sm text-muted">{NEED_STATUS_LABEL.dropped}{n.statusReason ? `: ${n.statusReason}` : ''}</p>}
       <AskDialog open={asking} needId={n.id} suggested={q.data.suggested} exclude={[n.builderPartyId, ...asked.map((a) => a.supplierPartyId)]} onClose={() => setAsking(false)} onDone={() => { setAsking(false); q.reload(); }} />
+      {shownList && <OfferSheet list={shownList} open={open} write={write} hasAgreement={!!n.agreementId} needId={n.id} onClose={() => setShown(null)}
+        onRevise={() => { setShown(null); setOfferFor({ supplierPartyId: shownList[0]!.supplierPartyId, revise: true }); }} onChange={q.reload} />}
       {offerFor && <OfferDialog needId={n.id} supplierPartyId={offerFor.supplierPartyId} revise={offerFor.revise} exclude={[n.builderPartyId, ...bySupplier.keys()]}
         suggested={[...asked.filter((a) => !bySupplier.has(a.supplierPartyId)).map((a): SupplierFit => ({ id: a.supplierPartyId, name: a.supplierName, fit: 'item', place: 'unknown', score: null, tier: null, reasons: [{ kind: 'item', text: 'از او قیمت خواسته‌ایم' }] })),
           ...q.data.suggested].slice(0, 3)}
@@ -122,88 +127,132 @@ function NextStep(props: { d: NeedData; write: boolean; onAsk: () => void; onOff
   );
 }
 
-/** One supplier's offers: the current version in full, older versions in one line each with what changed. */
-function SupplierOffers(props: { list: Offer[]; open: boolean; write: boolean; onRevise: () => void; onChange: () => void }) {
-  const cur = props.list.find((o) => o.state === 'current');
-  const old = props.list.filter((o) => o !== cur);
+const current = (list: Offer[]) => list.find((o) => o.state === 'current') ?? null;
+/** Cheapest current offer first; a supplier whose offer was taken back goes last. */
+function byCheapest(a: Offer[], b: Offer[]) {
+  const x = current(a), y = current(b);
+  if (!x || !y) return x ? -1 : y ? 1 : 0;
+  return total(x) - total(y);
+}
+
+/** Where an offer stands, in one word and one colour: new (not sent yet), waiting for the builder, liked, declined, taken back. */
+function offerStatus(o: Offer | null): { text: string; tone: 'brand' | 'warn' | 'ok' | 'bad' | 'neutral'; icon?: 'waiting' | 'liked' | 'declined' } {
+  if (!o) return { text: 'پس گرفته شد', tone: 'neutral' };
+  if (o.builderResponse === 'liked') return { text: 'پسندید', tone: 'ok', icon: 'liked' };
+  if (o.builderResponse === 'declined') return { text: 'نپسندید', tone: 'bad', icon: 'declined' };
+  if (o.sentAt) return { text: 'منتظر سازنده', tone: 'warn', icon: 'waiting' };
+  return { text: 'تازه', tone: 'brand' };
+}
+
+/** One supplier in one row: name, total and delivery, status; the whole row opens the sheet (design ج, decision 0040). */
+function OfferRow(props: { list: Offer[]; onOpen: () => void }) {
+  const cur = current(props.list);
+  const st = offerStatus(cur);
   return (
-    <li className="rounded-card border border-line p-3">
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <Link to={`/parties/${props.list[0]!.supplierPartyId}`} className="font-medium text-brand">{props.list[0]!.supplierName}</Link>
-        {cur && <span className="text-xs text-muted">نسخهٔ {cur.version.toLocaleString('fa-IR')}</span>}
-      </div>
-      {cur ? <CurrentOffer o={cur} open={props.open} write={props.write} onRevise={props.onRevise} onChange={props.onChange} /> : <p className="text-sm text-muted">پیشنهاد پس گرفته شد.</p>}
-      {old.length > 0 && (
-        <details className="mt-2 text-sm">
-          <summary className="flex min-h-11 cursor-pointer items-center text-muted">نسخه‌های قبلی ({old.length.toLocaleString('fa-IR')})</summary>
-          <ul className="space-y-1">{old.map((o) => (
-            <li key={o.id} className="flex flex-wrap justify-between gap-2"><span>نسخهٔ {o.version.toLocaleString('fa-IR')}: <Money rials={total(o)} />{o.state === 'withdrawn' ? ' (پس گرفته شد)' : ''}</span>
-              {o.changeNote && <span className="text-xs text-muted">{o.changeNote}</span>}</li>))}</ul>
-        </details>
-      )}
+    <li>
+      <button type="button" data-offer-row onClick={props.onOpen}
+        className="press flex min-h-16 w-full items-center gap-3 rounded-ctl px-1 py-2 text-start hover:bg-sunken">
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{props.list[0]!.supplierName}</span>
+          {cur && <span className="block text-sm text-muted"><Money rials={total(cur)} /> · تحویل {cur.deliveryDays.toLocaleString('fa-IR')} روز</span>}
+        </span>
+        <Badge tone={st.tone}>{st.icon && <Icon of={st.icon} size="badge" />}{st.text}</Badge>
+        <Icon of="openDetail" className="text-muted" />
+      </button>
     </li>
   );
 }
 
-function CurrentOffer(props: { o: Offer; open: boolean; write: boolean; onRevise: () => void; onChange: () => void }) {
-  const { o } = props;
+/** Everything about one supplier's offer, with one main action for where it stands and the rarer ones below it. */
+function OfferSheet(props: { list: Offer[]; open: boolean; write: boolean; hasAgreement: boolean; needId: number; onClose: () => void; onRevise: () => void; onChange: () => void }) {
+  const cur = current(props.list);
+  const old = props.list.filter((o) => o !== cur);
+  const first = props.list[0]!;
   const me = useMe();
   const toast = useToast();
   const [ask, setAsk] = useState<null | 'withdraw' | 'declined'>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const run = async (fn: () => Promise<void>) => { setBusy(true); setErr(null); try { await fn(); setAsk(null); props.onChange(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
-  const review = (verdict: string) => run(async () => { await post('offers.reviewPrice', { id: o.id }, { verdict }); toast({ tone: 'ok', text: PRICE_REVIEW_LABEL[verdict]! }); });
+  const review = (verdict: string) => run(async () => { await post('offers.reviewPrice', { id: cur!.id }, { verdict }); toast({ tone: 'ok', text: PRICE_REVIEW_LABEL[verdict]! }); });
+  const acts = props.open && props.write && !!cur;
+  const st = offerStatus(cur);
   return (
-    <div className="space-y-2">
-      <MetaRow items={[
-        { icon: 'kindGoods', label: 'کالا', text: <Money rials={o.goodsRials} /> },
-        o.servicesRials > 0 && { icon: 'kindService', label: 'خدمت', text: <Money rials={o.servicesRials} /> },
-        o.propertyBp > 0 && { icon: 'builder', label: 'سهم ملکی', text: pct(o.propertyBp) },
-        { icon: 'due', label: 'تحویل', text: `${o.deliveryDays.toLocaleString('fa-IR')} روز` },
-        { icon: 'share', text: OFFER_SOURCE_LABEL[o.source] ?? o.source },
-        !!o.receivedOn && { icon: 'when', label: 'رسید', text: showDay(o.receivedOn) },
-      ]} />
-      {o.scopeNote && <p className="text-sm">{o.scopeNote}</p>}
-      {o.changeNote && <p className="text-xs text-muted">تغییر این نسخه: {o.changeNote}</p>}
-      <div className="flex flex-wrap gap-1">
-        {o.priceReview && <Badge tone={o.priceReview === 'fair' ? 'ok' : 'warn'}>{PRICE_REVIEW_LABEL[o.priceReview]}{o.priceReviewedBy ? ` (${o.priceReviewedBy})` : ''}</Badge>}
-        {o.sentAt && !o.builderResponse && <StatusPill status="waiting" label="منتظر پاسخ سازنده" />}
-        {o.builderResponse && <Badge tone={o.builderResponse === 'liked' ? 'ok' : 'bad'}>{OFFER_RESPONSE_LABEL[o.builderResponse]}{o.builderNote ? `: ${o.builderNote}` : ''}</Badge>}
-        {o.documentId && <a className="flex min-h-11 items-center text-sm text-brand underline" href={href('documents.download', { id: o.documentId })} target="_blank" rel="noopener">فایل پیشنهاد</a>}
+    <Dialog open sheet title={first.supplierName} onClose={props.onClose}>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link to={`/parties/${first.supplierPartyId}`} className="flex min-h-11 items-center text-sm text-brand">پروندهٔ تأمین‌کننده</Link>
+          <span className="flex items-center gap-2">
+            {cur && <span className="text-xs text-muted">نسخهٔ {cur.version.toLocaleString('fa-IR')}</span>}
+            <Badge tone={st.tone}>{st.icon && <Icon of={st.icon} size="badge" />}{st.text}</Badge>
+          </span>
+        </div>
+        {cur ? (<>
+          <p className="text-2xl font-bold"><Money rials={total(cur)} /></p>
+          <MetaRow items={[
+            { icon: 'kindGoods', label: 'کالا', text: <Money rials={cur.goodsRials} /> },
+            cur.servicesRials > 0 && { icon: 'kindService', label: 'خدمت', text: <Money rials={cur.servicesRials} /> },
+            cur.propertyBp > 0 && { icon: 'builder', label: 'سهم ملکی', text: pct(cur.propertyBp) },
+            { icon: 'due', label: 'تحویل', text: `${cur.deliveryDays.toLocaleString('fa-IR')} روز` },
+            { icon: 'share', text: OFFER_SOURCE_LABEL[cur.source] ?? cur.source },
+            !!cur.receivedOn && { icon: 'when', label: 'رسید', text: showDay(cur.receivedOn) },
+          ]} />
+          {cur.scopeNote && <p className="text-sm">{cur.scopeNote}</p>}
+          {cur.changeNote && <p className="text-xs text-muted">تغییر این نسخه: {cur.changeNote}</p>}
+          {cur.builderNote && <p className="text-sm">سازنده: {cur.builderNote}</p>}
+          {cur.documentId && <a className="flex min-h-11 items-center text-sm text-brand underline" href={href('documents.download', { id: cur.documentId })} target="_blank" rel="noopener">فایل پیشنهاد</a>}
+          {cur.priceReview ? <Badge tone={cur.priceReview === 'fair' ? 'ok' : 'warn'}>{PRICE_REVIEW_LABEL[cur.priceReview]}{cur.priceReviewedBy ? ` (${cur.priceReviewedBy})` : ''}</Badge>
+            : props.open && can(me, 'prices.write') && (
+            <div data-offer-review>
+              <p className="mb-1.5 text-xs font-medium text-muted">نظر مالی دربارهٔ قیمت</p>
+              <div role="group" aria-label="نظر مالی دربارهٔ قیمت" className="grid grid-cols-3 overflow-hidden rounded-ctl border border-line">
+                {([['fair', 'مناسب', 'priceFair'], ['high', 'گران', 'priceHigh'], ['low', 'ارزان', 'priceLow']] as const).map(([v, label, icon]) => (
+                  <button key={v} type="button" disabled={busy} onClick={() => review(v)} title={PRICE_REVIEW_LABEL[v]}
+                    className="press flex min-h-11 items-center justify-center gap-1.5 border-line bg-surface text-sm font-semibold text-ink [&:not(:first-child)]:border-s disabled:opacity-60">
+                    <Icon of={icon} />{label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {acts && !cur.sentAt && (
+            <Button icon="send" className="w-full" busy={busy} onClick={() => run(async () => { await post('needs.send', { id: props.needId }, { offerIds: [cur.id] }); toast({ tone: 'ok', text: 'برای سازنده فرستاده شد.' }); })}>فرستادن برای سازنده</Button>
+          )}
+          {acts && cur.sentAt && !cur.builderResponse && (
+            <div className="space-y-1.5" data-offer-response>
+              <p className="text-xs font-medium text-muted">پاسخ سازنده (اگر تلفنی یا حضوری گفت، همین‌جا ثبت کنید)</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button icon="liked" busy={busy} onClick={() => run(async () => { await post('offers.respond', { id: cur.id }, { response: 'liked' }); })}>پسندید</Button>
+                <Button icon="declined" variant="secondary" onClick={() => setAsk('declined')}>نپسندید</Button>
+              </div>
+            </div>
+          )}
+          {acts && cur.builderResponse === 'liked' && !props.hasAgreement && (
+            <Button icon="agreement" className="w-full" busy={busy} onClick={() => run(async () => { const r = await post<{ id: number }>('agreements.create', {}, { offerIds: [cur.id] }); navigate(`/agreements/${r.id}`); })}>
+              ساختن توافق با {first.supplierName}
+            </Button>
+          )}
+          {acts && (
+            <div className="grid grid-cols-2 gap-2" data-offer-more>
+              <Button variant="secondary" icon="newVersion" onClick={props.onRevise}>نسخهٔ تازه</Button>
+              <Button variant="secondary" icon="withdraw" className="hover:!text-bad" onClick={() => setAsk('withdraw')}>پس گرفتن</Button>
+            </div>
+          )}
+          {ask && <InlineReason label={ask === 'withdraw' ? 'چرا پس گرفته شد؟' : 'سازنده چه گفت؟'} busy={busy} onCancel={() => setAsk(null)}
+            onSubmit={(reason) => run(async () => { if (ask === 'withdraw') await post('offers.withdraw', { id: cur.id }, { reason }); else await post('offers.respond', { id: cur.id }, { response: 'declined', note: reason }); })} />}
+        </>) : <p className="text-sm text-muted">این تأمین‌کننده پیشنهادش را پس گرفت.</p>}
+        {old.length > 0 && (
+          <details className="text-sm">
+            <summary className="flex min-h-11 cursor-pointer items-center text-muted">نسخه‌های قبلی ({old.length.toLocaleString('fa-IR')})</summary>
+            <ul className="space-y-1">{old.map((o) => (
+              <li key={o.id} className="flex flex-wrap justify-between gap-2"><span>نسخهٔ {o.version.toLocaleString('fa-IR')}: <Money rials={total(o)} />{o.state === 'withdrawn' ? ' (پس گرفته شد)' : ''}</span>
+                {o.changeNote && <span className="text-xs text-muted">{o.changeNote}</span>}</li>))}</ul>
+          </details>
+        )}
+        {err && <FormError message={err} />}
+        <Button variant="ghost" className="w-full" onClick={props.onClose}>{UI_LABEL.close}</Button>
       </div>
-      {props.open && can(me, 'prices.write') && !o.priceReview && (
-        <div className="rounded-ctl bg-sunken p-2" data-offer-review>
-          <p className="mb-1.5 text-xs font-medium text-muted">نظر مالی دربارهٔ قیمت</p>
-          <div role="group" aria-label="نظر مالی دربارهٔ قیمت" className="grid grid-cols-3 gap-1.5">
-            {([['fair', 'مناسب', 'priceFair'], ['high', 'گران', 'priceHigh'], ['low', 'ارزان', 'priceLow']] as const).map(([v, label, icon]) => (
-              <button key={v} type="button" disabled={busy} onClick={() => review(v)} title={PRICE_REVIEW_LABEL[v]}
-                className="press flex min-h-11 items-center justify-center gap-1.5 rounded-ctl border border-line bg-surface text-sm font-semibold text-ink disabled:opacity-60">
-                <Icon of={icon} />{label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      {props.open && props.write && o.sentAt && !o.builderResponse && (
-        <div className="space-y-1.5" data-offer-response>
-          <p className="text-xs font-medium text-muted">پاسخ سازنده (اگر تلفنی یا حضوری گفت، همین‌جا ثبت کنید)</p>
-          <div className="grid grid-cols-2 gap-2">
-            <Button icon="liked" busy={busy} onClick={() => run(async () => { await post('offers.respond', { id: o.id }, { response: 'liked' }); })}>پسندید</Button>
-            <Button icon="declined" variant="secondary" onClick={() => setAsk('declined')}>نپسندید</Button>
-          </div>
-        </div>
-      )}
-      {props.open && props.write && (
-        <div className="flex flex-wrap items-center gap-1 border-t border-line pt-2" data-offer-more>
-          <Button variant="quiet" icon="newVersion" onClick={props.onRevise}>نسخهٔ تازه</Button>
-          <Button variant="quiet" icon="withdraw" className="hover:!text-bad" onClick={() => setAsk('withdraw')}>پس گرفتن</Button>
-        </div>
-      )}
-      {ask && <InlineReason label={ask === 'withdraw' ? 'چرا پس گرفته شد؟' : 'سازنده چه گفت؟'} busy={busy} onCancel={() => setAsk(null)}
-        onSubmit={(reason) => run(async () => { if (ask === 'withdraw') await post('offers.withdraw', { id: o.id }, { reason }); else await post('offers.respond', { id: o.id }, { response: 'declined', note: reason }); })} />}
-      {err && <FormError message={err} />}
-    </div>
+    </Dialog>
   );
 }
 

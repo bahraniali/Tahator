@@ -3,6 +3,9 @@
 ## How to resume
 Read CLAUDE.md, then this file. `npm run gate -- --e2e` must pass before any change is called done. Open questions are at the bottom.
 
+## State on 2026-12-11 (offer rows, decision 0040)
+0.6.2 released. The owner chose design ج for offers: one short row per supplier, tap for a bottom sheet with every detail and one main action. Built on claude/project-thread-6bkvu8; tested only with fakes.
+
 ## State on 2026-12-11 (0.6.2 work, decision 0039)
 The owner's list after 0.6.1:
 - needs picked from the goods-and-services table with unit and «نقدی/تهاتری»;

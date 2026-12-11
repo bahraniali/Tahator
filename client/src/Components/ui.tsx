@@ -310,7 +310,7 @@ export function Tabs(props: { tabs: { key: string; label: string; count?: number
 }
 
 /** A decision dialog (native <dialog>); used only when the person must decide something. */
-export function Dialog(props: { open: boolean; title: string; onClose: () => void; children?: ReactNode }) {
+export function Dialog(props: { open: boolean; title: string; onClose: () => void; children?: ReactNode; sheet?: boolean }) {
   const ref = useRef<HTMLDialogElement | null>(null);
   useEffect(() => {
     const d = ref.current;
@@ -323,9 +323,15 @@ export function Dialog(props: { open: boolean; title: string; onClose: () => voi
   return createPortal(
     <dialog ref={ref} dir="rtl" aria-label={props.title} onClose={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) props.onClose(); }}
       onSubmit={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
-      className="sheet-in m-auto w-[min(32rem,92vw)] rounded-card border border-line bg-surface p-0 text-ink">
+      className={props.sheet
+        ? 'sheet-in mx-auto mb-0 mt-auto max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-card border border-line bg-surface p-0 text-ink md:mb-auto md:rounded-card'
+        : 'sheet-in m-auto w-[min(32rem,92vw)] rounded-card border border-line bg-surface p-0 text-ink'}>
       <div className="p-4">
-        <h2 className="mb-3 text-lg font-semibold">{props.title}</h2>
+        {props.sheet && <div aria-hidden className="mx-auto -mt-1 mb-2 h-1 w-10 rounded-full bg-line md:hidden" />}
+        <div className="mb-3 flex items-start justify-between gap-2">
+          <h2 className="text-lg font-semibold">{props.title}</h2>
+          {props.sheet && <button type="button" aria-label="بستن" onClick={props.onClose} className="press -m-2 flex size-11 shrink-0 items-center justify-center rounded-ctl text-muted hover:text-ink"><Icon of="close" /></button>}
+        </div>
         {props.children}
       </div>
     </dialog>,
