@@ -1,17 +1,16 @@
 /**
- * One agreement: its five steps (شرایط → تأیید → قرارداد → اجرا و تحویل → تسویه), what blocks the next step in plain words, who approves,
- * the two brokerage contracts, the offers it was made from, linked agreements, and the tabs for the deal, contract, obligations, files and history (decision 0037).
+ * One agreement: a progress strip, current-stage actions, and expandable sections for its deal, contract, obligations, files and history.
  *
  * Rules: the blockers come from the server's gate and are always shown beside «مرحله بعد»; the agreement moves on by itself when the last
- * record that blocked it is made, so the button is the fallback; hold, back and exit ask for a reason inline.
+ * record that blocked it is made, so the button is the fallback; hold, back and exit ask for a reason inline. Existing detail links open their section.
  * Never: decides here who may approve (the server refuses); hides why the agreement cannot move on.
  */
 import { useState, type ReactNode } from 'react';
 import { get, post } from '../lib/api.ts';
-import { Link, navigate, useQuery } from '../lib/router.tsx';
-import { Badge, Button, Card, DateField, Dialog, ErrorBox, Field, FormError, MetaRow, Money, PageHeader, Select, Skeleton, StatusPill, Tabs, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
+import { Link, useQuery } from '../lib/router.tsx';
+import { Badge, Button, Card, DateField, Dialog, ErrorBox, Field, FormError, MetaRow, Money, PageHeader, Select, Skeleton, StatusPill, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
-import { AGREEMENT_KIND_LABEL, CASE_STATUS_LABEL, NAV_LABEL, SIDE_LABEL, STATUS_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
+import { AGREEMENT_KIND_LABEL, CASE_STATUS_LABEL, NAV_LABEL, SIDE_LABEL, STAFF_ROLE_LABEL, STATUS_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { Icon } from '../lib/icons.tsx';
 import { MandateCard } from '../Components/Mandate.tsx';
 import { Files } from '../Components/Files.tsx';
@@ -36,31 +35,26 @@ interface AgreementData {
   offers: { id: number; needId: number; title: string; version: number; goodsRials: number; servicesRials: number; propertyBp: number; deliveryDays: number; scopeNote: string | null }[];
   links: { id: number; number: string; title: string; status: string; stageKey: string; reason: string }[];
   events: { id: number; kind: string; text: string; at: string; who: string | null }[];
+  work: WorkRow[];
+  next: { mine: boolean; row: WorkRow } | null;
 }
+type WorkTarget = { to: 'deal' | 'contract' | 'obligations' | 'approve' | 'send' | 'close' } | { to: 'party'; partyId: number };
+interface WorkRow { key: string; title: string; done: boolean; role: string; after: string | null; early: boolean; canAct: boolean; mine: boolean; target: WorkTarget }
+const roleName = (r: string) => (r === 'owner' ? 'مسئول توافق' : STAFF_ROLE_LABEL[r] ?? r);
 
-const APPROVER_LABEL = { automatic: 'زیر سقف؛ خودکار تأیید می‌شود', commercial: 'خرید نقدی زیر سقف؛ مدیر بازرگانی تأیید می‌کند', committee: 'بالای سقف؛ کمیته تأیید می‌کند (در زبانهٔ معامله)' } as const;
+const APPROVER_LABEL = { automatic: 'زیر سقف؛ خودکار تأیید می‌شود', commercial: 'خرید نقدی زیر سقف؛ مدیر بازرگانی تأیید می‌کند', committee: 'کمیته در بخش «اقلام، تصمیم‌ها و ضمانت‌ها» تصمیم می‌گیرد' } as const;
+const DETAIL_KEYS = ['deal', 'contract', 'obligations', 'files', 'history'];
+const STAGE_DETAIL: Record<string, string> = { terms: 'deal', contract: 'contract', execution: 'obligations', settlement: 'obligations' };
 
 export function AgreementShow() {
   const q = usePageData<AgreementData>();
-  const tab = useQuery('tab') ?? 'path';
+  const requestedDetail = useQuery('tab');
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
   if (!q.data) return <Skeleton lines={6} />;
   const d = q.data;
   const a = d.agreement;
-  const ref = { id: a.id, status: a.status };
-  const setTab = (k: string) => navigate(`/agreements/${a.id}?tab=${k}`, true);
-  const tabs = [
-    { key: 'path', label: 'مسیر', count: d.blockers.length || undefined },
-    { key: 'deal', label: 'معامله' }, { key: 'contract', label: 'قرارداد' }, { key: 'obligations', label: 'تعهدها' },
-    { key: 'files', label: 'طرف‌ها و فایل' }, { key: 'history', label: 'سابقه' },
-  ];
-  let body: ReactNode;
-  if (tab === 'deal') body = <DealPanel c={ref} onChange={q.reload} />;
-  else if (tab === 'contract') body = <ContractPanel c={ref} onChange={q.reload} />;
-  else if (tab === 'obligations') body = <ObligationsPanel c={ref} onChange={q.reload} />;
-  else if (tab === 'files') body = <PartiesTab d={d} />;
-  else if (tab === 'history') body = <HistoryTab d={d} />;
-  else body = <PathTab d={d} onChange={q.reload} />;
+  const stageDetail = a.status === 'active' ? (d.approver === 'committee' ? 'deal' : STAGE_DETAIL[a.stageKey]) : undefined;
+  const initialDetail = requestedDetail && DETAIL_KEYS.includes(requestedDetail) ? requestedDetail : stageDetail;
   return (
     <div>
       <PageHeader title={a.title} actions={<Link to="/agreements" className="flex min-h-11 items-center gap-1 text-sm text-brand"><Icon of="cases" size="badge" />{NAV_LABEL.cases}</Link>} />
@@ -75,27 +69,71 @@ export function AgreementShow() {
         {a.disputed && <StatusPill status="disputes" />}
       </div>
       <Steps steps={d.steps} />
-      <Tabs tabs={tabs} active={tab} onChange={setTab} />
-      {body}
+      <Opened key={`${a.id}:${a.stageKey}:${initialDetail ?? ''}`} d={d} initial={initialDetail} onChange={q.reload} />
     </div>
   );
 }
 
 function Steps(props: { steps: AgreementData['steps'] }) {
   return (
-    <ol className="mb-4 flex flex-wrap gap-1 text-xs" aria-label="مسیر توافق">
+    <ol className="mb-4 grid grid-cols-5 gap-1 text-xs" aria-label="مسیر توافق">
       {props.steps.map((s, i) => (
         <li key={s.key} aria-current={s.state === 'current' ? 'step' : undefined}
-          className={`flex min-h-11 min-w-[4.5rem] flex-1 items-center justify-center gap-1 rounded-ctl px-2 text-center leading-tight ${s.state === 'done' ? 'bg-ok-soft text-ok' : s.state === 'current' ? 'bg-brand font-semibold text-on-brand' : 'bg-sunken text-muted'}`}>
-          {s.state === 'done' && <Icon of="done" size="badge" />}<span>{(i + 1).toLocaleString('fa-IR')}. {s.name}</span>
+          className={`flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-ctl px-1 text-center leading-tight sm:px-2 ${s.state === 'done' ? 'bg-ok-soft text-ok' : s.state === 'current' ? 'bg-brand font-semibold text-on-brand' : 'bg-sunken text-muted'}`}>
+          {s.state === 'done' && <span aria-hidden="true" className="hidden sm:inline-flex"><Icon of="done" size="badge" /></span>}
+          <span>{(i + 1).toLocaleString('fa-IR')}. {s.name}{s.state === 'done' && <span className="sr-only">، انجام شد</span>}</span>
         </li>
       ))}
     </ol>
   );
 }
 
-/** What blocks the next step, who approves, the brokerage contracts, the offers, links, and the stage buttons. */
-function PathTab(props: { d: AgreementData; onChange: () => void }) {
+/** The stage's work and the details below it share which detail section is open, so a row's button can open its section. */
+function Opened(props: { d: AgreementData; initial?: string; onChange: () => void }) {
+  const [open, setOpen] = useState(props.initial);
+  const show = (k: string) => { setOpen(k); requestAnimationFrame(() => document.getElementById(`agreement-detail-head-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })); };
+  return (
+    <AgreementWork d={props.d} onChange={props.onChange} show={show}>
+      <AgreementDetails d={props.d} open={open} setOpen={setOpen} onChange={props.onChange} />
+    </AgreementWork>
+  );
+}
+
+/** Details stay on the same page, with one panel mounted at a time. */
+function AgreementDetails(props: { d: AgreementData; open?: string; setOpen: (k?: string) => void; onChange: () => void }) {
+  const { open, setOpen } = props;
+  const ref = { id: props.d.agreement.id, status: props.d.agreement.status };
+  const sections = [
+    { key: 'deal', label: 'اقلام، تصمیم‌ها و ضمانت‌ها', panel: <DealPanel c={ref} onChange={props.onChange} /> },
+    { key: 'contract', label: 'سند قرارداد', panel: <ContractPanel c={ref} onChange={props.onChange} /> },
+    { key: 'obligations', label: 'تعهدها', panel: <ObligationsPanel c={ref} onChange={props.onChange} /> },
+    { key: 'files', label: 'طرف‌ها و فایل‌ها', panel: <PartiesDetails d={props.d} /> },
+    { key: 'history', label: 'سابقه', panel: <HistoryDetails d={props.d} /> },
+  ];
+  const first = sections.find((s) => s.key === open);
+  const ordered = first ? [first, ...sections.filter((s) => s !== first)] : sections;
+  return (
+    <div className="space-y-2">
+      {ordered.map((s) => (
+        <div key={s.key}>
+          <h2 id={`agreement-detail-head-${s.key}`} className="scroll-mt-4">
+            <button type="button" aria-expanded={open === s.key} aria-controls={`agreement-detail-${s.key}`}
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-ctl border border-line bg-surface px-3 text-start text-sm font-semibold"
+              onClick={() => setOpen(open === s.key ? undefined : s.key)}>
+              {s.label}<span aria-hidden="true" className="text-muted">{open === s.key ? '−' : '+'}</span>
+            </button>
+          </h2>
+          <div id={`agreement-detail-${s.key}`} hidden={open !== s.key} className="mt-2">
+            {open === s.key && s.panel}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** What blocks the next step, who approves, and the context for work on this agreement. */
+function AgreementWork(props: { d: AgreementData; onChange: () => void; show: (k: string) => void; children: ReactNode }) {
   const { d } = props;
   const a = d.agreement;
   const me = useMe();
@@ -119,32 +157,37 @@ function PathTab(props: { d: AgreementData; onChange: () => void }) {
     <div className="space-y-4">
       {active && (
         <Card title={`مرحلهٔ «${a.stageName}»`}>
-          {d.blockers.length > 0 ? (
-            <div className="mb-3 rounded-ctl bg-warn-soft p-3 text-sm text-warn">
-              <p className="mb-1 font-medium">برای مرحلهٔ بعد مانده:</p>
-              <ul className="list-inside list-disc">{d.blockers.map((g, i) => <li key={i}>{g}</li>)}</ul>
-            </div>
-          ) : <p className="mb-3"><StatusPill status="done" label="آمادهٔ مرحلهٔ بعد" /></p>}
-          {d.approver && <Approver d={d} onChange={props.onChange} />}
+          {d.next && (
+            <p className={`mb-3 rounded-ctl p-3 text-sm font-medium ${d.next.mine ? 'bg-brand-soft text-brand' : 'bg-sunken'}`} data-next>
+              {d.next.mine ? `نوبت شما: ${d.next.row.title}` : `منتظر ${roleName(d.next.row.role)}: ${d.next.row.title}`}
+            </p>
+          )}
+          {a.onHold && <p className="mb-3 text-sm text-warn">{STATUS_LABEL.onHold}: {a.onHoldReason}</p>}
+          <ul className="divide-y divide-line" aria-label="کارهای این مرحله">
+            {d.work.filter((r) => !r.early).map((r) => <WorkItem key={r.key} r={r} d={d} show={props.show} advance={advance} busy={busy} onChange={props.onChange} />)}
+          </ul>
+          {d.work.some((r) => r.early) && <>
+            <p className="mt-3 text-xs text-muted">از همین حالا می‌شود انجام داد (پیش از امضای قرارداد لازم است):</p>
+            <ul className="divide-y divide-line">{d.work.filter((r) => r.early).map((r) => <WorkItem key={r.key} r={r} d={d} show={props.show} advance={advance} busy={busy} onChange={props.onChange} />)}</ul>
+          </>}
+          {d.work.length === 0 && d.blockers.length > 0 && (
+            <ul className="list-inside list-disc text-sm text-warn">{d.blockers.map((g, i) => <li key={i}>{g}</li>)}</ul>
+          )}
           {err && <FormError message={err} />}
           {write && (
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={advance} busy={busy} disabled={d.blockers.length > 0}>مرحلهٔ بعد</Button>
-              {backTargets.length > 0 && <Button variant="secondary" onClick={() => setDialog('back')}>مرحلهٔ قبل</Button>}
-              {a.onHold ? <Button variant="secondary" onClick={resume}>ادامه</Button> : <Button variant="secondary" onClick={() => setDialog('hold')}>نگه داشتن</Button>}
-              <Button variant="ghost" onClick={() => setDialog('exit')}>رد یا فسخ</Button>
-            </div>
+            <details className="mt-3">
+              <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted">کارهای دیگر: نگه داشتن، مرحلهٔ قبل، رد یا فسخ</summary>
+              <div className="flex flex-wrap gap-2 pt-2">
+                {d.blockers.length === 0 && !d.work.some((r) => r.target.to === 'send' || r.target.to === 'close') && <Button onClick={advance} busy={busy}>مرحلهٔ بعد</Button>}
+                {backTargets.length > 0 && <Button variant="secondary" onClick={() => setDialog('back')}>مرحلهٔ قبل</Button>}
+                {a.onHold ? <Button variant="secondary" onClick={resume}>ادامه</Button> : <Button variant="secondary" onClick={() => setDialog('hold')}>نگه داشتن</Button>}
+                <Button variant="ghost" onClick={() => setDialog('exit')}>رد یا فسخ</Button>
+              </div>
+            </details>
           )}
         </Card>
       )}
-      <Card title="قرارداد کارگزاری دو طرف">
-        {d.missingMandates.length > 0 && <p className="mb-2 text-sm text-warn">پیش از امضای قرارداد اصلی، قرارداد کارگزاری {d.missingMandates.join(' و ')} باید امضا شود.</p>}
-        <div className="space-y-3">{d.mandates.map((m) => (
-          <div key={m.partyId}>
-            <p className="mb-1 text-sm"><Link to={`/parties/${m.partyId}`} className="text-brand">{m.name}</Link> <Badge>{SIDE_LABEL[m.side] ?? m.side}</Badge></p>
-            <MandateCard partyId={m.partyId} side={m.side === 'builder' ? 'builder' : 'supplier'} />
-          </div>))}</div>
-      </Card>
+      {props.children}
       {d.offers.length > 0 && (
         <Card title="ساخته‌شده از پیشنهاد">
           <ul className="divide-y divide-line text-sm">{d.offers.map((o) => (
@@ -172,6 +215,39 @@ function PathTab(props: { d: AgreementData; onChange: () => void }) {
         submit={async (v, key) => { await post('cases.exit', { id: a.id }, { status: v.choice, reason: v.reason }, key); setDialog(null); props.onChange(); }} />
       {dialog === 'link' && <LinkDialog id={a.id} onClose={() => setDialog(null)} onDone={() => { setDialog(null); props.onChange(); }} />}
     </div>
+  );
+}
+
+const OPEN_LABEL = { deal: 'باز کردن اقلام', contract: 'باز کردن سند', obligations: 'باز کردن تعهدها' } as const;
+
+/** One row of the stage's work: done or not, whose job, what it waits for, and the button to do it here. */
+function WorkItem(props: { r: WorkRow; d: AgreementData; show: (k: string) => void; advance: () => void; busy: boolean; onChange: () => void }) {
+  const { r } = props;
+  const [opened, setOpened] = useState(false);
+  const t = r.target;
+  const mandateOf = t.to === 'party' && r.key.startsWith('mandate') ? props.d.parties.find((p) => p.partyId === t.partyId) : undefined;
+  let action: ReactNode = null;
+  if (!r.done && r.canAct) {
+    if (t.to === 'deal' || t.to === 'contract' || t.to === 'obligations') action = <Button variant="secondary" onClick={() => props.show(t.to)}>{OPEN_LABEL[t.to]}</Button>;
+    else if (t.to === 'send' || t.to === 'close') action = <Button busy={props.busy} onClick={props.advance}>{r.title}</Button>;
+    else if (mandateOf) action = <Button variant="secondary" onClick={() => setOpened((x) => !x)}>{opened ? UI_LABEL.close : 'انجام'}</Button>;
+    else if (t.to === 'party') action = <Link to={`/parties/${t.partyId}`} className="flex min-h-11 items-center text-sm text-brand">صفحهٔ طرف</Link>;
+  }
+  return (
+    <li className="py-2" data-work={r.key}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="flex items-start gap-2 text-sm">
+          <span aria-hidden="true" className={r.done ? 'text-ok' : 'text-muted'}>{r.done ? <Icon of="done" size="badge" /> : '○'}</span>
+          <span>
+            <span className={r.done ? 'text-muted' : 'font-medium'}>{r.title}</span>{r.done && <span className="sr-only">، انجام شد</span>}
+            {!r.done && <span className="block text-xs text-muted">با: {roleName(r.role)}{r.after ? ` · پس از «${r.after}»` : ''}{r.mine ? ' · کار شما' : ''}</span>}
+          </span>
+        </span>
+        {action}
+      </div>
+      {t.to === 'approve' && !r.done && r.canAct && <div className="mt-2"><Approver d={props.d} onChange={props.onChange} /></div>}
+      {opened && mandateOf && <div className="mt-2"><MandateCard partyId={mandateOf.partyId} side={mandateOf.side === 'builder' ? 'builder' : 'supplier'} onChange={props.onChange} /></div>}
+    </li>
   );
 }
 
@@ -237,7 +313,7 @@ function ReasonDialog(props: { open: boolean; onClose: () => void; title: string
   );
 }
 
-function PartiesTab(props: { d: AgreementData }) {
+function PartiesDetails(props: { d: AgreementData }) {
   return (
     <div className="space-y-4">
       <Card title={NAV_LABEL.parties}>
@@ -251,7 +327,7 @@ function PartiesTab(props: { d: AgreementData }) {
   );
 }
 
-function HistoryTab(props: { d: AgreementData }) {
+function HistoryDetails(props: { d: AgreementData }) {
   return (
     <Card title="سابقه">
       <ul className="space-y-2 text-sm">{props.d.events.map((e) => (

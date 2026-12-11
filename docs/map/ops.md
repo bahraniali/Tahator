@@ -82,3 +82,4 @@
 - `docs/decisions/0035-old-path-removed-staff-guide.md` — 0035 The old path is removed; portal requests feed the new request; staff guide
 - `docs/decisions/0036-one-timeline-need-flowcharts-wizard-linked-contracts.md` — 0036 One timeline per case, a flowchart per need, the case wizard, linked contracts
 - `docs/decisions/0037-core-reset-needs-offers-agreements.md` — 0037 Core reset: needs, offers and agreements instead of the case board
+- `docs/decisions/0038-agreement-work-list.md` — 0038 One work list per agreement stage

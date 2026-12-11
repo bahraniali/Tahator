@@ -47,6 +47,7 @@
 - `server/src/domain/system/identity.ts` — The company's visual identity — exports: DEFAULT_COMPANY_NAME, MAX_LOGO_BYTES, MAX_FONT_BYTES, brandInfo, identity, setCompanyName, setLogo, removeLogo, setFont, setFontFile, removeCustomFont, logoFile, fontFile, fontCss
 - `server/src/domain/system/updates.ts` — Settings → «به‌روزرسانی» — exports: MAX_RELEASE_BYTES, UpdateRequest, ServerChecks, updatesOverview, requestInstall, requestRollback, cancelRequest, uploadRelease
 - `server/src/domain/tasks/todos.ts` — Free tasks (decision 0027) — exports: LinkType, Recur, TodoView, TodoInput, createTodo, updateTodo, setTodoState, addCheck, setCheck, listTodos, assignablePeople, lateTodos, todoReminders
+- `server/src/domain/work/agreementWork.ts` — What an agreement's current stage needs, as one list of rows — exports: WorkTarget, WorkRow, agreementWork, nextOf
 - `server/src/domain/work/agreements.ts` — Building an agreement from liked offers (decision 0037), the links between agreements, the agreement page and the list — exports: createAgreement, linkAgreements, agreementDetail, listAgreements, agreementDealId
 - `server/src/domain/work/needs.ts` — Needs and offers (decision 0037) — exports: NeedMode, OfferSource, OFFER_SOURCES, NeedInput, createNeed, updateNeed, setNeedDropped, takeRequest, setAccountOwner, askForOffers, OfferInput, recordOffer, withdrawOffer, reviewOfferPrice, sendOffersToBuilder, respondToOffer, NeedStep, NEED_STEP_LABEL, needStep, listNeeds, needDetail, builderNeeds, supplierRequests
 

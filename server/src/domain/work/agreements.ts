@@ -21,6 +21,7 @@ import { applyBp } from '../../../../shared/money.ts';
 import { registerInboxProvider, urgencyOf, type InboxItem } from '../board/inbox.ts';
 import { sql } from 'kysely';
 import { listNeeds } from './needs.ts';
+import { agreementWork, nextOf } from './agreementWork.ts';
 
 /** Opens an agreement from current offers of one supplier that the builder liked. Returns the agreement id. */
 export async function createAgreement(deps: Deps, actor: Actor, input: { offerIds: number[]; title?: string }): Promise<number> {
@@ -113,7 +114,9 @@ export async function agreementDetail(deps: Deps, actor: Actor, caseId: number) 
     mandates.push({ partyId: p.partyId, name: p.name, side: p.side, status: m?.status ?? null, feeBp: m?.feeBp ?? null });
   }
   const { stage } = await stageOf(deps, c);
+  const work = await agreementWork(deps, actor, c);
   return {
+    work, next: nextOf(work),
     agreement: {
       id: c.id, number: c.number, kind: c.kind, title: c.title, stageKey: c.stage_key, stageName: stage.name, status: c.status, statusReason: c.status_reason,
       onHold: !!c.on_hold, onHoldReason: c.on_hold_reason, disputed: !!c.disputed, projectId: c.project_id, ownerUserId: c.owner_user_id, createdAt: c.created_at,
@@ -171,12 +174,9 @@ registerInboxProvider(async (deps, actor) => {
   return items;
 });
 
-const STAGE_ACTOR: Record<string, { roles: string[]; what: string }> = {
-  terms: { roles: ['broker'], what: 'شرایط توافق را کامل کنید' },
-  contract: { roles: ['legal'], what: 'قرارداد را تنظیم و امضا کنید' },
-  settlement: { roles: ['finance'], what: 'تسویه کنید' },
-};
+const ROLE_NAME: Record<string, string> = { owner: 'مسئول توافق', commercial: 'مدیر بازرگانی', committee: 'کمیته', legal: 'حقوقی', finance: 'مالی', broker: 'کارشناس', risk: 'اعتبارسنج', inspector: 'ناظر' };
 
+// «کارهای من»: the same rows as the agreement page (agreementWork), so the list and the page never disagree
 registerInboxProvider(async (deps, actor) => {
   const admin = actor.roles.includes('admin');
   const t = today(deps);
@@ -188,23 +188,12 @@ registerInboxProvider(async (deps, actor) => {
       if (own || admin) items.push({ kind: 'agreement', title: `توافق متوقف — ${c.number}`, because: c.on_hold_reason ?? c.title, link: `/agreements/${c.id}`, dueDay: c.on_hold_until, urgency: urgencyOf(c.on_hold_until, t) });
       continue;
     }
-    let roles: string[];
-    let what: string;
-    if (c.stage_key === 'approval') {
-      const who = await approverOf(deps, c);
-      roles = who === 'commercial' ? ['commercial'] : ['committee'];
-      what = who === 'commercial' ? 'خرید را تأیید کنید' : 'در کمیته تصمیم بگیرید';
-    } else if (c.stage_key === 'execution') continue;
-    else ({ roles, what } = STAGE_ACTOR[c.stage_key] ?? { roles: [], what: '' });
-    const mineToDo = (c.stage_key === 'terms' && own) || (c.stage_key !== 'terms' && actor.roles.some((r) => roles.includes(r)));
-    const missing = c.stage_key === 'contract' ? await missingMandates(deps, c.id) : [];
-    if (missing.length && (own || actor.roles.includes('legal'))) {
-      items.push({ kind: 'mandate', title: `قرارداد کارگزاری ${missing.join('، ')} — ${c.number}`, because: 'پیش از امضای توافق لازم است', link: `/agreements/${c.id}`, dueDay: null, urgency: 1 });
-    }
-    if (mineToDo) {
-      items.push({ kind: 'agreement', title: `${what} — ${c.number}`, because: c.title, link: `/agreements/${c.id}`, dueDay: null, urgency: 1 });
-    } else if (own) {
-      items.push({ kind: 'agreement', title: `${c.number}: منتظر «${roles.map((r) => ({ commercial: 'مدیر بازرگانی', committee: 'کمیته', legal: 'حقوقی', finance: 'مالی', broker: 'کارشناس' })[r] ?? r).join('، ')}»`, because: c.title, link: `/agreements/${c.id}`, dueDay: null, urgency: 3, waiting: true });
+    const work = await agreementWork(deps, actor, c);
+    const mine = work.filter((r) => r.mine);
+    for (const r of mine) items.push({ kind: 'agreement', title: `${r.title} — ${c.number}`, because: c.title, link: `/agreements/${c.id}`, dueDay: null, urgency: r.early ? 2 : 1 });
+    if (!mine.length && own) {
+      const n = nextOf(work);
+      if (n) items.push({ kind: 'agreement', title: `${c.number}: منتظر ${ROLE_NAME[n.row.role] ?? n.row.role} — ${n.row.title}`, because: c.title, link: `/agreements/${c.id}`, dueDay: null, urgency: 3, waiting: true });
     }
   }
   return items;

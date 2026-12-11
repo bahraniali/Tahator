@@ -299,7 +299,7 @@ export async function addGuarantee(deps: Deps, actor: Actor, dealId: number, inp
   requirePerm(actor, 'guarantees.write');
   ensure(['cheque', 'promissory_note', 'bank_guarantee', 'power_of_attorney'].includes(input.kind), 'نوع ضمانت را انتخاب کنید.', 'kind');
   ensure(isValidRials(input.amountRials) && input.amountRials > 0, 'مبلغ ضمانت را وارد کنید.', 'amountRials');
-  return deps.db.tx(async () => {
+  const { id, caseId } = await deps.db.tx(async () => {
     const d = await getDeal(deps, dealId);
     await assertCaseParty(deps, d.case_id, input.partyId, 'partyId');
     const id = idOf(await deps.db.q.insertInto('guarantees').values({
@@ -307,8 +307,11 @@ export async function addGuarantee(deps: Deps, actor: Actor, dealId: number, inp
     }).executeTakeFirstOrThrow());
     await audit(deps, actor, 'guarantee.add', 'deal', dealId, { kind: input.kind });
     await caseEvent(deps, actor, d.case_id, 'guarantee', 'ضمانت ثبت شد.');
-    return id;
+    return { id, caseId: d.case_id };
   });
+  // a guarantee received after signing is the last record the contract stage waits for: execution starts once
+  await moveOnIfReady(deps, actor, caseId, 'contract');
+  return id;
 }
 
 /** Gives a guarantee back (at handover, or when a deal is cancelled without fault). */

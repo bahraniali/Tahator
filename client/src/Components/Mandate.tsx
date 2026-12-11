@@ -17,7 +17,7 @@ import { showDay, showInstant } from '../../../shared/time.ts';
 
 interface Mandate { id: number; side: string; feeBp: number; scope: string | null; status: string; createdByName: string; signedByName: string | null; signedAt: string | null; signedOn: string | null; signedDocumentId: number | null; partyId: number; partyName: string }
 
-export function MandateCard(props: { partyId: number; side: 'builder' | 'supplier'; active?: boolean }) {
+export function MandateCard(props: { partyId: number; side: 'builder' | 'supplier'; active?: boolean; onChange?: () => void }) {
   const me = useMe();
   const q = useLoad(() => get<{ mandate: Mandate | null }>('parties.mandate', { id: props.partyId }), [props.partyId]);
   const [editing, setEditing] = useState(false);
@@ -45,8 +45,8 @@ export function MandateCard(props: { partyId: number; side: 'builder' | 'supplie
           {m && can(me, 'contracts.write') && <Button onClick={() => setSigning(true)}>ثبت امضا</Button>}
         </div>
       )}
-      {signing && m && <SignDialog partyId={props.partyId} onClose={() => setSigning(false)} onDone={() => { setSigning(false); q.reload(); }} />}
-      {editing && <MandateDialog partyId={props.partyId} side={props.side} m={m} onClose={() => setEditing(false)} onDone={() => { setEditing(false); q.reload(); }} />}
+      {signing && m && <SignDialog partyId={props.partyId} onClose={() => setSigning(false)} onDone={() => { setSigning(false); q.reload(); props.onChange?.(); }} />}
+      {editing && <MandateDialog partyId={props.partyId} side={props.side} m={m} onClose={() => setEditing(false)} onDone={() => { setEditing(false); q.reload(); props.onChange?.(); }} />}
     </Card>
   );
 }

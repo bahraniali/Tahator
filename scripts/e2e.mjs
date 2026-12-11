@@ -143,14 +143,29 @@ try {
   await form.locator('input[inputmode="numeric"]').first().fill('3500000000');
   await b.tap(form.getByRole('button', { name: 'افزودن' }));
   step('deal: second leg');
-  await b.page.getByText('تراز نیست').waitFor();
+  await b.page.getByText('تراز نیست', { exact: true }).waitFor();
   await b.tap(b.page.getByRole('button', { name: 'تراز با مابه‌التفاوت نقدی' }));
   await b.page.getByText('تراز است').waitFor();
   record('کارشناس: افزودن سهم ملکی و تراز کردن معامله', b.taps(), 'شامل انتخاب‌ها در فرم نیست؛ فقط لمس دکمه‌ها');
   await check(b.page, '04-deal-balanced');
   await b.page.goto(`${base}/agreements/${seed.live}?tab=contract`);
+  const flow = b.page.getByRole('list', { name: 'مسیر توافق', exact: true });
+  await flow.waitFor();
+  if (await flow.count() !== 1 || await b.page.getByRole('tab', { name: /^مسیر/ }).count()) {
+    throw new Error('the agreement header must show one progress strip without a path tab');
+  }
+  const stageRows = await flow.locator('li').evaluateAll((steps) => new Set(steps.map((s) => s.offsetTop)).size);
+  if (stageRows !== 1) throw new Error('the agreement stages must fit in one row on a phone');
+  const contractSection = b.page.getByRole('button', { name: 'سند قرارداد', exact: true });
+  const obligationsSection = b.page.getByRole('button', { name: 'تعهدها', exact: true });
+  await contractSection.and(b.page.locator('[aria-expanded="true"]')).waitFor();
   await check(b.page, '05-contract');
+  await obligationsSection.click();
+  await obligationsSection.and(b.page.locator('[aria-expanded="true"]')).waitFor();
+  await contractSection.and(b.page.locator('[aria-expanded="false"]')).waitFor();
+  if (!b.page.url().endsWith('?tab=contract')) throw new Error('expanding agreement details should stay on the same page');
   await b.page.goto(`${base}/agreements/${seed.live}?tab=obligations`);
+  await obligationsSection.and(b.page.locator('[aria-expanded="true"]')).waitFor();
   await check(b.page, '06-obligations-broker');
 
   step('portal');
@@ -483,6 +498,12 @@ try {
   await b.tap(b.page.getByRole('button', { name: 'ساختن توافق با تأسیسات پارس' }));
   await b.page.waitForURL(/\/agreements\/\d+/);
   await b.page.getByText('مرحلهٔ «شرایط توافق»').waitFor();
+  // one line says whose turn it is; each row of the stage says whose job it is (the same rows as «کارهای من»)
+  await b.page.locator('[data-next]').getByText(/^نوبت شما: /).waitFor();
+  await b.page.locator('[data-work="balance"]').waitFor();
+  await b.page.locator('[data-work="send"]').getByText('با: مسئول توافق').waitFor();
+  await b.page.getByRole('button', { name: 'اقلام، تصمیم‌ها و ضمانت‌ها', exact: true })
+    .and(b.page.locator('[aria-expanded="true"]')).waitFor();
   record('کارشناس: ساختن توافق از پیشنهاد پسندیده', b.taps(), 'یک لمس روی «کار بعدی»؛ معامله با قلم‌های پیشنهاد ساخته می‌شود');
   await check(b.page, '43-agreement-from-offer');
   await a.page.goto(`${base}/settings/roles`);
