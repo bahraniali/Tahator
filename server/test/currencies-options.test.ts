@@ -5,9 +5,10 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { caught } from './helpers.ts';
-import { B, cast, next, barterCase } from './scenario.ts';
+import { B, cast, barterCase } from './scenario.ts';
 import { addCurrency, convert, listCurrencies, rateOn, setCurrencyActive, setRate, settleFxLeg, toRials } from '../src/domain/ledger/currencies.ts';
-import { addLeg, balanceDeal, committeeDecide, dealOfCase, recordValuation } from '../src/domain/deals/deals.ts';
+import { addLeg, balanceDeal, dealOfCase, recordValuation } from '../src/domain/deals/deals.ts';
+import { approveTerms } from '../src/domain/deals/approval.ts';
 import { pricesOn, setPrice } from '../src/domain/catalog/prices.ts';
 import { addOption, listOptions, setOptionActive } from '../src/domain/catalog/options.ts';
 import { dealBalances } from '../src/domain/ledger/ledger.ts';
@@ -62,8 +63,7 @@ test('a leg in dollars keeps its rate; settlement posts the difference once and 
   const [share] = await addLeg(d, c.broker, dealId, { fromPartyId: c.builder, toPartyId: c.supplier, kind: 'asset_share', assetId: c.unit, shareBp: 10000, valueRials: 100 * B });
   await recordValuation(d, c.appraiser, dealId, { subjectType: 'leg', subjectId: share!, valueRials: 100 * B });
   await balanceDeal(d, c.broker, dealId);
-  await next(c, caseId);
-  await committeeDecide(d, c.committee, dealId, { decision: 'approve' });
+  await approveTerms(d, c.appraiser, caseId);
   assert.equal((await caught(() => settleFxLeg(d, c.broker, fx!, 650_000)))!.name, 'Forbidden');
   const before = await dealBalances(d, dealId);
   const diff = await settleFxLeg(d, c.finance1, fx!, 650_000);

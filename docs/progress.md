@@ -3,6 +3,11 @@
 ## How to resume
 Read CLAUDE.md, then this file. `npm run gate -- --e2e` must pass before any change is called done. Open questions are at the bottom.
 
+## State on 2026-12-11 (simple deal step, decision 0041)
+The owner asked for a simple path after the price: «معامله» (amount, how the builder pays with property by area × price per metre or
+cash, balance with one-tap fixes), then the pricing expert approves and «قرارداد و تضامین» opens. No risk committee or score gate; the
+case expert can do every step (four eyes dropped where it blocked one person). Migration 0027. Tested only with fakes.
+
 ## State on 2026-12-11 (offer rows, decision 0040)
 0.6.2 released. The owner chose design ج for offers: one short row per supplier, tap for a bottom sheet with every detail and one main action. Built on claude/project-thread-6bkvu8; tested only with fakes.
 

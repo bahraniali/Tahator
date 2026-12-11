@@ -11,7 +11,7 @@ import { deletedForParty } from '../work/deletion.ts';
 import { audit, requirePerm, nowIso, today, type Actor, type Deps } from '../context.ts';
 import { ensure } from '../../lib/errors.ts';
 import { assertParty, getParty, partyContacts } from '../parties/parties.ts';
-import { registerGate, type CaseRow } from '../board/cases.ts';
+import { type CaseRow } from '../board/cases.ts';
 import { addDays } from '../../../../shared/time.ts';
 import { isValidRials } from '../../../../shared/money.ts';
 import { idOf } from '../../db/db.ts';
@@ -115,8 +115,8 @@ async function qualificationGate(deps: Deps, c: CaseRow): Promise<string | null>
   return bad.length ? bad.join(' ') : null;
 }
 
-/** Every party of an agreement needs a valid score that is not D before the terms are settled (0037). */
-registerGate('terms', qualificationGate);
+// A score no longer blocks the terms (0041: no risk committee); it stays as information on the party's page.
+void qualificationGate;
 
 /** A party's page: profile, score, cases and whether it can sign in to the portal. */
 export async function partyProfile(deps: Deps, actor: Actor, id: number) {

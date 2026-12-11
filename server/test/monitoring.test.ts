@@ -30,7 +30,7 @@ test('only the receiver confirms receipt; only the giver reports progress; the r
   const outsider = await c.w.portal(await c.w.party(['builder'], 'بیرونی'));
   assert.equal((await caught(() => confirmReceipt(d, supplier, toBuilder.id)))!.name, 'NotFound', 'the giver cannot confirm its own delivery');
   assert.equal((await caught(() => confirmReceipt(d, outsider, toBuilder.id)))!.name, 'NotFound');
-  assert.equal((await caught(() => confirmReceipt(d, c.broker, toBuilder.id)))!.name, 'Forbidden');
+  assert.equal((await caught(() => confirmReceipt(d, c.inspector1, toBuilder.id)))!.name, 'Forbidden', 'staff who cannot act for a party cannot record it');
   await confirmReceipt(d, builder, toBuilder.id);
   assert.match((await caught(() => confirmReceipt(d, builder, toBuilder.id)))!.message, /قبلاً/);
   assert.equal((await caught(() => reportProgress(d, builder, toBuilder.id, 50)))!.name, 'NotFound', 'the receiver does not report the giver’s progress');

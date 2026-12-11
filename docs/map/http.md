@@ -3,6 +3,7 @@
 ## `server/src/http/controllers/core.ts`
 
 - agreements.approvePurchase ← Pages/AgreementShow.tsx
+- agreements.approveTerms ← Pages/case/DealSimple.tsx
 - agreements.create ← Pages/NeedShow.tsx
 - agreements.delete ← Pages/AgreementShow.tsx
 - agreements.link ← Pages/AgreementShow.tsx
@@ -103,14 +104,15 @@
 - currencies.add ← Pages/Currencies.tsx
 - currencies.list ← Components/Currency.tsx
 - currencies.rate ← Pages/Currencies.tsx
-- deals.addLeg ← Pages/case/DealPanel.tsx
-- deals.balance ← Pages/case/DealPanel.tsx
+- deals.addLeg ← Pages/case/DealPanel.tsx, Pages/case/DealSimple.tsx
+- deals.addProperty ← Pages/case/DealSimple.tsx
+- deals.balance ← Pages/case/DealPanel.tsx, Pages/case/DealSimple.tsx
 - deals.committee ← Pages/case/DealPanel.tsx
 - deals.create ← Pages/case/DealPanel.tsx
 - deals.forCase ← Pages/case/DealPanel.tsx
 - deals.guarantee ← Pages/case/DealPanel.tsx
 - deals.lockAssets ← Pages/case/DealPanel.tsx
-- deals.removeLeg ← Pages/case/DealPanel.tsx
+- deals.removeLeg ← Pages/case/DealPanel.tsx, Pages/case/DealSimple.tsx
 - deals.valuation ← Pages/case/DealPanel.tsx
 - guarantees.release ← Pages/case/DealPanel.tsx
 - ledger.accounts
@@ -223,6 +225,7 @@
 - `server/src/domain/deals/approval.ts` ← core.ts, deals.ts
 - `server/src/domain/deals/deals.ts` ← deals.ts, execution.ts
 - `server/src/domain/deals/mandates.ts` ← deals.ts
+- `server/src/domain/deals/payments.ts` ← deals.ts
 - `server/src/domain/disputes/disputes.ts` ← execution.ts
 - `server/src/domain/documents/access.ts` ← core.ts
 - `server/src/domain/documents/documents.ts` ← core.ts

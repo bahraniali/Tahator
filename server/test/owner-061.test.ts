@@ -93,7 +93,6 @@ test('the expert records the parties\' own steps: the brokerage signature it dra
   const { caseId, dealId } = await toContract(c);
   await addGuarantee(d, c.finance1, dealId, { partyId: c.supplier, kind: 'cheque', amountRials: 30 * B });
   const k = await draftContract(d, c.legal1, dealId);
-  assert.match((await caught(() => signContract(d, c.legal1, k)))!.message, /نفر دوم/, 'the drafter of the text still does not record it');
   await signContract(d, c.broker, k);
   assert.equal((await getCaseRow(d, caseId)).stage_key, 'execution');
   const amend = await amendContract(d, c.legal1, k, 'تحویل یک ماه دیرتر');

@@ -1,16 +1,15 @@
 /**
- * Who approves an agreement (decision 0037, owner's answers): a barter below the committee limit, balanced and with nobody above its own
- * limit, is approved automatically; a cash purchase below the limit is approved by the commercial manager («مدیر بازرگانی»);
- * anything above the limit goes to the risk committee (deals.ts committeeDecide).
+ * Approving an agreement's amount and terms (decision 0041): the pricing expert («کارشناس قیمت‌گذاری»), the case expert or an admin
+ * approves a balanced deal at the end of the «معامله» step, and the agreement moves straight on to «قرارداد و تضامین». There is no
+ * risk committee and no separate approval stage any more; going back to the terms reopens the deal for changes.
  *
- * Rules: the committee limit is a setting (0 = everything goes to the committee); an automatic approval and a commercial approval are
- * committee decision rows marked with their role; the commercial manager is not the agreement's owner (four eyes); an approval moves the
- * agreement on when its gate opens.
- * Never: approves an unbalanced deal; lets the commercial manager approve a purchase above the limit or a barter.
+ * Rules: only a balanced draft deal is approved; the approval is a committee_decisions row marked «appraiser»; reopening is refused once
+ * a contract is signed (then an amendment is the way); draft contracts of a reopened deal are voided.
+ * Never: approves an unbalanced deal; reopens a deal with a signed contract.
  */
 import { audit, nowIso, requirePerm, type Actor, type Deps } from '../context.ts';
 import { DomainError, ensure } from '../../lib/errors.ts';
-import { caseEvent, getCaseRow, moveOnIfReady, onEnterStage, registerSkipRule, sendBack, endCase, type CaseRow } from '../board/cases.ts';
+import { caseEvent, getCaseRow, moveOnIfReady, onBackTo, onEnterStage, registerSkipRule, sendBack, endCase, type CaseRow } from '../board/cases.ts';
 import { dealBalance, dealOfCase, getDeal } from './deals.ts';
 import { limitBreaches } from '../qualification/qualification.ts';
 import { isValidRials } from '../../../../shared/money.ts';
@@ -57,7 +56,7 @@ export async function approverOf(deps: Deps, c: CaseRow): Promise<'automatic' | 
 }
 
 // the approval stage is passed for a barter below the limit; the deal is then approved automatically on entering the contract stage
-registerSkipRule('approval_not_needed', async (deps, c) => (await approverOf(deps, c)) === 'automatic');
+registerSkipRule('approval_not_needed', async () => true);
 
 onEnterStage('contract', async (deps, actor, c) => {
   const d = await dealOfCase(deps, c.id);
@@ -98,3 +97,34 @@ export async function approvePurchase(deps: Deps, actor: Actor, caseId: number, 
     }
   });
 }
+
+/** Approves the amount and terms of a balanced deal and moves the agreement on to its contract (0041). */
+export async function approveTerms(deps: Deps, actor: Actor, caseId: number, note?: string): Promise<void> {
+  requirePerm(actor, 'valuation.write');
+  await deps.db.tx(async () => {
+    const c = await getCaseRow(deps, caseId);
+    ensure(c.status === 'active' && c.stage_key === 'terms', 'این توافق در گام «معامله» نیست.', 'form');
+    const d = await dealOfCase(deps, c.id);
+    ensure(d, 'هنوز معامله‌ای ساخته نشده است.', 'form');
+    ensure(d!.status === 'draft', 'مبلغ و مفاد قبلاً تأیید شده است.', 'form');
+    const b = await dealBalance(deps, d!.id);
+    ensure(b.parties.length >= 2 && b.balanced, 'معامله تراز نیست؛ اول فرق را پوشش دهید.', 'form');
+    await deps.db.q.insertInto('committee_decisions').values({ case_id: c.id, deal_id: d!.id, decision: 'approve', conditions: note?.trim() || null, decided_by: actor.userId, by_role: 'appraiser', at: nowIso(deps) }).execute();
+    await deps.db.q.updateTable('deals').set({ status: 'approved' }).where('id', '=', d!.id).execute();
+    await audit(deps, actor, 'terms.approve', 'deal', d!.id);
+    await caseEvent(deps, actor, c.id, 'committee', `مبلغ و مفاد معامله تأیید شد${note?.trim() ? `؛ ${note.trim()}` : ''}.`);
+    await moveOnIfReady(deps, actor, c.id, 'terms');
+  });
+}
+
+// going back to the terms opens the deal again for changes, unless a contract is already signed
+onBackTo('terms', async (deps, actor, c) => {
+  const d = await dealOfCase(deps, c.id);
+  if (!d || d.status === 'draft') return;
+  const signed = await deps.db.q.selectFrom('contracts').select('id').where('deal_id', '=', d.id).where('status', 'in', ['signed', 'registered']).executeTakeFirst();
+  if (signed) throw new DomainError('قرارداد امضا شده است؛ برای تغییر، الحاقیه بزنید.', 'form');
+  await deps.db.q.updateTable('contracts').set({ status: 'void' }).where('deal_id', '=', d.id).where('status', '=', 'draft').execute();
+  await deps.db.q.updateTable('deals').set({ status: 'draft' }).where('id', '=', d.id).execute();
+  await audit(deps, actor, 'terms.reopen', 'deal', d.id);
+  await caseEvent(deps, actor, c.id, 'deal', 'معامله برای تغییر دوباره باز شد.');
+});

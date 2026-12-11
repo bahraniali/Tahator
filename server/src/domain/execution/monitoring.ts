@@ -6,7 +6,7 @@
  *        the score is computed from records at the moment of the request (nothing typed by hand); the monthly notice goes once per case and month.
  * Never: lets the obligor confirm its own delivery; shows a party an obligation that is not its own.
  */
-import { audit, nowIso, requirePerm, today, type Actor, type Deps } from '../context.ts';
+import { audit, canActForParty, nowIso, requirePerm, today, type Actor, type Deps } from '../context.ts';
 import { ensure, Forbidden, NotFound } from '../../lib/errors.ts';
 import { assertCaseVisible, caseEvent, getCaseRow } from '../board/cases.ts';
 import { dealIdsForCase } from '../deals/deals.ts';
@@ -24,14 +24,16 @@ async function obligation(deps: Deps, id: number) {
 
 /** The receiving party confirms it got what the obligation promised (once). */
 export async function confirmReceipt(deps: Deps, actor: Actor, obligationId: number): Promise<void> {
-  if (actor.kind !== 'party' || !actor.partyId) throw new Forbidden();
+  // the receiver from its portal, or the case expert recording what the receiver said by phone or in person (0041)
+  const staff = actor.kind === 'staff';
+  if (staff ? !canActForParty(actor) : actor.kind !== 'party' || !actor.partyId) throw new Forbidden();
   await deps.db.tx(async () => {
     const o = await obligation(deps, obligationId);
-    if (o.beneficiary_party_id !== actor.partyId) throw new NotFound('تعهد پیدا نشد.');
+    if (!staff && o.beneficiary_party_id !== actor.partyId) throw new NotFound('تعهد پیدا نشد.');
     ensure(!o.received_at, 'قبلاً «دریافت شد» زده‌اید.', 'form');
     await deps.db.q.updateTable('obligations').set({ received_at: nowIso(deps), received_by: actor.userId }).where('id', '=', o.id).execute();
     await audit(deps, actor, 'obligation.received', 'obligation', o.id);
-    await caseEvent(deps, actor, o.case_id, 'obligations', `گیرنده دریافت «${o.title}» را تأیید کرد.`);
+    await caseEvent(deps, actor, o.case_id, 'obligations', staff ? `دریافت «${o.title}» از طرف گیرنده ثبت شد.` : `گیرنده دریافت «${o.title}» را تأیید کرد.`);
     await alert(deps, { partyId: o.obligor_party_id }, 'گیرنده دریافت را تأیید کرد', `«${o.title}»`, `/portal/cases/${o.case_id}`, `received:${o.id}:obligor`);
     await alert(deps, { role: 'broker' }, 'دریافت تأیید شد', `«${o.title}»`, `/agreements/${o.case_id}?tab=obligations`, `received:${o.id}:staff`);
   });

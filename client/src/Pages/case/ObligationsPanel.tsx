@@ -28,7 +28,7 @@ export function ObligationsPanel(props: { c: CaseRef; onChange: () => void }) {
   if (!d.obligations.length) return <Empty icon="open" title="تعهدها بعد از قرارداد می‌آیند" />;
   const rank = { red: 0, yellow: 1, green: 2 } as const;
   const list = [...d.obligations].sort((a, b) => (a.state === 'accepted' ? 1 : 0) - (b.state === 'accepted' ? 1 : 0) || rank[a.health] - rank[b.health] || a.dueDay.localeCompare(b.dueDay));
-  const reviewer = (o: Obligation) => me.roles.includes('admin') || me.roles.includes(o.approverRole);
+  const reviewer = (o: Obligation) => me.roles.includes('admin') || me.roles.includes('broker') || me.roles.includes(o.approverRole);
   const releaseRetention = async () => {
     setBusy(true);
     try { const r = await post<{ releasedRials: number }>('deals.retention', { id: d.dealId! }, {}); toast({ tone: 'ok', text: `حسن انجام کار آزاد شد: ${(r.releasedRials / 10).toLocaleString('fa-IR')} تومان` }); reload(); }
@@ -48,7 +48,8 @@ export function ObligationsPanel(props: { c: CaseRef; onChange: () => void }) {
       <ul className="space-y-2">
         {list.map((o) => (
           <ObligationCard key={o.id} o={o} myName={me.name} onChange={reload}
-            canSend={(can(me, 'evidence.write') || can(me, 'deals.write')) && props.c.status === 'active'} canReview={can(me, 'obligations.review') && reviewer(o)} canDispute={can(me, 'disputes.write') && props.c.status === 'active'} canReport={can(me, 'evidence.write') && props.c.status === 'active'} />
+            canSend={(can(me, 'evidence.write') || can(me, 'deals.write')) && props.c.status === 'active'} canReview={can(me, 'obligations.review') && reviewer(o)} canDispute={can(me, 'disputes.write') && props.c.status === 'active'} canReport={can(me, 'evidence.write') && props.c.status === 'active'}
+            canReceive={(can(me, 'contracts.write') || can(me, 'deals.write')) && props.c.status === 'active'} />
         ))}
       </ul>
     </div>

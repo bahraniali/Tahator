@@ -119,18 +119,16 @@ export async function submitEvidence(deps: Deps, actor: Actor, obligationId: num
   });
 }
 
-/** Accepts or rejects submitted evidence. The reviewer holds the approver role and did not send the evidence. */
+/** Accepts or rejects submitted evidence. The reviewer holds the approver role, or is the case expert or an admin (who may also have sent it; 0041). */
 export async function reviewObligation(deps: Deps, actor: Actor, obligationId: number, input: { decision: 'accept' | 'reject'; note?: string }): Promise<void> {
   requirePerm(actor, 'obligations.review');
   ensure(input.decision === 'accept' || input.decision === 'reject', 'تأیید یا رد را انتخاب کنید.', 'decision');
   await deps.db.tx(async () => {
     const q = deps.db.q;
     const o = await getObligation(deps, obligationId);
-    if (!actor.roles.includes('admin') && !actor.roles.includes(o.approver_role as Role)) throw new Forbidden('تأیید این تعهد با نقش دیگری است.');
+    if (!actor.roles.includes('admin') && !actor.roles.includes('broker') && !actor.roles.includes(o.approver_role as Role)) throw new Forbidden('تأیید این تعهد با نقش دیگری است.');
     ensure(!o.paused, 'این تعهد در اختلاف است.', 'form');
     ensure(o.state === 'submitted', 'مدرکی منتظر بررسی نیست.', 'form');
-    const last = await q.selectFrom('evidence').select('submitted_by').where('obligation_id', '=', o.id).orderBy('id', 'desc').limit(1).executeTakeFirstOrThrow();
-    ensure(last.submitted_by !== actor.userId, 'فرستنده مدرک تأیید نمی‌کند؛ نفر دوم لازم است.', 'form');
     if (input.decision === 'reject') ensure(input.note?.trim(), 'بنویسید چه چیزی کم است تا طرف اصلاح کند.', 'note');
     await q.insertInto('obligation_reviews').values({ obligation_id: o.id, decision: input.decision, note: input.note?.trim() || null, by_user_id: actor.userId, at: nowIso(deps) }).execute();
     const d = await getDeal(deps, o.deal_id);

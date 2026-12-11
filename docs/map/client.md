@@ -89,8 +89,10 @@
   - calls: contracts.amend, contracts.builder, contracts.draft, contracts.preview
 - `client/src/Pages/case/ContractPanel.tsx` — The contract tab — exports: ContractPanel
   - calls: contracts.amendDecide, contracts.legal, contracts.register, contracts.sign
-- `client/src/Pages/case/DealPanel.tsx` — The deal tab — exports: Leg, ContractChoices, DealData, useDeal, DealPanel
+- `client/src/Pages/case/DealPanel.tsx` — The deal tab — exports: Leg, ContractChoices, DealData, useDeal, DealPanel, Guarantees
   - calls: assets.list, deals.addLeg, deals.balance, deals.committee, deals.create, deals.forCase, deals.guarantee, deals.lockAssets, deals.removeLeg, deals.valuation, guarantees.release, intermediary.full, intermediary.guarantee, legs.fxSettle
+- `client/src/Pages/case/DealSimple.tsx` — The «معامله» step of an agreement (decision 0041) — exports: DealSection
+  - calls: agreements.approveTerms, deals.addLeg, deals.addProperty, deals.balance, deals.removeLeg
 - `client/src/Pages/case/ObligationsPanel.tsx` — The obligations tab of a case — exports: ObligationsPanel
   - calls: deals.retention, obligations.forCase
 - `client/src/Pages/case/ref.ts` — What the agreement panels need to know about the agreement they sit in — exports: CaseRef

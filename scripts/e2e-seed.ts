@@ -24,9 +24,9 @@ import { createAsset, createProject } from '../server/src/domain/projects/projec
 import { createOffering } from '../server/src/domain/catalog/catalog.ts';
 import { setPartyScope } from '../server/src/domain/parties/scope.ts';
 import { setPrice } from '../server/src/domain/catalog/prices.ts';
-import { advanceStage } from '../server/src/domain/board/cases.ts';
+import { approveTerms } from '../server/src/domain/deals/approval.ts';
 import { scoreParty } from '../server/src/domain/qualification/qualification.ts';
-import { addGuarantee, addLeg, balanceDeal, committeeDecide, dealOfCase } from '../server/src/domain/deals/deals.ts';
+import { addGuarantee, addLeg, balanceDeal, dealOfCase } from '../server/src/domain/deals/deals.ts';
 import { contribute, setLimit } from '../server/src/domain/liquidity/capital.ts';
 import { createRequest } from '../server/src/domain/requests/requests.ts';
 import { NoNotifier } from '../server/src/worker/notifier.ts';
@@ -62,7 +62,7 @@ const broker = await staff('broker', 'سارا کارشناس', ['broker']);
 await staff('intake', 'نگار پذیرش', ['intake']);
 const risk = await staff('risk', 'رضا اعتبارسنج', ['risk']);
 const appraiser = await staff('appraiser', 'کیان ارزیاب', ['appraiser']);
-const committee = await staff('committee', 'کمیته ریسک', ['committee']);
+await staff('committee', 'کمیته ریسک', ['committee']);
 const legal1 = await staff('legal1', 'حقوقی یک', ['legal']);
 const legal2 = await staff('legal2', 'حقوقی دو', ['legal']);
 const finance = await staff('finance', 'مینا مالی', ['finance']);
@@ -116,8 +116,7 @@ await sealed(supplier, 'supplier');
 const live = await agreement('موتورخانه برج نارون', supplier, 60 * B, 20 * B, 20);
 await addLeg(deps, broker, live.dealId, { fromPartyId: builder, toPartyId: supplier, kind: 'asset_share', assetId: unit7, shareBp: 10000, valueRials: 100 * B, dueDay: '2027-12-20' });
 await balanceDeal(deps, broker, live.dealId);
-await advanceStage(deps, broker, live.id); // → approval: above the committee limit (0), the committee decides
-await committeeDecide(deps, committee, live.dealId, { decision: 'approve' }); // → contract
+await approveTerms(deps, appraiser, live.id); // the pricing expert approves the amount and terms → contract (0041)
 await addGuarantee(deps, finance, live.dealId, { partyId: supplier, kind: 'cheque', amountRials: 30 * B, reference: 'چک ۱۲۳۴' });
 await signContract(deps, legal2, await draftContract(deps, legal1, live.dealId)); // → execution
 

@@ -64,7 +64,7 @@ test('finance sets dated prices with a discount cap; the newest row in force win
   assert.equal(list.find((i) => i.id === c.pkg)!.history.length, 2);
 });
 
-test('the builder: chosen clauses with their numbers, a special clause needs legal review by a second person, and a public code checks the text', async () => {
+test('the builder: chosen clauses with their numbers, a special clause needs legal review, and a public code checks the text', async () => {
   const c = await cast();
   const d = c.w.deps;
   const { builderData, legalReview, previewContract, signContract, verifyContract } = await import('../src/domain/contracts/contracts.ts');
@@ -82,8 +82,7 @@ test('the builder: chosen clauses with their numbers, a special clause needs leg
   assert.doesNotMatch(p.body, /حل اختلاف/, 'only the chosen clauses');
   const k = await draftContract(d, c.legal1, dealId, choices);
   assert.match((await caught(() => signContract(d, c.legal2, k)))!.message, /بازبینی حقوقی/);
-  assert.match((await caught(() => legalReview(d, c.legal1, k)))!.message, /نفر دوم/);
-  await legalReview(d, c.legal2, k);
+  await legalReview(d, c.legal1, k); // the drafter may record the review (0041)
   await signContract(d, c.legal2, k);
   const row = await d.db.q.selectFrom('contracts').select(['verify_code', 'sha256', 'body']).where('id', '=', k).executeTakeFirstOrThrow();
   assert.match(row.body, new RegExp(row.verify_code!));

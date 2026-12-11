@@ -141,26 +141,31 @@ try {
   const needUrl = b.page.url();
 
   step('deal');
-  // 2. broker: complete the deal of the waiting agreement (elevators for 40 % of unit 8)
+  // 2. broker: the «معامله» step of the waiting agreement (elevators 4,000 million toman): the builder pays with 35 metres of unit 8,
+  // the difference is covered with cash in one tap, and the amount and terms are approved (0041)
   b.reset();
-  await b.page.goto(`${base}/agreements/${seed.waiting}?tab=deal`); // the deal was made with the agreement, with the offer's goods leg
-  await b.page.getByText('افزودن قلم').first().waitFor();
-  const form = b.page.locator('form').filter({ hasText: 'افزودن قلم' });
-  const pickerAt = (n) => form.locator('[data-picker]').nth(n);
-  await b.page.getByText('آسانسور البرز ← ساختمان‌سازی نارون').waitFor();
-  await choose(b.page, pickerAt(0), 'ساختمان‌سازی نارون (سازنده)');
-  await choose(b.page, pickerAt(1), 'آسانسور البرز');
-  await choose(b.page, pickerAt(2), 'سهم از دارایی');
-  await choose(b.page, pickerAt(3), 1); // the second asset; «انتخاب کنید» is a prompt, not an option
-  await form.locator('input[inputmode="decimal"]').first().fill('40');
-  await form.locator('input[inputmode="numeric"]').first().fill('3500000000');
-  await b.tap(form.getByRole('button', { name: 'افزودن' }));
-  step('deal: second leg');
-  await b.page.getByText('تراز نیست', { exact: true }).waitFor();
-  await b.tap(b.page.getByRole('button', { name: 'تراز با مابه‌التفاوت نقدی' }));
-  await b.page.getByText('تراز است').waitFor();
-  record('کارشناس: افزودن سهم ملکی و تراز کردن معامله', b.taps(), 'شامل انتخاب‌ها در فرم نیست؛ فقط لمس دکمه‌ها');
+  await b.page.goto(`${base}/agreements/${seed.waiting}?tab=deal`);
+  await b.page.locator('[data-deal-simple]').waitFor();
+  if (await b.page.getByText('دهنده', { exact: true }).count()) throw new Error('the deal step must not ask for a giver and a receiver');
+  await b.tap(b.page.getByRole('button', { name: 'افزودن پرداخت' }));
+  const pay = b.page.getByRole('dialog', { name: 'افزودن پرداخت سازنده' });
+  await b.tap(pay.getByRole('radio', { name: /واحد ۸/ }));
+  await pay.locator('input[inputmode="decimal"]').first().fill('35');
+  await pay.locator('input[inputmode="numeric"]').first().fill('100000000');
+  await pay.getByText('۳٬۵۰۰٬۰۰۰٬۰۰۰').first().waitFor(); // area × price per metre, shown before saving
+  await check(b.page, '04a-pay-with-property');
+  await b.tap(pay.getByRole('button', { name: 'افزودن به پرداخت‌ها' }));
+  step('deal: cover the difference');
+  await b.page.locator('[data-diff]').getByText(/کمتر می‌پردازد/).waitFor();
+  await check(b.page, '04b-deal-not-balanced');
+  await b.tap(b.page.getByRole('button', { name: /^نقد از سازنده/ }));
+  await b.page.getByText('تراز است').first().waitFor();
+  record('کارشناس: پرداخت سازنده با ملک و تراز کردن معامله', b.taps(), 'افزودن پرداخت → ملک، متراژ، قیمت هر متر → افزودن → نقد از سازنده');
   await check(b.page, '04-deal-balanced');
+  // the case expert may approve the amount and terms too; the agreement goes straight to «قرارداد و تضامین»
+  await b.tap(b.page.getByRole('button', { name: 'تأیید مبلغ و مفاد، رفتن به قرارداد' }));
+  await b.page.getByText('مرحلهٔ «قرارداد و تضامین»').waitFor();
+  await check(b.page, '04c-terms-approved');
   await b.page.goto(`${base}/agreements/${seed.live}?tab=contract`);
   const flow = b.page.getByRole('list', { name: 'مسیر توافق', exact: true });
   await flow.waitFor();
@@ -517,12 +522,12 @@ try {
   await b.page.goto(needUrl);
   await b.tap(b.page.getByRole('button', { name: 'ساختن توافق با تأسیسات پارس' }));
   await b.page.waitForURL(/\/agreements\/\d+/);
-  await b.page.getByText('مرحلهٔ «شرایط توافق»').waitFor();
+  await b.page.getByText('مرحلهٔ «معامله»').waitFor();
   // one line says whose turn it is; each row of the stage says whose job it is (the same rows as «کارهای من»)
   await b.page.locator('[data-next]').getByText(/^نوبت شما: /).waitFor();
   await b.page.locator('[data-work="balance"]').waitFor();
-  await b.page.locator('[data-work="send"]').getByText('با: مسئول توافق').waitFor();
-  await b.page.getByRole('button', { name: 'اقلام، تصمیم‌ها و ضمانت‌ها', exact: true })
+  await b.page.locator('[data-work="approve-terms"]').getByText('با: کارشناس قیمت‌گذاری').waitFor();
+  await b.page.getByRole('button', { name: 'معامله و تضامین', exact: true })
     .and(b.page.locator('[aria-expanded="true"]')).waitFor();
   record('کارشناس: ساختن توافق از پیشنهاد پسندیده', b.taps(), 'یک لمس روی «کار بعدی»؛ معامله با قلم‌های پیشنهاد ساخته می‌شود');
   await check(b.page, '43-agreement-from-offer');
