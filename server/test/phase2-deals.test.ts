@@ -114,7 +114,7 @@ test('contract: brokerage contracts, four eyes, shares locked on signing, guaran
   await assert.rejects(async () => await c.w.deps.db.run("UPDATE contracts SET body = 'x' WHERE id = ?", k), /never rewritten/);
   await registerContract(c.w.deps, c.legal1, k, '۱۲۳۴۵');
   await addGuarantee(c.w.deps, c.finance1, dealId, { partyId: c.supplier, kind: 'promissory_note', amountRials: 80 * B });
-  assert.equal(await blockers(c, id), '');
+  assert.equal(await stage(c, id), 'execution', 'the guarantee received after signing starts execution');
   const k2 = await amendContract(c.w.deps, c.legal1, k, 'تغییر سررسید');
   assert.match((await caught(() => signContract(c.w.deps, c.legal2, k2)))!.message, /پذیرفته نشده/, 'both sides accept an amendment first');
   const { decideAmendment } = await import('../src/domain/contracts/contracts.ts');
