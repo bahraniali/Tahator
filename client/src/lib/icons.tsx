@@ -8,6 +8,7 @@
  */
 import type { ComponentType } from 'react';
 import IconEqual from '@tabler/icons-react/icons/IconEqual';
+import IconChevronLeft from '@tabler/icons-react/icons/IconChevronLeft';
 import IconArrowBigUpLines from '@tabler/icons-react/icons/IconArrowBigUpLines';
 import IconArrowBigDownLines from '@tabler/icons-react/icons/IconArrowBigDownLines';
 import IconThumbUp from '@tabler/icons-react/icons/IconThumbUp';
@@ -178,6 +179,7 @@ const ICONS = {
   priceHigh: IconArrowBigUpLines,
   priceLow: IconArrowBigDownLines,
   liked: IconThumbUp,
+  openDetail: IconChevronLeft,
   declined: IconThumbDown,
   newVersion: IconVersions,
   withdraw: IconCircleMinus,

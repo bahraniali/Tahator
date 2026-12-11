@@ -85,3 +85,4 @@
 - `docs/decisions/0037-core-reset-needs-offers-agreements.md` — 0037 Core reset: needs, offers and agreements instead of the case board
 - `docs/decisions/0038-agreement-work-list.md` — 0038 One work list per agreement stage
 - `docs/decisions/0039-catalog-needs-supplier-scope-party-steps.md` — 0039 Needs from the catalog, supplier scope, the expert records party steps, hard delete, real error causes
+- `docs/decisions/0040-offer-rows-and-sheet.md` — 0040 Offers as one short row per supplier, with a detail sheet
