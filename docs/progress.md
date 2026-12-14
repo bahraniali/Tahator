@@ -3,11 +3,15 @@
 ## How to resume
 Read CLAUDE.md, then this file. `npm run gate -- --e2e` must pass before any change is called done. Open questions are at the bottom.
 
+## State on 2026-12-14 (0.6.7: supplier catalog, decision 0046)
+«کالا و خدمات» renamed «کاتالوگ تأمین‌کنندگان», grouped by top category; new items named from the category table plus a spec; a
+supplier's page lists its catalog with add, take off and put back. Tested only with fakes.
+
 ## State on 2026-12-14 (0.6.6: asset types 0044, dashboard before agreement 0045)
 Asset types in Settings (migration 0030, 14 default types with attributes; cheque off); «دارایی تازه» starts from type cards and asks
 only that type's attributes and quantity; menu reads «پروژه‌ها و دارایی‌ها». Dashboard: «پیش از توافق» funnel and needs stuck a week;
 zero tiles hidden and a start guide before the first agreement. Next: quantity-based shares of an asset in a deal («۳ سکه از ۱۰»),
-pricing commodity assets from the price list; the owner's answer on what «catalog doesn't work with categories» means. Tested only with fakes.
+pricing commodity assets from the price list. Tested only with fakes.
 
 ## State on 2026-12-14 (one «درخواست‌ها», decision 0043)
 Requests and needs merged: a request holds items, each item is a need; portal requests wait as «تازه» until accepted. New request wizard

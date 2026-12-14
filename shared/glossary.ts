@@ -81,7 +81,7 @@ export const LINE_KIND_LABEL: Record<string, string> = { goods: 'کالا', serv
 /** Menu labels (one or two words; the icon for each is the same key in client/src/lib/icons.tsx). */
 export const NAV_LABEL = {
   today: 'کارهای من', dashboard: 'داشبورد', needs: 'درخواست‌ها', cases: 'توافق‌ها', requests: 'درخواست‌ها', parties: 'طرف‌ها', review: 'تأیید مدرک',
-  projects: 'پروژه‌ها و دارایی‌ها', catalog: 'کالا و خدمات', disputes: 'اختلاف‌ها', liquidity: 'نقدشوندگی', investors: 'سرمایه‌گذاری',
+  projects: 'پروژه‌ها و دارایی‌ها', catalog: 'کاتالوگ تأمین‌کنندگان', disputes: 'اختلاف‌ها', liquidity: 'نقدشوندگی', investors: 'سرمایه‌گذاری',
   users: 'کاربران', settings: 'تنظیمات', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', assetTypes: 'انواع دارایی', contracts: 'قراردادها', prices: 'فهرست قیمت', currencies: 'واحدهای پول', notifications: 'اعلان‌ها', bale: 'اتصال بله', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'توافق‌های من',
 } as const;
 export const NAV_GROUP_LABEL = { daily: 'کار روزانه', people: 'طرف‌ها و دارایی‌ها', money: 'پول', admin: 'تنظیمات' } as const;

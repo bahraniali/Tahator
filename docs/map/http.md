@@ -43,7 +43,8 @@
 - needs.update
 - notifications.list
 - notifications.read ← Pages/Notifications.tsx
-- offerings.create ← Pages/Catalog.tsx
+- offerings.active ← Components/SupplierCatalog.tsx
+- offerings.create ← Components/Offerings.tsx
 - offerings.list
 - offers.respond ← Pages/NeedShow.tsx
 - offers.reviewPrice ← Pages/NeedShow.tsx

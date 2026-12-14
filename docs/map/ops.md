@@ -95,3 +95,4 @@
 - `docs/decisions/0043-one-request-many-needs-and-request-wizard.md` — 0043 One «درخواست‌ها» for everything incoming; a need is one item of a request; the request wizard
 - `docs/decisions/0044-asset-types.md` — 0044 Asset types: not every asset is a project unit, and not every asset has an area
 - `docs/decisions/0045-dashboard-before-the-first-agreement.md` — 0045 The dashboard shows the work before an agreement
+- `docs/decisions/0046-supplier-catalog-named-from-categories.md` — 0046 «کاتالوگ تأمین‌کنندگان»: items named from the category table, kept on the supplier's page

@@ -8,7 +8,7 @@ import { on, b, idParam, SESSION_COOKIE, type Ctx } from '../router.ts';
 import { createPartyUser, createStaffUser, listUsers, login, logout, setRoles, setUserActive, setUserPassword, type LoginResult } from '../../domain/auth/auth.ts';
 import { addContact, createParty, listParties, removeContact, revealSealed, updatePartyProfile, type PartyRole, type ProfileInput } from '../../domain/parties/parties.ts';
 import { addUnits, createAsset, createProject, createProjectWithUnits, listAssets, listProjects, projectDetail, setAmenities, setAssetTradable, setProgress, updateProjectFacts, type AssetKind, type ConstructionStage, type ProjectFacts, type ProjectPrices, type UnitInput, type UsageKind } from '../../domain/projects/projects.ts';
-import { createOffering, listOfferings, type OfferingLineInput } from '../../domain/catalog/catalog.ts';
+import { createOffering, listOfferings, setOfferingActive, type OfferingLineInput } from '../../domain/catalog/catalog.ts';
 import { addAssetType, addAssetTypeAttr, listAssetTypes, setAssetAttrActive, setAssetTypeActive, type AssetFamily, type AttrKind, type Valuation } from '../../domain/projects/assetTypes.ts';
 import { addCategory, listCategories, setCategoryActive, setCategoryUnits, type CategoryKind } from '../../domain/catalog/categories.ts';
 import { deleteAgreement, deleteNeed } from '../../domain/work/deletion.ts';
@@ -146,9 +146,10 @@ on('categories.add', { kind: 'staff', perm: 'settings.write' }, async (ctx) => (
   id: await addCategory(ctx.deps, ctx.actor, { parentId: b.optNum(ctx, 'parentId') ?? null, kind: b.optStr(ctx, 'kind') as CategoryKind | undefined, name: b.str(ctx, 'name'), units: b.optStr(ctx, 'units') }),
 }));
 on('categories.active', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await setCategoryActive(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'active')); return { ok: true }; });
-on('offerings.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listOfferings(ctx.deps, ctx.actor, { category: ctx.query.get('category') ?? undefined, supplierPartyId: Number(ctx.query.get('supplierPartyId')) || undefined }));
+on('offerings.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listOfferings(ctx.deps, ctx.actor, { category: ctx.query.get('category') ?? undefined, supplierPartyId: Number(ctx.query.get('supplierPartyId')) || undefined, includeInactive: ctx.query.get('all') === '1' }));
+on('offerings.active', { kind: 'staff', perm: 'catalog.write' }, async (ctx) => { await setOfferingActive(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'active')); return { ok: true }; });
 on('offerings.create', { kind: 'staff', perm: 'catalog.write' }, async (ctx) => ({
-  id: await createOffering(ctx.deps, ctx.actor, { supplierPartyId: b.num(ctx, 'supplierPartyId'), categoryId: b.optNum(ctx, 'categoryId'), category: b.optStr(ctx, 'category'), title: b.str(ctx, 'title'), kind: b.str(ctx, 'kind') as 'goods', unit: b.optStr(ctx, 'unit'), cashPriceRials: b.optNum(ctx, 'cashPriceRials'), barterPriceRials: b.optNum(ctx, 'barterPriceRials'), monthlyCapacity: b.optNum(ctx, 'monthlyCapacity'), region: b.optStr(ctx, 'region'), lines: b.arr<OfferingLineInput>(ctx, 'lines') }),
+  id: await createOffering(ctx.deps, ctx.actor, { supplierPartyId: b.num(ctx, 'supplierPartyId'), categoryId: b.optNum(ctx, 'categoryId'), category: b.optStr(ctx, 'category'), title: b.optStr(ctx, 'title'), spec: b.optStr(ctx, 'spec'), kind: b.str(ctx, 'kind') as 'goods', unit: b.optStr(ctx, 'unit'), cashPriceRials: b.optNum(ctx, 'cashPriceRials'), barterPriceRials: b.optNum(ctx, 'barterPriceRials'), monthlyCapacity: b.optNum(ctx, 'monthlyCapacity'), region: b.optStr(ctx, 'region'), lines: b.arr<OfferingLineInput>(ctx, 'lines') }),
 }));
 
 on('requests.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listRequests(ctx.deps, ctx.actor, (ctx.query.get('status') as 'new') ?? 'new'));

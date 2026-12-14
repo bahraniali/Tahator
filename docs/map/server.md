@@ -9,7 +9,7 @@
 - `server/src/domain/board/inbox.ts` — «کارهای من» — exports: InboxItem, InboxProvider, registerInboxProvider, urgencyOf, todayInbox
 - `server/src/domain/board/navCounts.ts` — The small numbers on the menu — exports: NavCounts, navCounts
 - `server/src/domain/board/templates.ts` — The lifecycle of an agreement (decision 0037) — exports: StageDef, TemplateDef, AGREEMENT_LIFECYCLE, DEFAULT_TEMPLATES, ensureDefaultTemplates, addTemplateVersion, latestTemplateId, templateDef
-- `server/src/domain/catalog/catalog.ts` — Supplier catalog — exports: OfferingLineInput, createOffering, listOfferings, offeringLines
+- `server/src/domain/catalog/catalog.ts` — Supplier catalog — exports: OfferingLineInput, createOffering, listOfferings, setOfferingActive, offeringLines
 - `server/src/domain/catalog/categories.ts` — The fixed two-level category tree of goods and services — exports: CategoryKind, CategoryNode, listCategories, resolveCategory, topOf, addCategory, setCategoryActive, setCategoryUnits
 - `server/src/domain/catalog/options.ts` — Menu item options (decision 0026) — exports: OfferingOption, optionsOf, listOptions, addOption, setOptionActive, pickOptions
 - `server/src/domain/catalog/prices.ts` — Finance's price list (Settings → «فهرست قیمت») — exports: PriceNow, pricesOn, priceList, setPrice
