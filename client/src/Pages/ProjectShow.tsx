@@ -9,19 +9,24 @@ import { useState } from 'react';
 import { usePageData } from '../lib/page.ts';
 import { post } from '../lib/api.ts';
 import { Link } from '../lib/router.tsx';
-import { Badge, Button, Card, cx, DateField, Dialog, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Card, Chips, DateField, Dialog, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useToast } from '../Components/ui.tsx';
 import { Files } from '../Components/Files.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { can, useMe } from '../main.tsx';
-import { CONSTRUCTION_STAGE_LABEL, NAV_LABEL, UI_LABEL, USAGE_KIND_LABEL } from '../../../shared/glossary.ts';
+import { AMENITY_OPTIONS, CONSTRUCTION_STAGE_LABEL, NAV_LABEL, UI_LABEL, UNIT_EXTRA_LABEL, USAGE_KIND_LABEL } from '../../../shared/glossary.ts';
+import { FloorPlan } from '../Components/FloorPlan.tsx';
 import { showDay } from '../../../shared/time.ts';
 
 interface Valuation { valueRials: number; validUntil: string; day: string; appraiser: string; valid: boolean }
-interface Unit { valuation: Valuation | null;  id: number; title: string; areaM2x100: number | null; floor: number | null; baseValueRials: number; committedBp: number; ownerName: string; ownerPartyId: number; tradable: boolean }
+interface Unit {
+  valuation: Valuation | null; id: number; title: string; areaM2x100: number | null; floor: number | null; baseValueRials: number; committedBp: number; ownerName: string; ownerPartyId: number; tradable: boolean;
+  parkingCount: number; storageCount: number; parkingPriceRials: number; storagePriceRials: number;
+}
 interface Detail {
   id: number; name: string; city: string | null; address: string | null; permitNo: string | null; progressPct: number; supervisor: string | null; plannedDeliveryDay: string | null;
   builderName: string; builderPartyId: number; landownerName: string | null; floors: { floor: number; units: Unit[] }[]; unitCount: number; totalValueRials: number; committedCount: number;
   valuation: Valuation | null;
+  amenities: string[]; priceM2Rials: number | null; parkingPriceRials: number | null; storagePriceRials: number | null;
   usageKind: string | null; constructionStage: string | null; totalAreaM2x100: number | null; declaredUnitCount: number | null; unitAreaM2x100: number | null; unitValueRials: number | null; tradableNote: string | null;
 }
 
@@ -62,27 +67,29 @@ export function ProjectShow(props: { id: number }) {
         {adding && <AddUnits projectId={p.id} onDone={() => { setAdding(false); q.reload(); }} />}
         {p.floors.length === 0 ? <p className="text-sm text-muted">هنوز واحدی ثبت نشده.</p> : (
           <div className="space-y-2">
-            {p.floors.map((f) => (
-              <div key={f.floor} className="flex items-start gap-2">
-                <span className="w-14 shrink-0 pt-3 text-xs text-muted">طبقهٔ {fa(f.floor)}</span>
-                <div className="flex flex-wrap gap-1">
-                  {f.units.map((u) => (
-                    <button key={u.id} type="button" onClick={() => setUnit(unit?.id === u.id ? null : u)} aria-pressed={unit?.id === u.id}
-                      className={cx('press min-h-11 rounded-ctl border px-2 text-start text-xs', unit?.id === u.id && 'ring-2 ring-brand', u.committedBp >= 10000 ? 'border-bad bg-bad-soft' : u.committedBp > 0 ? 'border-warn bg-warn-soft' : 'border-ok bg-ok-soft')}>
-                      <b className="block">{u.title}{!u.tradable && <Icon of="locked" size="badge" className="ms-1 inline" />}</b>{u.areaM2x100 ? `${fa(u.areaM2x100 / 100)} م²` : ''}{u.committedBp > 0 ? ` · ${fa(u.committedBp / 100)}٪` : ''}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
+            <FloorPlan floors={p.floors.map((f) => ({
+              floor: f.floor,
+              units: f.units.map((u) => ({
+                key: u.id, title: u.title, areaM2: u.areaM2x100 ? u.areaM2x100 / 100 : null, parkingCount: u.parkingCount, storageCount: u.storageCount, selected: unit?.id === u.id,
+                tone: u.committedBp >= 10000 ? 'bad' as const : u.committedBp > 0 ? 'warn' as const : 'ok' as const, extra: u.committedBp > 0 ? `${fa(u.committedBp / 100)}٪` : undefined,
+                badge: !u.tradable ? <Icon of="locked" size="badge" className="ms-1 inline" /> : undefined, onClick: () => setUnit(unit?.id === u.id ? null : u),
+              })),
+            }))} />
             <p className="flex flex-wrap gap-1 text-xs"><Badge tone="ok">آزاد</Badge><Badge tone="warn">بخشی در معامله</Badge><Badge tone="bad">کامل</Badge><Badge tone="neutral"><Icon of="locked" size="badge" />برای تهاتر نمی‌دهد</Badge></p>
           </div>
         )}
       </Card>
+      <Amenities projectId={p.id} items={p.amenities} canEdit={can(me, 'projects.write')} onDone={q.reload} />
       {unit && (
         <Card title={unit.title}>
           <MetaRow items={[{ icon: 'person', label: 'مالک', text: unit.ownerName }, { icon: 'share', label: 'در معامله', text: `${fa(unit.committedBp / 100)}٪` }]} />
           <p className="mt-1 text-sm">ارزش پایه <Money rials={unit.baseValueRials} /></p>
+          {(unit.parkingCount > 0 || unit.storageCount > 0) && (
+            <MetaRow className="mt-1" items={[
+              unit.parkingCount > 0 && { icon: 'parking', label: UNIT_EXTRA_LABEL.parking, text: <>{fa(unit.parkingCount)} {UNIT_EXTRA_LABEL.parking}{unit.parkingPriceRials > 0 && <> · هر کدام <Money rials={unit.parkingPriceRials} /></>}</> },
+              unit.storageCount > 0 && { icon: 'storage', label: UNIT_EXTRA_LABEL.storage, text: <>{fa(unit.storageCount)} {UNIT_EXTRA_LABEL.storage}{unit.storagePriceRials > 0 && <> · هر کدام <Money rials={unit.storagePriceRials} /></>}</> },
+            ]} />
+          )}
           <ValuationLine v={unit.valuation} subjectType="asset" subjectId={unit.id} onDone={() => { setUnit(null); q.reload(); }} />
           {can(me, 'projects.write') && (
             <label className="mt-2 flex min-h-11 items-center gap-2 text-sm">
@@ -177,5 +184,42 @@ function AddUnits(props: { projectId: number; onDone: () => void }) {
       <FormError message={f.errors.form} />
       <Button type="submit" busy={f.busy}>{UI_LABEL.add}</Button>
     </form>
+  );
+}
+
+/** The project's shared spaces («مشاعات»): shown as chips; staff who may edit the project change them in place, with undo. */
+function Amenities(props: { projectId: number; items: string[]; canEdit: boolean; onDone: () => void }) {
+  const [edit, setEdit] = useState(false);
+  const [v, setV] = useState(props.items);
+  const [other, setOther] = useState('');
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const save = async (next: string[], before: string[]) => {
+    setBusy(true);
+    try {
+      await post('projects.amenities', { id: props.projectId }, { amenities: next });
+      setEdit(false); props.onDone();
+      toast({ tone: 'ok', text: 'مشاعات ثبت شد', undo: async () => { await post('projects.amenities', { id: props.projectId }, { amenities: before }); props.onDone(); } });
+    } catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setBusy(false); }
+  };
+  const options = [...AMENITY_OPTIONS, ...v.filter((a) => !AMENITY_OPTIONS.includes(a))].map((a) => ({ value: a, label: a }));
+  return (
+    <Card title={UNIT_EXTRA_LABEL.amenities} actions={props.canEdit && !edit ? <Button variant="secondary" onClick={() => { setV(props.items); setEdit(true); }}>{UI_LABEL.edit}</Button> : undefined}>
+      {!edit ? (
+        props.items.length ? <ul className="flex flex-wrap gap-1">{props.items.map((a) => <li key={a}><Badge tone="neutral"><Icon of="amenity" size="badge" />{a}</Badge></li>)}</ul> : <p className="text-sm text-muted">ثبت نشده.</p>
+      ) : (
+        <div className="space-y-3">
+          <Chips label={UNIT_EXTRA_LABEL.amenities} options={options} value={v} onChange={setV} />
+          <div className="flex items-end gap-2">
+            <div className="flex-1"><Field label="مورد دیگر"><Input value={other} onChange={setOther} /></Field></div>
+            <Button variant="secondary" icon="add" disabled={other.trim().length < 2} onClick={() => { const t = other.trim(); if (!v.includes(t)) setV([...v, t]); setOther(''); }}>{UI_LABEL.add}</Button>
+          </div>
+          <div className="flex gap-2">
+            <Button busy={busy} onClick={() => void save(v, props.items)}>{UI_LABEL.save}</Button>
+            <Button variant="secondary" onClick={() => setEdit(false)}>{UI_LABEL.close}</Button>
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }

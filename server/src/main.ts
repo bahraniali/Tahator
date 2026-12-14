@@ -23,7 +23,9 @@ const port = Number(process.env.PORT ?? 8300);
 const db = new Db(dbConfigFromEnv());
 const ran = await migrate(db.config);
 if (ran.length) log('info', 'migrated', { ran });
-const deps: Deps = { db, keys: deriveKeys(loadOrCreateAppKey(join(dataDir, 'app.key'))), dataDir, clock: () => new Date(), notifier: notifierFromEnv() };
+// the browser test runs on a fixed calendar day (plus the time since it started) so its screenshots can be compared; only for an «_e2e» database
+const e2eShift = process.env.E2E_NOW && /_e2e$/.test(db.config.database) ? Date.parse(process.env.E2E_NOW) - Number(process.env.E2E_START) : 0;
+const deps: Deps = { db, keys: deriveKeys(loadOrCreateAppKey(join(dataDir, 'app.key'))), dataDir, clock: () => new Date(Date.now() + (e2eShift || 0)), notifier: notifierFromEnv() };
 await ensureDefaultTemplates(deps); // a new board template version reaches an installed server with its update
 const staticDir = process.env.STATIC_DIR ?? join(process.cwd(), 'dist', 'client');
 const server = createServer(createApp(deps, { staticDir, secureCookies: process.env.NODE_ENV === 'production', serverTiming: process.env.SERVER_TIMING === '1' }));

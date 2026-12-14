@@ -38,7 +38,7 @@ async function obligationsSheet(deps: Deps): Promise<Sheet> {
   const rows = await deps.db.q.selectFrom('obligations as o').innerJoin('deals as d', 'd.id', 'o.deal_id').innerJoin('cases as c', 'c.id', 'd.case_id')
     .innerJoin('parties as a', 'a.id', 'o.obligor_party_id').innerJoin('parties as b', 'b.id', 'o.beneficiary_party_id')
     .select(['c.number', 'o.title', 'o.kind', 'o.state', 'o.due_day', 'o.paused', 'o.value_rials', 'o.accepted_at', 'o.received_at', 'a.name as obligor', 'b.name as beneficiary', 'o.id'])
-    .where('d.status', '<>', 'cancelled').orderBy('o.due_day').execute();
+    .where('d.status', '<>', 'cancelled').orderBy('o.due_day').orderBy('o.id').execute();
   const progress = new Map((await deps.db.q.selectFrom('obligation_reports as r').select(['r.obligation_id', 'r.pct'])
     .where('r.id', 'in', (eb) => eb.selectFrom('obligation_reports').select(sql<number>`MAX(id)`.as('m')).groupBy('obligation_id')).execute()).map((r) => [r.obligation_id, r.pct]));
   return {

@@ -60,6 +60,7 @@
 - parties.show
 - portal.offer
 - portal.offerRespond ← Pages/Portal.tsx
+- projects.amenities ← Pages/ProjectShow.tsx
 - projects.create ← Components/QuickCreate.tsx
 - projects.facts ← Pages/ProjectShow.tsx
 - projects.list ← Components/QuickCreate.tsx, Pages/Investors.tsx

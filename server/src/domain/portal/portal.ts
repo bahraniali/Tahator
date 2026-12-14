@@ -38,7 +38,7 @@ export async function portalHome(deps: Deps, actor: Actor) {
   const todo = await q.selectFrom('obligations as o').innerJoin('deals as d', 'd.id', 'o.deal_id').innerJoin('cases as c', 'c.id', 'd.case_id')
     .selectAll('o').select(['d.case_id', 'c.number'])
     .where('o.obligor_party_id', '=', pid).where('o.state', 'in', ['open', 'rejected']).where('d.status', '<>', 'cancelled')
-    .orderBy('o.due_day').execute() as (ObligationRow & { case_id: number; number: string })[];
+    .orderBy('o.due_day').orderBy('o.id').execute() as (ObligationRow & { case_id: number; number: string })[];
   return {
     party: await getParty(deps, actor, pid),
     score: await (async () => { const s = await currentScore(deps, pid); return s ? { tier: s.tier, validUntil: s.validUntil } : null; })(),

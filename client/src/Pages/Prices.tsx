@@ -12,6 +12,7 @@ import { Badge, Button, Card, DateField, Empty, ErrorBox, Field, FormError, Inpu
 import { can, useMe } from '../main.tsx';
 import { NAV_LABEL, OFFERING_KIND_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
+import { matchesSearch } from '../../../shared/persian.ts';
 import { RIAL, toMinor, useCurrencies } from '../Components/Currency.tsx';
 
 interface Price { cashPriceRials: number | null; barterPriceRials: number | null; maxDiscountBp: number; validFrom: string; validUntil: string | null; currency?: string | null; cashPriceMinor?: number | null; barterPriceMinor?: number | null }
@@ -23,7 +24,7 @@ export function Prices() {
   const q = usePageData<Item[]>();
   const [q2, setQ] = useState('');
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
-  const items = (q.data ?? []).filter((i) => !q2 || `${i.title} ${i.category} ${i.supplierName}`.includes(q2));
+  const items = (q.data ?? []).filter((i) => !q2 || matchesSearch(`${i.title} ${i.category} ${i.supplierName}`, q2));
   const missing = (q.data ?? []).filter((i) => !i.price).length;
   return (
     <div className="space-y-3">

@@ -232,13 +232,13 @@ export function PortalCase(props: { id: number }) {
       {c.draft && (
         <Card title={`پیش‌نویس قرارداد (نسخه ${c.draft.version.toLocaleString('fa-IR')})`}>
           <p className="text-sm text-muted">هنوز امضا نشده؛ اگر بندی را قبول ندارید به کارشناس پرونده بگویید.</p>
-          <details className="mt-2"><summary className="flex min-h-11 cursor-pointer items-center text-sm text-brand">خواندن متن</summary><pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{c.draft.body}</pre></details>
+          <details className="mt-2"><summary className="flex min-h-11 cursor-pointer items-center text-sm text-brand">خواندن متن</summary><pre tabIndex={0} className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{c.draft.body}</pre></details>
         </Card>
       )}
       {c.contract && (
         <Card title={`قرارداد (نسخه ${c.contract.version.toLocaleString('fa-IR')})`}>
           <MetaRow items={[{ icon: 'signed', label: 'امضا', text: showInstant(c.contract.signedAt) }, !!c.contract.registrationCode && { icon: 'regNo', label: 'شماره ثبت', text: <bdi className="num">{c.contract.registrationCode}</bdi> }]} />
-          <details className="mt-2"><summary className="cursor-pointer text-sm text-brand">متن قرارداد</summary><pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{c.contract.body}</pre></details>
+          <details className="mt-2"><summary className="cursor-pointer text-sm text-brand">متن قرارداد</summary><pre tabIndex={0} className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{c.contract.body}</pre></details>
         </Card>
       )}
       <Card title="سابقه"><ul className="space-y-1 text-sm">{c.events.map((e, i) => <li key={i}><span className="text-xs text-muted">{showInstant(e.at)}</span> · {e.text}</li>)}</ul></Card>
@@ -261,7 +261,7 @@ function AmendmentCard(props: { a: NonNullable<PortalCaseData['amendment']>; onC
   return (
     <Card title={`الحاقیه (نسخه ${a.version.toLocaleString('fa-IR')})`} actions={a.decision ? <Badge tone={a.decision === 'accept' ? 'ok' : 'bad'}>{a.decision === 'accept' ? 'پذیرفتید' : 'نپذیرفتید'}</Badge> : <Badge tone="warn">منتظر شما</Badge>}>
       {a.reason && <p className="text-sm">دلیل: {a.reason}</p>}
-      <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2 text-sm text-brand">متن تازه</summary><pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{a.body}</pre></details>
+      <details className="mt-2"><summary className="min-h-11 cursor-pointer py-2 text-sm text-brand">متن تازه</summary><pre tabIndex={0} className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{a.body}</pre></details>
       {!a.decision && (reject ? (
         <div className="mt-2 space-y-2">
           <Field label="چرا نمی‌پذیرید؟"><Textarea value={reason} onChange={setReason} rows={2} /></Field>

@@ -46,8 +46,12 @@ export interface Assets {
   id: Generated<number>;
   kind: string;
   owner_party_id: number;
+  parking_count: Generated<number>;
+  parking_price_rials: Generated<number>;
   project_id: Generated<number | null>;
   status: Generated<string>;
+  storage_count: Generated<number>;
+  storage_price_rials: Generated<number>;
   title: string;
   tradable: Generated<number>;
   unique_id: Generated<string | null>;
@@ -585,6 +589,7 @@ export interface Parties {
   manager_name: Generated<string | null>;
   manager_phone: Generated<string | null>;
   name: string;
+  name_search: Generated<string | null>;
   national_id_index: Generated<string | null>;
   national_id_sealed: Generated<string | null>;
   notes: Generated<string | null>;
@@ -670,6 +675,12 @@ export interface PriceList {
   valid_until: Generated<string | null>;
 }
 
+export interface ProjectAmenities {
+  id: Generated<number>;
+  label: string;
+  project_id: number;
+}
+
 export interface Projects {
   address: Generated<string | null>;
   builder_party_id: number;
@@ -679,9 +690,12 @@ export interface Projects {
   id: Generated<number>;
   landowner_party_id: Generated<number | null>;
   name: string;
+  parking_price_rials: Generated<number | null>;
   permit_no: Generated<string | null>;
   planned_delivery_day: Generated<string | null>;
+  price_m2_rials: Generated<number | null>;
   progress_pct: Generated<number>;
+  storage_price_rials: Generated<number | null>;
   supervisor: Generated<string | null>;
   total_area_m2_x100: Generated<number | null>;
   tradable_note: Generated<string | null>;
@@ -852,6 +866,7 @@ export interface DB {
   positions: Positions;
   postings: Postings;
   price_list: PriceList;
+  project_amenities: ProjectAmenities;
   projects: Projects;
   requests: Requests;
   roles: Roles;

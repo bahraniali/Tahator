@@ -1,19 +1,22 @@
 /**
  * Browser test on a phone-sized screen (390×844) and a desktop: seeds a temporary installation, starts the real server,
  * and walks the main jobs the way people do them, counting taps; saves a screenshot of every page; fails on a console error,
- * a sideways scroll on the phone, or a banned word on screen.
+ * a sideways scroll on the phone, a banned word on screen, a serious accessibility finding (axe, WCAG 2.2 AA), or a screenshot that
+ * differs from its approved copy in e2e/screens by more than 0.2 % of its pixels (E2E_UPDATE_SCREENS=1 approves the new ones).
+ * The server, the seed and the browser all run on one fixed day (E2E_NOW), so dates on screen do not change from run to run.
  *
  * Rules: runs on a temporary folder, a free port and its own database whose name ends in «_e2e» (E2E_DB_DATABASE, default tahator_e2e);
  * the server is the same one that runs in production, serving the built client (npm run build first).
  * Never: touches a real installation or a database whose name does not end in «_e2e».
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
 import { chromium } from 'playwright';
+import { AxeBuilder } from '@axe-core/playwright';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const shots = join(root, 'test-results/screens');
@@ -27,7 +30,9 @@ const data = mkdtempSync(join(tmpdir(), 'tahator-e2e-'));
 const database = process.env.E2E_DB_DATABASE ?? 'tahator_e2e';
 if (!/_e2e$/.test(database)) throw new Error('the e2e database name must end in _e2e');
 if (!existsSync(join(root, 'dist/client/index.html'))) throw new Error('build the client first: npm run build');
-const env = { ...process.env, DATA_DIR: data, E2E_SEED: '1', NO_WORKER: '1', NODE_NO_WARNINGS: '1', DB_DATABASE: database, DB_PASSWORD: process.env.DB_PASSWORD ?? 'tahator-dev' };
+const E2E_NOW = '2026-12-16T06:30:00Z'; // a Wednesday, 10:00 in Tehran, not a holiday
+const E2E_START = Date.now();
+const env = { ...process.env, E2E_NOW, E2E_START: String(E2E_START), DATA_DIR: data, E2E_SEED: '1', NO_WORKER: '1', NODE_NO_WARNINGS: '1', DB_DATABASE: database, DB_PASSWORD: process.env.DB_PASSWORD ?? 'tahator-dev' };
 const run = (args) => new Promise((res, rej) => { const p = spawn(process.execPath, ['--import', 'tsx', ...args], { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] }); let out = ''; p.stdout.on('data', (d) => { out += d; }); p.on('exit', (c) => (c === 0 ? res(out) : rej(new Error(`${args.join(' ')} exited ${c}`)))); });
 const seed = JSON.parse((await run(['scripts/e2e-seed.ts'])).trim().split('\n').pop());
 const port = await freePort();
@@ -44,10 +49,15 @@ const browser = await chromium.launch();
 
 async function session(username, viewport = { width: 390, height: 844 }) {
   const ctx = await browser.newContext({ viewport, locale: 'fa-IR', hasTouch: viewport.width < 600, isMobile: viewport.width < 600, permissions: ['geolocation'], geolocation: { latitude: 35.7, longitude: 51.4 } });
+  // the browser's clock starts on the same fixed day as the server and then runs normally
+  await ctx.clock.install({ time: new Date(Date.parse(E2E_NOW) + (Date.now() - E2E_START)) });
+  await ctx.clock.resume();
   const page = await ctx.newPage();
   lastPage = page;
   page.on('console', (m) => {
     if (m.type() !== 'error' || m.text().includes('ERR_INTERNET_DISCONNECTED')) return;
+    // the accessibility checker injects its own styles while it runs; the page's CSP refusing them is expected
+    if (axeRunning && m.text().includes('inline style')) return;
     // the «not found» page answers with HTTP 404 on purpose; the browser logs that status
     if (stepName === 'portal 404' && m.text().includes('status of 404')) return;
     problems.push(`${username}: console error ${m.text()}`);
@@ -70,8 +80,44 @@ async function check(page, name) {
   for (const w of BANNED) if (text.includes(w)) problems.push(`${name}: banned word «${w}» on screen`);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   if (overflow > 1 && (page.viewportSize()?.width ?? 0) < 600) problems.push(`${name}: sideways scroll of ${overflow}px on the phone`);
-  await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true });
+  // from the top, so fixed bars sit in the same place; toasts come and go with timing and are covered like other [data-volatile] values
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true, animations: 'disabled', caret: 'hide', mask: [page.locator('[data-volatile]')] });
+  // [data-volatile] marks values that are random by design (verify codes, hashes); they are covered so screenshots compare
+  await compareShot(name);
+  // accessibility (WCAG 2.2 A and AA, as Kashi checks its components): a serious or critical finding fails the run
+  axeRunning = true;
+  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze().finally(() => { axeRunning = false; });
+  for (const v of axe.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) {
+    a11y.push(`${name}: ${v.id} (${v.impact}) × ${v.nodes.length} — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
+  }
 }
+const a11y = [];
+let axeRunning = false;
+
+/** Compares a screenshot with its approved copy (e2e/screens) in a blank page's canvas; more than 0.2 % changed pixels is a problem. */
+const approved = join(root, 'e2e/screens');
+let cmpPage = null;
+async function compareShot(name) {
+  const now = join(shots, `${name}.png`);
+  const ref = join(approved, `${name}.png`);
+  if (process.env.E2E_UPDATE_SCREENS === '1') { mkdirSync(approved, { recursive: true }); copyFileSync(now, ref); return; }
+  if (!existsSync(ref)) { problems.push(`${name}: no approved screenshot (run with E2E_UPDATE_SCREENS=1 and look at it)`); return; }
+  cmpPage ??= await (await browser.newContext()).newPage();
+  const r = await cmpPage.evaluate(async ([a, b]) => {
+    const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+    const [x, y] = await Promise.all([load(a), load(b)]);
+    if (x.width !== y.width || x.height !== y.height) return { size: `${y.width}×${y.height} → ${x.width}×${x.height}` };
+    const px = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; };
+    const p = px(x); const q = px(y);
+    let diff = 0;
+    for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > 48) diff++;
+    return { ratio: diff / (p.length / 4) };
+  }, [`data:image/png;base64,${readFileSync(now).toString('base64')}`, `data:image/png;base64,${readFileSync(ref).toString('base64')}`]);
+  if (r.size) visual.push(`${name}: screenshot size changed ${r.size}`);
+  else if (r.ratio > 0.002) visual.push(`${name}: ${(r.ratio * 100).toFixed(2)} % of the screenshot changed`);
+}
+const visual = [];
 
 function record(job, taps, note) {
   results.push({ job, taps, note });
@@ -400,7 +446,7 @@ try {
   await a.page.goto(`${base}/settings/categories`);
   await a.page.getByRole('heading', { name: 'آهن‌آلات' }).waitFor();
   await check(a.page, '28-categories');
-  await a.page.getByRole('listitem').filter({ hasText: /^میلگرد$/ }).click();
+  await a.page.getByRole('button', { name: 'میلگرد', exact: true }).click();
   await a.page.getByText('«میلگرد» خاموش شد.').waitFor();
   await a.page.getByText('برگرداندن').click();
   await a.page.waitForTimeout(300);
@@ -436,13 +482,28 @@ try {
   await a.page.getByRole('button', { name: 'بعدی' }).click();
   await a.page.getByRole('button', { name: 'بعدی' }).click();
   await a.page.locator('#pw-to').fill('3');
+  await a.page.locator('#pw-parking').fill('1');
+  await a.page.locator('#pw-storage').fill('1');
+  await check(a.page, '19a-project-wizard-prices');
   await a.page.getByRole('button', { name: 'بعدی' }).click();
+  // 0.6.4: a floor is added on top; a unit's area changes its width; parking spaces and storerooms per unit
+  await a.page.getByRole('button', { name: 'طبقهٔ بالاتر' }).click();
+  await a.page.locator('#pw-unit-area').fill('200');
+  await a.page.locator('#pw-unit-parking').fill('2');
+  const [w1, w2] = await Promise.all([a.page.getByRole('button', { name: /^واحد ۷/ }), a.page.getByRole('button', { name: /^واحد ۱(?!\d)/ })].map(async (l) => (await l.first().boundingBox()).width));
+  if (!(w1 > w2 * 1.6)) throw new Error(`a 200 m² unit should be about twice as wide as a 100 m² one: ${w1} vs ${w2}`);
   await a.page.getByRole('button', { name: /^واحد ۳/ }).first().click();
   await check(a.page, '19b-project-wizard-floors');
   await a.page.getByRole('button', { name: 'بعدی' }).click();
+  await a.page.locator('[data-value="استخر"]').click();
+  await a.page.locator('#pw-amenity').fill('زمین بازی کودک');
+  await a.page.getByRole('button', { name: 'افزودن' }).click();
+  await check(a.page, '19b2-project-wizard-amenities');
+  await a.page.getByRole('button', { name: 'بعدی' }).click();
   await a.page.getByRole('button', { name: 'ثبت پروژه' }).click();
   await a.page.waitForURL(/\/projects\/\d+/);
-  await a.page.getByText('طبقهٔ ۳').first().waitFor();
+  await a.page.getByText('طبقهٔ ۴').first().waitFor();
+  await a.page.getByText('زمین بازی کودک').first().waitFor();
   await a.page.locator('input[type=file]').last().setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 e2e plan') });
   await a.page.getByRole('link', { name: 'plan.pdf' }).waitFor();
   await check(a.page, '19c-project-page');
@@ -548,7 +609,8 @@ try {
   server.kill('SIGTERM');
 }
 
-writeFileSync(join(root, 'test-results/e2e-report.json'), JSON.stringify({ taps: results, problems }, null, 2));
+problems.push(...a11y, ...visual);
+writeFileSync(join(root, 'test-results/e2e-report.json'), JSON.stringify({ taps: results, problems, a11y, visual }, null, 2));
 for (const r of results) console.log(`${String(r.taps).padStart(2)} لمس — ${r.job} (${r.note})`);
 if (problems.length) {
   console.error(problems.join('\n'));

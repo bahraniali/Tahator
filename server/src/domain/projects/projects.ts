@@ -106,7 +106,7 @@ export async function listProjects(deps: Deps, actor: Actor) {
 }
 
 /** Registers an asset owned by a party (a unit in a project, or another property). */
-export async function createAsset(deps: Deps, actor: Actor, input: { projectId?: number; ownerPartyId: number; kind: AssetKind; title: string; uniqueId?: string; areaM2?: number; floor?: number; baseValueRials: number }): Promise<number> {
+export async function createAsset(deps: Deps, actor: Actor, input: { projectId?: number; ownerPartyId: number; kind: AssetKind; title: string; uniqueId?: string; areaM2?: number; floor?: number; baseValueRials: number } & UnitExtras): Promise<number> {
   requirePerm(actor, 'projects.write');
   ensure(ASSET_KINDS.includes(input.kind), 'نوع دارایی را انتخاب کنید.', 'kind');
   ensure(input.title.trim().length >= 2, 'عنوان دارایی را بنویسید.', 'title');
@@ -121,12 +121,34 @@ export async function createAsset(deps: Deps, actor: Actor, input: { projectId?:
     ensure(!(await deps.db.q.selectFrom('assets').select('id').where('unique_id', '=', input.uniqueId.trim()).executeTakeFirst()), 'این شناسه یکتا قبلاً برای دارایی دیگری ثبت شده است.', 'uniqueId');
   }
   const area = input.areaM2 != null ? Math.round(input.areaM2 * 100) : null;
-  const id = idOf(await deps.db.q.insertInto('assets').values({
+  if (area != null) ensure(Number.isFinite(area) && area > 0 && area < 1_000_000_000, 'متراژ را درست وارد کنید.', 'areaM2');
+  const extras = extraValues(input);
+  const id = idOf(await deps.db.q.insertInto('assets').values({ ...extras,
     project_id: input.projectId ?? null, owner_party_id: input.ownerPartyId, kind: input.kind, title: input.title.trim(), unique_id: input.uniqueId?.trim() || null,
     area_m2_x100: area, floor: input.floor ?? null, base_value_rials: input.baseValueRials, created_at: nowIso(deps),
   }).executeTakeFirstOrThrow());
   await audit(deps, actor, 'asset.create', 'asset', id);
   return id;
+}
+
+/** A unit's parking spaces and storerooms, with the price of one of each (both already counted in its base value). */
+export interface UnitExtras { parkingCount?: number; storageCount?: number; parkingPriceRials?: number; storagePriceRials?: number }
+
+function extraValues(x: UnitExtras) {
+  const count = (v: number | undefined, label: string, field: string) => {
+    const n = v ?? 0;
+    ensure(Number.isInteger(n) && n >= 0 && n <= 20, `تعداد ${label} بین ۰ تا ۲۰ است.`, field);
+    return n;
+  };
+  const price = (v: number | undefined, label: string, field: string) => {
+    const n = v ?? 0;
+    ensure(isValidRials(n) && n >= 0, `قیمت ${label} را درست وارد کنید.`, field);
+    return n;
+  };
+  return {
+    parking_count: count(x.parkingCount, 'پارکینگ', 'parkingCount'), storage_count: count(x.storageCount, 'انباری', 'storageCount'),
+    parking_price_rials: price(x.parkingPriceRials, 'پارکینگ', 'parkingPriceRials'), storage_price_rials: price(x.storagePriceRials, 'انباری', 'storagePriceRials'),
+  };
 }
 
 /** SUM of live shares of an asset (provisional, final, blocked). */
@@ -137,10 +159,11 @@ export async function listAssets(deps: Deps, actor: Actor, filter: { projectId?:
   requirePerm(actor, 'cases.read');
   let q = deps.db.q.selectFrom('assets as a').innerJoin('parties as o', 'o.id', 'a.owner_party_id')
     .select(['a.id', 'a.project_id as projectId', 'a.owner_party_id as ownerPartyId', 'o.name as ownerName', 'a.kind', 'a.title', 'a.unique_id as uniqueId', 'a.area_m2_x100 as areaM2x100',
-      'a.floor', 'a.base_value_rials as baseValueRials', 'a.status', 'a.tradable', committedBp.as('committedBp')]);
+      'a.floor', 'a.base_value_rials as baseValueRials', 'a.status', 'a.tradable', 'a.parking_count as parkingCount', 'a.storage_count as storageCount',
+      'a.parking_price_rials as parkingPriceRials', 'a.storage_price_rials as storagePriceRials', committedBp.as('committedBp')]);
   if (filter.projectId) q = q.where('a.project_id', '=', filter.projectId);
   if (filter.ownerPartyId) q = q.where('a.owner_party_id', '=', filter.ownerPartyId);
-  return (await q.orderBy('a.id').execute()).map((r) => ({ ...r, tradable: !!r.tradable, committedBp: Number(r.committedBp) }));
+  return (await q.orderBy('a.id').execute()).map((r) => ({ ...r, tradable: !!r.tradable, committedBp: Number(r.committedBp), parkingPriceRials: Number(r.parkingPriceRials), storagePriceRials: Number(r.storagePriceRials) }));
 }
 
 /** Share of an asset still free, in basis points. */
@@ -172,7 +195,7 @@ export async function commitShare(deps: Deps, input: { assetId: number; partyId:
 }
 
 
-export interface UnitInput { floor: number; title: string; areaM2?: number; baseValueRials: number; ownerPartyId?: number; uniqueId?: string }
+export interface UnitInput extends UnitExtras { floor: number; title: string; areaM2?: number; baseValueRials: number; ownerPartyId?: number; uniqueId?: string }
 
 /** Adds units to a project in one go (the floor table); each belongs to the builder unless another owner (the landowner) is named. */
 export async function addUnits(deps: Deps, actor: Actor, projectId: number, units: UnitInput[]): Promise<number[]> {
@@ -187,7 +210,7 @@ export async function addUnits(deps: Deps, actor: Actor, projectId: number, unit
       const owner = u.ownerPartyId ?? p.builder_party_id;
       ensure(owner === p.builder_party_id || owner === p.landowner_party_id, 'مالک واحد سازنده یا مالک زمین همین پروژه است.', 'units');
       try {
-        ids.push(await createAsset(deps, actor, { projectId, ownerPartyId: owner, kind: 'unit_under_construction', title: u.title, uniqueId: u.uniqueId, areaM2: u.areaM2, floor: u.floor, baseValueRials: u.baseValueRials }));
+        ids.push(await createAsset(deps, actor, { projectId, ownerPartyId: owner, kind: 'unit_under_construction', title: u.title, uniqueId: u.uniqueId, areaM2: u.areaM2, floor: u.floor, baseValueRials: u.baseValueRials, parkingCount: u.parkingCount, storageCount: u.storageCount, parkingPriceRials: u.parkingPriceRials, storagePriceRials: u.storagePriceRials }));
       } catch (e) {
         if (e instanceof DomainError) throw new DomainError(`واحد «${u.title}»: ${e.message}`, 'units');
         throw e;
@@ -198,13 +221,44 @@ export async function addUnits(deps: Deps, actor: Actor, projectId: number, unit
 }
 
 /** The project wizard's last step: the project and its floor table in one transaction. */
-export async function createProjectWithUnits(deps: Deps, actor: Actor, input: Parameters<typeof createProject>[2] & { units: UnitInput[] }): Promise<number> {
+export async function createProjectWithUnits(deps: Deps, actor: Actor, input: Parameters<typeof createProject>[2] & ProjectPrices & { units: UnitInput[]; amenities?: string[] }): Promise<number> {
   requirePerm(actor, 'projects.write');
   return deps.db.tx(async () => {
     const id = await createProject(deps, actor, input);
+    await setProjectPrices(deps, actor, id, input);
     if (input.units.length) await addUnits(deps, actor, id, input.units);
+    if (input.amenities?.length) await setAmenities(deps, actor, id, input.amenities);
     return id;
   });
+}
+
+/** The project's price per m², per parking space and per storeroom: the defaults for its units. */
+export interface ProjectPrices { priceM2Rials?: number | null; parkingPriceRials?: number | null; storagePriceRials?: number | null }
+
+export async function setProjectPrices(deps: Deps, actor: Actor, projectId: number, x: ProjectPrices): Promise<void> {
+  requirePerm(actor, 'projects.write');
+  const v = (n: number | null | undefined, field: string) => {
+    if (n == null) return null;
+    ensure(isValidRials(n) && n >= 0, 'قیمت را درست وارد کنید.', field);
+    return n;
+  };
+  await deps.db.q.updateTable('projects').set({ price_m2_rials: v(x.priceM2Rials, 'priceM2Rials'), parking_price_rials: v(x.parkingPriceRials, 'parkingPriceRials'), storage_price_rials: v(x.storagePriceRials, 'storagePriceRials') })
+    .where('id', '=', projectId).execute();
+}
+
+/** Replaces the project's shared spaces («مشاعات»: pool, hall, …); each label once, 2–80 letters, at most 40. */
+export async function setAmenities(deps: Deps, actor: Actor, projectId: number, labels: string[]): Promise<void> {
+  requirePerm(actor, 'projects.write');
+  const clean = [...new Set(labels.map((l) => String(l).replace(/\s+/g, ' ').trim()).filter(Boolean))];
+  ensure(clean.length <= 40, 'حداکثر ۴۰ مورد مشاعات.', 'amenities');
+  for (const l of clean) ensure(l.length >= 2 && l.length <= 80, `«${l.slice(0, 20)}» باید ۲ تا ۸۰ حرف باشد.`, 'amenities');
+  await deps.db.tx(async () => {
+    const p = await deps.db.q.selectFrom('projects').select('id').where('id', '=', projectId).executeTakeFirst();
+    if (!p) throw new NotFound('پروژه پیدا نشد.');
+    await deps.db.q.deleteFrom('project_amenities').where('project_id', '=', projectId).execute();
+    if (clean.length) await deps.db.q.insertInto('project_amenities').values(clean.map((label) => ({ project_id: projectId, label }))).execute();
+  });
+  await audit(deps, actor, 'project.amenities', 'project', projectId, { count: clean.length });
 }
 
 /** One project: its facts and its units floor by floor, top floor first, each with the share already committed. */
@@ -214,11 +268,14 @@ export async function projectDetail(deps: Deps, actor: Actor, id: number) {
     .select(['p.id', 'p.name', 'p.city', 'p.address', 'p.permit_no as permitNo', 'p.progress_pct as progressPct', 'p.supervisor', 'p.planned_delivery_day as plannedDeliveryDay',
       'p.builder_party_id as builderPartyId', 'b.name as builderName', 'p.landowner_party_id as landownerPartyId', 'l.name as landownerName',
       'p.usage_kind as usageKind', 'p.construction_stage as constructionStage', 'p.total_area_m2_x100 as totalAreaM2x100', 'p.unit_count as declaredUnitCount',
-      'p.unit_area_m2_x100 as unitAreaM2x100', 'p.unit_value_rials as unitValueRials', 'p.tradable_note as tradableNote'])
+      'p.unit_area_m2_x100 as unitAreaM2x100', 'p.unit_value_rials as unitValueRials', 'p.tradable_note as tradableNote',
+      'p.price_m2_rials as priceM2Rials', 'p.parking_price_rials as parkingPriceRials', 'p.storage_price_rials as storagePriceRials'])
     .where('p.id', '=', id).executeTakeFirst();
   if (!p) throw new NotFound('پروژه پیدا نشد.');
+  const amenities = (await deps.db.q.selectFrom('project_amenities').select('label').where('project_id', '=', id).orderBy('id').execute()).map((r) => r.label);
   const units = await Promise.all((await listAssets(deps, actor, { projectId: id })).map(async (u) => ({ ...u, valuation: await latestPropertyValuation(deps, 'asset', u.id) })));
   const floors = [...new Set(units.map((u) => u.floor ?? 0))].sort((a, b) => b - a);
-  return { ...p, valuation: await latestPropertyValuation(deps, 'project', id), floors: floors.map((f) => ({ floor: f, units: units.filter((u) => (u.floor ?? 0) === f) })), unitCount: units.length,
+  return { ...p, amenities, priceM2Rials: p.priceM2Rials == null ? null : Number(p.priceM2Rials), parkingPriceRials: p.parkingPriceRials == null ? null : Number(p.parkingPriceRials),
+    storagePriceRials: p.storagePriceRials == null ? null : Number(p.storagePriceRials), valuation: await latestPropertyValuation(deps, 'project', id), floors: floors.map((f) => ({ floor: f, units: units.filter((u) => (u.floor ?? 0) === f) })), unitCount: units.length,
     totalValueRials: units.reduce((s, u) => s + u.baseValueRials, 0), committedCount: units.filter((u) => u.committedBp > 0).length };
 }

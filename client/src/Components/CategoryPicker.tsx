@@ -6,6 +6,7 @@
  * chosen node's units come back so the form can suggest a unit; RTL sheet like every picker (decision 0020).
  * Never: free text; a switched-off category.
  */
+import { foldForSearch } from '../../../shared/persian.ts';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { get } from '../lib/api.ts';
@@ -24,7 +25,7 @@ export function loadCategories(fresh = false): Promise<CategoryNode[]> {
 /** The value of «در فهرست نیست» (no category). */
 export const OTHER = 'other';
 
-const norm = (t: string) => t.replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/‌/g, ' ').toLowerCase();
+const norm = foldForSearch;
 
 export function CategoryPicker(props: { value: string; onChange: (id: string, node: CategoryNode | null) => void; kind?: 'goods' | 'service'; id?: string; allowOther?: boolean; prompt?: string }) {
   const title = useContext(FieldLabelCtx) || 'دسته';

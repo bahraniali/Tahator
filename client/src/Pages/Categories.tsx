@@ -58,9 +58,9 @@ function TopCard(props: { top: CategoryNode; onChange: () => void }) {
         </div>
       </div>
       {units && <UnitsDialog top={t} onClose={() => setUnits(false)} onDone={() => { setUnits(false); props.onChange(); }} />}
-      <div className="flex flex-wrap gap-2" role="list" aria-label={`زیردسته‌های ${t.name}`}>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={`زیردسته‌های ${t.name}`}>
         {t.children.map((c) => (
-          <button key={c.id} type="button" role="listitem" aria-pressed={c.active} title={c.active ? 'لمس برای خاموش کردن' : 'لمس برای روشن کردن'} onClick={() => void toggle(c)}
+          <button key={c.id} type="button" aria-pressed={c.active} title={c.active ? 'لمس برای خاموش کردن' : 'لمس برای روشن کردن'} onClick={() => void toggle(c)}
             className={cx('press min-h-11 rounded-ctl border px-3 text-sm', c.active ? 'border-line bg-surface text-ink' : 'border-dashed border-line text-muted line-through')}>
             {c.name}
           </button>

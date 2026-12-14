@@ -64,11 +64,11 @@ export function ContractPanel(props: { c: CaseRef; onChange: () => void }) {
               {forParty && k.unanswered?.map((p) => <PartyAnswer key={p.id} contractId={k.id} party={p} onDone={() => { q.reload(); props.onChange(); }} />)}
             </div>
           )}
-          {k.verifyCode && <p className="mt-1 text-xs text-muted">کد استعلام: <a className="num text-brand underline" href={`/verify/${k.verifyCode}`} target="_blank" rel="noreferrer">{k.verifyCode}</a></p>}
-          <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">کد امضا</summary><span className="num break-all">{k.sha256}</span></details>
+          {k.verifyCode && <p className="mt-1 text-xs text-muted">کد استعلام: <a data-volatile className="num text-brand underline" href={`/verify/${k.verifyCode}`} target="_blank" rel="noreferrer">{k.verifyCode}</a></p>}
+          <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">کد امضا</summary><span className="num break-all" data-volatile>{k.sha256}</span></details>
           <details className="mt-2" open={k.status === 'draft'}>
             <summary className="cursor-pointer text-sm text-brand">متن قرارداد</summary>
-            <pre className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{k.body}</pre>
+            <pre tabIndex={0} className="mt-2 max-h-[60dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{k.body}</pre>
           </details>
           {write && k.status === 'draft' && k.needsLegal && !k.legalAt && <Button className="mt-3" variant="secondary" busy={busy === `legal${k.id}`} onClick={() => act(`legal${k.id}`, () => post('contracts.legal', { id: k.id }, {}), 'بازبینی حقوقی ثبت شد.')}>بازبینی حقوقی</Button>}
           {forParty && k.status === 'draft' && (

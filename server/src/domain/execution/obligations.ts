@@ -287,7 +287,7 @@ export async function myInspections(deps: Deps, actor: Actor) {
     .select(['c.id as case_id', 'c.number', 'c.title as case_title'])
     .where('o.paused', '=', 0).where('o.approver_role', 'in', roles)
     .where((eb) => eb.or([eb('o.state', '=', 'submitted'), eb.and([eb('o.state', 'in', ['open', 'rejected']), eb('o.due_day', '<=', addDays(t, 7))])]))
-    .orderBy(sql`o.state = 'submitted'`, 'desc').orderBy('o.due_day').limit(200).execute();
+    .orderBy(sql`o.state = 'submitted'`, 'desc').orderBy('o.due_day').orderBy('o.id').limit(200).execute();
   return mapAsync(rows, async (o) => ({ ...(await obligationDto(deps, o as ObligationWithNames, t)), caseId: o.case_id, caseNumber: o.number, caseTitle: o.case_title, canReview: o.state === 'submitted' }));
 }
 
@@ -329,7 +329,7 @@ registerInboxProvider(async (deps, actor) => {
   const t = today(deps);
   const rows = await deps.db.q.selectFrom('obligations as o').innerJoin('deals as d', 'd.id', 'o.deal_id').innerJoin('cases as c', 'c.id', 'd.case_id').innerJoin('parties as p', 'p.id', 'o.obligor_party_id')
     .select(['o.title', 'o.due_day', 'c.id as case_id', 'c.number', 'p.name as obligor'])
-    .where('o.state', 'in', ['open', 'rejected']).where('o.paused', '=', 0).where('o.due_day', '<', t).orderBy('o.due_day').limit(50).execute();
+    .where('o.state', 'in', ['open', 'rejected']).where('o.paused', '=', 0).where('o.due_day', '<', t).orderBy('o.due_day').orderBy('o.id').limit(50).execute();
   return rows.map((o) => ({ kind: 'late', title: `دیرکرد «${o.title}» — ${o.number}`, because: `${o.obligor} از مهلت ${showDay(o.due_day)} گذشته است؛ پیگیری یا اخطار لازم است`, link: `/agreements/${o.case_id}?tab=obligations`, dueDay: o.due_day, urgency: 0 }));
 });
 

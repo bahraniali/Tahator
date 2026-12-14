@@ -9,6 +9,7 @@
  * takes no new offers; what to do next on a need is computed from these records (needStep), never ticked.
  * Never: changes an offer version in place; shows a party another builder's need or another supplier's offer.
  */
+import { foldForSearch } from '../../../../shared/persian.ts';
 import { audit, nowIso, requirePerm, today, type Actor, type Deps } from '../context.ts';
 import { ensure, Forbidden, NotFound } from '../../lib/errors.ts';
 import { assertParty } from '../parties/parties.ts';
@@ -355,7 +356,7 @@ export async function needDetail(deps: Deps, actor: Actor, needId: number) {
 }
 
 /** A word of a place, for matching a project's city with a supplier's area (ی/ک, spaces and «استان» ignored). */
-const placeKey = (t: string) => t.replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/استان/g, '').replace(/[\s\u200c]+/g, '').toLowerCase();
+const placeKey = (t: string) => foldForSearch(t).replace(/استان/g, '').replace(/\s+/g, '');
 
 export interface SupplierFit { id: number; name: string; fit: 'item' | 'group'; place: 'same' | 'everywhere' | 'other' | 'unknown'; score: number | null; tier: string | null; reasons: { kind: 'item' | 'place' | 'score'; text: string }[] }
 

@@ -27,7 +27,7 @@ export function Verify(props: { code: string; data: Verified | null }) {
               d.registered && { icon: 'regNo', text: 'ثبت در دفترخانه' },
             ]} />
             <p className="mt-3 text-xs text-muted">اثر انگشت متن (SHA-256):</p>
-            <p className="num break-all text-xs" dir="ltr">{d.sha256}</p>
+            <p className="num break-all text-xs" dir="ltr" data-volatile>{d.sha256}</p>
             {d.status === 'void' && <p className="mt-2 text-sm text-warn">این نسخه کنار گذاشته شده؛ نسخهٔ تازه‌تر معتبر است.</p>}
           </Card>
         )}
