@@ -113,6 +113,15 @@ import IconPaint from '@tabler/icons-react/icons/IconPaint';
 import IconBuildingCommunity from '@tabler/icons-react/icons/IconBuildingCommunity';
 import IconHomeDollar from '@tabler/icons-react/icons/IconHomeDollar';
 import IconTemplate from '@tabler/icons-react/icons/IconTemplate';
+import IconHome from '@tabler/icons-react/icons/IconHome';
+import IconChartPie from '@tabler/icons-react/icons/IconChartPie';
+import IconCarSuv from '@tabler/icons-react/icons/IconCarSuv';
+import IconCoin from '@tabler/icons-react/icons/IconCoin';
+import IconCurrencyDollar from '@tabler/icons-react/icons/IconCurrencyDollar';
+import IconPackage from '@tabler/icons-react/icons/IconPackage';
+import IconBulldozer from '@tabler/icons-react/icons/IconBulldozer';
+import IconReceipt2 from '@tabler/icons-react/icons/IconReceipt2';
+import IconListDetails from '@tabler/icons-react/icons/IconListDetails';
 
 type TablerIcon = ComponentType<{ size?: number; stroke?: number; className?: string; 'aria-hidden'?: boolean }>;
 
@@ -223,6 +232,15 @@ const ICONS = {
   catElectrical: IconBolt,
   catDoors: IconDoor,
   catFinish: IconPaint,
+  famRealEstate: IconHome,
+  famShare: IconChartPie,
+  famVehicle: IconCarSuv,
+  famMetal: IconCoin,
+  famCurrency: IconCurrencyDollar,
+  famCommodity: IconPackage,
+  famEquipment: IconBulldozer,
+  famReceivable: IconReceipt2,
+  assetTypes: IconListDetails,
   catFacade: IconBuildingCommunity,
 } satisfies Record<string, TablerIcon>;
 

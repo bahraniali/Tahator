@@ -137,6 +137,8 @@ function record(job, taps, note) {
 
 /** Picks an option in a Select (decision 0020): inline cards are radios; a sheet opens and lists options. `want` is a label or an index. */
 async function choose(page, picker, want) {
+  // a picker that is still loading its list shows as empty cards; wait for a choice (or for it to turn into a sheet) first
+  await picker.locator('[role=radio]').first().or(page.locator('[data-picker="sheet"]')).first().waitFor({ timeout: 5000 }).catch(() => {});
   const kind = await picker.getAttribute('data-picker');
   const of = (scope, role) => typeof want === 'number' ? scope.getByRole(role).nth(want) : scope.getByRole(role, { name: want, exact: true });
   if (kind === 'cards') return of(picker, 'radio').click();
@@ -484,6 +486,30 @@ try {
   await a.page.getByText('«میلگرد» خاموش شد.').waitFor();
   await a.page.getByText('برگرداندن').click();
   await a.page.waitForTimeout(300);
+  // 0.6.6 asset types: the settings list, then a car as an asset from big type cards (no area asked), shown with its quantity
+  await a.page.goto(`${base}/settings/asset-types`);
+  await a.page.getByRole('heading', { name: 'خودرو', exact: true }).waitFor();
+  await check(a.page, '28b-asset-types');
+  await a.page.goto(`${base}/projects`);
+  await a.page.getByRole('button', { name: 'دارایی تازه' }).click();
+  const ad = a.page.locator('dialog[open]');
+  await ad.locator('#asset-type-car').waitFor();
+  await check(a.page, '19b-asset-type-cards');
+  await ad.locator('#asset-type-car').click();
+  await choose(a.page, ad.locator('[data-picker]').first(), /ساختمان‌سازی نارون/);
+  await ad.getByLabel('عنوان').fill('پژو ۲۰۷ سفید');
+  await ad.getByLabel('سازنده', { exact: true }).fill('ایران‌خودرو');
+  await ad.getByLabel('مدل', { exact: true }).fill('۲۰۷');
+  await ad.getByLabel('سال ساخت', { exact: true }).fill('1402');
+  await ad.getByLabel('ارزش کل').fill('80000000');
+  if (await ad.getByText('متراژ').count()) problems.push('asset form: a car is asked for an area');
+  await check(a.page, '19c-asset-car-form');
+  await ad.getByRole('button', { name: 'ثبت' }).click();
+  await ad.waitFor({ state: 'detached' });
+  await a.page.getByRole('tab', { name: /دارایی‌ها/ }).click();
+  await a.page.getByText('پژو ۲۰۷ سفید').locator('visible=true').first().waitFor();
+  await a.page.getByText('۱ دستگاه').locator('visible=true').first().waitFor();
+  await check(a.page, '19d-asset-list-types');
   await a.page.goto(`${base}/catalog`);
   await a.page.getByRole('button', { name: /تازه/ }).first().click();
   await a.page.locator('[data-picker="category"]:visible').click();

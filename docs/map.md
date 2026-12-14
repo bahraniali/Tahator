@@ -2,8 +2,8 @@
 
 Built by `npm run map` from the code; never edit by hand. grep here first.
 
-- [server modules](map/server.md) (76)
-- [client and shared modules](map/client.md) (72)
+- [server modules](map/server.md) (77)
+- [client and shared modules](map/client.md) (74)
 - [routes by controller and the pages that call them](map/http.md)
 - [migrations, scripts, decisions](map/ops.md)
 

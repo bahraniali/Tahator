@@ -38,6 +38,12 @@ export interface AppSettings {
   v: string;
 }
 
+export interface AssetAttrValues {
+  asset_id: number;
+  attr_id: number;
+  value: string;
+}
+
 export interface Assets {
   area_m2_x100: Generated<number | null>;
   base_value_rials: Generated<number>;
@@ -49,11 +55,13 @@ export interface Assets {
   parking_count: Generated<number>;
   parking_price_rials: Generated<number>;
   project_id: Generated<number | null>;
+  quantity_x100: Generated<number | null>;
   status: Generated<string>;
   storage_count: Generated<number>;
   storage_price_rials: Generated<number>;
   title: string;
   tradable: Generated<number>;
+  type_id: Generated<number | null>;
   unique_id: Generated<string | null>;
 }
 
@@ -66,6 +74,34 @@ export interface AssetShares {
   released_bp: Generated<number>;
   share_bp: number;
   status: Generated<string>;
+}
+
+export interface AssetTypeAttrs {
+  active: Generated<number>;
+  choices: Generated<string | null>;
+  id: Generated<number>;
+  key: string;
+  kind: string;
+  label: string;
+  required: Generated<number>;
+  sort: Generated<number>;
+  type_id: number;
+}
+
+export interface AssetTypes {
+  active: Generated<number>;
+  category_id: Generated<number | null>;
+  created_at: string;
+  currency_code: Generated<string | null>;
+  divisible: Generated<number>;
+  family: string;
+  id: Generated<number>;
+  key: string;
+  measure_unit: string;
+  name: string;
+  needs_project: Generated<number>;
+  sort: Generated<number>;
+  valuation: string;
 }
 
 export interface AuditLog {
@@ -818,7 +854,10 @@ export interface DB {
   agreement_offers: AgreementOffers;
   alerts_sent: AlertsSent;
   app_settings: AppSettings;
+  asset_attr_values: AssetAttrValues;
   asset_shares: AssetShares;
+  asset_type_attrs: AssetTypeAttrs;
+  asset_types: AssetTypes;
   assets: Assets;
   audit_log: AuditLog;
   bale_link_tries: BaleLinkTries;

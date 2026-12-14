@@ -9,6 +9,7 @@ import { createPartyUser, createStaffUser, listUsers, login, logout, setRoles, s
 import { addContact, createParty, listParties, removeContact, revealSealed, updatePartyProfile, type PartyRole, type ProfileInput } from '../../domain/parties/parties.ts';
 import { addUnits, createAsset, createProject, createProjectWithUnits, listAssets, listProjects, projectDetail, setAmenities, setAssetTradable, setProgress, updateProjectFacts, type AssetKind, type ConstructionStage, type ProjectFacts, type ProjectPrices, type UnitInput, type UsageKind } from '../../domain/projects/projects.ts';
 import { createOffering, listOfferings, type OfferingLineInput } from '../../domain/catalog/catalog.ts';
+import { addAssetType, addAssetTypeAttr, listAssetTypes, setAssetAttrActive, setAssetTypeActive, type AssetFamily, type AttrKind, type Valuation } from '../../domain/projects/assetTypes.ts';
 import { addCategory, listCategories, setCategoryActive, setCategoryUnits, type CategoryKind } from '../../domain/catalog/categories.ts';
 import { deleteAgreement, deleteNeed } from '../../domain/work/deletion.ts';
 import { setPartyScope } from '../../domain/parties/scope.ts';
@@ -125,8 +126,20 @@ on('projects.units', { kind: 'staff', perm: 'projects.write' }, async (ctx) => (
 on('projects.progress', { kind: 'staff', perm: 'projects.write' }, async (ctx) => { await setProgress(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'progressPct')); return { ok: true }; });
 on('assets.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listAssets(ctx.deps, ctx.actor, { projectId: Number(ctx.query.get('projectId')) || undefined, ownerPartyId: Number(ctx.query.get('ownerPartyId')) || undefined }));
 on('assets.create', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({
-  id: await createAsset(ctx.deps, ctx.actor, { projectId: b.optNum(ctx, 'projectId'), ownerPartyId: b.num(ctx, 'ownerPartyId'), kind: b.str(ctx, 'kind') as AssetKind, title: b.str(ctx, 'title'), uniqueId: b.optStr(ctx, 'uniqueId'), areaM2: b.optNum(ctx, 'areaM2'), floor: b.optNum(ctx, 'floor'), baseValueRials: b.num(ctx, 'baseValueRials') }),
+  id: await createAsset(ctx.deps, ctx.actor, { projectId: b.optNum(ctx, 'projectId'), ownerPartyId: b.num(ctx, 'ownerPartyId'), kind: (b.optStr(ctx, 'kind') as AssetKind | undefined), typeId: b.optNum(ctx, 'typeId'), attrs: attrsOf(ctx), quantity: b.optNum(ctx, 'quantity'), title: b.str(ctx, 'title'), uniqueId: b.optStr(ctx, 'uniqueId'), areaM2: b.optNum(ctx, 'areaM2'), floor: b.optNum(ctx, 'floor'), baseValueRials: b.num(ctx, 'baseValueRials') }),
 }));
+
+const attrsOf = (ctx: Ctx): Record<string, unknown> => { const v = ctx.body.attrs; return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {}; };
+
+on('assetTypes.list', { kind: 'auth' }, async (ctx) => await listAssetTypes(ctx.deps, ctx.actor, { includeInactive: ctx.query.get('all') === '1' && ctx.actor.kind === 'staff' }));
+on('assetTypes.add', { kind: 'staff', perm: 'settings.write' }, async (ctx) => ({
+  id: await addAssetType(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), family: b.str(ctx, 'family') as AssetFamily, measureUnit: b.str(ctx, 'measureUnit'), divisible: ctx.body.divisible === undefined ? undefined : b.bool(ctx, 'divisible'), valuation: b.optStr(ctx, 'valuation') as Valuation | undefined }),
+}));
+on('assetTypes.attr', { kind: 'staff', perm: 'settings.write' }, async (ctx) => ({
+  id: await addAssetTypeAttr(ctx.deps, ctx.actor, idParam(ctx), { label: b.str(ctx, 'label'), kind: b.str(ctx, 'kind') as AttrKind, choices: b.optStr(ctx, 'choices'), required: b.bool(ctx, 'required') }),
+}));
+on('assetTypes.active', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await setAssetTypeActive(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'active')); return { ok: true }; });
+on('assetTypes.attrActive', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await setAssetAttrActive(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'active')); return { ok: true }; });
 
 on('categories.list', { kind: 'auth' }, async (ctx) => await listCategories(ctx.deps, ctx.actor, { includeInactive: ctx.query.get('all') === '1' && ctx.actor.kind === 'staff' }));
 on('categories.add', { kind: 'staff', perm: 'settings.write' }, async (ctx) => ({

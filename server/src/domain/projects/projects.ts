@@ -14,6 +14,7 @@ import { FULL_SHARE_BP, isValidRials } from '../../../../shared/money.ts';
 import { changed, idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
 import { latestPropertyValuation } from '../deals/mandates.ts';
+import { assetTypeById, checkAttrValues, type AssetType } from './assetTypes.ts';
 
 export type AssetKind = 'unit_under_construction' | 'ready_property' | 'land' | 'participation_share' | 'other';
 export const ASSET_KINDS: AssetKind[] = ['unit_under_construction', 'ready_property', 'land', 'participation_share', 'other'];
@@ -105,30 +106,75 @@ export async function listProjects(deps: Deps, actor: Actor) {
     .orderBy('p.id', 'desc').execute();
 }
 
-/** Registers an asset owned by a party (a unit in a project, or another property). */
-export async function createAsset(deps: Deps, actor: Actor, input: { projectId?: number; ownerPartyId: number; kind: AssetKind; title: string; uniqueId?: string; areaM2?: number; floor?: number; baseValueRials: number } & UnitExtras): Promise<number> {
+/** The type an asset of an old kind gets when none is given (the same rule as migration 0030). */
+const typeIdOfKind = (kind: AssetKind) => (kind === 'land' ? 2 : kind === 'participation_share' ? 5 : 1);
+
+/** The old kind an asset of a type gets, so deals and reports that read the kind keep working. */
+function kindOfType(t: AssetType, projectId: number | undefined): AssetKind {
+  if (t.family === 'share') return 'participation_share';
+  if (t.family !== 'real_estate') return 'other';
+  if (t.key === 'land') return 'land';
+  return projectId ? 'unit_under_construction' : 'ready_property';
+}
+
+export interface AssetInput {
+  projectId?: number; ownerPartyId: number; kind?: AssetKind; typeId?: number; attrs?: Record<string, unknown>; quantity?: number;
+  title: string; uniqueId?: string; areaM2?: number; floor?: number; baseValueRials: number;
+}
+
+/**
+ * Registers an asset owned by a party: a unit in a project, a property, or any other type (car, coin, dollar, rebar…).
+ * With a type, its attributes are checked against the type and its quantity is in the type's unit; area and floor come from those attributes.
+ */
+export async function createAsset(deps: Deps, actor: Actor, input: AssetInput & UnitExtras): Promise<number> {
   requirePerm(actor, 'projects.write');
-  ensure(ASSET_KINDS.includes(input.kind), 'نوع دارایی را انتخاب کنید.', 'kind');
   ensure(input.title.trim().length >= 2, 'عنوان دارایی را بنویسید.', 'title');
   ensure(isValidRials(input.baseValueRials) && input.baseValueRials >= 0, 'ارزش پایه را درست وارد کنید.', 'baseValueRials');
+  const type = input.typeId ? await assetTypeById(deps, actor, input.typeId) : null;
+  const kind = input.kind ?? (type ? kindOfType(type, input.projectId) : undefined);
+  ensure(kind && ASSET_KINDS.includes(kind), 'نوع دارایی را انتخاب کنید.', type ? 'typeId' : 'kind');
   await assertParty(deps, input.ownerPartyId, 'ownerPartyId');
   if (input.projectId) {
     const p = await deps.db.q.selectFrom('projects').select('id').where('id', '=', input.projectId).executeTakeFirst();
     ensure(p, 'پروژه پیدا نشد.', 'projectId');
   }
-  if (input.kind === 'unit_under_construction') ensure(input.projectId, 'واحد در حال ساخت باید به یک پروژه وصل باشد.', 'projectId');
+  if (kind === 'unit_under_construction') ensure(input.projectId, 'واحد در حال ساخت باید به یک پروژه وصل باشد.', 'projectId');
+  if (type?.needsProject) ensure(input.projectId, `${type.name} باید به یک پروژه وصل باشد.`, 'projectId');
   if (input.uniqueId) {
     ensure(!(await deps.db.q.selectFrom('assets').select('id').where('unique_id', '=', input.uniqueId.trim()).executeTakeFirst()), 'این شناسه یکتا قبلاً برای دارایی دیگری ثبت شده است.', 'uniqueId');
   }
-  const area = input.areaM2 != null ? Math.round(input.areaM2 * 100) : null;
-  if (area != null) ensure(Number.isFinite(area) && area > 0 && area < 1_000_000_000, 'متراژ را درست وارد کنید.', 'areaM2');
-  const extras = extraValues(input);
-  const id = idOf(await deps.db.q.insertInto('assets').values({ ...extras,
-    project_id: input.projectId ?? null, owner_party_id: input.ownerPartyId, kind: input.kind, title: input.title.trim(), unique_id: input.uniqueId?.trim() || null,
-    area_m2_x100: area, floor: input.floor ?? null, base_value_rials: input.baseValueRials, created_at: nowIso(deps),
-  }).executeTakeFirstOrThrow());
-  await audit(deps, actor, 'asset.create', 'asset', id);
-  return id;
+  const checked = type ? checkAttrValues(type, input.attrs ?? {}) : { rows: [], byKey: {} as Record<string, string> };
+  if (!type) {
+    // an asset made the older way (the project wizard): its area, floor, parking and storage are also stored as attributes of its type
+    const t = await assetTypeById(deps, actor, typeIdOfKind(kind)).catch(() => null);
+    const given: Record<string, number | undefined> = { area: input.areaM2, floor: input.floor, parking: input.parkingCount, storage: input.storageCount };
+    for (const a of t?.attrs ?? []) if (given[a.key] != null) checked.rows.push({ attrId: a.id, value: String(given[a.key]) });
+  }
+  const num = (k: string) => (checked.byKey[k] != null ? Number(checked.byKey[k]) : undefined);
+  const areaM2 = input.areaM2 ?? num('area');
+  const area = areaM2 != null ? Math.round(areaM2 * 100) : null;
+  if (area != null) ensure(Number.isFinite(area) && area > 0 && area < 1_000_000_000, 'متراژ را درست وارد کنید.', type ? 'attrs.area' : 'areaM2');
+  let quantity: number;
+  if (input.quantity != null) {
+    ensure(Number.isFinite(input.quantity) && input.quantity > 0 && input.quantity < 1e12, 'مقدار را درست وارد کنید.', 'quantity');
+    if (type && !type.divisible) ensure(Number.isInteger(input.quantity), `مقدار ${type.name} عدد صحیح است.`, 'quantity');
+    quantity = Math.round(input.quantity * 100);
+  } else if (area != null && (!type || type.family === 'real_estate')) quantity = area;
+  else {
+    ensure(!type || type.family === 'real_estate' || type.family === 'share' || !type.divisible, 'مقدار را بنویسید.', 'quantity');
+    quantity = 100;
+  }
+  const extras = extraValues({ ...input, parkingCount: input.parkingCount ?? num('parking'), storageCount: input.storageCount ?? num('storage') });
+  return deps.db.tx(async () => {
+    const id = idOf(await deps.db.q.insertInto('assets').values({ ...extras,
+      project_id: input.projectId ?? null, owner_party_id: input.ownerPartyId, kind, type_id: type?.id ?? typeIdOfKind(kind), quantity_x100: quantity,
+      title: input.title.trim(), unique_id: input.uniqueId?.trim() || null,
+      area_m2_x100: area, floor: input.floor ?? num('floor') ?? null, base_value_rials: input.baseValueRials, created_at: nowIso(deps),
+    }).executeTakeFirstOrThrow());
+    if (checked.rows.length) await deps.db.q.insertInto('asset_attr_values').values(checked.rows.map((r) => ({ asset_id: id, attr_id: r.attrId, value: r.value }))).execute();
+    await audit(deps, actor, 'asset.create', 'asset', id);
+    return id;
+  });
 }
 
 /** A unit's parking spaces and storerooms, with the price of one of each (both already counted in its base value). */
@@ -157,13 +203,17 @@ const committedBp = sql<number>`COALESCE((SELECT SUM(s.share_bp) FROM asset_shar
 /** Lists assets, optionally of one project or owner, with the share already committed. */
 export async function listAssets(deps: Deps, actor: Actor, filter: { projectId?: number; ownerPartyId?: number } = {}) {
   requirePerm(actor, 'cases.read');
-  let q = deps.db.q.selectFrom('assets as a').innerJoin('parties as o', 'o.id', 'a.owner_party_id')
-    .select(['a.id', 'a.project_id as projectId', 'a.owner_party_id as ownerPartyId', 'o.name as ownerName', 'a.kind', 'a.title', 'a.unique_id as uniqueId', 'a.area_m2_x100 as areaM2x100',
+  let q = deps.db.q.selectFrom('assets as a').innerJoin('parties as o', 'o.id', 'a.owner_party_id').leftJoin('asset_types as t', 't.id', 'a.type_id')
+    .select(['a.type_id as typeId', 't.name as typeName', 't.family', 't.measure_unit as measureUnit', 'a.quantity_x100 as quantityX100', 'a.id', 'a.project_id as projectId', 'a.owner_party_id as ownerPartyId', 'o.name as ownerName', 'a.kind', 'a.title', 'a.unique_id as uniqueId', 'a.area_m2_x100 as areaM2x100',
       'a.floor', 'a.base_value_rials as baseValueRials', 'a.status', 'a.tradable', 'a.parking_count as parkingCount', 'a.storage_count as storageCount',
       'a.parking_price_rials as parkingPriceRials', 'a.storage_price_rials as storagePriceRials', committedBp.as('committedBp')]);
   if (filter.projectId) q = q.where('a.project_id', '=', filter.projectId);
   if (filter.ownerPartyId) q = q.where('a.owner_party_id', '=', filter.ownerPartyId);
-  return (await q.orderBy('a.id').execute()).map((r) => ({ ...r, tradable: !!r.tradable, committedBp: Number(r.committedBp), parkingPriceRials: Number(r.parkingPriceRials), storagePriceRials: Number(r.storagePriceRials) }));
+  const rows = await q.orderBy('a.id').execute();
+  const values = rows.length ? await deps.db.q.selectFrom('asset_attr_values as v').innerJoin('asset_type_attrs as t', 't.id', 'v.attr_id')
+    .select(['v.asset_id as assetId', 't.key', 't.label', 't.kind', 'v.value']).where('v.asset_id', 'in', rows.map((r) => r.id)).orderBy('t.sort').execute() : [];
+  return rows.map((r) => ({ ...r, attrs: values.filter((v) => v.assetId === r.id).map(({ key, label, kind, value }) => ({ key, label, kind, value })),
+    quantity: r.quantityX100 == null ? null : Number(r.quantityX100) / 100, tradable: !!r.tradable, committedBp: Number(r.committedBp), parkingPriceRials: Number(r.parkingPriceRials), storagePriceRials: Number(r.storagePriceRials) }));
 }
 
 /** Share of an asset still free, in basis points. */
