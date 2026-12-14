@@ -14,8 +14,9 @@ import { NAV_LABEL, OFFERING_KIND_LABEL, UI_LABEL } from '../../../shared/glossa
 import { showDay } from '../../../shared/time.ts';
 import { matchesSearch } from '../../../shared/persian.ts';
 import { RIAL, toMinor, useCurrencies } from '../Components/Currency.tsx';
+import { AttachPicker, AttachedFiles, uploadAll } from '../Components/Attach.tsx';
 
-interface Price { cashPriceRials: number | null; barterPriceRials: number | null; maxDiscountBp: number; validFrom: string; validUntil: string | null; currency?: string | null; cashPriceMinor?: number | null; barterPriceMinor?: number | null }
+interface Price { priceId?: number; cashPriceRials: number | null; barterPriceRials: number | null; maxDiscountBp: number; validFrom: string; validUntil: string | null; currency?: string | null; cashPriceMinor?: number | null; barterPriceMinor?: number | null }
 interface Item { id: number; title: string; kind: string; unit: string | null; category: string; supplierName: string; price: Price | null; history: Price[] }
 
 const pct = (bp: number) => `${(bp / 100).toLocaleString('fa-IR', { maximumFractionDigits: 2 })}٪`;
@@ -58,6 +59,7 @@ function PriceCard(props: { i: Item; onChange: () => void }) {
           <div><dt className="text-muted">سقف تخفیف</dt><dd>{pct(i.price.maxDiscountBp)}</dd></div>
         </dl>
       )}
+      {i.price?.priceId && <AttachedFiles ownerType="price" ownerId={i.price.priceId} label="فهرست قیمت تأمین‌کننده" />}
       {edit ? <PriceForm i={i} onClose={() => setEdit(false)} onDone={() => { setEdit(false); props.onChange(); }} />
         : can(me, 'prices.write') && <Button variant="secondary" className="mt-3" onClick={() => setEdit(true)}>{i.price ? 'قیمت تازه' : 'گذاشتن قیمت'}</Button>}
       {i.history.length > 1 && (
@@ -75,11 +77,13 @@ function PriceForm(props: { i: Item; onClose: () => void; onDone: () => void }) 
   const currencies = useCurrencies();
   const f = useForm({ cashPriceRials: p?.cashPriceRials ?? null as number | null, barterPriceRials: p?.barterPriceRials ?? null as number | null, discountPct: p ? String(p.maxDiscountBp / 100) : '0', validFrom: '', validUntil: '', currency: RIAL, cashFx: '', barterFx: '' });
   const cur = currencies.find((c) => c.code === f.values.currency);
+  const [files, setFiles] = useState<File[]>([]);
   return (
     <form className="mt-3 space-y-3 rounded-ctl bg-sunken p-3" onSubmit={f.submit(async (v, key) => {
       const pctN = Number(v.discountPct.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace('٫', '.'));
       const fx = cur ? { currency: cur.code, cashPriceRials: toMinor(v.cashFx, cur.decimals), barterPriceRials: toMinor(v.barterFx, cur.decimals) } : { cashPriceRials: v.cashPriceRials, barterPriceRials: v.barterPriceRials };
-      await post('prices.set', { id: props.i.id }, { ...fx, maxDiscountBp: Math.round(pctN * 100), validFrom: v.validFrom || undefined, validUntil: v.validUntil || undefined }, key);
+      const r = await post<{ id: number }>('prices.set', { id: props.i.id }, { ...fx, maxDiscountBp: Math.round(pctN * 100), validFrom: v.validFrom || undefined, validUntil: v.validUntil || undefined }, key);
+      await uploadAll('price', r.id, files, 'price_sheet');
       props.onDone();
     })}>
       {currencies.length > 0 && <Field label="واحد پول"><Select value={f.values.currency} onChange={(v) => f.set('currency', v)} options={[{ value: RIAL, label: 'تومان' }, ...currencies.map((c) => ({ value: c.code, label: c.name }))]} /></Field>}
@@ -93,6 +97,7 @@ function PriceForm(props: { i: Item; onClose: () => void; onDone: () => void }) 
       <Field label="سقف تخفیف بدون تأیید (٪)" error={f.errors.maxDiscountBp}><Input value={f.values.discountPct} onChange={(v) => f.set('discountPct', v)} inputMode="decimal" dir="ltr" /></Field>
       <Field label="از تاریخ" error={f.errors.validFrom}><DateField value={f.values.validFrom} onChange={(v) => f.set('validFrom', v)} /></Field>
       <Field label="تا تاریخ" error={f.errors.validUntil}><DateField optional value={f.values.validUntil} onChange={(v) => f.set('validUntil', v)} /></Field>
+      <AttachPicker files={files} onChange={setFiles} label="پیوست فهرست قیمت تأمین‌کننده" hint="عکس یا پی‌دی‌اف برگه‌ای که این قیمت از آن آمده." />
       <FormError message={f.errors.form} />
       <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
     </form>

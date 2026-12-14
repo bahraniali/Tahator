@@ -17,12 +17,12 @@ import type { CaseRef } from './ref.ts';
 import { Icon } from '../../lib/icons.tsx';
 import { PartyPicker } from '../../Components/QuickCreate.tsx';
 
-export interface Leg { areaM2x100?: number | null; id: number; fromPartyId: number; fromName: string; toPartyId: number; toName: string; kind: string; title: string; assetId: number | null; assetTitle: string | null; shareBp: number | null; valueRials: number; dueDay: string | null; condition: string | null; autoBalance: boolean; currency?: string | null; amountMinor?: number | null; rateRials?: number | null; settleRateRials?: number | null }
+export interface Leg { areaM2x100?: number | null; quantityX100?: number | null; unit?: string | null; id: number; fromPartyId: number; fromName: string; toPartyId: number; toName: string; kind: string; title: string; assetId: number | null; assetTitle: string | null; shareBp: number | null; valueRials: number; dueDay: string | null; condition: string | null; autoBalance: boolean; currency?: string | null; amountMinor?: number | null; rateRials?: number | null; settleRateRials?: number | null }
 export interface ContractChoices { templateKey?: string; clauses?: { key: string; values?: Record<string, string> }[]; custom?: { title: string; body: string }[]; startDay?: string; endDay?: string; place?: string }
 export interface DealData {
   caseId: number; caseKind: string; stageKey: string;
   parties: { partyId: number; name: string; side: string }[];
-  assets: { id: number; title: string; kind: string; ownerPartyId: number; baseValueRials: number; status: string; freeBp: number; areaM2x100?: number | null }[];
+  assets: { id: number; title: string; kind: string; ownerPartyId: number; baseValueRials: number; status: string; freeBp: number; areaM2x100?: number | null; byQty?: { unit: string; quantityX100: number; freeQtyX100: number; price: { priceRials: number; day: string; stale: boolean } | null } | null }[];
   offerings: { id: number; title: string; kind: string; supplierPartyId: number; barterPriceRials: number | null; cashPriceRials: number | null }[];
   deal: { id: number; kind: string; status: string; valuationMethod: string; indexName: string | null } | null;
   legs: Leg[]; balance: { balanced: boolean; parties: { partyId: number; name: string; givesRials: number; getsRials: number; netRials: number }[] };
@@ -145,7 +145,7 @@ function Legs(props: { d: DealData; editable: boolean; onChange: () => void }) {
               <MetaRow items={[
                 { icon: 'category', text: LEG_KIND_LABEL[l.kind] },
                 { icon: 'parties', label: 'از ← به', text: <>{l.fromName} ← {l.toName}</> },
-                !!l.shareBp && { icon: 'share', label: 'سهم', text: pct(l.shareBp) },
+                !!l.shareBp && { icon: 'share', label: 'سهم', text: l.quantityX100 ? `${qtyText(l.quantityX100)} ${l.unit ?? ''}`.trim() : pct(l.shareBp) },
                 !!l.dueDay && { icon: 'due', label: 'سررسید', text: showDay(l.dueDay) },
               ]} />
               {l.condition && <p className="text-xs text-muted">شرط: {l.condition}</p>}
@@ -160,9 +160,29 @@ function Legs(props: { d: DealData; editable: boolean; onChange: () => void }) {
   );
 }
 
+const faNum = (t: string) => Number(t.replace(/[۰-۹]/g, (c) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace('٫', '.').replace(/,|،/g, ''));
+const qtyText = (x100: number) => (x100 / 100).toLocaleString('fa-IR', { maximumFractionDigits: 2 });
+
+/** The quantity of a coin, gold or currency share (0047), with the free quantity, the price of the day and what the quantity is worth today. */
+function QtyField(props: { a: { title: string }; q: NonNullable<DealData['assets'][number]['byQty']>; value: string; onChange: (v: string) => void; error?: string }) {
+  const { q } = props;
+  const n = faNum(props.value);
+  const worth = q.price && n > 0 ? Math.round(n * q.price.priceRials) : null;
+  return (
+    <div className="space-y-1">
+      <Field label={`چند ${q.unit}`} error={props.error} hint={`آزاد: ${qtyText(q.freeQtyX100)} از ${qtyText(q.quantityX100)} ${q.unit}`}>
+        <Input value={props.value} onChange={props.onChange} inputMode="decimal" dir="ltr" />
+      </Field>
+      {q.price ? <p className={`text-xs ${q.price.stale ? 'text-warn' : 'text-muted'}`}>
+        قیمت هر {q.unit}: <Money rials={q.price.priceRials} /> ({showDay(q.price.day)}){q.price.stale ? ' — قیمت امروز هنوز ثبت نشده' : ''}{worth ? <> · ارزش امروز: <Money rials={worth} /></> : null}
+      </p> : <p className="text-xs text-warn">قیمت روز این دارایی ثبت نشده؛ ارزش را بنویسید یا اول قیمت روز را بگذارید.</p>}
+    </div>
+  );
+}
+
 function AddLeg(props: { d: DealData; onDone: () => void }) {
   const d = props.d;
-  const f = useForm({ fromPartyId: '', toPartyId: '', source: 'offering', offeringId: '', kind: 'goods', title: '', assetId: '', sharePct: '100', areaM2: '', valueRials: null as number | null, dueDay: '', condition: '', currency: RIAL, fx: '' });
+  const f = useForm({ fromPartyId: '', toPartyId: '', source: 'offering', offeringId: '', kind: 'goods', title: '', assetId: '', sharePct: '100', qty: '', areaM2: '', valueRials: null as number | null, dueDay: '', condition: '', currency: RIAL, fx: '' });
   const currencies = useCurrencies();
   const cur = currencies.find((c) => c.code === f.values.currency);
   const from = Number(f.values.fromPartyId);
@@ -173,6 +193,7 @@ function AddLeg(props: { d: DealData; onDone: () => void }) {
   const submit = f.submit(async (v, key) => {
     const body: Record<string, unknown> = { fromPartyId: from, toPartyId: Number(v.toPartyId), dueDay: v.dueDay || undefined, condition: v.condition || undefined };
     if (v.source === 'offering') Object.assign(body, { offeringId: Number(v.offeringId), valueRials: v.valueRials ?? undefined });
+    else if (v.source === 'asset' && asset?.byQty) Object.assign(body, { kind: 'asset_share', assetId: Number(v.assetId), assetQuantity: faNum(v.qty), valueRials: v.valueRials ?? undefined });
     else if (v.source === 'asset') Object.assign(body, { kind: 'asset_share', assetId: Number(v.assetId), shareBp: Math.round(Number(v.sharePct) * 100), areaM2: v.areaM2 ? Number(v.areaM2) : undefined, valueRials: v.valueRials ?? undefined });
     else Object.assign(body, { kind: v.kind, title: v.title, valueRials: v.valueRials ?? undefined });
     if (cur) Object.assign(body, { valueRials: undefined, currency: cur.code, amountMinor: toMinor(v.fx, cur.decimals) ?? undefined });
@@ -196,11 +217,11 @@ function AddLeg(props: { d: DealData; onDone: () => void }) {
         </Field>
       )}
       {isShare && <>
-        <Field label="دارایی" error={f.errors.assetId}><Select value={f.values.assetId} onChange={(v) => f.set('assetId', v)} placeholder={assets.length ? UI_LABEL.choose : 'دارایی ندارد'} options={assets.map((a) => ({ value: String(a.id), label: `${a.title} — آزاد ${pct(a.freeBp)}` }))} /></Field>
-        <div className="grid grid-cols-2 gap-2">
+        <Field label="دارایی" error={f.errors.assetId}><Select value={f.values.assetId} onChange={(v) => f.set('assetId', v)} placeholder={assets.length ? UI_LABEL.choose : 'دارایی ندارد'} options={assets.map((a) => ({ value: String(a.id), label: a.byQty ? `${a.title} — آزاد ${qtyText(a.byQty.freeQtyX100)} ${a.byQty.unit}` : `${a.title} — آزاد ${pct(a.freeBp)}` }))} /></Field>
+        {asset?.byQty ? <QtyField a={asset} q={asset.byQty} value={f.values.qty} onChange={(v) => f.set('qty', v)} error={f.errors.assetQuantity} /> : <div className="grid grid-cols-2 gap-2">
           <Field label="سهم (درصد)" error={f.errors.shareBp} hint={asset ? `آزاد: ${pct(asset.freeBp)}` : undefined}><Input value={f.values.sharePct} onChange={(v) => f.set('sharePct', v)} inputMode="decimal" dir="ltr" /></Field>
           {d.deal!.valuationMethod === 'area' && <Field label="متراژ سهم" error={f.errors.areaM2}><Input value={f.values.areaM2} onChange={(v) => f.set('areaM2', v)} inputMode="decimal" dir="ltr" /></Field>}
-        </div>
+        </div>}
       </>}
       {f.values.source === 'other' && (
         <div className="grid gap-2 md:grid-cols-2">

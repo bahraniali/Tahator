@@ -13,6 +13,8 @@ import { Badge, Button, Card, Dialog, Empty, ErrorBox, FormError, MetaRow, Money
 import { InlineReason } from '../Components/InlineReason.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { OfferDialog } from '../Components/OfferDialog.tsx';
+import { AttachedFiles } from '../Components/Attach.tsx';
+import { Files } from '../Components/Files.tsx';
 import { SupplierChooser, type SupplierFit } from '../Components/SupplierSuggest.tsx';
 import { can, useMe } from '../main.tsx';
 import { NAV_LABEL, NEED_MODE_LABEL, NEED_STATUS_LABEL, OFFER_SOURCE_LABEL, PRICE_REVIEW_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
@@ -84,6 +86,14 @@ export function NeedShow() {
             </li>))}</ul>
         )}
       </Card>
+      {/* the item's photos and plans stay folded, so they do not push the next step down; files already there show above the fold (0047) */}
+      <AttachedFiles ownerType="need" ownerId={n.id} label="عکس و نقشهٔ قلم" />
+      {write && (
+        <details className="rounded-card border border-line bg-surface px-4">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">افزودن عکس یا نقشه</summary>
+          <div className="pb-3"><Files ownerType="need" ownerId={n.id} canUpload /></div>
+        </details>
+      )}
       {open && write && <NeedEnd id={n.id} title={n.title} onChange={q.reload} />}
       {n.status === 'dropped' && <p className="text-sm text-muted">{NEED_STATUS_LABEL.dropped}{n.statusReason ? `: ${n.statusReason}` : ''}</p>}
       <AskDialog open={asking} needId={n.id} suggested={q.data.suggested} exclude={[n.builderPartyId, ...asked.map((a) => a.supplierPartyId)]} onClose={() => setAsking(false)} onDone={() => { setAsking(false); q.reload(); }} />
@@ -201,6 +211,8 @@ function OfferSheet(props: { list: Offer[]; open: boolean; write: boolean; hasAg
           {cur.changeNote && <p className="text-xs text-muted">تغییر این نسخه: {cur.changeNote}</p>}
           {cur.builderNote && <p className="text-sm">سازنده: {cur.builderNote}</p>}
           {cur.documentId && <a className="flex min-h-11 items-center text-sm text-brand underline" href={href('documents.download', { id: cur.documentId })} target="_blank" rel="noopener">فایل پیشنهاد</a>}
+          <AttachedFiles ownerType="offer" ownerId={cur.id} />
+          <AttachedFiles ownerType="offer_reply" ownerId={cur.id} label="پیوست سازنده" />
           {cur.priceReview ? <Badge tone={cur.priceReview === 'fair' ? 'ok' : 'warn'}>{PRICE_REVIEW_LABEL[cur.priceReview]}{cur.priceReviewedBy ? ` (${cur.priceReviewedBy})` : ''}</Badge>
             : props.open && can(me, 'prices.write') && (
             <div data-offer-review>

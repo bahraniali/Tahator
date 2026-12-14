@@ -44,6 +44,16 @@ export interface AssetAttrValues {
   value: string;
 }
 
+export interface AssetPrices {
+  created_at: string;
+  created_by: number;
+  day: string;
+  id: Generated<number>;
+  note: Generated<string | null>;
+  price_rials: number;
+  type_id: number;
+}
+
 export interface Assets {
   area_m2_x100: Generated<number | null>;
   base_value_rials: Generated<number>;
@@ -71,6 +81,7 @@ export interface AssetShares {
   deal_id: Generated<number | null>;
   id: Generated<number>;
   party_id: number;
+  quantity_x100: Generated<number | null>;
   released_bp: Generated<number>;
   share_bp: number;
   status: Generated<string>;
@@ -290,6 +301,7 @@ export interface DealLegs {
   kind: string;
   offering_id: Generated<number | null>;
   quantity: Generated<number | null>;
+  quantity_x100: Generated<number | null>;
   rate_rials: Generated<number | null>;
   settle_rate_rials: Generated<number | null>;
   share_bp: Generated<number | null>;
@@ -855,6 +867,7 @@ export interface DB {
   alerts_sent: AlertsSent;
   app_settings: AppSettings;
   asset_attr_values: AssetAttrValues;
+  asset_prices: AssetPrices;
   asset_shares: AssetShares;
   asset_type_attrs: AssetTypeAttrs;
   asset_types: AssetTypes;

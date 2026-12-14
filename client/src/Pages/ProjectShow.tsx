@@ -11,13 +11,14 @@ import { post } from '../lib/api.ts';
 import { Link } from '../lib/router.tsx';
 import { Badge, Button, Card, Chips, DateField, Dialog, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useToast } from '../Components/ui.tsx';
 import { Files } from '../Components/Files.tsx';
+import { AttachedFiles, AttachPicker, uploadAll } from '../Components/Attach.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { can, useMe } from '../main.tsx';
 import { AMENITY_OPTIONS, CONSTRUCTION_STAGE_LABEL, NAV_LABEL, UI_LABEL, UNIT_EXTRA_LABEL, USAGE_KIND_LABEL } from '../../../shared/glossary.ts';
 import { FloorPlan } from '../Components/FloorPlan.tsx';
 import { showDay } from '../../../shared/time.ts';
 
-interface Valuation { valueRials: number; validUntil: string; day: string; appraiser: string; valid: boolean }
+interface Valuation { id: number; valueRials: number; validUntil: string; day: string; appraiser: string; valid: boolean }
 interface Unit {
   valuation: Valuation | null; id: number; title: string; areaM2x100: number | null; floor: number | null; baseValueRials: number; committedBp: number; ownerName: string; ownerPartyId: number; tradable: boolean;
   parkingCount: number; storageCount: number; parkingPriceRials: number; storagePriceRials: number;
@@ -115,21 +116,28 @@ function ValuationLine(props: { v: Valuation | null; subjectType: 'project' | 'a
   const me = useMe();
   const [open, setOpen] = useState(false);
   const f = useForm({ valueRials: null as number | null, validUntil: '', note: '' });
+  const [files, setFiles] = useState<File[]>([]);
   return (
     <div className="mt-3 border-t border-line pt-2 text-sm">
       {props.v ? (
         <p className="flex flex-wrap items-center gap-2"><span className="text-muted">کارشناسی</span><Money rials={props.v.valueRials} />
           <Badge tone={props.v.valid ? 'ok' : 'bad'}>{props.v.valid ? `معتبر تا ${showDay(props.v.validUntil)}` : `منقضی از ${showDay(props.v.validUntil)}`}</Badge></p>
-      ) : <p className="text-warn">کارشناسی معتبر ندارد؛ بدون آن در معامله نمی‌آید.</p>}
+      ) : null}
+      {props.v && <AttachedFiles ownerType="valuation" ownerId={props.v.id} />}
+      {props.v ? null : (
+        <p className="text-warn">کارشناسی معتبر ندارد؛ بدون آن در معامله نمی‌آید.</p>
+      )}
       {can(me, 'valuation.write') && !open && <Button variant="ghost" onClick={() => setOpen(true)}>کارشناسی تازه</Button>}
       {open && (
         <form className="mt-2 space-y-2 rounded-ctl bg-sunken p-3" onSubmit={f.submit(async (v, key) => {
-          await post('valuations.property', {}, { subjectType: props.subjectType, subjectId: props.subjectId, valueRials: v.valueRials ?? 0, validUntil: v.validUntil, note: v.note }, key);
-          setOpen(false); props.onDone();
+          const r = await post<{ id: number }>('valuations.property', {}, { subjectType: props.subjectType, subjectId: props.subjectId, valueRials: v.valueRials ?? 0, validUntil: v.validUntil, note: v.note }, key);
+          await uploadAll('valuation', r.id, files, 'appraisal');
+          setFiles([]); setOpen(false); props.onDone();
         })}>
           <Field label="ارزش" error={f.errors.valueRials}><MoneyInput rials={f.values.valueRials} onChange={(v) => f.set('valueRials', v)} /></Field>
           <Field label="معتبر تا" error={f.errors.validUntil}><DateField yearsAhead={2} value={f.values.validUntil} onChange={(v) => f.set('validUntil', v)} /></Field>
           <Field label="یادداشت"><Input value={f.values.note} onChange={(v) => f.set('note', v)} /></Field>
+          <AttachPicker files={files} onChange={setFiles} label="پیوست گزارش کارشناسی" />
           <FormError message={f.errors.form} />
           <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={() => setOpen(false)}>{UI_LABEL.close}</Button></div>
         </form>

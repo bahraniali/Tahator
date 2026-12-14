@@ -11,6 +11,8 @@ import { audit, nowIso, requirePerm } from '../context.ts';
 import { DomainError, ensure, NotFound } from '../../lib/errors.ts';
 import { isValidRials } from '../../../../shared/money.ts';
 import { changed, idOf } from '../../db/db.ts';
+import { mapAsync } from '../../lib/async.ts';
+import { priceOfDay, recentAssetPrices, type PriceOfDay } from './assetPrices.ts';
 
 export type AssetFamily = 'real_estate' | 'share' | 'vehicle' | 'precious_metal' | 'currency' | 'commodity' | 'equipment' | 'receivable';
 export const ASSET_FAMILIES: AssetFamily[] = ['real_estate', 'share', 'vehicle', 'precious_metal', 'currency', 'commodity', 'equipment', 'receivable'];
@@ -23,6 +25,8 @@ export interface AssetAttr { id: number; key: string; label: string; kind: AttrK
 export interface AssetType {
   id: number; key: string; name: string; family: AssetFamily; measureUnit: string; divisible: boolean; needsProject: boolean;
   valuation: Valuation; categoryId: number | null; currencyCode: string | null; active: boolean; attrs: AssetAttr[];
+  /** For a unit-priced or currency type: the price of one unit today (0047) and, for a unit-priced type, its last prices. */
+  price: PriceOfDay | null; prices: { id: number; priceRials: number; day: string; note: string | null }[];
 }
 
 const KEY = /^[a-z][a-z0-9_]{1,29}$/;
@@ -37,7 +41,9 @@ export async function listAssetTypes(deps: Deps, _actor: Actor, opts: { includeI
   let aq = deps.db.q.selectFrom('asset_type_attrs').selectAll().where('type_id', 'in', types.map((t) => t.id)).orderBy('sort').orderBy('id');
   if (!opts.includeInactive) aq = aq.where('active', '=', 1);
   const attrs = await aq.execute();
-  return types.map((t) => ({
+  const priced = await mapAsync(types, async (t) => (t.valuation === 'unit_price' || t.valuation === 'fx_rate'
+    ? { price: await priceOfDay(deps, t.id), prices: t.valuation === 'unit_price' ? await recentAssetPrices(deps, t.id) : [] } : { price: null, prices: [] }));
+  return types.map((t, n) => ({ ...priced[n],
     id: t.id, key: t.key, name: t.name, family: t.family as AssetFamily, measureUnit: t.measure_unit, divisible: !!t.divisible, needsProject: !!t.needs_project,
     valuation: t.valuation as Valuation, categoryId: t.category_id, currencyCode: t.currency_code, active: !!t.active,
     attrs: attrs.filter((a) => a.type_id === t.id).map((a) => ({ id: a.id, key: a.key, label: a.label, kind: a.kind as AttrKind, choices: splitChoices(a.choices), required: !!a.required, active: !!a.active })),

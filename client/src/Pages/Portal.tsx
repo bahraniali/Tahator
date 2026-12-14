@@ -15,6 +15,8 @@ import { ObligationCard, type Obligation } from '../Components/Obligation.tsx';
 import { HealthBar, type Health } from '../Components/Health.tsx';
 import { OfferDialog } from '../Components/OfferDialog.tsx';
 import { InlineReason } from '../Components/InlineReason.tsx';
+import { AttachedFiles, AttachPicker, uploadAll } from '../Components/Attach.tsx';
+import { Files } from '../Components/Files.tsx';
 import { useMe } from '../main.tsx';
 import { DIRECTION_LABEL, LEG_KIND_LABEL, LIQUIDITY_STATUS_LABEL, NAV_LABEL, REQUEST_STATUS_LABEL, SHARE_STATUS_LABEL, SIDE_LABEL, UI_LABEL, ASSET_KIND_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
@@ -70,7 +72,9 @@ export function PortalHome() {
           <ul className="space-y-2 text-sm">{h.priceRequests.filter((r) => r.open).map((r) => (
             <li key={r.needId} className="flex flex-wrap items-center justify-between gap-2 rounded-ctl border border-line p-2">
               <span><span className="font-medium">{r.title}</span>{r.quantity ? ` · ${r.quantity}` : ''}{r.categoryName ? <span className="text-muted"> · {r.categoryName}</span> : null}
-                {r.offerId != null && <span className="block text-muted">قیمت شما (نسخهٔ {r.version!.toLocaleString('fa-IR')}): <Money rials={(r.goodsRials ?? 0) + (r.servicesRials ?? 0)} /> · {r.deliveryDays!.toLocaleString('fa-IR')} روز</span>}</span>
+                {r.offerId != null && <span className="block text-muted">قیمت شما (نسخهٔ {r.version!.toLocaleString('fa-IR')}): <Money rials={(r.goodsRials ?? 0) + (r.servicesRials ?? 0)} /> · {r.deliveryDays!.toLocaleString('fa-IR')} روز</span>}
+                <AttachedFiles ownerType="need" ownerId={r.needId} label="عکس و نقشهٔ سازنده" />
+                {r.offerId != null && <AttachedFiles ownerType="offer" ownerId={r.offerId} label="پیوست قیمت شما" />}</span>
               <Button variant={r.offerId ? 'secondary' : 'primary'} onClick={() => setOfferFor({ needId: r.needId, revise: r.offerId != null })}>{r.offerId ? 'تغییر قیمت' : 'دادن قیمت'}</Button>
             </li>))}</ul>
         </Card>
@@ -136,6 +140,7 @@ function BuilderOffers(props: { o: Home['offers']; onChange: () => void }) {
       <ul className="space-y-3">{props.o.needs.map((n) => (
         <li key={n.id}>
           <p className="font-medium">{n.title}{n.projectName ? <span className="text-sm text-muted"> · {n.projectName}</span> : null}</p>
+          <details className="text-sm"><summary className="min-h-11 cursor-pointer py-2 text-brand">عکس و نقشهٔ این قلم</summary><Files ownerType="need" ownerId={n.id} title="عکس و نقشه برای قیمت‌گیری دقیق‌تر" /></details>
           {n.agreementId ? <p className="text-sm text-ok">توافق شد؛ کارشناس با شما تماس می‌گیرد.</p> : n.offers.length === 0 ? <p className="text-sm text-muted">هنوز پیشنهادی برایتان فرستاده نشده</p> : (
             <ul className="mt-1 space-y-1 text-sm">{n.offers.map((x) => <OfferRow key={x.id} x={x} onChange={props.onChange} />)}</ul>
           )}
@@ -149,10 +154,14 @@ function OfferRow(props: { x: BuilderOffer; onChange: () => void }) {
   const toast = useToast();
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
   const respond = async (response: 'liked' | 'declined', note?: string) => {
     setBusy(true);
-    try { await post('portal.offerRespond', { id: x.id }, { response, note }); toast({ tone: 'ok', text: response === 'liked' ? 'پسندیدید؛ کارشناس توافق را آماده می‌کند.' : 'پاسخ شما رسید.' }); setAsk(false); props.onChange(); }
-    catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setBusy(false); }
+    try {
+      await post('portal.offerRespond', { id: x.id }, { response, note });
+      await uploadAll('offer_reply', x.id, files, 'proforma');
+      toast({ tone: 'ok', text: response === 'liked' ? 'پسندیدید؛ کارشناس توافق را آماده می‌کند.' : 'پاسخ شما رسید.' }); setAsk(false); setFiles([]); props.onChange();
+    } catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setBusy(false); }
   };
   return (
     <li className={`rounded-ctl border p-2 ${x.response === 'liked' ? 'border-ok' : 'border-line'}`}>
@@ -161,7 +170,14 @@ function OfferRow(props: { x: BuilderOffer; onChange: () => void }) {
       <p><Money rials={x.goodsRials + x.servicesRials} /> · {x.deliveryDays.toLocaleString('fa-IR')} روز{x.propertyBp > 0 ? ` · ${pct(x.propertyBp)} با ملک` : ' · نقدی'}</p>
       {x.scopeNote && <p className="text-muted">{x.scopeNote}</p>}
       {x.changeNote && <p className="text-xs text-muted">تغییر: {x.changeNote}</p>}
-      {!x.response && (ask ? <InlineReason label="چرا نه؟ (یک خط)" busy={busy} onCancel={() => setAsk(false)} onSubmit={(r) => void respond('declined', r)} /> : (
+      <AttachedFiles ownerType="offer" ownerId={x.id} />
+      <AttachedFiles ownerType="offer_reply" ownerId={x.id} label="پیوست شما" />
+      {!x.response && (ask ? (
+        <div className="mt-1 space-y-2">
+          <AttachPicker files={files} onChange={setFiles} label="پیوست (مثلاً پیش‌فاکتور دیگری که دارید)" hint="فقط کارشناس آن را می‌بیند، نه این تأمین‌کننده." />
+          <InlineReason label="چرا نه؟ (یک خط)" busy={busy} onCancel={() => setAsk(false)} onSubmit={(r) => void respond('declined', r)} />
+        </div>
+      ) : (
         <div className="mt-1 flex gap-2"><Button busy={busy} onClick={() => void respond('liked')}>می‌پسندم</Button><Button variant="secondary" disabled={busy} onClick={() => setAsk(true)}>نه</Button></div>
       ))}
     </li>

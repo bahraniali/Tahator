@@ -5,7 +5,9 @@
  * Rules: the property part is typed as a percent and sent as basis points; money is sent in rials.
  * Never: edits an earlier version; lets a portal user name another supplier (the server takes the supplier from the signed-in party).
  */
+import { useState } from 'react';
 import { post } from '../lib/api.ts';
+import { AttachPicker, uploadAll } from './Attach.tsx';
 import { Button, DateField, Dialog, Field, FormError, Input, MoneyInput, Select, Textarea, useForm } from './ui.tsx';
 import { SupplierChooser, type SupplierFit } from './SupplierSuggest.tsx';
 import { OFFER_SOURCE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
@@ -20,14 +22,16 @@ export function OfferDialog(props: { needId: number; supplierPartyId?: number; r
     deliveryDays: '', scopeNote: '', source: props.portal ? 'portal' : 'phone', receivedOn: '', changeNote: '',
   });
   const v = f.values;
+  const [files, setFiles] = useState<File[]>([]);
   return (
     <Dialog open onClose={props.onClose} title={props.revise ? 'نسخهٔ تازهٔ پیشنهاد' : 'ثبت پیشنهاد'}>
       <form className="space-y-3" onSubmit={f.submit(async (x, key) => {
-        await post(props.portal ? 'portal.offer' : 'needs.offer', { id: props.needId }, {
+        const r = await post<{ id: number }>(props.portal ? 'portal.offer' : 'needs.offer', { id: props.needId }, {
           supplierPartyId: props.portal ? undefined : Number(x.supplierPartyId) || undefined, goodsRials: x.goodsRials ?? 0, servicesRials: x.servicesRials ?? 0,
           propertyBp: Math.round((Number(x.propertyPct) || 0) * 100), deliveryDays: Number(x.deliveryDays) || 0, scopeNote: x.scopeNote || undefined,
           source: x.source, receivedOn: x.receivedOn || undefined, changeNote: x.changeNote || undefined,
         }, key);
+        await uploadAll('offer', r.id, files, 'proforma');
         props.onDone();
       })}>
         {!props.portal && !props.supplierPartyId && (
@@ -47,6 +51,7 @@ export function OfferDialog(props: { needId: number; supplierPartyId?: number; r
           <Field label="از کجا رسید" error={f.errors.source}><Select value={v.source} onChange={(x) => f.set('source', x)} options={Object.entries(OFFER_SOURCE_LABEL).filter(([k]) => k !== 'portal').map(([value, label]) => ({ value, label, icon: SOURCE_ICON[value] }))} /></Field>
           <Field label="تاریخ رسیدن (اختیاری)" error={f.errors.receivedOn}><DateField optional value={v.receivedOn} onChange={(x) => f.set('receivedOn', x)} /></Field>
         </>}
+        <AttachPicker files={files} onChange={setFiles} label="پیوست پیش‌فاکتور" hint="عکس یا PDF پیش‌فاکتور؛ سازنده هم وقتی پیشنهاد برایش فرستاده شود آن را می‌بیند." />
         {props.revise && <Field label="چه چیزی عوض شد" error={f.errors.changeNote}><Input value={v.changeNote} onChange={(x) => f.set('changeNote', x)} placeholder="مثلاً تخفیف ۵٪ پس از مذاکره" /></Field>}
         <FormError message={f.errors.form} />
         <div className="flex gap-2"><Button type="submit" icon="selected" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>

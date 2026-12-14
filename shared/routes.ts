@@ -88,6 +88,7 @@ export const API = {
   'assetTypes.list': ['GET', '/api/asset-types'],
   'assetTypes.add': ['POST', '/api/asset-types'],
   'assetTypes.attr': ['POST', '/api/asset-types/:id/attrs'],
+  'assetTypes.price': ['POST', '/api/asset-types/:id/price'],
   'assetTypes.active': ['POST', '/api/asset-types/:id/active'],
   'assetTypes.attrActive': ['POST', '/api/asset-types/attrs/:id/active'],
   'categories.list': ['GET', '/api/categories'],

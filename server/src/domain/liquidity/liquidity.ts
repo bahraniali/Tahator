@@ -24,11 +24,11 @@ import { mapAsync } from '../../lib/async.ts';
 import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
 
-interface ShareRow { id: number; asset_id: number; party_id: number; share_bp: number; released_bp: number; deal_id: number | null; status: string }
+interface ShareRow { id: number; asset_id: number; party_id: number; share_bp: number; quantity_x100?: number | null; released_bp: number; deal_id: number | null; status: string }
 
 async function shareInfo(deps: Deps, shareId: number) {
   const s = await deps.db.q.selectFrom('asset_shares as s').innerJoin('assets as a', 'a.id', 's.asset_id').leftJoin('projects as pr', 'pr.id', 'a.project_id')
-    .select(['s.id', 's.asset_id', 's.party_id', 's.share_bp', 's.released_bp', 's.deal_id', 's.status',
+    .select(['s.id', 's.asset_id', 's.party_id', 's.share_bp', 's.quantity_x100', 's.released_bp', 's.deal_id', 's.status',
       'a.owner_party_id', 'a.project_id', 'a.title as asset_title', 'pr.planned_delivery_day as planned'])
     .where('s.id', '=', shareId).executeTakeFirst();
   if (!s) throw new NotFound('سهم پیدا نشد.');
@@ -142,7 +142,7 @@ async function inCase(deps: Deps, caseId: number, partyId: number): Promise<bool
 /** Moves a share's remaining transfer obligation and the share row to a new holder, keeping the old row as «transferred». */
 async function assignShare(deps: Deps, actor: Actor, s: ShareRow, to: number, value: number): Promise<number> {
   const newId = idOf(await deps.db.q.insertInto('asset_shares').values({
-    asset_id: s.asset_id, party_id: to, share_bp: s.share_bp, released_bp: s.released_bp, deal_id: s.deal_id, status: s.status, created_at: nowIso(deps),
+    asset_id: s.asset_id, party_id: to, share_bp: s.share_bp, quantity_x100: s.quantity_x100 ?? null, released_bp: s.released_bp, deal_id: s.deal_id, status: s.status, created_at: nowIso(deps),
   }).executeTakeFirst());
   await deps.db.q.updateTable('asset_shares').set({ status: 'transferred' }).where('id', '=', s.id).execute();
   if (s.deal_id && s.status === 'provisional') {

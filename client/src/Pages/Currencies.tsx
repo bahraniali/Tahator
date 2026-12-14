@@ -13,6 +13,7 @@ import { can, useMe } from '../main.tsx';
 import { NAV_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
 import type { CurrencyRow } from '../Components/Currency.tsx';
+import { AttachPicker, AttachedFiles, uploadAll } from '../Components/Attach.tsx';
 
 export function Currencies() {
   const q = usePageData<CurrencyRow[]>();
@@ -56,6 +57,7 @@ function CurrencyCard(props: { c: CurrencyRow; onChange: () => void }) {
         {can(me, 'prices.write') && !rate && <Button variant="secondary" onClick={() => setRate(true)}>نرخ امروز</Button>}
         {can(me, 'settings.write') && <Button variant="ghost" busy={busy} onClick={toggle}>{c.active ? 'خاموش کن' : 'روشن کن'}</Button>}
       </div>
+      {c.rates[0] && <AttachedFiles ownerType="rate" ownerId={c.rates[0].id} label="منبع نرخ" />}
       {rate && <RateForm c={c} onClose={() => setRate(false)} onDone={() => { setRate(false); props.onChange(); }} />}
       {c.rates.length > 1 && (
         <details className="mt-2 text-sm">
@@ -69,13 +71,16 @@ function CurrencyCard(props: { c: CurrencyRow; onChange: () => void }) {
 
 function RateForm(props: { c: CurrencyRow; onClose: () => void; onDone: () => void }) {
   const f = useForm({ rateRials: null as number | null, day: '' });
+  const [files, setFiles] = useState<File[]>([]);
   return (
     <form aria-label={`نرخ ${props.c.name}`} className="mt-3 space-y-3 rounded-ctl bg-sunken p-3" onSubmit={f.submit(async (v, key) => {
-      await post('currencies.rate', { code: props.c.code }, { rateRials: v.rateRials, day: v.day || undefined }, key);
+      const r = await post<{ id: number }>('currencies.rate', { code: props.c.code }, { rateRials: v.rateRials, day: v.day || undefined }, key);
+      await uploadAll('rate', r.id, files, 'rate_source');
       props.onDone();
     })}>
       <Field label={`یک ${props.c.name} به تومان`} error={f.errors.rateRials}><MoneyInput rials={f.values.rateRials} onChange={(v) => f.set('rateRials', v)} /></Field>
       <Field label="روز" hint="خالی یعنی امروز" error={f.errors.day}><DateField optional value={f.values.day} onChange={(v) => f.set('day', v)} /></Field>
+      <AttachPicker files={files} onChange={setFiles} label="پیوست منبع نرخ" hint="مثلاً عکس تابلوی صرافی یا صفحهٔ سایت." />
       <FormError message={f.errors.form} />
       <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
     </form>

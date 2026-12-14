@@ -10,7 +10,10 @@ import { useState } from 'react';
 import { usePageData } from '../lib/page.ts';
 import { post } from '../lib/api.ts';
 import { Icon } from '../lib/icons.tsx';
-import { Button, Card, cx, Dialog, ErrorBox, Field, FormError, Input, PageHeader, Select, Skeleton, useForm, useToast } from '../Components/ui.tsx';
+import { Button, Card, cx, DateField, Dialog, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, useForm, useToast } from '../Components/ui.tsx';
+import { can, useMe } from '../main.tsx';
+import { showDay } from '../../../shared/time.ts';
+import { AttachPicker, AttachedFiles, uploadAll } from '../Components/Attach.tsx';
 import { FAMILY_ICON, loadAssetTypes, type AssetAttr, type AssetType } from '../Components/AssetTypes.ts';
 import { ASSET_FAMILY_LABEL, ATTR_KIND_LABEL, NAV_LABEL, UI_LABEL, ASSET_VALUATION_LABEL } from '../../../shared/glossary.ts';
 
@@ -74,6 +77,7 @@ function TypeCard(props: { type: AssetType; onChange: () => void }) {
       </div>
       {!t.attrs.length && !adding && <p className="mt-2 text-sm text-muted">ویژگی‌ای ندارد؛ فقط عنوان، مقدار و ارزش پرسیده می‌شود.</p>}
       {adding && <NewAttr type={t} onClose={() => setAdding(false)} onDone={() => { setAdding(false); props.onChange(); }} />}
+      {(t.valuation === 'unit_price' || t.valuation === 'fx_rate') && <DailyPrice type={t} onChange={props.onChange} />}
     </Card>
   );
 }
@@ -124,5 +128,52 @@ function NewType(props: { onClose: () => void; onDone: () => void }) {
         <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
       </form>
     </Dialog>
+  );
+}
+
+/**
+ * The price of the day of one unit (0047): a unit-priced type (coin, gold…) takes finance's price, typed here with its source;
+ * a currency type shows the currency's rate, which is typed on «واحدهای پول». A price older than today is marked.
+ */
+function DailyPrice(props: { type: AssetType; onChange: () => void }) {
+  const t = props.type;
+  const me = useMe();
+  const [open, setOpen] = useState(false);
+  const p = t.price;
+  return (
+    <div className="mt-3 border-t border-line pt-3 text-sm">
+      {p ? <p className={p.stale ? 'text-warn' : ''}>قیمت هر {t.measureUnit}: <Money rials={p.priceRials} /> <span className="text-muted">({showDay(p.day)})</span>{p.stale ? ' — قیمت امروز هنوز ثبت نشده' : ''}</p>
+        : <p className="text-muted">قیمت روز هنوز ثبت نشده.</p>}
+      {t.valuation === 'fx_rate' && <p className="text-xs text-muted">از نرخ روز {t.currencyCode} در «واحدهای پول».</p>}
+      {p && p.source === 'price' && <AttachedFiles ownerType="asset_price" ownerId={p.id} label="منبع قیمت" />}
+      {t.valuation === 'unit_price' && can(me, 'prices.write') && (open
+        ? <PriceForm type={t} onClose={() => setOpen(false)} onDone={() => { setOpen(false); props.onChange(); }} />
+        : <Button variant="secondary" className="mt-2" onClick={() => setOpen(true)}>قیمت امروز</Button>)}
+      {(t.prices?.length ?? 0) > 1 && (
+        <details className="mt-2">
+          <summary className="min-h-11 cursor-pointer py-2 text-muted">قیمت‌های پیشین</summary>
+          <ul className="space-y-1">{t.prices!.slice(1).map((h) => <li key={h.id} className="text-muted">{showDay(h.day)}: <Money rials={h.priceRials} />{h.note ? ` · ${h.note}` : ''}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function PriceForm(props: { type: AssetType; onClose: () => void; onDone: () => void }) {
+  const f = useForm({ priceRials: null as number | null, day: '', note: '' });
+  const [files, setFiles] = useState<File[]>([]);
+  return (
+    <form aria-label={`قیمت ${props.type.name}`} className="mt-2 space-y-3 rounded-ctl bg-sunken p-3" onSubmit={f.submit(async (v, key) => {
+      const r = await post<{ id: number }>('assetTypes.price', { id: props.type.id }, { priceRials: v.priceRials, day: v.day || undefined, note: v.note || undefined }, key);
+      await uploadAll('asset_price', r.id, files, 'rate_source');
+      props.onDone();
+    })}>
+      <Field label={`یک ${props.type.measureUnit} به تومان`} error={f.errors.priceRials}><MoneyInput rials={f.values.priceRials} onChange={(v) => f.set('priceRials', v)} /></Field>
+      <Field label="روز" hint="خالی یعنی امروز" error={f.errors.day}><DateField optional value={f.values.day} onChange={(v) => f.set('day', v)} /></Field>
+      <Field label="منبع" hint="مثلاً «بازار طلای تهران، ساعت ۱۱»" error={f.errors.note}><Input value={f.values.note} onChange={(v) => f.set('note', v)} /></Field>
+      <AttachPicker files={files} onChange={setFiles} label="پیوست منبع قیمت" hint="عکس تابلو یا صفحهٔ سایت." />
+      <FormError message={f.errors.form} />
+      <div className="flex gap-2"><Button type="submit" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
+    </form>
   );
 }

@@ -11,6 +11,8 @@ export interface AssetAttr { id: number; key: string; label: string; kind: 'text
 export interface AssetType {
   id: number; key: string; name: string; family: string; measureUnit: string; divisible: boolean; needsProject: boolean;
   valuation: string; categoryId: number | null; currencyCode: string | null; active: boolean; attrs: AssetAttr[];
+  price?: { id: number; source: 'price' | 'rate'; priceRials: number; day: string; stale: boolean } | null;
+  prices?: { id: number; priceRials: number; day: string; note: string | null }[];
 }
 
 export const FAMILY_ICON: Record<string, IconName> = {

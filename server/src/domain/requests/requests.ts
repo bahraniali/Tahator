@@ -30,6 +30,13 @@ export interface RequestInput {
   categoryId?: number | null; category?: string; title?: string; description?: string; estValueRials?: number; region?: string; urgency?: 'normal' | 'soon' | 'urgent';
 }
 
+/** Files a request and returns it with the ids of its items in the order given, so the form can attach each item's photos and plans. */
+export async function createRequestWithItems(deps: Deps, actor: Actor, input: RequestInput): Promise<{ id: number; itemIds: number[] }> {
+  const id = await createRequest(deps, actor, input);
+  const items = await deps.db.q.selectFrom('needs').select('id').where('request_id', '=', id).orderBy('id').execute();
+  return { id, itemIds: items.map((x) => x.id) };
+}
+
 /** Records a request with its items. Staff choose the party; a party actor always files for itself. */
 export async function createRequest(deps: Deps, actor: Actor, input: RequestInput): Promise<number> {
   let partyId: number;

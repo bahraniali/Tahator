@@ -9,17 +9,18 @@ import { createPartyUser, createStaffUser, listUsers, login, logout, setRoles, s
 import { addContact, createParty, listParties, removeContact, revealSealed, updatePartyProfile, type PartyRole, type ProfileInput } from '../../domain/parties/parties.ts';
 import { addUnits, createAsset, createProject, createProjectWithUnits, listAssets, listProjects, projectDetail, setAmenities, setAssetTradable, setProgress, updateProjectFacts, type AssetKind, type ConstructionStage, type ProjectFacts, type ProjectPrices, type UnitInput, type UsageKind } from '../../domain/projects/projects.ts';
 import { createOffering, listOfferings, setOfferingActive, type OfferingLineInput } from '../../domain/catalog/catalog.ts';
+import { setAssetPrice } from '../../domain/projects/assetPrices.ts';
 import { addAssetType, addAssetTypeAttr, listAssetTypes, setAssetAttrActive, setAssetTypeActive, type AssetFamily, type AttrKind, type Valuation } from '../../domain/projects/assetTypes.ts';
 import { addCategory, listCategories, setCategoryActive, setCategoryUnits, type CategoryKind } from '../../domain/catalog/categories.ts';
 import { deleteAgreement, deleteNeed } from '../../domain/work/deletion.ts';
 import { setPartyScope } from '../../domain/parties/scope.ts';
-import { createRequest, dropRequest, listRequests, type Direction, type RequestInput } from '../../domain/requests/requests.ts';
+import { createRequestWithItems, dropRequest, listRequests, type Direction, type RequestInput } from '../../domain/requests/requests.ts';
 import { advanceStage, exitCase, moveBack, setHold } from '../../domain/board/cases.ts';
 import { askForOffers, createNeed, listNeeds, needDetail, recordOffer, respondToOffer, reviewOfferPrice, sendOffersToBuilder, setAccountOwner, setNeedDropped, takeRequest, updateNeed, withdrawOffer, type NeedInput, type NeedMode, type OfferInput, type OfferSource } from '../../domain/work/needs.ts';
 import { agreementDetail, createAgreement, linkAgreements, listAgreements } from '../../domain/work/agreements.ts';
 import { approvePurchase, approveTerms } from '../../domain/deals/approval.ts';
 import { todayInbox } from '../../domain/board/inbox.ts';
-import { documentMeta, listDocuments, MAX_FILE_BYTES, readDocument, storeDocument, type OwnerType } from '../../domain/documents/documents.ts';
+import { documentMeta, listDocuments, MAX_FILE_BYTES, OWNER_TYPES, readDocument, storeDocument, type OwnerType } from '../../domain/documents/documents.ts';
 import { assertOwnerAccess } from '../../domain/documents/access.ts';
 import { partyProfile } from '../../domain/qualification/qualification.ts';
 import { ALL_PERMISSIONS, can, type StaffRole } from '../../domain/context.ts';
@@ -138,6 +139,9 @@ on('assetTypes.add', { kind: 'staff', perm: 'settings.write' }, async (ctx) => (
 on('assetTypes.attr', { kind: 'staff', perm: 'settings.write' }, async (ctx) => ({
   id: await addAssetTypeAttr(ctx.deps, ctx.actor, idParam(ctx), { label: b.str(ctx, 'label'), kind: b.str(ctx, 'kind') as AttrKind, choices: b.optStr(ctx, 'choices'), required: b.bool(ctx, 'required') }),
 }));
+on('assetTypes.price', { kind: 'staff', perm: 'prices.write' }, async (ctx) => ({
+  id: await setAssetPrice(ctx.deps, ctx.actor, idParam(ctx), { priceRials: b.num(ctx, 'priceRials'), day: b.optStr(ctx, 'day'), note: b.optStr(ctx, 'note') }),
+}));
 on('assetTypes.active', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await setAssetTypeActive(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'active')); return { ok: true }; });
 on('assetTypes.attrActive', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await setAssetAttrActive(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'active')); return { ok: true }; });
 
@@ -165,7 +169,7 @@ export const requestInput = (ctx: Ctx): RequestInput => ({
   categoryId: b.optNum(ctx, 'categoryId'), category: b.optStr(ctx, 'category'), title: b.optStr(ctx, 'title'), description: b.optStr(ctx, 'description'),
   estValueRials: b.optNum(ctx, 'estValueRials'), region: b.optStr(ctx, 'region'), urgency: (b.optStr(ctx, 'urgency') as 'normal') ?? 'normal',
 });
-on('requests.create', { kind: 'staff', perm: 'requests.write' }, async (ctx) => ({ id: await createRequest(ctx.deps, ctx.actor, { ...requestInput(ctx), partyId: b.num(ctx, 'partyId') }) }));
+on('requests.create', { kind: 'staff', perm: 'requests.write' }, async (ctx) => await createRequestWithItems(ctx.deps, ctx.actor, { ...requestInput(ctx), partyId: b.num(ctx, 'partyId') }));
 on('requests.drop', { kind: 'staff', perm: 'offers.write' }, async (ctx) => { await dropRequest(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'reason')); return { ok: true }; });
 on('requests.take', { kind: 'staff', perm: 'offers.write' }, async (ctx) => await takeRequest(ctx.deps, ctx.actor, idParam(ctx)));
 on('parties.accountOwner', { kind: 'staff', perm: 'parties.write' }, async (ctx) => { await setAccountOwner(ctx.deps, ctx.actor, idParam(ctx), b.optNum(ctx, 'userId') ?? null); return { ok: true }; });
@@ -239,7 +243,6 @@ on('todos.check', { kind: 'staff' }, async (ctx) => ({ id: await addCheck(ctx.de
 on('todos.tick', { kind: 'staff' }, async (ctx) => { await setCheck(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'done')); return { ok: true }; });
 on('nav.counts', { kind: 'auth' }, async (ctx) => await navCounts(ctx.deps, ctx.actor));
 
-const OWNER_TYPES: OwnerType[] = ['party', 'project', 'asset', 'case', 'obligation', 'dispute', 'contract', 'offering'];
 function owner(ctx: Ctx, from: 'body' | 'query'): { type: OwnerType; id: number } {
   const type = (from === 'body' ? b.str(ctx, 'ownerType') : ctx.query.get('ownerType') ?? '') as OwnerType;
   const id = Number(from === 'body' ? b.num(ctx, 'ownerId') : ctx.query.get('ownerId'));
@@ -248,13 +251,13 @@ function owner(ctx: Ctx, from: 'body' | 'query'): { type: OwnerType; id: number 
 }
 on('documents.upload', { kind: 'auth' }, async (ctx) => {
   const o = owner(ctx, 'body');
-  await assertOwnerAccess(ctx.deps, ctx.actor, o.type, o.id);
+  await assertOwnerAccess(ctx.deps, ctx.actor, o.type, o.id, true);
   const data = Buffer.from(b.str(ctx, 'base64'), 'base64');
   return { id: await storeDocument(ctx.deps, ctx.actor, o, { name: b.str(ctx, 'name'), kind: b.optStr(ctx, 'kind'), data }) };
 }, { maxBody: 21_000_000 });
 on('documents.put', { kind: 'auth' }, async (ctx) => {
   const o = owner(ctx, 'query');
-  await assertOwnerAccess(ctx.deps, ctx.actor, o.type, o.id);
+  await assertOwnerAccess(ctx.deps, ctx.actor, o.type, o.id, true);
   const floor = ctx.query.get('floor');
   return { id: await storeDocument(ctx.deps, ctx.actor, o, { name: ctx.query.get('name') ?? 'file', kind: ctx.query.get('kind') ?? undefined, floor: floor ? Number(floor) : null, data: ctx.raw ?? Buffer.alloc(0) }) };
 }, { raw: true, maxBody: MAX_FILE_BYTES + 1 });

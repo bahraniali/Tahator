@@ -11,6 +11,7 @@ import { audit, nowIso, requirePerm, today, type Actor, type Deps } from '../con
 import { ensure, NotFound } from '../../lib/errors.ts';
 import { isValidRials, MAX_RIALS } from '../../../../shared/money.ts';
 import { postJournal } from './ledger.ts';
+import { idOf } from '../../db/db.ts';
 
 export interface Currency { code: string; name: string; symbol: string; decimals: number; active: boolean }
 
@@ -53,7 +54,7 @@ export function showForeign(amountMinor: number, c: Pick<Currency, 'name' | 'dec
 export async function listCurrencies(deps: Deps, actor: Actor) {
   requirePerm(actor, 'cases.read');
   const cs = await deps.db.q.selectFrom('currencies').select(['code', 'name', 'symbol', 'decimals', 'active']).orderBy('active', 'desc').orderBy('code').execute();
-  const rates = await deps.db.q.selectFrom('currency_rates').select(['code', 'rate_rials as rateRials', 'day']).orderBy('day', 'desc').orderBy('id', 'desc').execute();
+  const rates = await deps.db.q.selectFrom('currency_rates').select(['id', 'code', 'rate_rials as rateRials', 'day']).orderBy('day', 'desc').orderBy('id', 'desc').execute();
   return cs.map((c) => ({ ...c, active: !!c.active, rates: rates.filter((r) => r.code === c.code).slice(0, 6).map(({ code: _, ...r }) => r) }));
 }
 
@@ -79,14 +80,15 @@ export async function setCurrencyActive(deps: Deps, actor: Actor, code: string, 
 }
 
 /** Finance enters the rate of a day (default today) in rials for one unit. */
-export async function setRate(deps: Deps, actor: Actor, code: string, rateRials: number, day?: string): Promise<void> {
+export async function setRate(deps: Deps, actor: Actor, code: string, rateRials: number, day?: string): Promise<number> {
   requirePerm(actor, 'prices.write');
   await getCurrency(deps, code);
   ensure(Number.isSafeInteger(rateRials) && rateRials > 0 && rateRials <= MAX_RIALS, 'نرخ درست نیست.', 'rateRials');
   const d = day || today(deps);
   ensure(/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today(deps), 'نرخ برای امروز یا روزهای گذشته ثبت می‌شود.', 'day');
-  await deps.db.q.insertInto('currency_rates').values({ code, rate_rials: rateRials, day: d, created_by: actor.userId, created_at: nowIso(deps) }).execute();
+  const id = idOf(await deps.db.q.insertInto('currency_rates').values({ code, rate_rials: rateRials, day: d, created_by: actor.userId, created_at: nowIso(deps) }).executeTakeFirstOrThrow());
   await audit(deps, actor, 'currency.rate', 'currency', null, { code, day: d });
+  return id;
 }
 
 /**

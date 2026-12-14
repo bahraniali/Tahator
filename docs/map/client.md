@@ -1,6 +1,8 @@
 # Client modules
 
 - `client/src/Components/AssetTypes.ts` — Asset types as the pages see them (decision 0044) — exports: AssetAttr, AssetType, FAMILY_ICON, loadAssetTypes
+- `client/src/Components/Attach.tsx` — Small attachments beside a form (decision 0047) — exports: uploadAll, AttachPicker, AttachedFiles
+  - calls: documents.download, documents.list
 - `client/src/Components/CategoryPicker.tsx` — Picks a category from the fixed tree in two taps — exports: CategoryNode, loadCategories, OTHER, CategoryPicker
   - calls: categories.list
 - `client/src/Components/Currency.tsx` — Foreign amounts in forms — exports: CurrencyRow, RIAL, useCurrencies, toMinor, AmountField
