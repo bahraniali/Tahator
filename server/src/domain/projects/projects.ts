@@ -6,6 +6,7 @@
  * locking a share runs under the database write lock with an idempotency key, so one asset is never given twice.
  * Never: changes the share of a transferred asset; lets a party actor see assets of others.
  */
+import { freeQuantityX100, quantityAsset, quantityToBp } from './assetPrices.ts';
 import type { Actor, Deps } from '../context.ts';
 import { audit, nowIso, requirePerm } from '../context.ts';
 import { DomainError, ensure, NotFound } from '../../lib/errors.ts';
@@ -227,18 +228,25 @@ export async function freeShareBp(deps: Deps, assetId: number): Promise<number> 
  * Commits a share of an asset to a party for a deal. Runs inside the caller's transaction, which holds the write lock,
  * and locks the asset row (FOR UPDATE), so two concurrent attempts on the same asset are serialised and the second sees the first one's share.
  */
-export async function commitShare(deps: Deps, input: { assetId: number; partyId: number; shareBp: number; dealId: number }): Promise<number> {
+export async function commitShare(deps: Deps, input: { assetId: number; partyId: number; shareBp: number; dealId: number; quantityX100?: number | null }): Promise<number> {
   if (!deps.db.inTx) throw new Error('commitShare must run inside a transaction');
   const a = await deps.db.q.selectFrom('assets').select(['status', 'owner_party_id']).where('id', '=', input.assetId).forUpdate().executeTakeFirst();
   if (!a) throw new NotFound('دارایی پیدا نشد.');
   if (a.status === 'transferred') throw new DomainError('این دارایی قبلاً منتقل شده است.', 'assetId');
-  ensure(Number.isInteger(input.shareBp) && input.shareBp > 0 && input.shareBp <= FULL_SHARE_BP, 'سهم باید بین ۰ و ۱۰۰ درصد باشد.', 'shareBp');
   const free = await freeShareBp(deps, input.assetId);
+  // a share by quantity (0047) is checked on the quantity, and its bp is worked out again now, against what is free at this moment
+  const qa = input.quantityX100 ? await quantityAsset(deps, input.assetId) : null;
+  if (qa && input.quantityX100) {
+    const freeQ = await freeQuantityX100(deps, input.assetId, qa.totalX100);
+    if (input.quantityX100 > freeQ) throw new DomainError(freeQ === 0 ? 'این دارایی قبلاً کامل واگذار شده است و دوباره واگذار نمی‌شود.' : `فقط ${(freeQ / 100).toLocaleString('fa-IR')} ${qa.unit} از این دارایی آزاد است.`, 'assetId');
+    input = { ...input, shareBp: quantityToBp(input.quantityX100, qa.totalX100, freeQ, free) };
+  }
+  ensure(Number.isInteger(input.shareBp) && input.shareBp > 0 && input.shareBp <= FULL_SHARE_BP, 'سهم باید بین ۰ و ۱۰۰ درصد باشد.', 'shareBp');
   if (input.shareBp > free) {
     throw new DomainError(free === 0 ? 'این دارایی قبلاً کامل واگذار شده است و دوباره واگذار نمی‌شود.' : `فقط ${(free / 100).toLocaleString('fa-IR')} درصد از این دارایی آزاد است.`, 'assetId');
   }
   const id = idOf(await deps.db.q.insertInto('asset_shares').values({
-    asset_id: input.assetId, party_id: input.partyId, share_bp: input.shareBp, deal_id: input.dealId, status: 'provisional', created_at: nowIso(deps),
+    asset_id: input.assetId, party_id: input.partyId, share_bp: input.shareBp, quantity_x100: qa ? input.quantityX100 ?? null : null, deal_id: input.dealId, status: 'provisional', created_at: nowIso(deps),
   }).executeTakeFirstOrThrow());
   await deps.db.q.updateTable('assets').set({ status: 'locked' }).where('id', '=', input.assetId).execute();
   return id;

@@ -22,13 +22,14 @@ import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
 import { convert } from '../ledger/currencies.ts';
 import { validPropertyValuation } from './mandates.ts';
+import { freeQuantityX100, priceOfDay, quantityAsset, quantityToBp, quantityValue } from '../projects/assetPrices.ts';
 
 export type LegKind = 'goods' | 'service' | 'cash' | 'asset_share' | 'credit';
 export type DealKind = 'barter' | 'purchase' | 'buy_share' | 'guarantee' | 'full_intermediary';
 export type ValuationMethod = 'fixed' | 'indexed' | 'area';
 
 export interface DealRow { id: number; case_id: number; kind: DealKind; valuation_method: ValuationMethod; index_name: string | null; index_base: number | null; status: string; linked_deal_id: number | null; created_at: string }
-export interface LegRow { id: number; deal_id: number; from_party_id: number; to_party_id: number; kind: LegKind; title: string; offering_id: number | null; asset_id: number | null; share_bp: number | null; quantity: number | null; unit: string | null; area_m2_x100: number | null; value_rials: number; due_day: string | null; condition_text: string | null; auto_balance: number; currency?: string | null; amount_minor?: number | null; rate_rials?: number | null; settle_rate_rials?: number | null }
+export interface LegRow { id: number; deal_id: number; from_party_id: number; to_party_id: number; kind: LegKind; title: string; offering_id: number | null; asset_id: number | null; share_bp: number | null; quantity: number | null; quantity_x100?: number | null; unit: string | null; area_m2_x100: number | null; value_rials: number; due_day: string | null; condition_text: string | null; auto_balance: number; currency?: string | null; amount_minor?: number | null; rate_rials?: number | null; settle_rate_rials?: number | null }
 
 const DEAL_COLUMNS = ['id', 'case_id', 'kind', 'valuation_method', 'index_name', 'index_base', 'status', 'linked_deal_id', 'created_at'] as const;
 
@@ -85,7 +86,7 @@ export async function createDeal(deps: Deps, actor: Actor, caseId: number, input
   });
 }
 
-export interface LegInput { currency?: string; amountMinor?: number; fromPartyId: number; toPartyId: number; kind?: LegKind; title?: string; offeringId?: number; assetId?: number; shareBp?: number; quantity?: number; unit?: string; areaM2?: number; valueRials?: number; dueDay?: string; condition?: string }
+export interface LegInput { currency?: string; amountMinor?: number; fromPartyId: number; toPartyId: number; kind?: LegKind; title?: string; offeringId?: number; assetId?: number; shareBp?: number; assetQuantity?: number; quantity?: number; unit?: string; areaM2?: number; valueRials?: number; dueDay?: string; condition?: string }
 
 /** Adds a leg (or, for a package offering, one leg per line). Returns the new leg ids. */
 export async function addLeg(deps: Deps, actor: Actor, dealId: number, input: LegInput): Promise<number[]> {
@@ -105,7 +106,7 @@ export async function addLeg(deps: Deps, actor: Actor, dealId: number, input: Le
     if (fx) input = { ...input, valueRials: fx.rials };
     const insert = async (kind: LegKind, title: string, valueRials: number, extra: Partial<LegRow> = {}) => idOf(await deps.db.q.insertInto('deal_legs').values({
       deal_id: dealId, from_party_id: input.fromPartyId, to_party_id: input.toPartyId, kind, title, offering_id: extra.offering_id ?? null, asset_id: extra.asset_id ?? null,
-      share_bp: extra.share_bp ?? null, quantity: input.quantity ?? null, unit: input.unit ?? null, area_m2_x100: extra.area_m2_x100 ?? null, value_rials: valueRials,
+      share_bp: extra.share_bp ?? null, quantity: input.quantity ?? null, quantity_x100: extra.quantity_x100 ?? null, unit: extra.unit ?? input.unit ?? null, area_m2_x100: extra.area_m2_x100 ?? null, value_rials: valueRials,
       due_day: input.dueDay ?? null, condition_text: input.condition?.trim() || null, auto_balance: extra.auto_balance ?? 0, created_at: nowIso(deps),
       currency: fx ? fx.currency.code : null, amount_minor: fx ? input.amountMinor! : null, rate_rials: fx ? fx.rate : null,
     }).executeTakeFirstOrThrow());
@@ -127,15 +128,16 @@ export async function addLeg(deps: Deps, actor: Actor, dealId: number, input: Le
 
     const kind = input.kind;
     ensure(kind && ['goods', 'service', 'cash', 'asset_share', 'credit'].includes(kind), 'نوع قلم را انتخاب کنید.', 'kind');
+    if (kind === 'asset_share' && input.assetId) {
+      const qa = await quantityAsset(deps, input.assetId);
+      if (qa) return [await addQuantityLeg(deps, dealId, input, qa, insert)];
+    }
     const value = input.valueRials ?? 0;
     ensure(isValidRials(value) && value > 0, 'ارزش قلم را وارد کنید.', 'valueRials');
     if (kind === 'asset_share') {
       ensure(input.assetId, 'دارایی را انتخاب کنید.', 'assetId');
-      const a = await deps.db.q.selectFrom('assets').select(['owner_party_id', 'title', 'status', 'tradable']).where('id', '=', input.assetId!).executeTakeFirst();
-      if (!a) throw new NotFound('دارایی پیدا نشد.');
-      ensure(!!a.tradable, 'سازنده این دارایی را برای تهاتر نمی‌دهد.', 'assetId');
+      const a = await ownAsset(deps, input);
       ensure(await validPropertyValuation(deps, input.assetId!), 'این ملک کارشناسی معتبر ندارد؛ اول ارزیاب ارزش و تاریخ اعتبار را ثبت کند.', 'assetId');
-      ensure(a.owner_party_id === input.fromPartyId, 'این دارایی مال طرف دهنده نیست.', 'assetId');
       const bp = input.shareBp ?? FULL_SHARE_BP;
       ensure(Number.isInteger(bp) && bp > 0 && bp <= FULL_SHARE_BP, 'سهم باید بین ۰ و ۱۰۰ درصد باشد.', 'shareBp');
       const inDeal = Number((await deps.db.q.selectFrom('deal_legs').select(sql<number>`COALESCE(SUM(share_bp), 0)`.as('s'))
@@ -149,6 +151,41 @@ export async function addLeg(deps: Deps, actor: Actor, dealId: number, input: Le
     return [await insert(kind!, input.title!.trim(), value)];
   });
 }
+/** The asset of an asset leg, checked: it exists, its owner gives it for barter, and it belongs to the giving side. */
+async function ownAsset(deps: Deps, input: LegInput) {
+  const a = await deps.db.q.selectFrom('assets').select(['owner_party_id', 'title', 'status', 'tradable']).where('id', '=', input.assetId!).executeTakeFirst();
+  if (!a) throw new NotFound('دارایی پیدا نشد.');
+  ensure(!!a.tradable, 'سازنده این دارایی را برای تهاتر نمی‌دهد.', 'assetId');
+  ensure(a.owner_party_id === input.fromPartyId, 'این دارایی مال طرف دهنده نیست.', 'assetId');
+  return a;
+}
+
+/**
+ * A share of a coin, gold or currency asset by quantity (0047): the quantity must be free (outside this deal too), the value is the price of
+ * the day times the quantity unless one is typed, and share_bp is derived from the quantity.
+ */
+async function addQuantityLeg(deps: Deps, dealId: number, input: LegInput, qa: { totalX100: number; typeId: number; unit: string },
+  insert: (kind: LegKind, title: string, valueRials: number, extra?: Partial<LegRow>) => Promise<number>): Promise<number> {
+  const a = await ownAsset(deps, input);
+  const qty = Math.round((input.assetQuantity ?? 0) * 100);
+  ensure(qty > 0, `تعداد یا مقدار را به ${qa.unit} بنویسید.`, 'assetQuantity');
+  const inDeal = await deps.db.q.selectFrom('deal_legs').select([sql<number>`COALESCE(SUM(quantity_x100), 0)`.as('q'), sql<number>`COALESCE(SUM(share_bp), 0)`.as('bp')])
+    .where('deal_id', '=', dealId).where('asset_id', '=', input.assetId!).executeTakeFirstOrThrow();
+  const freeQ = (await freeQuantityX100(deps, input.assetId!, qa.totalX100)) - Number(inDeal.q);
+  const freeBp = (await freeShareBp(deps, input.assetId!)) - Number(inDeal.bp);
+  const show = (x: number) => (x / 100).toLocaleString('fa-IR');
+  ensure(qty <= freeQ && freeBp > 0, freeQ <= 0 || freeBp <= 0 ? 'دارایی کامل واگذار شده یا در همین معامله است.' : `فقط ${show(freeQ)} ${qa.unit} از این دارایی آزاد است.`, 'assetQuantity');
+  let value = input.valueRials;
+  if (value === undefined) {
+    const p = await priceOfDay(deps, qa.typeId);
+    ensure(p, 'قیمت روز این دارایی ثبت نشده؛ اول قیمت روز را در «انواع دارایی» بگذارید، یا ارزش را خودتان بنویسید.', 'valueRials');
+    value = quantityValue(qty, p!.priceRials);
+  }
+  ensure(isValidRials(value) && value > 0, 'ارزش قلم را وارد کنید.', 'valueRials');
+  return insert('asset_share', input.title?.trim() || `${show(qty)} ${qa.unit} از ${a.title}`, value,
+    { asset_id: input.assetId!, share_bp: quantityToBp(qty, qa.totalX100, freeQ, freeBp), quantity_x100: qty, unit: qa.unit });
+}
+
 // the «legs» task ticks itself once the deal has a leg (see the task checks at the end of this file)
 
 /** Removes a leg from a draft deal. */
@@ -280,7 +317,7 @@ export async function commitDealShares(deps: Deps, actor: Actor, dealId: number)
     let n = 0;
     for (const l of (await legsOf(deps, dealId)).filter((x) => x.kind === 'asset_share')) {
       if (await shareOfLegExists(deps, dealId, l)) continue;
-      await commitShare(deps, { assetId: l.asset_id!, partyId: l.to_party_id, shareBp: l.share_bp!, dealId });
+      await commitShare(deps, { assetId: l.asset_id!, partyId: l.to_party_id, shareBp: l.share_bp!, dealId, quantityX100: l.quantity_x100 ?? null });
       n++;
     }
     if (n) await caseEvent(deps, actor, d.case_id, 'lock', `${n.toLocaleString('fa-IR')} سهم دارایی به نام گیرنده‌ها قفل شد.`);
@@ -342,7 +379,12 @@ export async function getDealForCase(deps: Deps, actor: Actor, caseId: number) {
     .where('a.owner_party_id', 'in', partyIds).where('a.status', '<>', 'transferred').orderBy('a.id').execute();
   const base = {
     caseId, caseKind: c.kind, stageKey: c.stage_key, parties,
-    assets: await mapAsync(assets, async (a) => ({ ...a, freeBp: await freeShareBp(deps, a.id) })),
+    assets: await mapAsync(assets, async (a) => {
+      const qa = await quantityAsset(deps, a.id);
+      // a coin, gold or currency asset is given by quantity, at the price of the day (0047)
+      const byQty = qa ? { unit: qa.unit, quantityX100: qa.totalX100, freeQtyX100: await freeQuantityX100(deps, a.id, qa.totalX100), price: await priceOfDay(deps, qa.typeId) } : null;
+      return { ...a, freeBp: await freeShareBp(deps, a.id), byQty };
+    }),
     offerings: await q.selectFrom('offerings').select(['id', 'title', 'kind', 'supplier_party_id as supplierPartyId', 'barter_price_rials as barterPriceRials', 'cash_price_rials as cashPriceRials'])
       .where('active', '=', 1).where('supplier_party_id', 'in', partyIds).orderBy('title').execute(),
   };
@@ -354,7 +396,7 @@ export async function getDealForCase(deps: Deps, actor: Actor, caseId: number) {
     deal: d ? { id: d.id, kind: d.kind, status: d.status, valuationMethod: d.valuation_method, indexName: d.index_name, indexBase: d.index_base } : null,
     legs: legs.map((l) => ({
       id: l.id, fromPartyId: l.from_party_id, fromName: l.from_name, toPartyId: l.to_party_id, toName: l.to_name, kind: l.kind as LegKind, title: l.title, offeringId: l.offering_id,
-      assetId: l.asset_id, assetTitle: l.asset_title, shareBp: l.share_bp, areaM2x100: l.area_m2_x100, quantity: l.quantity, unit: l.unit, valueRials: l.value_rials, dueDay: l.due_day, condition: l.condition_text, autoBalance: !!l.auto_balance,
+      assetId: l.asset_id, assetTitle: l.asset_title, shareBp: l.share_bp, quantityX100: l.quantity_x100 ?? null, areaM2x100: l.area_m2_x100, quantity: l.quantity, unit: l.unit, valueRials: l.value_rials, dueDay: l.due_day, condition: l.condition_text, autoBalance: !!l.auto_balance,
       currency: l.currency, amountMinor: l.amount_minor, rateRials: l.rate_rials, settleRateRials: l.settle_rate_rials,
     })),
     balance: await dealBalance(deps, id),

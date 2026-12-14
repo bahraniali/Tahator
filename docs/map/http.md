@@ -26,8 +26,8 @@
 - categories.add ← Pages/Categories.tsx
 - categories.list ← Components/CategoryPicker.tsx
 - categories.units ← Pages/Categories.tsx
-- documents.download ← Components/Files.tsx, Components/Mandate.tsx, Components/Obligation.tsx, Pages/NeedShow.tsx
-- documents.list ← Components/Files.tsx
+- documents.download ← Components/Attach.tsx, Components/Files.tsx, Components/Mandate.tsx, Components/Obligation.tsx, Pages/NeedShow.tsx
+- documents.list ← Components/Attach.tsx, Components/Files.tsx
 - documents.put
 - documents.upload ← lib/offline.ts
 - inbox.today
@@ -243,6 +243,7 @@
 - `server/src/domain/parties/parties.ts` ← core.ts
 - `server/src/domain/parties/scope.ts` ← core.ts
 - `server/src/domain/portal/portal.ts` ← portal.ts
+- `server/src/domain/projects/assetPrices.ts` ← core.ts
 - `server/src/domain/projects/assetTypes.ts` ← core.ts
 - `server/src/domain/projects/projects.ts` ← core.ts
 - `server/src/domain/qualification/qualification.ts` ← core.ts, deals.ts

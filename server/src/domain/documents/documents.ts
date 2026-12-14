@@ -18,8 +18,9 @@ import { idOf } from '../../db/db.ts';
 
 export const MAX_FILE_BYTES = 85 * 1024 * 1024;
 
-export type OwnerType = 'party' | 'project' | 'asset' | 'case' | 'obligation' | 'dispute' | 'contract' | 'offering';
-export const DOC_KINDS = ['photo', 'render', 'plan_arch', 'plan_struct', 'plan_mep', 'receipt', 'permit', 'deed', 'id_card', 'contract', 'other'] as const;
+export type OwnerType = 'party' | 'project' | 'asset' | 'case' | 'obligation' | 'dispute' | 'contract' | 'offering' | 'offer' | 'offer_reply' | 'need' | 'valuation' | 'price' | 'rate' | 'asset_price';
+export const OWNER_TYPES: OwnerType[] = ['party', 'project', 'asset', 'case', 'obligation', 'dispute', 'contract', 'offering', 'offer', 'offer_reply', 'need', 'valuation', 'price', 'rate', 'asset_price'];
+export const DOC_KINDS = ['photo', 'render', 'plan_arch', 'plan_struct', 'plan_mep', 'proforma', 'appraisal', 'price_sheet', 'rate_source', 'receipt', 'permit', 'deed', 'id_card', 'contract', 'other'] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 
 const ascii = (b: Buffer, from: number, len: number) => b.subarray(from, from + len).toString('latin1');

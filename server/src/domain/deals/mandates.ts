@@ -137,7 +137,7 @@ export async function validPropertyValuation(deps: Deps, assetId: number) {
 /** The newest property valuation of an asset or project, valid or not (for the project page). */
 export async function latestPropertyValuation(deps: Deps, subjectType: 'asset' | 'project', id: number) {
   const v = await deps.db.q.selectFrom('valuations as v').innerJoin('users as u', 'u.id', 'v.appraiser_user_id')
-    .select(['v.value_rials as valueRials', 'v.valid_until as validUntil', 'v.day', 'u.display_name as appraiser'])
+    .select(['v.id', 'v.value_rials as valueRials', 'v.valid_until as validUntil', 'v.day', 'u.display_name as appraiser'])
     .where('v.subject_type', '=', subjectType).where('v.subject_id', '=', id).where('v.valid_until', 'is not', null).orderBy('v.id', 'desc').limit(1).executeTakeFirst();
   return v ? { ...v, valid: v.validUntil! >= today(deps) } : null;
 }

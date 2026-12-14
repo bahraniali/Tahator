@@ -8,7 +8,7 @@
 import { get } from '../lib/api.ts';
 import { Field, Input, MoneyInput, Select, useLoad } from './ui.tsx';
 
-export interface CurrencyRow { code: string; name: string; symbol: string; decimals: number; active: boolean; rates: { rateRials: number; day: string }[] }
+export interface CurrencyRow { code: string; name: string; symbol: string; decimals: number; active: boolean; rates: { id: number; rateRials: number; day: string }[] }
 
 export const RIAL = '';
 

@@ -3,6 +3,12 @@
 ## How to resume
 Read CLAUDE.md, then this file. `npm run gate -- --e2e` must pass before any change is called done. Open questions are at the bottom.
 
+## State on 2026-12-15 (0.6.8: attachments and quantity shares, decision 0047)
+Proforma on offers (staff and portal), the builder's reply file (staff only), item photos in the request wizard, appraisal report on a
+valuation, supplier price sheet on a price, rate source on a currency rate and on a coin price. Daily price of coin and gold typed by finance
+(migration 0031, stale marked); coin, gold and currency go into a deal by quantity. Open: manual vs external price source. Next (0.6.9):
+car, goods and property in their own units with price-list pricing. Tested only with fakes.
+
 ## State on 2026-12-14 (0.6.7: supplier catalog, decision 0046)
 «کالا و خدمات» renamed «کاتالوگ تأمین‌کنندگان», grouped by top category; new items named from the category table plus a spec; a
 supplier's page lists its catalog with add, take off and put back. Tested only with fakes.

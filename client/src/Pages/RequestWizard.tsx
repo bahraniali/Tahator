@@ -12,6 +12,7 @@ import { get, post } from '../lib/api.ts';
 import { navigate } from '../lib/router.tsx';
 import { Button, Card, cx, Dialog, Empty, ErrorBox, Field, FormError, Input, MoneyInput, PageHeader, Segmented, Select, Skeleton, Stepper, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
 import { CategoryPicker, loadCategories, type CategoryNode } from '../Components/CategoryPicker.tsx';
+import { AttachPicker, uploadAll } from '../Components/Attach.tsx';
 import { PartyPicker } from '../Components/QuickCreate.tsx';
 import { Icon, type IconName } from '../lib/icons.tsx';
 import { useMe } from '../main.tsx';
@@ -53,6 +54,8 @@ export function RequestWizard() {
   const d = f.values;
   const [step, setStep] = useState(0);
   const [stepErr, setStepErr] = useState('');
+  // photos and plans per item, by item key; kept in memory only and sent once the request is saved
+  const [itemFiles, setItemFiles] = useState<Record<string, File[]>>({});
   const tree = useLoad(() => loadCategories(), []);
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify(d)); }, [d]);
   // the wizard's own bar takes the place of the round «+» button
@@ -79,8 +82,10 @@ export function RequestWizard() {
         ? { modes: v.modes, items: v.items.map((i) => ({ categoryId: i.categoryId, title: i.categoryId ? '' : i.name, spec: i.categoryId ? i.spec || null : null, qty: i.qty || null, unit: i.qty ? i.unit || i.units[0] || null : null })) }
         : { categoryId: Number(v.categoryId) || undefined, title: v.title, estValueRials: v.estValueRials ?? undefined, region: v.region || undefined }),
     };
-    await post<{ id: number }>(portal ? 'portal.request' : 'requests.create', {}, body, key);
+    const r = await post<{ id: number; itemIds: number[] }>(portal ? 'portal.request' : 'requests.create', {}, body, key);
+    if (v.direction === 'need') for (const [i, it] of v.items.entries()) { const id = r.itemIds[i]; if (id && itemFiles[it.key]?.length) await uploadAll('need', id, itemFiles[it.key]!, 'photo'); }
     localStorage.removeItem(KEY);
+    setItemFiles({});
     const n = v.direction === 'need' ? v.items.length : 1;
     toast({ tone: 'ok', text: v.direction === 'need' ? `درخواست با ${fa(n)} قلم ثبت شد.` : 'درخواست ثبت شد.' });
     f.setValues(EMPTY);
@@ -109,7 +114,7 @@ export function RequestWizard() {
       {!portal && step === 1 && <PartyStep d={d} set={set} />}
 
       {step === what && d.direction === 'need' && (tree.loading && !tree.data ? <Skeleton /> : tree.error ? <ErrorBox message={tree.error} retry={tree.reload} /> :
-        <ItemsStep tree={(tree.data ?? []).filter((n) => n.active)} items={d.items} onChange={(x) => set('items', x)} />)}
+        <ItemsStep tree={(tree.data ?? []).filter((n) => n.active)} items={d.items} onChange={(x) => set('items', x)} files={itemFiles} onFiles={(k, fl) => setItemFiles((m) => ({ ...m, [k]: fl }))} />)}
 
       {step === what && d.direction !== 'need' && (
         <Section title={d.direction === 'offer' ? 'چه کالا یا خدمتی عرضه می‌شود؟' : 'چه دارایی‌ای عرضه می‌شود؟'}>
@@ -194,7 +199,7 @@ function PartyStep(props: { d: Draft; set: <K extends keyof Draft>(k: K, v: Draf
 }
 
 /** The basket: one card per item, «+ قلم دیگر», and the ready bundles when it is empty. */
-function ItemsStep(props: { tree: CategoryNode[]; items: Item[]; onChange: (x: Item[]) => void }) {
+function ItemsStep(props: { tree: CategoryNode[]; items: Item[]; onChange: (x: Item[]) => void; files: Record<string, File[]>; onFiles: (key: string, f: File[]) => void }) {
   const [adding, setAdding] = useState<Item | null>(null);
   const [bundle, setBundle] = useState<string | null>(null);
   const byId = useMemo(() => new Map(props.tree.flatMap((t) => [t, ...t.children]).map((n) => [n.id, n])), [props.tree]);
@@ -211,6 +216,7 @@ function ItemsStep(props: { tree: CategoryNode[]; items: Item[]; onChange: (x: I
               <button type="button" className="press min-w-0 flex-1 text-start" onClick={() => setAdding(it)}>
                 <span className="block font-black">{it.name}{it.spec ? ` ${it.spec}` : ''}</span>
                 <span className="block text-sm text-muted">{it.qty ? `${faDigits(it.qty)} ${it.unit || it.units[0] || ''}` : 'مقدار را بعداً کارشناس می‌پرسد'}</span>
+                {!!props.files[it.key]?.length && <span className="flex items-center gap-1 text-xs text-brand"><Icon of="attachment" size="badge" />{fa(props.files[it.key]!.length)} پیوست</span>}
               </button>
               <button type="button" className="press grid size-11 place-items-center rounded-ctl text-muted" aria-label={`برداشتن ${it.name}`}
                 onClick={() => props.onChange(props.items.filter((x) => x.key !== it.key))}><Icon of="remove" /></button>
@@ -231,7 +237,7 @@ function ItemsStep(props: { tree: CategoryNode[]; items: Item[]; onChange: (x: I
           })}
         </div>
       </div>
-      {adding && <ItemSheet tree={props.tree} item={adding} onClose={() => setAdding(null)} onSave={(it) => { save(it); setAdding(null); }} />}
+      {adding && <ItemSheet tree={props.tree} item={adding} files={props.files[adding.key] ?? []} onClose={() => setAdding(null)} onSave={(it, fl) => { save(it); props.onFiles(it.key, fl); setAdding(null); }} />}
       {bundle && <BundleSheet tree={props.tree} bundleKey={bundle} have={props.items} onClose={() => setBundle(null)} onAdd={(list) => { props.onChange([...props.items, ...list]); setBundle(null); }} />}
     </Section>
   );
@@ -244,8 +250,9 @@ function findItem(tree: CategoryNode[], name: string): CategoryNode | undefined 
 const itemOf = (n: CategoryNode): Item => ({ key: newKey(), categoryId: n.id, name: n.name, spec: '', qty: '', unit: n.units[0] ?? '', units: n.units });
 
 /** Adding or changing one item: the group as big tiles, then the item, then what exactly and how much. */
-function ItemSheet(props: { tree: CategoryNode[]; item: Item; onClose: () => void; onSave: (it: Item) => void }) {
+function ItemSheet(props: { tree: CategoryNode[]; item: Item; files: File[]; onClose: () => void; onSave: (it: Item, files: File[]) => void }) {
   const [it, setIt] = useState<Item>(props.item);
+  const [files, setFiles] = useState<File[]>(props.files);
   const editing = !!props.item.name;
   const [kind, setKind] = useState<'goods' | 'service'>('goods');
   const [top, setTop] = useState<CategoryNode | null>(null);
@@ -255,7 +262,7 @@ function ItemSheet(props: { tree: CategoryNode[]; item: Item; onClose: () => voi
   const ok = () => {
     if (!it.name.trim() || it.name.trim().length < 2) return setErr('نام کالا یا خدمت را بنویسید.');
     if (it.qty && !(Number(it.qty.replace(/[۰-۹]/g, (x) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(x))).replace(/[٫,]/g, '.')) > 0)) return setErr('مقدار را به عدد بنویسید.');
-    props.onSave({ ...it, name: it.name.trim(), spec: it.spec.trim(), qty: it.qty.trim() });
+    props.onSave({ ...it, name: it.name.trim(), spec: it.spec.trim(), qty: it.qty.trim() }, files);
   };
   return (
     <Dialog open sheet title={editing ? 'ویرایش قلم' : top ? top.name : 'قلم تازه'} onClose={props.onClose}>
@@ -289,6 +296,7 @@ function ItemSheet(props: { tree: CategoryNode[]; item: Item; onClose: () => voi
                 : <div className="w-28 shrink-0"><Input id="rw-unit" value={it.unit} onChange={(v) => setIt({ ...it, unit: v })} placeholder="واحد" /></div>}
             </div>
           </Field>
+          <AttachPicker files={files} onChange={setFiles} label="عکس یا نقشه (اختیاری)" hint="مثلاً نقشهٔ موتورخانه یا عکس نمونه؛ قیمت دقیق‌تر می‌شود." />
           {err && <FormError message={err} />}
           <Button className="w-full" icon={editing ? 'selected' : 'add'} onClick={ok}>{editing ? UI_LABEL.save : 'افزودن به درخواست'}</Button>
         </div>

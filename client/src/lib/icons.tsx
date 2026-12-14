@@ -122,6 +122,7 @@ import IconPackage from '@tabler/icons-react/icons/IconPackage';
 import IconBulldozer from '@tabler/icons-react/icons/IconBulldozer';
 import IconReceipt2 from '@tabler/icons-react/icons/IconReceipt2';
 import IconListDetails from '@tabler/icons-react/icons/IconListDetails';
+import IconPaperclip from '@tabler/icons-react/icons/IconPaperclip';
 
 type TablerIcon = ComponentType<{ size?: number; stroke?: number; className?: string; 'aria-hidden'?: boolean }>;
 
@@ -241,6 +242,7 @@ const ICONS = {
   famEquipment: IconBulldozer,
   famReceivable: IconReceipt2,
   assetTypes: IconListDetails,
+  attachment: IconPaperclip,
   catFacade: IconBuildingCommunity,
 } satisfies Record<string, TablerIcon>;
 

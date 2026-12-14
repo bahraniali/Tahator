@@ -153,13 +153,15 @@ export async function resolveDispute(deps: Deps, actor: Actor, disputeId: number
       await q.updateTable('obligations').set({ obligor_party_id: rp, state: 'open', paused: 0, dispute_id: null, due_day: due })
         .where('deal_id', '=', d.deal_id).where('obligor_party_id', '=', fault).where('state', '<>', 'accepted').execute();
       // the faulting supplier keeps only the share it already earned; the rest goes to the replacement
-      const shares = await q.selectFrom('asset_shares').select(['id', 'asset_id', 'share_bp', 'released_bp'])
+      const shares = await q.selectFrom('asset_shares').select(['id', 'asset_id', 'share_bp', 'quantity_x100', 'released_bp'])
         .where('deal_id', '=', d.deal_id).where('party_id', '=', fault).where('status', 'in', ['provisional', 'blocked']).orderBy('id').execute();
       for (const s of shares) {
         const rest = s.share_bp - s.released_bp;
-        if (s.released_bp > 0) await q.updateTable('asset_shares').set((eb) => ({ share_bp: eb.ref('released_bp'), status: 'provisional' })).where('id', '=', s.id).execute();
+        // a share by quantity (0047) keeps the quantity it earned, rounded down; the replacement gets the rest of the quantity
+        const keptQ = s.quantity_x100 != null ? Math.floor((s.quantity_x100 * s.released_bp) / s.share_bp) : null;
+        if (s.released_bp > 0) await q.updateTable('asset_shares').set((eb) => ({ share_bp: eb.ref('released_bp'), quantity_x100: keptQ, status: 'provisional' })).where('id', '=', s.id).execute();
         else await q.updateTable('asset_shares').set({ status: 'cancelled' }).where('id', '=', s.id).execute();
-        if (rest > 0) await commitShare(deps, { assetId: s.asset_id, partyId: rp, shareBp: rest, dealId: d.deal_id });
+        if (rest > 0) await commitShare(deps, { assetId: s.asset_id, partyId: rp, shareBp: rest, dealId: d.deal_id, quantityX100: s.quantity_x100 != null ? s.quantity_x100 - (keptQ ?? 0) : null });
       }
       // the transfer still owed to the faulting supplier is split: what it already delivered stays its own, the rest goes to the replacement
       const delivered = Number((await q.selectFrom('obligations').select(sql<number>`COALESCE(SUM(value_rials), 0)`.as('v'))

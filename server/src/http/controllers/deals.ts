@@ -39,7 +39,7 @@ on('deals.create', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({
 on('deals.addLeg', { kind: 'staff', perm: 'deals.write' }, async (ctx) => ({
   ids: await addLeg(ctx.deps, ctx.actor, idParam(ctx), {
         fromPartyId: b.num(ctx, 'fromPartyId'), toPartyId: b.num(ctx, 'toPartyId'), kind: b.optStr(ctx, 'kind') as LegKind | undefined, title: b.optStr(ctx, 'title'),
-        offeringId: b.optNum(ctx, 'offeringId'), assetId: b.optNum(ctx, 'assetId'), shareBp: b.optNum(ctx, 'shareBp'), quantity: b.optNum(ctx, 'quantity'), unit: b.optStr(ctx, 'unit'),
+        offeringId: b.optNum(ctx, 'offeringId'), assetId: b.optNum(ctx, 'assetId'), shareBp: b.optNum(ctx, 'shareBp'), assetQuantity: b.optNum(ctx, 'assetQuantity'), quantity: b.optNum(ctx, 'quantity'), unit: b.optStr(ctx, 'unit'),
         areaM2: b.optNum(ctx, 'areaM2'), valueRials: b.optNum(ctx, 'valueRials'), dueDay: b.optStr(ctx, 'dueDay'), condition: b.optStr(ctx, 'condition'),
         currency: b.optStr(ctx, 'currency'), amountMinor: b.optNum(ctx, 'amountMinor'),
       }),
@@ -73,7 +73,7 @@ on('prices.set', { kind: 'staff', perm: 'prices.write' }, async (ctx) => ({
 on('currencies.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listCurrencies(ctx.deps, ctx.actor));
 on('currencies.add', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await addCurrency(ctx.deps, ctx.actor, { code: b.str(ctx, 'code'), name: b.str(ctx, 'name'), symbol: b.optStr(ctx, 'symbol'), decimals: b.optNum(ctx, 'decimals') }); return { ok: true }; });
 on('currencies.active', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await setCurrencyActive(ctx.deps, ctx.actor, ctx.params.code ?? '', b.bool(ctx, 'active')); return { ok: true }; });
-on('currencies.rate', { kind: 'staff', perm: 'prices.write' }, async (ctx) => { await setRate(ctx.deps, ctx.actor, ctx.params.code ?? '', b.num(ctx, 'rateRials'), b.optStr(ctx, 'day')); return { ok: true }; });
+on('currencies.rate', { kind: 'staff', perm: 'prices.write' }, async (ctx) => ({ ok: true, id: await setRate(ctx.deps, ctx.actor, ctx.params.code ?? '', b.num(ctx, 'rateRials'), b.optStr(ctx, 'day')) }));
 on('legs.fxSettle', { kind: 'staff', perm: 'ledger.write' }, async (ctx) => ({ diffRials: await settleFxLeg(ctx.deps, ctx.actor, idParam(ctx), b.optNum(ctx, 'rateRials')) }));
 on('options.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listOptions(ctx.deps, ctx.actor, idParam(ctx)));
 on('options.add', { kind: 'staff', perm: 'catalog.write' }, async (ctx) => ({ id: await addOption(ctx.deps, ctx.actor, idParam(ctx), { groupName: b.str(ctx, 'groupName'), label: b.str(ctx, 'label'), deltaBp: b.optNum(ctx, 'deltaBp') }) }));
