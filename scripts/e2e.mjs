@@ -2,14 +2,16 @@
  * Browser test on a phone-sized screen (390×844) and a desktop: seeds a temporary installation, starts the real server,
  * and walks the main jobs the way people do them, counting taps; saves a screenshot of every page; fails on a console error,
  * a sideways scroll on the phone, a banned word on screen, a serious accessibility finding (axe, WCAG 2.2 AA), or a screenshot that
- * differs from its approved copy in e2e/screens by more than 0.2 % of its pixels (E2E_UPDATE_SCREENS=1 approves the new ones).
+ * differs from its approved copy in e2e/screens by more than 0.2 % of its pixels (E2E_UPDATE_SCREENS=1 approves the new ones; pixels
+ * count only on the same browser build, system and fonts that approved them, see RENDERER.txt).
  * The server, the seed and the browser all run on one fixed day (E2E_NOW), so dates on screen do not change from run to run.
  *
  * Rules: runs on a temporary folder, a free port and its own database whose name ends in «_e2e» (E2E_DB_DATABASE, default tahator_e2e);
  * the server is the same one that runs in production, serving the built client (npm run build first).
  * Never: touches a real installation or a database whose name does not end in «_e2e».
  */
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -46,6 +48,7 @@ let stepName = '';
 const step = (n) => { stepName = n; };
 const problems = [];
 const browser = await chromium.launch();
+const browserVersion = browser.version();
 
 async function session(username, viewport = { width: 390, height: 844 }) {
   const ctx = await browser.newContext({ viewport, locale: 'fa-IR', hasTouch: viewport.width < 600, isMobile: viewport.width < 600, permissions: ['geolocation'], geolocation: { latitude: 35.7, longitude: 51.4 } });
@@ -118,6 +121,15 @@ async function compareShot(name) {
   else if (r.ratio > 0.002) visual.push(`${name}: ${(r.ratio * 100).toFixed(2)} % of the screenshot changed`);
 }
 const visual = [];
+/** Pixels only compare on the machine kind that approved them: browser build, system and installed fonts (e2e/screens/RENDERER.txt). */
+function rendererStamp() {
+  let os = process.platform;
+  try { os = /PRETTY_NAME="?([^"\n]*)/.exec(readFileSync('/etc/os-release', 'utf8'))?.[1] ?? os; } catch { /* not linux */ }
+  let fonts = '';
+  try { fonts = execFileSync('fc-list', [':', 'family'], { encoding: 'utf8' }).split('\n').sort().join('\n'); } catch { /* no fontconfig */ }
+  return `chromium ${browserVersion} · ${os} · fonts ${createHash('sha256').update(fonts).digest('hex').slice(0, 12)}`;
+}
+const stampFile = join(approved, 'RENDERER.txt');
 
 function record(job, taps, note) {
   results.push({ job, taps, note });
@@ -609,7 +621,12 @@ try {
   server.kill('SIGTERM');
 }
 
-problems.push(...a11y, ...visual);
+const stamp = rendererStamp();
+if (process.env.E2E_UPDATE_SCREENS === '1') writeFileSync(stampFile, `${stamp}\n`);
+const approvedOn = existsSync(stampFile) ? readFileSync(stampFile, 'utf8').trim() : '';
+if (approvedOn === stamp) problems.push(...visual);
+else if (visual.length) console.log(`screenshots were approved on «${approvedOn || 'unknown'}», this is «${stamp}»: ${visual.length} pixel differences listed in test-results/e2e-report.json, not counted`);
+problems.push(...a11y);
 writeFileSync(join(root, 'test-results/e2e-report.json'), JSON.stringify({ taps: results, problems, a11y, visual }, null, 2));
 for (const r of results) console.log(`${String(r.taps).padStart(2)} لمس — ${r.job} (${r.note})`);
 if (problems.length) {
