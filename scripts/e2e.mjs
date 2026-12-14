@@ -517,6 +517,27 @@ try {
   await check(a.page, '29-category-picker');
   await a.page.locator('dialog[open]').getByRole('option', { name: 'میلگرد', exact: true }).click();
   await a.page.locator('[data-picker="category"]:visible', { hasText: 'آهن‌آلات › میلگرد' }).waitFor();
+  // 0.6.7: the supplier's own catalog on its page: add an item named from the category table, take it off and undo
+  await a.page.keyboard.press('Escape');
+  await a.page.goto(`${base}/parties`);
+  await a.page.getByText('تأسیسات پارس').locator('visible=true').first().click();
+  await a.page.waitForURL(/\/parties\/\d+/);
+  const sc = a.page.locator('section', { has: a.page.getByRole('heading', { name: 'کاتالوگ', exact: true }) });
+  await sc.getByRole('button', { name: 'قلم تازه' }).click();
+  const od = a.page.getByRole('dialog', { name: 'قلم تازهٔ کاتالوگ' });
+  await od.locator('[data-picker="category"]').click();
+  await a.page.locator('dialog[open]').getByRole('option', { name: /آهن‌آلات/ }).click();
+  await a.page.locator('dialog[open]').getByRole('option', { name: 'میلگرد', exact: true }).click();
+  await od.getByLabel('مشخصات (اختیاری)').fill('سایز ۱۴');
+  await od.getByRole('button', { name: 'ثبت' }).click();
+  await od.waitFor({ state: 'hidden' });
+  await sc.getByText('میلگرد، سایز ۱۴').waitFor();
+  await check(a.page, '18b-supplier-catalog');
+  await sc.locator('li', { hasText: 'میلگرد، سایز ۱۴' }).getByRole('button', { name: 'برداشتن از کاتالوگ' }).click();
+  const toastMsg = a.page.getByText('«میلگرد، سایز ۱۴» از کاتالوگ برداشته شد.');
+  await toastMsg.waitFor();
+  await toastMsg.locator('..').getByRole('button', { name: 'برگرداندن' }).click();
+  await sc.locator('li', { hasText: 'میلگرد، سایز ۱۴' }).getByRole('button', { name: 'برداشتن از کاتالوگ' }).waitFor();
   // manual dispute from a phone call: «+ جدید» → «اختلاف» → case → obligation → against → channel and text → its own page
   await a.page.goto(`${base}/`);
   await a.page.getByRole('button', { name: 'جدید' }).first().click();

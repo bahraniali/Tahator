@@ -18,12 +18,16 @@
 - `client/src/Components/OfferDialog.tsx` — The offer form — exports: OfferDialog
 - `client/src/Components/OfferingOptions.tsx` — Options of a catalog item (رنگ، ابعاد، برند…) — exports: OfferingOptions, OptionsFold
   - calls: options.active, options.add, options.list
+- `client/src/Components/Offerings.tsx` — The supplier catalog's shared parts (decision 0046) — exports: Offering, groupOfferings, OfferingCard, NewOffering
+  - calls: offerings.create
 - `client/src/Components/PartyScope.tsx` — A supplier's activity scope on its page (decision 0039) — exports: Scope, ScopeCard, DeletedLine, DeletedHistory
   - calls: parties.scope
 - `client/src/Components/QuickCreate.tsx` — Make a party or a project without leaving the form you are in — exports: PartyOpt, NewParty, NewProject, PartyPicker, ProjectPicker
   - calls: parties.create, parties.list, parties.scope, projects.create, projects.list
 - `client/src/Components/Shell.tsx` — The frame around every page — exports: Item, settingsItems, Brand, BrandMark, Shell
   - calls: auth.logout, nav.counts
+- `client/src/Components/SupplierCatalog.tsx` — A supplier's catalog on its own page (decision 0046) — exports: SupplierCatalog
+  - calls: offerings.active
 - `client/src/Components/SupplierSuggest.tsx` — The few suppliers that fit a need (at most three, from the server's suggestSuppliers) as tappable cards with why they fit, and every other supplier through search or «+ طرف تازه» (owner, 0.6.1 feedback; decision 0039) — exports: SupplierFit, SupplierChooser
   - calls: parties.list
 - `client/src/Components/Todos.tsx` — Free tasks on a phone — exports: Todo, TodoList, TodoForm
@@ -37,8 +41,7 @@
 - `client/src/Pages/AssetTypes.tsx` — Settings → «انواع دارایی» — exports: AssetTypes
 - `client/src/Pages/Bale.tsx` — Settings → «اتصال بله» — exports: Bale
   - calls: bale.start, bale.status, bale.unlink
-- `client/src/Pages/Catalog.tsx` — What suppliers offer — exports: Catalog
-  - calls: offerings.create
+- `client/src/Pages/Catalog.tsx` — «کاتالوگ تأمین‌کنندگان» — exports: Catalog
 - `client/src/Pages/Categories.tsx` — Settings → «دسته‌بندی‌ها» — exports: Categories
   - calls: categories.active, categories.add, categories.units
 - `client/src/Pages/ContractLibrary.tsx` — Settings → «قراردادها» — exports: ContractLibrary

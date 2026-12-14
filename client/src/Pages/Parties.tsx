@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { get, post } from '../lib/api.ts';
 import { MandateCard } from '../Components/Mandate.tsx';
+import { SupplierCatalog } from '../Components/SupplierCatalog.tsx';
 import { DeletedHistory, ScopeCard, type DeletedLine, type Scope } from '../Components/PartyScope.tsx';
 import { Link, navigate, useQuery } from '../lib/router.tsx';
 import { Badge, Button, Card, DataList, Dialog, Empty, ErrorBox, Field, FormError, Input, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
@@ -139,6 +140,7 @@ export function PartyShow(props: { id: number }) {
       {p.roles.includes('builder') && <MandateCard partyId={p.id} side="builder" />}
       {!p.roles.includes('builder') && (p.roles.includes('supplier') || p.roles.includes('service_provider')) && <MandateCard partyId={p.id} side="supplier" />}
       {(p.roles.includes('supplier') || p.roles.includes('service_provider')) && <ScopeCard partyId={p.id} scope={p.scope} canEdit={can(me, 'parties.write')} onDone={q.reload} />}
+      {(p.roles.includes('supplier') || p.roles.includes('service_provider')) && <SupplierCatalog partyId={p.id} />}
       {p.roles.includes('builder') && <Link to={`/needs?builderPartyId=${p.id}`} className="flex min-h-11 items-center text-sm text-brand">نیازهای این سازنده</Link>}
       <Card title={NAV_LABEL.cases}>
         {p.cases.length === 0 ? <p className="text-sm text-muted">توافقی نیست</p> : (

@@ -1,5 +1,7 @@
 /**
  * Supplier catalog: goods, services, and packages that combine both (for example HVAC = equipment + installation + commissioning).
+ * An item's name comes from the category table in Settings (decision 0046): the item («میلگرد») and, if given, its spec («سایز ۱۴»);
+ * an item is taken off a supplier's catalog (and put back) instead of being deleted, and both show on the supplier's page.
  *
  * Rules: a package keeps goods and service lines separate, each with its own price, because tax and evidence differ;
  * the package price is the sum of its lines.
@@ -7,7 +9,8 @@
  */
 import type { Actor, Deps } from '../context.ts';
 import { audit, nowIso, requirePerm } from '../context.ts';
-import { ensure } from '../../lib/errors.ts';
+import { ensure, NotFound } from '../../lib/errors.ts';
+import { sql } from 'kysely';
 import { assertParty } from '../parties/parties.ts';
 import { isValidRials } from '../../../../shared/money.ts';
 import { mapAsync } from '../../lib/async.ts';
@@ -17,11 +20,13 @@ import { resolveCategory } from './categories.ts';
 export interface OfferingLineInput { lineKind: 'goods' | 'service'; title: string; priceRials: number }
 
 /** Adds an offering; for a package, the lines are required and the prices are summed. */
-export async function createOffering(deps: Deps, actor: Actor, input: { supplierPartyId: number; categoryId?: number | null; category?: string; title: string; kind: 'goods' | 'service' | 'package'; unit?: string; cashPriceRials?: number; barterPriceRials?: number; monthlyCapacity?: number; region?: string; lines?: OfferingLineInput[] }): Promise<number> {
+export async function createOffering(deps: Deps, actor: Actor, input: { supplierPartyId: number; categoryId?: number | null; category?: string; title?: string; spec?: string; kind: 'goods' | 'service' | 'package'; unit?: string; cashPriceRials?: number; barterPriceRials?: number; monthlyCapacity?: number; region?: string; lines?: OfferingLineInput[] }): Promise<number> {
   requirePerm(actor, 'catalog.write');
   await assertParty(deps, input.supplierPartyId, 'supplierPartyId');
-  ensure(input.title.trim().length >= 2, 'عنوان را بنویسید.', 'title');
   const cat = await resolveCategory(deps, input);
+  const spec = input.spec?.trim().slice(0, 120);
+  const title = input.title?.trim() || (spec ? `${cat.name}، ${spec}` : cat.name);
+  ensure(title.length >= 2, 'عنوان را بنویسید.', 'title');
   ensure(['goods', 'service', 'package'].includes(input.kind), 'نوع را انتخاب کنید.', 'kind');
   const lines = input.lines ?? [];
   if (input.kind === 'package') {
@@ -35,7 +40,7 @@ export async function createOffering(deps: Deps, actor: Actor, input: { supplier
   if (barter != null) ensure(isValidRials(barter), 'قیمت تهاتری درست نیست.', 'barterPriceRials');
   return deps.db.tx(async () => {
     const id = idOf(await deps.db.q.insertInto('offerings').values({
-      supplier_party_id: input.supplierPartyId, category: cat.name, category_id: cat.id, title: input.title.trim(), kind: input.kind, unit: input.unit ?? null,
+      supplier_party_id: input.supplierPartyId, category: cat.name, category_id: cat.id, title, kind: input.kind, unit: input.unit ?? null,
       cash_price_rials: cash, barter_price_rials: barter, monthly_capacity: input.monthlyCapacity ?? null, region: input.region ?? null, created_at: nowIso(deps),
     }).executeTakeFirstOrThrow());
     if (lines.length) await deps.db.q.insertInto('offering_lines').values(lines.map((l) => ({ offering_id: id, line_kind: l.lineKind, title: l.title.trim(), price_rials: l.priceRials }))).execute();
@@ -44,17 +49,28 @@ export async function createOffering(deps: Deps, actor: Actor, input: { supplier
   });
 }
 
-/** Lists active offerings with supplier name and lines. */
-export async function listOfferings(deps: Deps, actor: Actor, filter: { category?: string; supplierPartyId?: number } = {}) {
+/** Lists offerings with supplier name, the group they belong to (the top category) and lines; taken-off ones only when asked (supplier page). */
+export async function listOfferings(deps: Deps, actor: Actor, filter: { category?: string; supplierPartyId?: number; includeInactive?: boolean } = {}) {
   requirePerm(actor, 'cases.read');
   let q = deps.db.q.selectFrom('offerings as o').innerJoin('parties as s', 's.id', 'o.supplier_party_id')
+    .leftJoin('categories as c', 'c.id', 'o.category_id').leftJoin('categories as g', 'g.id', 'c.parent_id')
     .select(['o.id', 'o.supplier_party_id as supplierPartyId', 's.name as supplierName', 'o.category', 'o.category_id as categoryId', 'o.title', 'o.kind', 'o.unit',
-      'o.cash_price_rials as cashPriceRials', 'o.barter_price_rials as barterPriceRials', 'o.monthly_capacity as monthlyCapacity', 'o.region'])
-    .where('o.active', '=', 1);
+      'o.cash_price_rials as cashPriceRials', 'o.barter_price_rials as barterPriceRials', 'o.monthly_capacity as monthlyCapacity', 'o.region', 'o.active',
+      sql<string>`COALESCE(g.name, c.name, o.category)`.as('groupName'), sql<number>`COALESCE(g.sort, c.sort, 999)`.as('groupSort')]);
+  if (!filter.includeInactive) q = q.where('o.active', '=', 1);
   if (filter.category) q = q.where('o.category', '=', filter.category);
   if (filter.supplierPartyId) q = q.where('o.supplier_party_id', '=', filter.supplierPartyId);
-  const rows = await q.orderBy('o.category').orderBy('o.title').execute();
-  return mapAsync(rows, async (r) => ({ ...r, lines: await offeringLines(deps, r.id) }));
+  const rows = await q.orderBy(sql`COALESCE(g.sort, c.sort, 999)`).orderBy('o.category').orderBy('o.title').execute();
+  return mapAsync(rows, async ({ groupSort: _s, ...r }) => ({ ...r, active: !!r.active, lines: await offeringLines(deps, r.id) }));
+}
+
+/** Takes an item off a supplier's catalog, or puts it back; old deals and prices keep pointing at it. */
+export async function setOfferingActive(deps: Deps, actor: Actor, id: number, active: boolean): Promise<void> {
+  requirePerm(actor, 'catalog.write');
+  const o = await deps.db.q.selectFrom('offerings').select(['id', 'supplier_party_id']).where('id', '=', id).executeTakeFirst();
+  if (!o) throw new NotFound('این قلم پیدا نشد.');
+  await deps.db.q.updateTable('offerings').set({ active: active ? 1 : 0 }).where('id', '=', id).execute();
+  await audit(deps, actor, active ? 'offering.restore' : 'offering.remove', 'offering', id, { partyId: o.supplier_party_id });
 }
 
 /** The goods and service lines of one offering. */

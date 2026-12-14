@@ -28,7 +28,12 @@ page('page.agreements', staff, 'Agreements', async (ctx) => ({ status: ctx.query
 page('page.case', staff, 'AgreementShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('agreements.show', ctx) }));
 page('page.requests', staff, 'Requests', async (ctx) => ({ status: ctx.query.get('status') ?? 'new', data: await callRoute('requests.list', ctx) }));
 page('page.parties', staff, 'Parties', async (ctx) => ({ role: ctx.query.get('role') ?? '', q: ctx.query.get('q') ?? '', data: await callRoute('parties.list', ctx) }));
-page('page.party', staff, 'PartyShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('parties.show', ctx) }));
+page('page.party', staff, 'PartyShow', async (ctx) => {
+  const data = await callRoute<{ roles: string[] }>('parties.show', ctx);
+  const supplies = data.roles.some((r) => r === 'supplier' || r === 'service_provider');
+  if (supplies) { ctx.query.set('supplierPartyId', String(id(ctx.params))); ctx.query.set('all', '1'); }
+  return { id: id(ctx.params), data, offerings: supplies ? await callRoute('offerings.list', ctx) : null };
+});
 page('page.projects', staff, 'Projects', async (ctx) => ({ projects: await callRoute('projects.list', ctx), assets: await callRoute('assets.list', ctx) }));
 page('page.project', staff, 'ProjectShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('projects.show', ctx) }));
 page('page.projectWizard', staff, 'ProjectWizard', async () => ({}));

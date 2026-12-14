@@ -96,6 +96,7 @@ export const API = {
   'categories.units': ['POST', '/api/categories/:id/units'],
   'offerings.list': ['GET', '/api/offerings'],
   'offerings.create': ['POST', '/api/offerings'],
+  'offerings.active': ['POST', '/api/offerings/:id/active'],
   'requests.list': ['GET', '/api/requests'],
   'requests.create': ['POST', '/api/requests'],
   'requests.matches': ['GET', '/api/requests/:id/matches'],
