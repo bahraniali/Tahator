@@ -31,6 +31,7 @@
 - `server/migrations/0027_terms_by_pricing_expert.sql` — The amount and terms of an agreement are approved by the pricing expert («کارشناس قیمت‌گذاری»), the case expert or an admin (decision 0041):
 - `server/migrations/0028_unit_extras_amenities.sql` — A unit's parking spaces and storerooms with the price of one of each; the unit's base value includes them.
 - `server/migrations/0029_requests_hold_needs.sql` — One entry for everything incoming (owner 2026-12-14): a request is the envelope (who, which project, how paid, how urgent, from where)
+- `server/migrations/0030_asset_types.sql` — Asset types (owner 2026-12-14, decision 0044): not every asset is a unit of a project, and not every asset has an area. Each type has a
 
 ## Scripts
 
@@ -92,3 +93,5 @@
 - `docs/decisions/0041-simple-deal-step-expert-drives-all.md` — 0041 A simple «معامله» step; no risk committee; the case expert moves every step
 - `docs/decisions/0042-kashi-lessons-and-project-wizard.md` — 0042 Lessons from the Kashi design system; parking, storerooms, shared spaces and floors to scale in «پروژه تازه»
 - `docs/decisions/0043-one-request-many-needs-and-request-wizard.md` — 0043 One «درخواست‌ها» for everything incoming; a need is one item of a request; the request wizard
+- `docs/decisions/0044-asset-types.md` — 0044 Asset types: not every asset is a project unit, and not every asset has an area
+- `docs/decisions/0045-dashboard-before-the-first-agreement.md` — 0045 The dashboard shows the work before an agreement

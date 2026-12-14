@@ -1,6 +1,7 @@
 /**
- * The owner's one-screen summary: active cases by stage, obligation health, disputes by step, money in play,
- * the platform's exposure and the liquidity queue — all computed now from records.
+ * The owner's one-screen summary: the work before an agreement (requests, needs by step, stuck needs), active cases by stage,
+ * obligation health, disputes by step, money in play, the platform's exposure and the liquidity queue — all computed now from records.
+ * Before the first agreement the pre-agreement card leads and zero tiles are hidden; with nothing at all, a three-step start guide shows.
  *
  * Rules: numbers only from the server; a «تهاتر | خرید نقدی» switch picks the big number and the stage list; the ring is obligations done;
  *        the bento row is what needs action (late work, disputes, our risk, cash-out requests);
@@ -30,6 +31,12 @@ interface Summary {
   platform: { openPositions: number; exposureRials: number; poolCashRials: number };
   liquidityQueue: { count: number; expectedRials: number };
   lateTodos?: { count: number; people: { name: string; n: number }[] };
+  before: {
+    newRequests: { n: number; oldestDays: number };
+    funnel: { pricing: number; builder: number; ready: number };
+    openNeeds: number;
+    stuck: { id: number; title: string; stepLabel: string; ownerName: string | null; builderName: string; days: number }[];
+  };
 }
 const n = (x: number) => x.toLocaleString('fa-IR');
 
@@ -68,6 +75,71 @@ function HeroMoney(props: { rials: number }) {
   );
 }
 
+/** The work before an agreement, as a funnel from a new request to an agreement, and the needs that have not moved for a week. */
+function BeforeAgreement(props: { b: Summary['before']; inAgreement: number }) {
+  const b = props.b;
+  const rows = [
+    { key: 'requests', label: 'درخواست تازه، منتظر بررسی', n: b.newRequests.n, to: '/requests', sub: b.newRequests.n && b.newRequests.oldestDays ? `قدیمی‌ترین ${n(b.newRequests.oldestDays)} روز` : '' },
+    { key: 'pricing', label: 'در قیمت‌گیری', n: b.funnel.pricing, to: '/needs', sub: '' },
+    { key: 'builder', label: 'نزد سازنده', n: b.funnel.builder, to: '/needs', sub: '' },
+    { key: 'ready', label: 'آمادهٔ توافق', n: b.funnel.ready, to: '/needs', sub: '' },
+    { key: 'agreements', label: 'در توافق', n: props.inAgreement, to: '/agreements', sub: '' },
+  ];
+  const max = Math.max(1, ...rows.map((r) => r.n));
+  return (
+    <Card title="پیش از توافق">
+      <ul className="space-y-1">
+        {rows.map((r) => (
+          <li key={r.key}>
+            <Link to={r.to} className="press block min-h-11 rounded-ctl py-1 text-sm">
+              <span className="flex justify-between gap-2"><span>{r.label}{r.sub && <span className="ms-2 text-xs text-muted">{r.sub}</span>}</span><span className="num-tab font-bold">{n(r.n)}</span></span>
+              <span className="mt-1 block h-1.5 rounded-full bg-sunken"><span className="block h-1.5 rounded-full bg-brand" style={{ width: `${(r.n / max) * 100}%` }} /></span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {b.stuck.length > 0 && (
+        <div className="mt-3 border-t border-line pt-3">
+          <p className="mb-1 flex items-center gap-1 text-sm font-semibold text-warn"><Icon of="waiting" />یک هفته بی‌حرکت</p>
+          <ul className="space-y-1">
+            {b.stuck.map((x) => (
+              <li key={x.id}>
+                <Link to={`/needs/${x.id}`} className="press flex min-h-11 items-center justify-between gap-2 rounded-ctl text-sm">
+                  <span className="min-w-0"><span className="block truncate font-medium">{x.title}</span><span className="block truncate text-xs text-muted">{x.stepLabel} · {x.ownerName ?? 'بی‌مسئول'}</span></span>
+                  <span className="num-tab shrink-0 text-xs font-bold text-warn">{n(x.days)} روز</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** With nothing recorded yet: the three steps to the first agreement, each a link to where it is done. */
+function FirstSteps() {
+  const steps = [
+    { to: '/parties', title: 'طرف‌ها را ثبت کنید', text: 'سازنده‌ها و تأمین‌کننده‌ها' },
+    { to: '/requests/new', title: 'درخواست ثبت کنید', text: 'نیاز سازنده به کالا یا خدمت' },
+    { to: '/needs', title: 'قیمت بگیرید و توافق بسازید', text: 'پیشنهادها را برای سازنده بفرستید' },
+  ];
+  return (
+    <Card title="شروع کار">
+      <ol className="space-y-2">
+        {steps.map((x, i) => (
+          <li key={x.to}>
+            <Link to={x.to} className="press flex min-h-14 items-center gap-3 rounded-card border border-line p-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-soft font-bold text-brand">{n(i + 1)}</span>
+              <span><span className="block font-semibold">{x.title}</span><span className="block text-xs text-muted">{x.text}</span></span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
 export function Reports() {
   const q = usePageData<Summary>();
   const [kind, setKind] = useState<'barter' | 'purchase'>('barter');
@@ -86,6 +158,16 @@ export function Reports() {
     { key: 'late' as const, n: o.red, bar: 'bg-bad' },
   ];
   const isBarter = kind === 'barter';
+  const inAgreement = s.casesByStage.reduce((a, x) => a + x.n, 0);
+  const started = inAgreement > 0 || o.total > 0 || s.activeDealValueRials > 0 || s.purchases.count > 0;
+  const before = s.before;
+  const empty = !started && !before.newRequests.n && !before.openNeeds;
+  const tiles = [
+    { show: o.red + o.yellow > 0, el: <StatCard key="late" icon="late" tone={o.red ? 'bad' : 'ok'} label={STATUS_LABEL.late} value={n(o.red)} sub={`${n(o.yellow)} ${STATUS_LABEL.nearDue}`} /> },
+    { show: openDisputes > 0, el: <StatCard key="disputes" icon="disputes" tone={openDisputes ? 'warn' : 'ok'} label={NAV_LABEL.disputes} value={n(openDisputes)} to="/disputes" /> },
+    { show: s.platform.exposureRials > 0 || s.platform.poolCashRials > 0, el: <StatCard key="risk" icon="investors" label="ریسک ما" small value={<ShortMoney rials={s.platform.exposureRials} />} sub={<>نقد صندوق <ShortMoney rials={s.platform.poolCashRials} /></>} to="/investors" /> },
+    { show: s.liquidityQueue.count > 0, el: <StatCard key="liquidity" icon="liquidity" label={NAV_LABEL.liquidity} value={n(s.liquidityQueue.count)} sub={<ShortMoney rials={s.liquidityQueue.expectedRials} />} to="/liquidity" /> },
+  ].filter((t) => started || t.show);
   return (
     <div className="stagger space-y-3">
       <header className="pop flex items-center justify-between">
@@ -93,6 +175,10 @@ export function Reports() {
         <span className="flex items-center gap-2 text-xs text-muted"><span className="live-dot size-2 rounded-full bg-ok" aria-hidden="true" />{showDay(s.today)}</span>
       </header>
 
+      {empty && <FirstSteps />}
+      {!started && !empty && <BeforeAgreement b={before} inAgreement={inAgreement} />}
+
+      {started && <>
       <Segmented label="نوع پرونده" active={kind} onChange={(k) => setKind(k as 'barter' | 'purchase')}
         options={[{ key: 'barter', label: BOARD_KIND_LABEL.barter! }, { key: 'purchase', label: BOARD_KIND_LABEL.purchase! }]} />
 
@@ -104,12 +190,10 @@ export function Reports() {
         <Ring done={o.accepted} total={o.total} label={STATUS_LABEL.done} />
       </Link>
 
-      <div className="stagger grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard icon="late" tone={o.red ? 'bad' : 'ok'} label={STATUS_LABEL.late} value={n(o.red)} sub={`${n(o.yellow)} ${STATUS_LABEL.nearDue}`} />
-        <StatCard icon="disputes" tone={openDisputes ? 'warn' : 'ok'} label={NAV_LABEL.disputes} value={n(openDisputes)} to="/disputes" />
-        <StatCard icon="investors" label="ریسک ما" small value={<ShortMoney rials={s.platform.exposureRials} />} sub={<>نقد صندوق <ShortMoney rials={s.platform.poolCashRials} /></>} to="/investors" />
-        <StatCard icon="liquidity" label={NAV_LABEL.liquidity} value={n(s.liquidityQueue.count)} sub={<ShortMoney rials={s.liquidityQueue.expectedRials} />} to="/liquidity" />
-      </div>
+      </>}
+
+      {tiles.length > 0 && <div className="stagger grid grid-cols-2 gap-3 md:grid-cols-4">{tiles.map((t) => t.el)}</div>}
+      {started && <BeforeAgreement b={before} inAgreement={inAgreement} />}
 
       {!!s.lateTodos?.count && (
         <Card title="کارهای عقب‌افتاده">
@@ -119,7 +203,7 @@ export function Reports() {
         </Card>
       )}
 
-      <Card title="تعهدها">
+      {started && <Card title="تعهدها">
         {o.total === 0 ? <Empty icon="open" title="هنوز تعهدی نیست" /> : (
           <>
             <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-sunken" role="img" aria-label={parts.map((p) => `${STATUS_LABEL[p.key]} ${n(p.n)}`).join('، ')}>
@@ -132,9 +216,9 @@ export function Reports() {
             </ul>
           </>
         )}
-      </Card>
+      </Card>}
 
-      <Card title={isBarter ? 'توافق‌های تهاتری' : 'خریدهای نقدی'}><StageList rows={isBarter ? barter : purchase} to="/agreements" /></Card>
+      {started && <Card title={isBarter ? 'توافق‌های تهاتری' : 'خریدهای نقدی'}><StageList rows={isBarter ? barter : purchase} to="/agreements" /></Card>}
       {openDisputes > 0 && (
         <Card title={NAV_LABEL.disputes}>
           <Link to="/disputes" className="block space-y-1 text-sm">

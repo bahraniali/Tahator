@@ -1,10 +1,12 @@
 /**
- * The owner's summary: where cases stand, obligation health, disputes by step, money exposure and the liquidity queue.
+ * The owner's summary: what is moving before an agreement (requests waiting, needs by step, work stuck for a week), where cases stand,
+ * obligation health, disputes by step, money exposure and the liquidity queue.
  *
  * Rules: every number is computed from records at the moment of the request; nothing is estimated or typed by hand.
  * Never: shows a sealed value; mixes in a cancelled deal's numbers.
  */
-import { requirePerm, today, type Actor, type Deps } from '../context.ts';
+import { can, nowIso, requirePerm, today, type Actor, type Deps } from '../context.ts';
+import { listNeeds, type NeedStep } from '../work/needs.ts';
 import { health, type ObligationRow } from '../execution/obligations.ts';
 import { STEP_NAME } from '../disputes/disputes.ts';
 import { poolCash } from '../liquidity/capital.ts';
@@ -39,6 +41,7 @@ export async function summary(deps: Deps, actor: Actor) {
     .select([total('l.value_rials'), n]).where('d.kind', '=', 'purchase').where('d.status', '<>', 'cancelled').executeTakeFirstOrThrow();
   return {
     today: t,
+    before: await beforeAgreement(deps, actor),
     casesByStage: byStage,
     casesClosed: closed,
     obligations: h,
@@ -49,4 +52,27 @@ export async function summary(deps: Deps, actor: Actor) {
     liquidityQueue: { count: Number(liquidity.n), expectedRials: Number(liquidity.v) },
     lateTodos: await lateTodos(deps),
   };
+}
+
+/** A need that has not moved for this many days counts as stuck. */
+export const STUCK_DAYS = 7;
+
+/** Where needs stand in the funnel, grouped as the dashboard shows them. */
+const FUNNEL: Record<string, NeedStep[]> = { pricing: ['ask', 'waiting_offers', 'declined'], builder: ['send', 'waiting_builder'], ready: ['agree'] };
+
+/**
+ * The work before an agreement (decision 0045): requests waiting for review, open needs by where they stand, and needs that have not
+ * moved for a week with whose they are. Without permission to see needs, only the request count is given.
+ */
+async function beforeAgreement(deps: Deps, actor: Actor) {
+  const r = await deps.db.q.selectFrom('requests').select([sql<number>`COUNT(*)`.as('n'), sql<string | null>`MIN(created_at)`.as('oldest')]).where('status', '=', 'new').executeTakeFirstOrThrow();
+  const now = Date.parse(nowIso(deps));
+  const days = (iso: string | null) => (iso ? Math.max(0, Math.floor((now - Date.parse(iso)) / 86_400_000)) : 0);
+  const newRequests = { n: Number(r.n), oldestDays: days(r.oldest) };
+  if (!can(actor, 'cases.read')) return { newRequests, funnel: { pricing: 0, builder: 0, ready: 0 }, openNeeds: 0, stuck: [] };
+  const needs = (await listNeeds(deps, actor)).filter((x) => x.step !== 'in_agreement');
+  const funnel = Object.fromEntries(Object.entries(FUNNEL).map(([k, steps]) => [k, needs.filter((x) => steps.includes(x.step)).length])) as Record<keyof typeof FUNNEL, number>;
+  const stuck = needs.map((x) => ({ id: x.id, title: x.title, stepLabel: x.stepLabel, ownerName: x.ownerName, builderName: x.builderName, days: days(x.updatedAt) }))
+    .filter((x) => x.days >= STUCK_DAYS).sort((a, b) => b.days - a.days).slice(0, 5);
+  return { newRequests, funnel, openNeeds: needs.length, stuck };
 }

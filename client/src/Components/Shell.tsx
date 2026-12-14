@@ -67,6 +67,7 @@ export function settingsItems(me: Me): Item[] {
     { key: 'prices', to: '/settings/prices', group: 'money', perm: 'prices.write' },
     { key: 'currencies', icon: 'prices', to: '/settings/currencies', group: 'money', perm: 'prices.write' },
     { key: 'categories', icon: 'category', to: '/settings/categories', group: 'admin', perm: 'settings.write' },
+    { key: 'assetTypes', to: '/settings/asset-types', group: 'admin', perm: 'settings.write' },
     { key: 'contracts', to: '/settings/contracts', group: 'admin', perm: 'contracts.write' },
     { key: 'users', to: '/users', group: 'admin', perm: 'users.manage' },
     { key: 'roles', to: '/settings/roles', group: 'admin', perm: 'users.manage' },

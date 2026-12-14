@@ -242,6 +242,7 @@
 - `server/src/domain/parties/parties.ts` ← core.ts
 - `server/src/domain/parties/scope.ts` ← core.ts
 - `server/src/domain/portal/portal.ts` ← portal.ts
+- `server/src/domain/projects/assetTypes.ts` ← core.ts
 - `server/src/domain/projects/projects.ts` ← core.ts
 - `server/src/domain/qualification/qualification.ts` ← core.ts, deals.ts
 - `server/src/domain/register.ts` ← index.ts

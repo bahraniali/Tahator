@@ -81,8 +81,8 @@ export const LINE_KIND_LABEL: Record<string, string> = { goods: 'کالا', serv
 /** Menu labels (one or two words; the icon for each is the same key in client/src/lib/icons.tsx). */
 export const NAV_LABEL = {
   today: 'کارهای من', dashboard: 'داشبورد', needs: 'درخواست‌ها', cases: 'توافق‌ها', requests: 'درخواست‌ها', parties: 'طرف‌ها', review: 'تأیید مدرک',
-  projects: 'پروژه‌ها', catalog: 'کالا و خدمات', disputes: 'اختلاف‌ها', liquidity: 'نقدشوندگی', investors: 'سرمایه‌گذاری',
-  users: 'کاربران', settings: 'تنظیمات', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', contracts: 'قراردادها', prices: 'فهرست قیمت', currencies: 'واحدهای پول', notifications: 'اعلان‌ها', bale: 'اتصال بله', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'توافق‌های من',
+  projects: 'پروژه‌ها و دارایی‌ها', catalog: 'کالا و خدمات', disputes: 'اختلاف‌ها', liquidity: 'نقدشوندگی', investors: 'سرمایه‌گذاری',
+  users: 'کاربران', settings: 'تنظیمات', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', assetTypes: 'انواع دارایی', contracts: 'قراردادها', prices: 'فهرست قیمت', currencies: 'واحدهای پول', notifications: 'اعلان‌ها', bale: 'اتصال بله', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'توافق‌های من',
 } as const;
 export const NAV_GROUP_LABEL = { daily: 'کار روزانه', people: 'طرف‌ها و دارایی‌ها', money: 'پول', admin: 'تنظیمات' } as const;
 /** What each permission lets a person do, in a few words; grouped for the roles page. */
@@ -140,4 +140,19 @@ export const CASE_DOCUMENTS: Record<string, { kind: 'deed' | 'permit' | 'id_card
     { kind: 'id_card', label: 'کارت ملی مدیر سازنده', owner: 'builder' },
   ],
   purchase: [{ kind: 'id_card', label: 'کارت ملی درخواست‌دهنده', owner: 'builder' }],
+};
+
+/** Families of asset types (decision 0044). */
+export const ASSET_FAMILY_LABEL: Record<string, string> = {
+  real_estate: 'ملک', share: 'سهم مشارکت', vehicle: 'خودرو', precious_metal: 'طلا و سکه', currency: 'ارز', commodity: 'کالا', equipment: 'ماشین‌آلات', receivable: 'چک و طلب',
+};
+
+/** What kind of answer an attribute of an asset type takes. */
+export const ATTR_KIND_LABEL: Record<string, string> = {
+  text: 'متن', int: 'عدد صحیح', decimal: 'عدد اعشاری', rials: 'مبلغ', date: 'تاریخ', bool: 'بله یا نه', choice: 'یکی از گزینه‌ها',
+};
+
+/** How an asset of a type is valued. */
+export const ASSET_VALUATION_LABEL: Record<string, string> = {
+  appraisal: 'کارشناسی', unit_price: 'قیمت روز هر واحد', fx_rate: 'نرخ ارز', face_value: 'مبلغ اسمی',
 };
