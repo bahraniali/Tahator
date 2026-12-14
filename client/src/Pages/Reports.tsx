@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { Card, Empty, ErrorBox, Ring, Segmented, Skeleton, StatCard, StatusPill } from '../Components/ui.tsx';
 import { useCountUp } from '../lib/motion.ts';
 import { compactParts, compactToman, formatToman } from '../../../shared/money.ts';
-import { BOARD_KIND_LABEL, CASE_STATUS_LABEL, NAV_LABEL, STATUS_LABEL } from '../../../shared/glossary.ts';
+import { AGREEMENT_STAGE_LABEL, BOARD_KIND_LABEL, CASE_STATUS_LABEL, NAV_LABEL, STATUS_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
 import { usePageData } from '../lib/page.ts';
 import { href } from '../lib/api.ts';
@@ -31,10 +31,9 @@ interface Summary {
   liquidityQueue: { count: number; expectedRials: number };
   lateTodos?: { count: number; people: { name: string; n: number }[] };
 }
-const STAGE: Record<string, string> = { intake: 'ورودی', screening: 'ارزیابی اولیه', qualification: 'اعتبارسنجی', structuring: 'ساختاردهی', committee: 'کمیته ریسک', contract: 'قرارداد', execution: 'اجرا و پایش', handover: 'تحویل', settlement: 'تسویه', rfq: 'استعلام', award: 'انتخاب تأمین‌کننده' };
 const n = (x: number) => x.toLocaleString('fa-IR');
 
-const ORDER = ['intake', 'screening', 'qualification', 'structuring', 'committee', 'rfq', 'award', 'contract', 'execution', 'handover', 'settlement'];
+const ORDER = Object.keys(AGREEMENT_STAGE_LABEL);
 const byPipeline = (a: { stage: string }, b: { stage: string }) => ORDER.indexOf(a.stage) - ORDER.indexOf(b.stage);
 
 /** Money that fits a phone card: short form on screen, the exact figure for screen readers and on long press. */
@@ -49,7 +48,7 @@ function StageList(props: { rows: { stage: string; n: number }[]; to: string }) 
     <Link to={props.to} className="block space-y-2">
       {[...props.rows].sort(byPipeline).map((x) => (
         <div key={x.stage} className="text-sm">
-          <div className="flex justify-between"><span>{STAGE[x.stage] ?? x.stage}</span><span className="num-tab font-medium">{n(x.n)}</span></div>
+          <div className="flex justify-between"><span>{AGREEMENT_STAGE_LABEL[x.stage] ?? 'مرحلهٔ دیگر'}</span><span className="num-tab font-medium">{n(x.n)}</span></div>
           <div className="mt-1 h-1.5 rounded-full bg-sunken"><div className="h-1.5 rounded-full bg-brand" style={{ width: `${(x.n / max) * 100}%` }} /></div>
         </div>
       ))}

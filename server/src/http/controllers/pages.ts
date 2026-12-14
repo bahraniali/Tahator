@@ -38,6 +38,8 @@ page('page.categories', staff, 'Categories', async (ctx) => { ctx.query.set('all
 page('page.contractLibrary', staff, 'ContractLibrary', async (ctx) => ({ data: await callRoute('library.show', ctx) }));
 page('page.prices', staff, 'Prices', async (ctx) => ({ data: await callRoute('prices.list', ctx) }));
 page('page.bale', { kind: 'auth' }, 'Bale', async (ctx) => ({ data: await callRoute('bale.status', ctx) }));
+/** Settings: one page that lists every settings page the person can open (the list itself is built from the same items as the menu). */
+page('page.settings', { kind: 'auth' }, 'Settings', async () => ({}));
 page('page.notifications', { kind: 'auth' }, 'Notifications', async (ctx) => ({ data: await callRoute('notifications.list', ctx) }));
 page('page.currencies', staff, 'Currencies', async (ctx) => ({ data: await callRoute('currencies.list', ctx) }));
 page('page.roles', staff, 'Roles', async (ctx) => ({ data: await callRoute('roles.show', ctx) }));

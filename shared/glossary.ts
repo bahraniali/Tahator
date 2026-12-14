@@ -67,7 +67,7 @@ export const LINE_KIND_LABEL: Record<string, string> = { goods: 'کالا', serv
 export const NAV_LABEL = {
   today: 'کارهای من', dashboard: 'داشبورد', needs: 'نیازها', cases: 'توافق‌ها', requests: 'درخواست‌های رسیده', parties: 'طرف‌ها', review: 'تأیید مدرک',
   projects: 'پروژه‌ها', catalog: 'کالا و خدمات', disputes: 'اختلاف‌ها', liquidity: 'نقدشوندگی', investors: 'سرمایه‌گذاری',
-  users: 'کاربران', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', contracts: 'قراردادها', prices: 'فهرست قیمت', currencies: 'واحدهای پول', notifications: 'اعلان‌ها', bale: 'اتصال بله', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'توافق‌های من',
+  users: 'کاربران', settings: 'تنظیمات', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', contracts: 'قراردادها', prices: 'فهرست قیمت', currencies: 'واحدهای پول', notifications: 'اعلان‌ها', bale: 'اتصال بله', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'توافق‌های من',
 } as const;
 export const NAV_GROUP_LABEL = { daily: 'کار روزانه', people: 'طرف‌ها و دارایی‌ها', money: 'پول', admin: 'تنظیمات' } as const;
 /** What each permission lets a person do, in a few words; grouped for the roles page. */
@@ -111,6 +111,7 @@ export const OFFER_SOURCE_LABEL: Record<string, string> = { portal: 'از درگ
 /** The builder's answer to an offer. */
 export const OFFER_RESPONSE_LABEL: Record<string, string> = { liked: 'سازنده پسندید', declined: 'سازنده نپسندید' };
 /** The stages of an agreement's life (decision 0037). */
+export const AGREEMENT_STAGE_LABEL: Record<string, string> = { terms: 'معامله', approval: 'تأیید', contract: 'قرارداد و تضامین', execution: 'اجرا و تحویل', settlement: 'تسویه' };
 export const AGREEMENT_KIND_LABEL: Record<string, string> = { barter: 'تهاتری', purchase: 'خرید نقدی' };
 
 /** 0.5 process review (decision 0036): the flowchart of one need card, and the one timeline of a case. */

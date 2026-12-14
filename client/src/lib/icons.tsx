@@ -102,6 +102,7 @@ import IconDownload from '@tabler/icons-react/icons/IconDownload';
 import IconAward from '@tabler/icons-react/icons/IconAward';
 import IconAlertOctagon from '@tabler/icons-react/icons/IconAlertOctagon';
 import IconTrendingUp from '@tabler/icons-react/icons/IconTrendingUp';
+import IconSettings from '@tabler/icons-react/icons/IconSettings';
 
 type TablerIcon = ComponentType<{ size?: number; stroke?: number; className?: string; 'aria-hidden'?: boolean }>;
 
@@ -120,6 +121,7 @@ const ICONS = {
   liquidity: IconCash,
   investors: IconBuildingBank,
   users: IconUserCog,
+  settings: IconSettings,
   updates: IconRefresh,
   more: IconDots,
   logout: IconLogout,

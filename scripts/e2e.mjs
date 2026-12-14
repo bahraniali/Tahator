@@ -24,7 +24,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const shots = join(root, 'test-results/screens');
 rmSync(join(root, 'test-results'), { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
-const BANNED = ['کوالیفیکیشن', 'تسک', 'undefined', 'NaN', 'null', '[object Object]', 'Error:'];
+const BANNED = ['کوالیفیکیشن', 'تسک', 'terms', 'Terms', 'undefined', 'NaN', 'null', '[object Object]', 'Error:'];
 const PASS = 'e2e-password-1';
 
 const freePort = () => new Promise((r) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -442,7 +442,10 @@ try {
   const file = await (await dl).path();
   const head = (await import('node:fs')).readFileSync(file).subarray(0, 2).toString('latin1');
   if (head !== 'PK') problems.push('excel export: not a workbook');
-  await a.page.goto(`${base}/settings/roles`);
+  await a.page.goto(`${base}/settings`);
+  await a.page.getByRole('link', { name: 'فهرست قیمت' }).waitFor();
+  await check(a.page, '27-settings');
+  await a.tap(a.page.getByRole('link', { name: 'نقش‌ها' }));
   await a.page.getByText('مدیرعامل (فقط دیدن)').waitFor();
   await check(a.page, '27-roles');
   // 0.3: a new role by copying a ready one and ticking permissions
@@ -537,6 +540,17 @@ try {
   await check(a.page, '19e-party-profile');
   await d.page.goto(`${base}/`);
   await check(d.page, '34-desktop-dashboard-identity');
+  // the side menu keeps its place after a tap (it used to jump back to the top on every page)
+  await d.page.setViewportSize({ width: 1366, height: 500 });
+  const side = d.page.getByRole('navigation', { name: 'منوی اصلی' });
+  const scrolled = await side.evaluate((el) => { el.scrollTop = el.scrollHeight; el.dispatchEvent(new Event('scroll')); return el.scrollTop; });
+  await side.getByRole('link', { name: 'تنظیمات' }).click();
+  await d.page.waitForURL(/\/settings$/);
+  await d.page.getByRole('link', { name: 'فهرست قیمت' }).waitFor();
+  const kept = await side.evaluate((el) => el.scrollTop);
+  if (scrolled > 0 && Math.abs(kept - scrolled) > 2) problems.push(`side menu jumped from ${scrolled} to ${kept} after a tap`);
+  if (scrolled === 0) problems.push('side menu does not scroll at 500 px; the scroll test checks nothing');
+  await d.page.setViewportSize({ width: 1366, height: 924 });
   await a.page.goto(`${base}/settings/appearance`);
   await a.tap(a.page.getByRole('radio', { name: /وزیرمتن/ }));
   await a.page.getByText('فونت عوض شد.').waitFor();

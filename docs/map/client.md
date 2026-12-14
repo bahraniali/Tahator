@@ -21,7 +21,7 @@
   - calls: parties.scope
 - `client/src/Components/QuickCreate.tsx` — Make a party or a project without leaving the form you are in — exports: PartyOpt, NewParty, NewProject, PartyPicker, ProjectPicker
   - calls: parties.create, parties.list, parties.scope, projects.create, projects.list
-- `client/src/Components/Shell.tsx` — The frame around every page — exports: Brand, BrandMark, Shell
+- `client/src/Components/Shell.tsx` — The frame around every page — exports: Item, settingsItems, Brand, BrandMark, Shell
   - calls: auth.logout, nav.counts
 - `client/src/Components/SupplierSuggest.tsx` — The few suppliers that fit a need (at most three, from the server's suggestSuppliers) as tappable cards with why they fit, and every other supplier through search or «+ طرف تازه» (owner, 0.6.1 feedback; decision 0039) — exports: SupplierFit, SupplierChooser
   - calls: parties.list
@@ -78,6 +78,7 @@
   - calls: requests.create, requests.matches, requests.take
 - `client/src/Pages/Roles.tsx` — Settings → «نقش‌ها» — exports: RoleInfo, roleLabel, Roles
   - calls: roles.active, roles.create, roles.reset, roles.save, settings.committeeLimit, settings.features, settings.setCommitteeLimit, settings.setFeatures
+- `client/src/Pages/Settings.tsx` — «تنظیمات» — exports: Settings
 - `client/src/Pages/Setup.tsx` — First run on a new server (/setup) — exports: Setup
   - calls: setup.complete
 - `client/src/Pages/Today.tsx` — «کارهای من» — exports: Today
@@ -107,7 +108,7 @@
 - `client/src/lib/plan.ts` — The arithmetic of the floor plan — exports: unitShares
 - `client/src/lib/router.tsx` — Navigation over Inertia — exports: navigate, usePath, matchPath, registerPrefetch, Link, useQuery
 - `client/src/main.tsx` — The app entry — exports: Me, useMe, can
-- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, AXIS_LABEL, SCORE_ROLE_LABEL, AMENITY_OPTIONS, UNIT_EXTRA_LABEL, USAGE_KIND_LABEL, CONSTRUCTION_STAGE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, PRICE_REVIEW_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL, OFFER_SOURCE_LABEL, OFFER_RESPONSE_LABEL, AGREEMENT_KIND_LABEL, NEED_FLOW_LABEL, CASE_TIMELINE_LABEL, CASE_DOCUMENTS
+- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, AXIS_LABEL, SCORE_ROLE_LABEL, AMENITY_OPTIONS, UNIT_EXTRA_LABEL, USAGE_KIND_LABEL, CONSTRUCTION_STAGE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, PRICE_REVIEW_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL, OFFER_SOURCE_LABEL, OFFER_RESPONSE_LABEL, AGREEMENT_STAGE_LABEL, AGREEMENT_KIND_LABEL, NEED_FLOW_LABEL, CASE_TIMELINE_LABEL, CASE_DOCUMENTS
 - `shared/money.ts` — Money rules shared by server and client — exports: MAX_RIALS, isValidRials, formatToman, compactToman, compactParts, parseTomanToRials, FULL_SHARE_BP, applyBp
 - `shared/persian.ts` — Persian text and Iranian identifiers, shared by server and client — exports: latinDigits, onlyDigits, foldForSearch, fixKeyboardLayout, looksLikeWrongLayout, searchForms, matchesSearch, BIDI_CONTROLS, stripBidiControls, numberToWords, tomanWords, isValidIban, isValidCardNumber, BankAccountKind, checkBankAccount, formatIban, isValidPersonNationalId, isValidCompanyId, normalizeMobile, looksLikeMobile, holidayOf
 - `shared/routes.ts` — Named routes shared by server and client — exports: PAGES, API, ROUTES, PageName, ApiName, RouteName, route

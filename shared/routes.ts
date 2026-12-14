@@ -37,6 +37,7 @@ export const PAGES = {
   'page.updates': ['GET', '/settings/updates'],
   'page.setup': ['GET', '/setup'],
   'page.appearance': ['GET', '/settings/appearance'],
+  'page.settings': ['GET', '/settings'],
   'page.categories': ['GET', '/settings/categories'],
   'page.project': ['GET', '/projects/:id'],
   'page.projectWizard': ['GET', '/project-wizard'],
