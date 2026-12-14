@@ -1,6 +1,7 @@
 /**
  * Repository rules that keep the code honest: the map matches the code, no banned word reaches the screen,
- * every money column is named in rials, every query of a tenant table filters by organisation, and no release step can be skipped.
+ * every money column is named in rials, every query of a tenant table filters by organisation, and no release step can be skipped;
+ * the client uses only start/end (logical) classes so right-to-left stays right, and labels are written in clean Persian.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -68,4 +69,41 @@ test('icons come through one door (client/src/lib/icons.tsx) and each icon has o
   assert.ok(used.length > 10);
   assert.equal(new Set(used).size, used.length, 'an icon is used for two meanings');
   assert.doesNotMatch(door, /from '@tabler\/icons-react'/, 'deep imports only (the barrel pulls 5,000 icons into dev)');
+});
+
+test('right-to-left: no left/right Tailwind classes in the client, only start/end (ms-, pe-, start-, text-start …)', () => {
+  const physical = /(?:^|[\s"'`{(])(-?(?:ml|mr|pl|pr|left|right|scroll-ml|scroll-mr)-[\w[./]|text-(?:left|right)\b|float-(?:left|right)\b|clear-(?:left|right)\b|rounded-(?:l|r|tl|tr|bl|br)(?:-|\b)|border-(?:l|r)(?:-|\b)|space-x-)/g;
+  const bad: string[] = [];
+  for (const f of walk(join(root, 'client/src')).filter((x) => x.endsWith('.tsx'))) {
+    readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+      if (/^\s*(\/\/|\/?\*)/.test(line)) return;
+      for (const m of line.matchAll(physical)) bad.push(`${f.replace(root, '')}:${i + 1} «${m[1]}»`);
+    });
+  }
+  assert.deepEqual(bad, [], 'use ms-/me-/ps-/pe-/start-/end-/text-start/rounded-s/border-s instead');
+});
+
+test('Persian writing: labels in the glossary use Persian ی and ک, Persian digits, half-spaces in «می\u200C» and «\u200Cها», and no stray spaces', () => {
+  const src = readFileSync(join(root, 'shared/glossary.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  const rules: [RegExp, string][] = [
+    [/[يكى]/, 'Arabic ی/ک'], [/[0-9]/, 'Latin digit in Persian text'], [/ {2}/, 'double space'], [/(^|\s)ن?می\s/, '«می» without a half-space'],
+    [/\S\s(?:ها|های|هایی)(?:\s|$)/, '«ها» without a half-space'], [/\s[،؛.؟!:]/, 'space before punctuation'], [/^\s|\s$/, 'space at an end'],
+  ];
+  const bad: string[] = [];
+  for (const m of src.matchAll(/'([^'\n]*)'/g)) {
+    const t = m[1]!;
+    if (!/[؀-ۿ]/.test(t)) continue;
+    for (const [re, why] of rules) if (re.test(t)) bad.push(`«${t}»: ${why}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('Arabic ي and ك appear only in the Persian helpers (shared/persian.ts), which fold them for search', () => {
+  const files = [...walk(join(root, 'client/src')), ...walk(join(root, 'server/src')), ...walk(join(root, 'shared'))].filter((f) => /\.tsx?$/.test(f) && !f.endsWith('shared/persian.ts'));
+  assert.deepEqual(files.filter((f) => /[يك]/.test(readFileSync(f, 'utf8'))).map((f) => f.replace(root, '')), []);
+});
+
+test('no raw invisible direction-control character in any source file (they can make code read differently from what runs)', () => {
+  const files = ['client/src', 'server/src', 'server/test', 'server/migrations', 'shared', 'scripts'].flatMap((d) => walk(join(root, d))).filter((f) => /\.(tsx?|mjs|sql)$/.test(f));
+  assert.deepEqual(files.filter((f) => /[\u202A-\u202E\u2066-\u2069]/.test(readFileSync(f, 'utf8'))).map((f) => f.replace(root, '')), []);
 });

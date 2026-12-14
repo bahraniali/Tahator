@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { get, href, post } from '../lib/api.ts';
 import { Link, navigate, useQuery } from '../lib/router.tsx';
 import { can, useMe } from '../main.tsx';
-import { DateField, Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Tabs, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
+import { DateField, Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Stepper, Tabs, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, DISPUTE_STEP_LABEL, NAV_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
@@ -83,9 +83,7 @@ function NewDispute(props: { open: boolean; onClose: () => void }) {
   const card = (on: boolean) => `press block w-full rounded-ctl border p-3 text-start ${on ? 'border-brand bg-brand-soft' : 'border-line bg-surface'}`;
   return (
     <Dialog open={props.open} onClose={close} title="ثبت اختلاف">
-      <ol className="mb-3 flex gap-1" aria-label="گام‌ها">
-        {WIZARD.map((w, i) => <li key={w} aria-current={i === step ? 'step' : undefined} className={`flex-1 rounded-full py-1 text-center text-xs font-bold ${i === step ? 'bg-brand text-on-brand' : i < step ? 'bg-brand-soft text-brand' : 'bg-sunken text-muted'}`}>{w}</li>)}
-      </ol>
+      <div className="mb-3"><Stepper label="گام‌ها" steps={WIZARD} current={step} /></div>
       {list.error && <ErrorBox message={list.error} retry={list.reload} />}
       {!list.data && !list.error && <Skeleton />}
       {list.data && rows.length === 0 && <Empty icon="disputes" title="تعهد بازی نیست" text="اختلاف روی تعهدِ یک پرونده جاری ثبت می‌شود." />}

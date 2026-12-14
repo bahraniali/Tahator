@@ -47,7 +47,7 @@ export function MonthlyReport() {
       </div>
       <Card>
         <HealthBar h={r.health} />
-        {r.contract && <MetaRow items={[{ icon: 'contracts', label: 'قرارداد', text: `نسخه ${r.contract.version.toLocaleString('fa-IR')}` }, !!r.contract.verifyCode && { icon: 'regNo', label: 'کد استعلام', text: <bdi className="num">{r.contract.verifyCode}</bdi> }]} />}
+        {r.contract && <MetaRow items={[{ icon: 'contracts', label: 'قرارداد', text: `نسخه ${r.contract.version.toLocaleString('fa-IR')}` }, !!r.contract.verifyCode && { icon: 'regNo', label: 'کد استعلام', text: <bdi className="num" data-volatile>{r.contract.verifyCode}</bdi> }]} />}
         <p className="mt-1 text-xs text-muted">از {showDay(r.from)} تا {showDay(r.to)}</p>
       </Card>
       <Card title="تعهدها">
@@ -72,7 +72,7 @@ export function MonthlyReport() {
       <Card title="رویدادهای این ماه">
         {r.events.length === 0 ? <p className="text-sm text-muted">رویدادی ثبت نشده.</p> : <ul className="space-y-1 text-sm">{r.events.map((e, i) => <li key={i}><span className="text-xs text-muted">{showInstant(e.at)}</span> · {e.text}</li>)}</ul>}
       </Card>
-      {r.contract && <p className="num break-all text-xs text-muted" dir="ltr">SHA-256 {r.contract.sha256}</p>}
+      {r.contract && <p className="num break-all text-xs text-muted" dir="ltr" data-volatile>SHA-256 {r.contract.sha256}</p>}
     </div>
   );
 }

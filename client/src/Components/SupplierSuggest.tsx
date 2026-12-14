@@ -29,7 +29,7 @@ export function SupplierChooser(props: { suggested: SupplierFit[]; value: number
         {props.suggested.length === 0
           ? <p className="rounded-ctl bg-sunken p-3 text-sm text-muted">{props.emptyHint ?? 'تأمین‌کننده‌ای با همین حوزهٔ کار و منطقه پیدا نشد. از جستجو انتخاب کنید یا تازه بسازید.'}</p>
           : (
-            <ul className="space-y-2" role="group" aria-label="تأمین‌کننده‌های پیشنهادی">
+            <ul className="space-y-2" aria-label="تأمین‌کننده‌های پیشنهادی">
               {props.suggested.map((s) => {
                 const on = props.value.includes(s.id);
                 return (

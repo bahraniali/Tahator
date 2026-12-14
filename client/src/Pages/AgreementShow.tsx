@@ -9,7 +9,7 @@ import { useState, type ReactNode } from 'react';
 import { get, post } from '../lib/api.ts';
 import { Link, navigate, useQuery } from '../lib/router.tsx';
 import { InlineReason } from '../Components/InlineReason.tsx';
-import { Badge, Button, Card, DateField, Dialog, ErrorBox, Field, FormError, MetaRow, Money, PageHeader, Select, Skeleton, StatusPill, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Card, DateField, Dialog, ErrorBox, Field, FormError, MetaRow, Money, PageHeader, Select, Skeleton, StatusPill, Stepper, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { AGREEMENT_KIND_LABEL, CASE_STATUS_LABEL, NAV_LABEL, SIDE_LABEL, STAFF_ROLE_LABEL, STATUS_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { Icon } from '../lib/icons.tsx';
@@ -76,17 +76,8 @@ export function AgreementShow() {
 }
 
 function Steps(props: { steps: AgreementData['steps'] }) {
-  return (
-    <ol className="mb-4 grid grid-cols-5 gap-1 text-xs" aria-label="مسیر توافق">
-      {props.steps.map((s, i) => (
-        <li key={s.key} aria-current={s.state === 'current' ? 'step' : undefined}
-          className={`flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-ctl px-1 text-center leading-tight sm:px-2 ${s.state === 'done' ? 'bg-ok-soft text-ok' : s.state === 'current' ? 'bg-brand font-semibold text-on-brand' : 'bg-sunken text-muted'}`}>
-          {s.state === 'done' && <span aria-hidden="true" className="hidden sm:inline-flex"><Icon of="done" size="badge" /></span>}
-          <span>{(i + 1).toLocaleString('fa-IR')}. {s.name}{s.state === 'done' && <span className="sr-only">، انجام شد</span>}</span>
-        </li>
-      ))}
-    </ol>
-  );
+  const current = props.steps.findIndex((s) => s.state === 'current');
+  return <div className="mb-4"><Stepper label="مسیر توافق" steps={props.steps.map((s) => s.name)} current={current < 0 ? props.steps.length : current} doneAll={current < 0 && props.steps.every((s) => s.state === 'done')} /></div>;
 }
 
 /** The stage's work and the details below it share which detail section is open, so a row's button can open its section. */

@@ -6,6 +6,7 @@
   - calls: currencies.list
 - `client/src/Components/Files.tsx` — Files of one record — exports: fileToBase64, Files
   - calls: documents.download, documents.list
+- `client/src/Components/FloorPlan.tsx` — A building drawn floor by floor (top floor first) — exports: PlanUnit, FloorPlan
 - `client/src/Components/Health.tsx` — The health score of a contract as one bar with its number and word («خوب», «نیازمند توجه», «در خطر»), plus late and received counts — exports: Health, HealthBar
 - `client/src/Components/InlineReason.tsx` — A one-line reason asked in place (under the row that needs it), instead of a dialog — exports: InlineReason
 - `client/src/Components/Mandate.tsx` — A party's brokerage contract (decisions 0033, 0037) — exports: MandateCard
@@ -26,7 +27,7 @@
   - calls: parties.list
 - `client/src/Components/Todos.tsx` — Free tasks on a phone — exports: Todo, TodoList, TodoForm
   - calls: todos.check, todos.create, todos.list, todos.people, todos.state, todos.tick, todos.update
-- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, triggerCls, Input, Textarea, FieldLabelCtx, CreateOpt, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, formErrors, scrollToError, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Chips, Ring
+- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, triggerCls, Input, Textarea, FieldLabelCtx, CreateOpt, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, formErrors, scrollToError, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Chips, Stepper, Ring
 - `client/src/Pages/AgreementShow.tsx` — One agreement — exports: AgreementShow
   - calls: agreements.approvePurchase, agreements.delete, agreements.link, agreements.list, cases.advance, cases.back, cases.exit, cases.hold
 - `client/src/Pages/Agreements.tsx` — «توافق‌ها» — exports: Agreements
@@ -66,8 +67,8 @@
 - `client/src/Pages/Prices.tsx` — Settings → «فهرست قیمت» — exports: Prices
   - calls: prices.set
 - `client/src/Pages/ProjectShow.tsx` — One project — exports: ProjectShow
-  - calls: assets.tradable, projects.facts, projects.units, valuations.property
-- `client/src/Pages/ProjectWizard.tsx` — «پروژه تازه» as a step-by-step guide on the phone — exports: ProjectWizard, FloorTable
+  - calls: assets.tradable, projects.amenities, projects.facts, projects.units, valuations.property
+- `client/src/Pages/ProjectWizard.tsx` — «پروژه تازه» as a step-by-step guide on the phone — exports: unitValue, ProjectWizard, FloorTable
   - calls: projects.wizard
 - `client/src/Pages/Projects.tsx` — Projects and assets — exports: Projects
   - calls: assets.create, projects.progress
@@ -103,10 +104,12 @@
 - `client/src/lib/offline.ts` — The inspector's offline queue — exports: QueuedEvidence, queue, onQueueChange, flush, recordEvidence, useQueuedEvidence, locate
   - calls: documents.upload, obligations.evidence
 - `client/src/lib/page.ts` — Page props from Inertia — exports: usePageData, useQueryState
+- `client/src/lib/plan.ts` — The arithmetic of the floor plan — exports: unitShares
 - `client/src/lib/router.tsx` — Navigation over Inertia — exports: navigate, usePath, matchPath, registerPrefetch, Link, useQuery
 - `client/src/main.tsx` — The app entry — exports: Me, useMe, can
-- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, AXIS_LABEL, SCORE_ROLE_LABEL, USAGE_KIND_LABEL, CONSTRUCTION_STAGE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, PRICE_REVIEW_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL, OFFER_SOURCE_LABEL, OFFER_RESPONSE_LABEL, AGREEMENT_KIND_LABEL, NEED_FLOW_LABEL, CASE_TIMELINE_LABEL, CASE_DOCUMENTS
+- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, AXIS_LABEL, SCORE_ROLE_LABEL, AMENITY_OPTIONS, UNIT_EXTRA_LABEL, USAGE_KIND_LABEL, CONSTRUCTION_STAGE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, PRICE_REVIEW_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL, OFFER_SOURCE_LABEL, OFFER_RESPONSE_LABEL, AGREEMENT_KIND_LABEL, NEED_FLOW_LABEL, CASE_TIMELINE_LABEL, CASE_DOCUMENTS
 - `shared/money.ts` — Money rules shared by server and client — exports: MAX_RIALS, isValidRials, formatToman, compactToman, compactParts, parseTomanToRials, FULL_SHARE_BP, applyBp
+- `shared/persian.ts` — Persian text and Iranian identifiers, shared by server and client — exports: latinDigits, onlyDigits, foldForSearch, fixKeyboardLayout, looksLikeWrongLayout, searchForms, matchesSearch, BIDI_CONTROLS, stripBidiControls, numberToWords, tomanWords, isValidIban, isValidCardNumber, BankAccountKind, checkBankAccount, formatIban, isValidPersonNationalId, isValidCompanyId, normalizeMobile, looksLikeMobile, holidayOf
 - `shared/routes.ts` — Named routes shared by server and client — exports: PAGES, API, ROUTES, PageName, ApiName, RouteName, route
 - `shared/theme.ts` — Appearance — exports: BrandPreset, BRAND_PRESETS, DEFAULT_BRAND, THEME_MODES, ThemeMode, THEME_COOKIE, DEFAULT_MODE, SURFACES, mix, brandVars, presetOf, FONT_WEIGHTS, FontWeight, FontPreset, FONT_PRESETS, DEFAULT_FONT, CUSTOM_FONT_FAMILY, FONT_FALLBACK
 - `shared/time.ts` — Business time — exports: BUSINESS_TZ, todayTehran, addDays, daysBetween, showDay, showInstant, JALALI_MONTHS, toJalali, fromJalali, jalaliMonthLength

@@ -18,6 +18,7 @@ import { log } from '../lib/log.ts';
 import { themeCss } from '../domain/system/appearance.ts';
 import { InertiaShell } from './inertia.ts';
 import { mountRoutes } from './routes.ts';
+import { stripBidiControls } from '../../../shared/persian.ts';
 
 export interface AppOptions { staticDir?: string; secureCookies?: boolean; serverTiming?: boolean; cacheShell?: boolean }
 
@@ -69,7 +70,8 @@ export async function readBody(req: IncomingMessage, max: number): Promise<Recor
   }
   if (!size) return {};
   try {
-    const v = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    // invisible direction controls are dropped from every string here, so none reaches a name, a contract or a log
+    const v = JSON.parse(Buffer.concat(chunks).toString('utf8'), (_k, x: unknown) => (typeof x === 'string' ? stripBidiControls(x) : x));
     return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   } catch {
     throw new DomainError('داده فرستاده‌شده خوانا نیست.', 'form');

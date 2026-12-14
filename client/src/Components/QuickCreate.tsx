@@ -12,6 +12,15 @@ import { Button, DateField, Dialog, Field, FormError, Input, Select, Textarea, u
 import { can, useMe } from '../main.tsx';
 import { CategoryPicker } from './CategoryPicker.tsx';
 import { NAV_LABEL, PARTY_ROLE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
+import { checkBankAccount } from '../../../shared/persian.ts';
+
+/** What the typed account is while typing: the bank of a right IBAN or card, or what is wrong with it (the server checks again). */
+function bankHint(v: string): string | undefined {
+  if (v.replace(/\s/g, '').length < 5) return undefined;
+  const c = checkBankAccount(v);
+  if (!c.ok) return c.kind === 'iban' ? 'رقم‌های شبا با هم جور نیست' : c.kind === 'card' ? 'شمارهٔ کارت درست نیست' : undefined;
+  return c.kind === 'iban' ? `شبا درست است${c.bank ? ` · ${c.bank}` : ''}` : c.kind === 'card' ? `کارت درست است${c.bank ? ` · ${c.bank}` : ''}` : 'شمارهٔ حساب';
+}
 
 export interface PartyOpt { id: number; name: string; roles: string[]; isPlatform: boolean }
 interface ProjectOpt { id: number; name: string }
@@ -43,7 +52,7 @@ export function NewParty(props: { open: boolean; onClose: () => void; onDone: (i
         </fieldset>
         <Field label={f.values.kind === 'person' ? 'کد ملی' : 'شناسه ملی'} error={f.errors.nationalId}><Input value={f.values.nationalId} onChange={(v) => f.set('nationalId', v)} inputMode="numeric" dir="ltr" /></Field>
         <Field label="تلفن" error={f.errors.phone}><Input value={f.values.phone} onChange={(v) => f.set('phone', v)} inputMode="tel" dir="ltr" /></Field>
-        <Field label="شماره شبا" error={f.errors.bankAccount}><Input value={f.values.bankAccount} onChange={(v) => f.set('bankAccount', v)} dir="ltr" /></Field>
+        <Field label="شماره شبا" error={f.errors.bankAccount} hint={bankHint(f.values.bankAccount)}><Input value={f.values.bankAccount} onChange={(v) => f.set('bankAccount', v)} dir="ltr" /></Field>
         <Field label="شهر"><Input value={f.values.city} onChange={(v) => f.set('city', v)} /></Field>
         <Field label="نشانی"><Input value={f.values.address} onChange={(v) => f.set('address', v)} /></Field>
         {supplier ? <>

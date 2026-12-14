@@ -22,6 +22,10 @@ import IconArrowsExchange from '@tabler/icons-react/icons/IconArrowsExchange';
 import IconCategory2 from '@tabler/icons-react/icons/IconCategory2';
 import IconSearch from '@tabler/icons-react/icons/IconSearch';
 import IconRuler2 from '@tabler/icons-react/icons/IconRuler2';
+import IconCar from '@tabler/icons-react/icons/IconCar';
+import IconBox from '@tabler/icons-react/icons/IconBox';
+import IconStairs from '@tabler/icons-react/icons/IconStairs';
+import IconSwimming from '@tabler/icons-react/icons/IconSwimming';
 import IconPhone from '@tabler/icons-react/icons/IconPhone';
 import IconWritingSign from '@tabler/icons-react/icons/IconWritingSign';
 import IconStar from '@tabler/icons-react/icons/IconStar';
@@ -190,6 +194,10 @@ const ICONS = {
   otherItem: IconCategory2,
   search: IconSearch,
   unit: IconRuler2,
+  parking: IconCar,
+  storage: IconBox,
+  floor: IconStairs,
+  amenity: IconSwimming,
   phone: IconPhone,
   signParty: IconWritingSign,
   score: IconStar,

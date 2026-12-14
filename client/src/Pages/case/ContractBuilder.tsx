@@ -8,7 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 import { get, post } from '../../lib/api.ts';
-import { Badge, Button, DateField, Dialog, ErrorBox, Field, FormError, Input, Money, Skeleton, Textarea, cx, useLoad } from '../../Components/ui.tsx';
+import { Badge, Button, DateField, Dialog, ErrorBox, Field, FormError, Input, Money, Skeleton, Stepper, Textarea, cx, useLoad } from '../../Components/ui.tsx';
 import { Icon } from '../../lib/icons.tsx';
 import { GUARANTEE_KIND_LABEL, LEG_KIND_LABEL, SIDE_LABEL, UI_LABEL } from '../../../../shared/glossary.ts';
 import { showDay } from '../../../../shared/time.ts';
@@ -22,7 +22,6 @@ interface Builder {
 }
 
 const STEPS = ['نوع قرارداد', 'طرف‌ها', 'اقلام', 'زمان و محل', 'تضمین‌ها', 'بندها', 'بند ویژه', 'متن و ثبت'];
-const fa = (n: number) => n.toLocaleString('fa-IR');
 
 export function ContractBuilder(props: { d: DealData; mode: 'draft' | 'amend'; amendOf?: number; start?: ContractChoices | null; onClose: () => void; onDone: () => void }) {
   const d = props.d;
@@ -55,10 +54,7 @@ export function ContractBuilder(props: { d: DealData; mode: 'draft' | 'amend'; a
     <Dialog open title={title} onClose={props.onClose}>
       {b.error ? <ErrorBox message={b.error} retry={b.reload} /> : !b.data || !ch ? <Skeleton lines={5} /> : (
         <div className="space-y-3">
-          <ol className="flex gap-1 overflow-x-auto pb-1 text-xs" aria-label="گام‌ها">
-            {STEPS.map((s, i) => <li key={s}><button type="button" onClick={() => setStep(i)} aria-current={i === step ? 'step' : undefined}
-              className={cx('min-h-9 whitespace-nowrap rounded-full px-3', i === step ? 'bg-brand text-on-brand' : i < step ? 'bg-ok-soft text-ok' : 'bg-sunken text-muted')}>{fa(i + 1)}. {s}</button></li>)}
-          </ol>
+          <Stepper label="گام‌ها" steps={STEPS} current={step} onStep={setStep} free />
           <h3 className="font-bold">{STEPS[step]}</h3>
           {step === 0 && <StepType b={b.data} ch={ch} set={set} load={(c) => setCh({ ...c })} />}
           {step === 1 && <ul className="space-y-1 text-sm">{d.parties.map((p) => <li key={p.partyId} className="flex justify-between"><span>{p.name}</span><Badge tone="neutral">{SIDE_LABEL[p.side] ?? p.side}</Badge></li>)}</ul>}
@@ -78,7 +74,7 @@ export function ContractBuilder(props: { d: DealData; mode: 'draft' | 'amend'; a
               <p className="flex items-center gap-1 text-sm text-warn"><Icon of="warning" size="badge" />قالب نمونه است؛ وکیل تأیید کند.</p>
               {preview?.needsLegal && <p className="rounded-ctl bg-warn-soft p-2 text-sm text-warn">بند ویژه دارد؛ پیش از امضا، نفر دوم بازبینی حقوقی می‌کند.</p>}
               {props.mode === 'amend' && <Field label="دلیل الحاقیه"><Input value={reason} onChange={setReason} /></Field>}
-              {err ? <FormError message={err} /> : !preview ? <Skeleton lines={6} /> : <pre className="max-h-[45dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{preview.body}</pre>}
+              {err ? <FormError message={err} /> : !preview ? <Skeleton lines={6} /> : <pre tabIndex={0} className="max-h-[45dvh] overflow-auto whitespace-pre-wrap rounded-ctl bg-sunken p-3 text-sm leading-7">{preview.body}</pre>}
             </div>
           )}
           <div className="flex gap-2 pt-1">

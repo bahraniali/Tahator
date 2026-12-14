@@ -7,7 +7,7 @@
 import { on, b, idParam, SESSION_COOKIE, type Ctx } from '../router.ts';
 import { createPartyUser, createStaffUser, listUsers, login, logout, setRoles, setUserActive, setUserPassword, type LoginResult } from '../../domain/auth/auth.ts';
 import { addContact, createParty, listParties, removeContact, revealSealed, updatePartyProfile, type PartyRole, type ProfileInput } from '../../domain/parties/parties.ts';
-import { addUnits, createAsset, createProject, createProjectWithUnits, listAssets, listProjects, projectDetail, setAssetTradable, setProgress, updateProjectFacts, type AssetKind, type ConstructionStage, type ProjectFacts, type UnitInput, type UsageKind } from '../../domain/projects/projects.ts';
+import { addUnits, createAsset, createProject, createProjectWithUnits, listAssets, listProjects, projectDetail, setAmenities, setAssetTradable, setProgress, updateProjectFacts, type AssetKind, type ConstructionStage, type ProjectFacts, type ProjectPrices, type UnitInput, type UsageKind } from '../../domain/projects/projects.ts';
 import { createOffering, listOfferings, type OfferingLineInput } from '../../domain/catalog/catalog.ts';
 import { addCategory, listCategories, setCategoryActive, setCategoryUnits, type CategoryKind } from '../../domain/catalog/categories.ts';
 import { deleteAgreement, deleteNeed } from '../../domain/work/deletion.ts';
@@ -111,11 +111,16 @@ on('assets.tradable', { kind: 'staff', perm: 'projects.write' }, async (ctx) => 
 const unitsOf = (ctx: Ctx): UnitInput[] => b.arr<Record<string, unknown>>(ctx, 'units').map((u) => ({
   floor: Number(u.floor), title: String(u.title ?? ''), areaM2: u.areaM2 == null || u.areaM2 === '' ? undefined : Number(u.areaM2),
   baseValueRials: Number(u.baseValueRials ?? 0), ownerPartyId: u.ownerPartyId ? Number(u.ownerPartyId) : undefined, uniqueId: u.uniqueId ? String(u.uniqueId) : undefined,
+  parkingCount: u.parkingCount == null ? undefined : Number(u.parkingCount), storageCount: u.storageCount == null ? undefined : Number(u.storageCount),
+  parkingPriceRials: u.parkingPriceRials == null ? undefined : Number(u.parkingPriceRials), storagePriceRials: u.storagePriceRials == null ? undefined : Number(u.storagePriceRials),
 }));
+const pricesOf = (ctx: Ctx): ProjectPrices => ({ priceM2Rials: b.optNum(ctx, 'priceM2Rials') ?? null, parkingPriceRials: b.optNum(ctx, 'parkingPriceRials') ?? null, storagePriceRials: b.optNum(ctx, 'storagePriceRials') ?? null });
+const amenitiesOf = (ctx: Ctx): string[] => b.arr(ctx, 'amenities').map((x) => String(x));
 on('projects.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await projectDetail(ctx.deps, ctx.actor, idParam(ctx)));
 on('projects.wizard', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({
-  id: await createProjectWithUnits(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), city: b.optStr(ctx, 'city'), address: b.optStr(ctx, 'address'), permitNo: b.optStr(ctx, 'permitNo'), builderPartyId: b.num(ctx, 'builderPartyId'), landownerPartyId: b.optNum(ctx, 'landownerPartyId'), progressPct: b.optNum(ctx, 'progressPct'), supervisor: b.optStr(ctx, 'supervisor'), plannedDeliveryDay: b.optStr(ctx, 'plannedDeliveryDay'), ...factsOf(ctx), units: unitsOf(ctx) }),
+  id: await createProjectWithUnits(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), city: b.optStr(ctx, 'city'), address: b.optStr(ctx, 'address'), permitNo: b.optStr(ctx, 'permitNo'), builderPartyId: b.num(ctx, 'builderPartyId'), landownerPartyId: b.optNum(ctx, 'landownerPartyId'), progressPct: b.optNum(ctx, 'progressPct'), supervisor: b.optStr(ctx, 'supervisor'), plannedDeliveryDay: b.optStr(ctx, 'plannedDeliveryDay'), ...factsOf(ctx), ...pricesOf(ctx), units: unitsOf(ctx), amenities: amenitiesOf(ctx) }),
 }));
+on('projects.amenities', { kind: 'staff', perm: 'projects.write' }, async (ctx) => { await setAmenities(ctx.deps, ctx.actor, idParam(ctx), amenitiesOf(ctx)); return { ok: true }; });
 on('projects.units', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({ ids: await addUnits(ctx.deps, ctx.actor, idParam(ctx), unitsOf(ctx)) }));
 on('projects.progress', { kind: 'staff', perm: 'projects.write' }, async (ctx) => { await setProgress(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'progressPct')); return { ok: true }; });
 on('assets.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listAssets(ctx.deps, ctx.actor, { projectId: Number(ctx.query.get('projectId')) || undefined, ownerPartyId: Number(ctx.query.get('ownerPartyId')) || undefined }));

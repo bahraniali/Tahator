@@ -16,6 +16,7 @@ import { DomainError, ensure, Forbidden, NotFound, Unauthenticated } from '../..
 import { mapAsync } from '../../lib/async.ts';
 import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
+import { foldForSearch } from '../../../../shared/persian.ts';
 
 const SESSION_DAYS = 14;
 const LOCK_AFTER = 5;
@@ -32,7 +33,7 @@ export async function bootstrapCompany(deps: Deps, companyName: string, admin: {
   return await deps.db.tx(async () => {
       const q = deps.db.q;
       ensure(!(await q.selectFrom('parties').select('id').where('is_platform', '=', 1).executeTakeFirst()), 'مجموعه قبلاً راه‌اندازی شده است.', 'form');
-      const platformPartyId = idOf(await q.insertInto('parties').values({ kind: 'company', name: companyName.trim(), is_platform: 1, created_at: nowIso(deps) }).executeTakeFirst());
+      const platformPartyId = idOf(await q.insertInto('parties').values({ kind: 'company', name: companyName.trim(), name_search: foldForSearch(companyName), is_platform: 1, created_at: nowIso(deps) }).executeTakeFirst());
       const u = await insertUser(deps, admin.username, admin.displayName, admin.password, 'staff', null);
       await q.insertInto('user_roles').values({ user_id: u, role: 'admin' }).execute();
       // The name typed here is also the name on every page header (Settings → «ظاهر» can change it later).

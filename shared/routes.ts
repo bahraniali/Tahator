@@ -81,6 +81,7 @@ export const API = {
   'assets.create': ['POST', '/api/assets'],
   'assets.tradable': ['POST', '/api/assets/:id/tradable'],
   'projects.facts': ['POST', '/api/projects/:id/facts'],
+  'projects.amenities': ['POST', '/api/projects/:id/amenities'],
   'categories.list': ['GET', '/api/categories'],
   'categories.add': ['POST', '/api/categories'],
   'categories.active': ['POST', '/api/categories/:id/active'],

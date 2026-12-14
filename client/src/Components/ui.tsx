@@ -8,6 +8,7 @@
 import { createContext, isValidElement, useId, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type FormEvent, type HTMLAttributes } from 'react';
 import { ApiError } from '../lib/api.ts';
 import { formatToman, parseTomanToRials } from '../../../shared/money.ts';
+import { holidayOf, matchesSearch, tomanWords } from '../../../shared/persian.ts';
 import { JALALI_MONTHS, fromJalali, jalaliMonthLength, toJalali, todayTehran } from '../../../shared/time.ts';
 import { STATUS_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { Icon, type IconName } from '../lib/icons.tsx';
@@ -127,8 +128,7 @@ export function SheetPicker(props: { value: string; onChange: (v: string) => voi
     if (!open && d.open) d.close();
   }, [open]);
   const cur = props.options.find((o) => o.value === props.value);
-  const norm = (t: string) => t.replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/\u200c/g, ' ').toLowerCase();
-  const shown = q ? props.options.filter((o) => norm(o.label).includes(norm(q))) : props.options;
+  const shown = q ? props.options.filter((o) => matchesSearch(o.label, q)) : props.options;
   const pick = (v: string) => { props.onChange(v); setOpen(false); setQ(''); };
   return (
     <>
@@ -190,7 +190,7 @@ export function MoneyInput(props: { rials: number | null; onChange: (rials: numb
         <input id={props.id} className={cx(inputCls, 'pe-16')} inputMode="numeric" value={text} onChange={(e: { target: HTMLInputElement }) => { setText(e.target.value); props.onChange(parseTomanToRials(e.target.value)); }} />
         <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-sm text-muted">تومان</span>
       </div>
-      {parsed != null && parsed > 0 && <span className="mt-1 block text-xs text-muted">{formatToman(parsed)}</span>}
+      {parsed != null && parsed > 0 && <span className="mt-1 block text-xs text-muted" aria-live="polite">{formatToman(parsed)}<span className="block text-ink">{tomanWords(parsed)}</span></span>}
     </div>
   );
 }
@@ -216,6 +216,8 @@ export function DateField(props: { value: string; onChange: (day: string) => voi
   const years = Array.from({ length: (props.yearsBack ?? 1) + (props.yearsAhead ?? 5) + 1 }, (_, i) => now.jy - (props.yearsBack ?? 1) + i);
   if (!on) return <Button variant="secondary" onClick={() => { setOn(true); emit(jy, jm, jd, true); }}>انتخاب تاریخ</Button>;
   const fa = (n: number) => n.toLocaleString('fa-IR', { useGrouping: false });
+  const picked = fromJalali(jy, jm, Math.min(jd, jalaliMonthLength(jy, jm)));
+  const holiday = picked ? holidayOf(picked) : null;
   return (
     <div className="flex flex-wrap items-center gap-2" id={props.id}>
       <SheetPicker title="روز" className="w-20" cols={5} value={String(jd)} onChange={(v) => emit(jy, jm, Number(v))}
@@ -225,6 +227,7 @@ export function DateField(props: { value: string; onChange: (day: string) => voi
       <SheetPicker title="سال" className="w-24" cols={3} value={String(jy)} onChange={(v) => emit(Number(v), jm, jd)}
         options={years.map((y) => ({ value: String(y), label: fa(y) }))} />
       {props.optional && <button type="button" className="min-h-11 px-2 text-sm text-muted underline" onClick={() => { setOn(false); props.onChange(''); }}>بدون تاریخ</button>}
+      {holiday && <span className="flex w-full items-center gap-1 text-xs text-warn" aria-live="polite"><Icon of="warning" size="badge" />{holiday}؛ روز کاری نیست</span>}
     </div>
   );
 }
@@ -355,7 +358,7 @@ export function ToastHost(props: { children?: ReactNode }) {
       {props.children}
       <div className="fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-3 md:bottom-6" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={cx('toast-in flex min-h-12 w-full max-w-md items-center justify-between gap-3 rounded-ctl px-4 py-2 shadow-lg', t.tone === 'ok' ? 'bg-ink text-bg' : 'bg-bad text-on-brand')}>
+          <div key={t.id} data-volatile className={cx('toast-in flex min-h-12 w-full max-w-md items-center justify-between gap-3 rounded-ctl px-4 py-2 shadow-lg', t.tone === 'ok' ? 'bg-ink text-bg' : 'bg-bad text-on-brand')}>
             <span>{t.text}</span>
             {t.undo && <button className="font-semibold underline" onClick={() => { t.undo!(); setToasts((xs) => xs.filter((x) => x.id !== t.id)); }}>برگرداندن</button>}
           </div>
@@ -468,7 +471,7 @@ export function DataList<T>(props: { rows: T[]; columns: { label: string; cell: 
 }
 
 export function Money(props: { rials: number | null | undefined }) {
-  return <span>{props.rials == null ? '—' : formatToman(props.rials)}</span>;
+  return <span title={props.rials == null ? undefined : tomanWords(props.rials)}>{props.rials == null ? '—' : formatToman(props.rials)}</span>;
 }
 
 export { cx };
@@ -526,7 +529,7 @@ export function Segmented(props: { options: { key: string; label: string; to?: s
   const i = Math.max(0, props.options.findIndex((o) => o.key === props.active));
   const w = 100 / props.options.length;
   return (
-    <div className="pop relative grid rounded-full bg-sunken p-1 md:max-w-sm" style={{ gridTemplateColumns: `repeat(${props.options.length}, minmax(0, 1fr))` }} role="tablist" aria-label={props.label}>
+    <div className="pop relative grid rounded-full bg-sunken p-1 md:max-w-sm" style={{ gridTemplateColumns: `repeat(${props.options.length}, minmax(0, 1fr))` }} role={props.options.some((o) => o.to) ? 'group' : 'tablist'} aria-label={props.label}>
       <span aria-hidden="true" className="slide absolute inset-y-1 start-1 rounded-full bg-brand" style={{ width: `calc(${w}% - 0.5rem / ${props.options.length})`, transform: `translateX(${-i * 100}%)` }} />
       {props.options.map((o) => {
         const on = o.key === props.active;
@@ -559,6 +562,38 @@ export function Chips(props: { options: Opt[]; value: string[]; onChange: (v: st
   );
 }
 Chips.isPicker = true;
+
+/**
+ * The steps of a path as numbered circles on one line, each with its word under it: done steps carry a tick, the current one is filled.
+ * A step that is already done (or any step, with free) can be tapped to go back to it when onStep is given.
+ */
+export function Stepper(props: { steps: string[]; current: number; label: string; onStep?: (i: number) => void; free?: boolean; doneAll?: boolean }) {
+  const fa = (n: number) => n.toLocaleString('fa-IR');
+  return (
+    <ol className="flex items-start" aria-label={props.label}>
+      {props.steps.map((w, i) => {
+        const state = props.doneAll || i < props.current ? 'done' : i === props.current ? 'current' : 'todo';
+        const tap = props.onStep && (props.free || state === 'done') && i !== props.current;
+        const dot = (
+          <>
+            <span className={cx('relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-bold',
+              state === 'done' ? 'border-brand bg-brand text-on-brand' : state === 'current' ? 'border-brand bg-brand-soft text-brand' : 'border-line bg-surface text-muted')}>
+              {state === 'done' ? <Icon of="done" size="badge" /> : fa(i + 1)}
+            </span>
+            <span className={cx('mt-1 block text-center text-[11px] leading-tight', state === 'current' ? 'font-bold text-ink' : 'text-muted')}>{w}</span>
+            {state === 'done' && <span className="sr-only">، انجام شد</span>}
+          </>
+        );
+        return (
+          <li key={w} aria-current={state === 'current' ? 'step' : undefined} className="relative flex min-w-0 flex-1 flex-col items-center">
+            {i > 0 && <span aria-hidden className={cx('absolute top-4 h-0.5 w-full -translate-y-1/2 end-1/2', state === 'todo' ? 'bg-line' : 'bg-brand')} />}
+            {tap ? <button type="button" onClick={() => props.onStep!(i)} className="press flex min-h-11 w-full flex-col items-center">{dot}</button> : <div className="flex w-full flex-col items-center">{dot}</div>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 /** A progress ring that draws itself once: done out of total, with the count in the middle. */
 export function Ring(props: { done: number; total: number; label: string; size?: number }) {

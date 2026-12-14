@@ -15,6 +15,10 @@ export const AXIS_LABEL: Record<string, string> = {
   delivery: 'تحویل به‌موقع در کارهای قبلی', capacity: 'ظرفیت تأمین',
 };
 export const SCORE_ROLE_LABEL: Record<string, string> = { builder: 'به‌عنوان سازنده', supplier: 'به‌عنوان تأمین‌کننده' };
+/** Shared spaces a building may have («مشاعات»), offered as one-tap chips; others can be typed. */
+export const AMENITY_OPTIONS = ['استخر', 'سونا', 'جکوزی', 'سالن اجتماعات', 'سالن ورزش', 'لابی', 'نگهبانی', 'روف‌گاردن', 'فضای سبز', 'آسانسور', 'پارکینگ مهمان', 'موتورخانهٔ مرکزی', 'شوتینگ زباله', 'سیستم اعلام حریق'];
+/** A unit's extras. */
+export const UNIT_EXTRA_LABEL = { parking: 'پارکینگ', storage: 'انباری', amenities: 'مشاعات' } as const;
 export const USAGE_KIND_LABEL: Record<string, string> = { residential: 'مسکونی', commercial: 'تجاری', office: 'اداری', mixed: 'مختلط' };
 export const CONSTRUCTION_STAGE_LABEL: Record<string, string> = { permit: 'پروانه', excavation: 'گودبرداری', foundation: 'فونداسیون', skeleton: 'اسکلت', roof: 'سقف‌ها', finishing: 'نازک‌کاری', done: 'تمام‌شده' };
 export const STAFF_ROLE_LABEL: Record<string, string> = {

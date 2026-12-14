@@ -116,7 +116,7 @@ export async function monthlyReport(deps: Deps, actor: Actor, caseId: number, mo
     .select(['o.id', 'o.title', 'o.kind', 'o.state', 'o.due_day as dueDay', 'o.value_rials as valueRials', 'o.accepted_at as acceptedAt', 'o.received_at as receivedAt', 'a.name as obligor', 'b.name as beneficiary']);
   q = ids.length ? q.where('o.deal_id', 'in', ids) : q.where('o.id', '=', 0);
   if (actor.kind === 'party') q = q.where((eb) => eb.or([eb('o.obligor_party_id', '=', actor.partyId!), eb('o.beneficiary_party_id', '=', actor.partyId!)]));
-  const obs = await q.orderBy('o.due_day').execute();
+  const obs = await q.orderBy('o.due_day').orderBy('o.id').execute();
   const end = `${r.to}T23:59:59.999Z`;
   const reports = obs.length ? await deps.db.q.selectFrom('obligation_reports').select(['obligation_id as obligationId', 'pct', 'note', 'at'])
     .where('obligation_id', 'in', obs.map((o) => o.id)).where('at', '>=', r.from).where('at', '<=', end).orderBy('at').execute() : [];

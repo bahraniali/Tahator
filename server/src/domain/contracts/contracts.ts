@@ -21,6 +21,7 @@ import { caseEvent, getCaseRow, moveOnIfReady } from '../board/cases.ts';
 import { missingMandates } from '../deals/mandates.ts';
 import { commitDealShares, getDeal, legsOf } from '../deals/deals.ts';
 import { formatToman } from '../../../../shared/money.ts';
+import { tomanWords } from '../../../../shared/persian.ts';
 import { showDay } from '../../../../shared/time.ts';
 import { idOf } from '../../db/db.ts';
 import { sql } from 'kysely';
@@ -191,10 +192,10 @@ async function render(deps: Deps, dealId: number, templateBody: string, ch: Cont
   const legs = (await legsOf(deps, dealId)).map((l, i) => {
     const share = l.share_bp ? ` — ${(l.share_bp / 100).toLocaleString('fa-IR')}٪` : '';
     const ret = l.kind === 'service' ? ' — ۱۰٪ حسن انجام کار' : '';
-    return `${(i + 1).toLocaleString('fa-IR')}. ${LEG_KIND_TEXT[l.kind]}: ${l.title}${share} — از ${names.get(l.from_party_id)} به ${names.get(l.to_party_id)} — ارزش ${formatToman(l.value_rials)}${fxText(l)}${l.due_day ? ` — سررسید ${showDay(l.due_day)}` : ''}${ret}${l.condition_text ? ` — شرط: ${l.condition_text}` : ''}`;
+    return `${(i + 1).toLocaleString('fa-IR')}. ${LEG_KIND_TEXT[l.kind]}: ${l.title}${share} — از ${names.get(l.from_party_id)} به ${names.get(l.to_party_id)} — ارزش ${formatToman(l.value_rials)} (${tomanWords(l.value_rials)})${fxText(l)}${l.due_day ? ` — سررسید ${showDay(l.due_day)}` : ''}${ret}${l.condition_text ? ` — شرط: ${l.condition_text}` : ''}`;
   }).join('\n');
   const guarantees = (await deps.db.q.selectFrom('guarantees').select(['party_id', 'kind', 'amount_rials']).where('deal_id', '=', dealId).where('status', '=', 'held').execute())
-    .map((g) => `- ${GUARANTEE_TEXT[g.kind]} از ${names.get(g.party_id)} به مبلغ ${formatToman(g.amount_rials)}`).join('\n') || '- (هنوز ثبت نشده)';
+    .map((g) => `- ${GUARANTEE_TEXT[g.kind]} از ${names.get(g.party_id)} به مبلغ ${formatToman(g.amount_rials)} (${tomanWords(g.amount_rials)})`).join('\n') || '- (هنوز ثبت نشده)';
   const clauseByKey = new Map<string, string>();
   for (const k of [...templateBody.matchAll(/\{\{clause:([a-z_0-9]+)\}\}/g)].map((m) => m[1]!)) clauseByKey.set(k, await clausesBlock(deps, [k]));
   const valuation = VALUATION_TEXT[d.valuation_method] + (d.index_name ? ` (${d.index_name})` : '');

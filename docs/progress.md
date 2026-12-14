@@ -3,6 +3,11 @@
 ## How to resume
 Read CLAUDE.md, then this file. `npm run gate -- --e2e` must pass before any change is called done. Open questions are at the bottom.
 
+## State on 2026-12-14 (Kashi lessons and project wizard, decision 0042)
+The owner asked to evaluate the Kashi design system; we kept our own and built what it does well (shared/persian.ts, Stepper, axe and
+screenshot comparison in the browser test, RTL and Persian-writing repo rules). The wizard got parking spaces and storerooms with prices,
+floors above and below, unit cells as wide as their area, and «مشاعات». Migration 0028. Gate green with e2e; tested only with fakes.
+
 ## State on 2026-12-11 (simple deal step, decision 0041)
 The owner asked for a simple path after the price: «معامله» (amount, how the builder pays with property by area × price per metre or
 cash, balance with one-tap fixes), then the pricing expert approves and «قرارداد و تضامین» opens. No risk committee or score gate; the

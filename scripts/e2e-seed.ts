@@ -49,7 +49,9 @@ await admin0.query(`CREATE DATABASE \`${config.database}\` CHARACTER SET utf8mb4
 await admin0.end();
 await migrate(config);
 const db = new Db(config);
-const deps: Deps = { db, keys: deriveKeys(loadOrCreateAppKey(join(dataDir, 'app.key'))), dataDir, clock: () => new Date(), notifier: new NoNotifier() };
+// the same fixed day as the server under test (scripts/e2e.mjs sets E2E_NOW and E2E_START)
+const e2eShift = process.env.E2E_NOW ? Date.parse(process.env.E2E_NOW) - Number(process.env.E2E_START) : 0;
+const deps: Deps = { db, keys: deriveKeys(loadOrCreateAppKey(join(dataDir, 'app.key'))), dataDir, clock: () => new Date(Date.now() + (e2eShift || 0)), notifier: new NoNotifier() };
 const PASS = 'e2e-password-1';
 const { userId } = await bootstrapCompany(deps, 'مجموعه آزمون مرورگر', { username: 'admin', displayName: 'مدیر', password: PASS });
 await ensureDefaultTemplates(deps);

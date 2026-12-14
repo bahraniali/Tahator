@@ -256,7 +256,7 @@ export async function disputeCandidates(deps: Deps, actor: Actor) {
     .innerJoin('parties as ob', 'ob.id', 'o.obligor_party_id').innerJoin('parties as be', 'be.id', 'o.beneficiary_party_id')
     .select(['o.id', 'o.title', 'o.kind', 'o.state', 'o.due_day as dueDay', 'o.value_rials as valueRials', 'c.id as caseId', 'c.number as caseNumber', 'c.title as caseTitle',
       'o.obligor_party_id as obligorPartyId', 'ob.name as obligorName', 'o.beneficiary_party_id as beneficiaryPartyId', 'be.name as beneficiaryName'])
-    .where('o.paused', '=', 0).where('c.status', '=', 'active').orderBy('c.id', 'desc').orderBy('o.due_day').limit(500).execute();
+    .where('o.paused', '=', 0).where('c.status', '=', 'active').orderBy('c.id', 'desc').orderBy('o.due_day').orderBy('o.id').limit(500).execute();
 }
 
 export async function listDisputes(deps: Deps, actor: Actor, status: 'open' | 'resolved' | 'closed' | 'all' = 'open') {
