@@ -10,7 +10,7 @@ import { NotFound } from '../../lib/errors.ts';
 import { currentScore } from '../qualification/qualification.ts';
 import { sql } from 'kysely';
 
-interface Candidate { requestId: number | null; offeringId: number | null; partyId: number; partyName: string; category: string; categoryId: number | null; region: string | null; valueRials: number | null; title: string }
+interface Candidate { requestId: number | null; offeringId: number | null; partyId: number; partyName: string; category: string | null; categoryId: number | null; region: string | null; valueRials: number | null; title: string }
 
 const norm = (s: string | null | undefined) => (s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -25,7 +25,7 @@ export async function matchesFor(deps: Deps, actor: Actor, requestId: number) {
     .where('o.active', '=', 1).where('p.id', '<>', r.party_id);
   const requests = (direction: 'offer' | 'need') => q.selectFrom('requests as x').innerJoin('parties as p', 'p.id', 'x.party_id')
     .select(['x.id as requestId', sql<null>`NULL`.as('offeringId'), 'p.id as partyId', 'p.name as partyName', 'x.category', 'x.category_id as categoryId', 'x.region', 'x.est_value_rials as valueRials', 'x.title'])
-    .where('x.direction', '=', direction).where('x.status', '=', 'new').where('x.party_id', '<>', r.party_id);
+    .where('x.direction', '=', direction).where('x.status', 'in', direction === 'need' ? ['new', 'in_case'] : ['new']).where('x.party_id', '<>', r.party_id);
   const cands: Candidate[] = [];
   if (r.direction === 'need') {
     cands.push(...(await offerings().execute()), ...(await requests('offer').execute()));
@@ -48,8 +48,8 @@ export async function matchesFor(deps: Deps, actor: Actor, requestId: number) {
     if (c.categoryId && r.category_id) {
       if (c.categoryId === r.category_id) { score += 40; why.push('هم‌دسته'); }
       else if (top(c.categoryId) === top(r.category_id)) { score += 25; why.push('دسته نزدیک'); }
-    } else if (c.category && norm(c.category) === norm(r.category)) { score += 40; why.push('هم‌دسته'); }
-    else if (c.category && (norm(c.category).includes(norm(r.category)) || norm(r.category).includes(norm(c.category)))) { score += 25; why.push('دسته نزدیک'); }
+    } else if (c.category && r.category && norm(c.category) === norm(r.category)) { score += 40; why.push('هم‌دسته'); }
+    else if (c.category && r.category && (norm(c.category).includes(norm(r.category)) || norm(r.category).includes(norm(c.category)))) { score += 25; why.push('دسته نزدیک'); }
     if (r.region && c.region && norm(c.region) === norm(r.region)) { score += 20; why.push('هم‌منطقه'); }
     if (r.est_value_rials && c.valueRials) {
       const fit = Math.min(r.est_value_rials, c.valueRials) / Math.max(r.est_value_rials, c.valueRials);

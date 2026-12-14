@@ -32,12 +32,16 @@ page('page.party', staff, 'PartyShow', async (ctx) => ({ id: id(ctx.params), dat
 page('page.projects', staff, 'Projects', async (ctx) => ({ projects: await callRoute('projects.list', ctx), assets: await callRoute('assets.list', ctx) }));
 page('page.project', staff, 'ProjectShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('projects.show', ctx) }));
 page('page.projectWizard', staff, 'ProjectWizard', async () => ({}));
+/** The request wizard: big cards for the kind, the items as a basket, ready bundles; staff and portal parties alike (the server checks who files for whom). */
+page('page.requestWizard', { kind: 'auth' }, 'RequestWizard', async () => ({}));
 page('page.catalog', staff, 'Catalog', async (ctx) => ({ data: await callRoute('offerings.list', ctx) }));
 page('page.users', staff, 'Users', async (ctx) => ({ data: await callRoute('users.list', ctx) }));
 page('page.categories', staff, 'Categories', async (ctx) => { ctx.query.set('all', '1'); return { data: await callRoute('categories.list', ctx) }; });
 page('page.contractLibrary', staff, 'ContractLibrary', async (ctx) => ({ data: await callRoute('library.show', ctx) }));
 page('page.prices', staff, 'Prices', async (ctx) => ({ data: await callRoute('prices.list', ctx) }));
 page('page.bale', { kind: 'auth' }, 'Bale', async (ctx) => ({ data: await callRoute('bale.status', ctx) }));
+/** Settings: one page that lists every settings page the person can open (the list itself is built from the same items as the menu). */
+page('page.settings', { kind: 'auth' }, 'Settings', async () => ({}));
 page('page.notifications', { kind: 'auth' }, 'Notifications', async (ctx) => ({ data: await callRoute('notifications.list', ctx) }));
 page('page.currencies', staff, 'Currencies', async (ctx) => ({ data: await callRoute('currencies.list', ctx) }));
 page('page.roles', staff, 'Roles', async (ctx) => ({ data: await callRoute('roles.show', ctx) }));

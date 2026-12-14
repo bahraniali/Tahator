@@ -24,7 +24,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const shots = join(root, 'test-results/screens');
 rmSync(join(root, 'test-results'), { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
-const BANNED = ['کوالیفیکیشن', 'تسک', 'undefined', 'NaN', 'null', '[object Object]', 'Error:'];
+const BANNED = ['کوالیفیکیشن', 'تسک', 'terms', 'Terms', 'undefined', 'NaN', 'null', '[object Object]', 'Error:'];
 const PASS = 'e2e-password-1';
 
 const freePort = () => new Promise((r) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
@@ -154,12 +154,18 @@ try {
   await b.page.waitForURL(/\/agreements/); // an Inertia visit swaps the page when the server answers
   await b.page.getByText('آسانسور در برابر سهم واحد ۸').waitFor();
   await check(b.page, '02-agreements-mobile');
-  // 0.6: a builder's need is one short form; a party that is not in the list yet is made from inside it and comes back selected
-  await b.tap(b.page.getByRole('link', { name: /^نیازها/ }));
-  await b.page.waitForURL(/\/needs/);
+  // 0.6.5: a request is one wizard of big cards (decision 0043): kind → builder and project → items (+ قلم دیگر, ready bundles) → payment;
+  // a party that is not in the list yet is made from inside it and comes back selected
+  await b.tap(b.page.getByRole('navigation', { name: 'منوی پایین' }).getByRole('link', { name: /درخواست‌ها/ }));
+  await b.page.waitForURL(/\/(requests|needs)/);
   b.reset();
-  await b.tap(b.page.getByRole('button', { name: 'نیاز تازه' }));
-  const nb = b.page.locator('#nn-builder');
+  await b.tap(b.page.getByRole('link', { name: /درخواست تازه/ }).first());
+  await b.page.waitForURL(/\/requests\/new/);
+  await b.page.getByText('چه می‌خواهید ثبت کنید؟').waitFor();
+  await check(b.page, '02a-request-kind');
+  await b.tap(b.page.locator('#rw-kind-need'));
+  const nb = b.page.locator('#rw-party');
+  await nb.waitFor();
   if ((await nb.getAttribute('data-picker')) === 'sheet') await nb.click();
   await b.tap(b.page.locator('[data-create]:visible').filter({ hasText: 'طرف تازه' }).first());
   await b.page.locator('#np-name:visible').fill('سنگ‌بری زاگرس');
@@ -167,24 +173,37 @@ try {
   await check(b.page, '02b-new-party-inside-need');
   await b.page.getByRole('dialog', { name: 'طرف تازه', exact: true }).getByRole('button', { name: 'ثبت' }).click();
   await b.page.getByRole('dialog', { name: 'طرف تازه', exact: true }).waitFor({ state: 'detached' });
-  const picked = await b.page.locator('#nn-builder').evaluate((el) => (el.getAttribute('data-picker') === 'sheet' ? el.textContent : el.querySelector('[aria-checked="true"]')?.textContent) ?? '');
+  const picked = await b.page.locator('#rw-party').evaluate((el) => (el.getAttribute('data-picker') === 'sheet' ? el.textContent : el.querySelector('[aria-checked="true"]')?.textContent) ?? '');
   if (!picked.includes('سنگ‌بری زاگرس')) throw new Error(`new party not selected: ${picked}`);
-  record('کارشناس: طرف تازه از داخل فرم نیاز', b.taps(), 'سازنده → طرف تازه → نام و نقش → ذخیره؛ همان طرف انتخاب می‌شود');
+  record('کارشناس: طرف تازه از داخل فرم درخواست', b.taps(), 'سازنده → طرف تازه → نام و نقش → ذخیره؛ همان طرف انتخاب می‌شود');
   b.reset();
-  await choose(b.page, b.page.locator('#nn-builder'), 'ساختمان‌سازی سپیدار');
-  // saving without an item says why, on the form, in view (0039)
-  await b.page.getByRole('dialog', { name: 'نیاز تازه' }).getByRole('button', { name: 'ثبت' }).click();
-  await b.page.getByRole('dialog', { name: 'نیاز تازه' }).getByRole('alert').filter({ hasText: 'سایر' }).first().waitFor();
-  // the need is an item of the goods-and-services table; its title is made from it; the amount is in the item's unit; both ways of paying
-  await b.tap(b.page.locator('#nn-item'));
-  await b.tap(b.page.locator('dialog[open]').getByRole('option', { name: /^تأسیسات مکانیکی/ }));
-  await b.tap(b.page.locator('dialog[open]').getByRole('option', { name: 'موتورخانه', exact: true }));
-  await b.page.fill('#nn-spec', 'برج سپیدار');
+  await choose(b.page, b.page.locator('#rw-party'), 'ساختمان‌سازی سپیدار');
+  await b.tap(b.page.getByRole('button', { name: 'بعدی' }));
+  // leaving the basket empty says why, in view
+  await b.tap(b.page.getByRole('button', { name: 'بعدی' }));
+  await b.page.getByRole('alert').filter({ hasText: 'دست‌کم یک قلم' }).first().waitFor();
+  // an item: its group and the item as big tiles, then what exactly and how much; the title is made from the item
+  await b.tap(b.page.locator('#rw-add-item'));
+  await b.tap(b.page.locator('dialog[open]').getByRole('button', { name: /^تأسیسات مکانیکی/ }));
+  await b.tap(b.page.locator('dialog[open]').getByRole('button', { name: /^موتورخانه/ }));
+  await b.page.fill('#rw-spec', 'برج سپیدار');
   await b.page.getByText('عنوان: موتورخانه برج سپیدار').waitFor();
-  await b.tap(b.page.locator('#nn-modes [data-value="cash"]'));
-  await b.page.fill('#nn-qty', '1');
+  await b.page.fill('#rw-qty', '1');
   await check(b.page, '02c-new-need');
-  await b.tap(b.page.getByRole('dialog', { name: 'نیاز تازه' }).getByRole('button', { name: 'ثبت' }));
+  await b.tap(b.page.locator('dialog[open]').getByRole('button', { name: 'افزودن به درخواست' }));
+  // a ready bundle adds the usual items of a stage; one is left out
+  await b.tap(b.page.getByRole('button', { name: /^آسانسور/ }));
+  await b.tap(b.page.locator('dialog[open]').getByRole('checkbox', { name: 'آسانسور خودرو' }));
+  await check(b.page, '02c2-request-bundle');
+  await b.tap(b.page.locator('dialog[open]').getByRole('button', { name: /^افزودن ۱ قلم/ }));
+  await b.page.getByRole('list', { name: 'اقلام این درخواست' }).getByRole('listitem').nth(1).waitFor();
+  await check(b.page, '02c3-request-basket');
+  await b.tap(b.page.getByRole('button', { name: 'بعدی' }));
+  await b.tap(b.page.locator('#rw-pay-both'));
+  await check(b.page, '02c4-request-review');
+  await b.tap(b.page.getByRole('button', { name: 'ثبت درخواست' }));
+  await b.page.waitForURL(/\/needs$/);
+  await b.tap(b.page.getByRole('link', { name: /موتورخانه برج سپیدار/ }).first());
   await b.page.waitForURL(/\/needs\/\d+/);
   await b.page.getByText('از تأمین‌کننده قیمت بخواهید').first().waitFor(); // the need's one next step
   await b.tap(b.page.getByRole('button', { name: 'قیمت بخواهید' }).first());
@@ -194,7 +213,7 @@ try {
   await b.tap(b.page.getByRole('checkbox', { name: /تأسیسات پارس/ }));
   await b.tap(b.page.getByRole('dialog', { name: 'از چه کسانی قیمت بخواهیم؟' }).getByRole('button', { name: /^فرستادن/ }));
   await b.page.getByText('منتظر پیشنهاد تأمین‌کننده').first().waitFor();
-  record('کارشناس: نیاز تازه و قیمت‌خواهی از تأمین‌کننده', b.taps(), 'نیاز تازه → سازنده، قلم از فهرست، مشخصات، پرداخت، مقدار → ثبت → قیمت بخواهید → پیشنهاد ما → فرستادن');
+  record('کارشناس: درخواست دوقلمی و قیمت‌خواهی از تأمین‌کننده', b.taps(), 'درخواست تازه → نیاز → سازنده → قلم با کارت‌ها، مشخصات، مقدار → بستهٔ آسانسور → پرداخت → ثبت → قیمت بخواهید → فرستادن');
   await check(b.page, '03-need-asked');
   const needUrl = b.page.url();
 
@@ -338,8 +357,8 @@ try {
   await a.page.locator('dialog[open]').getByText('چه چیزی شروع کنیم؟').waitFor();
   await check(a.page, '13d-new-menu');
   await a.page.locator('dialog[open]').getByRole('button', { name: /^درخواست/ }).click();
-  await a.page.waitForURL(/\/requests/);
-  await a.page.locator('dialog[open]').getByText('درخواست تازه').waitFor();
+  await a.page.waitForURL(/\/requests\/new/);
+  await a.page.getByText('چه می‌خواهید ثبت کنید؟').waitFor();
   const d = await session('admin2', { width: 1366, height: 900 });
   for (const [path, name] of [['/agreements', '30-desktop-agreements'], ['/needs', '30b-desktop-needs'], [`/agreements/${seed.live}?tab=deal`, '31-desktop-deal'], ['/reports', '32-desktop-reports'], [`/agreements/${seed.live}?tab=obligations`, '33-desktop-obligations']]) {
     await d.page.goto(base + path);
@@ -442,7 +461,10 @@ try {
   const file = await (await dl).path();
   const head = (await import('node:fs')).readFileSync(file).subarray(0, 2).toString('latin1');
   if (head !== 'PK') problems.push('excel export: not a workbook');
-  await a.page.goto(`${base}/settings/roles`);
+  await a.page.goto(`${base}/settings`);
+  await a.page.getByRole('link', { name: 'فهرست قیمت' }).waitFor();
+  await check(a.page, '27-settings');
+  await a.tap(a.page.getByRole('link', { name: 'نقش‌ها' }));
   await a.page.getByText('مدیرعامل (فقط دیدن)').waitFor();
   await check(a.page, '27-roles');
   // 0.3: a new role by copying a ready one and ticking permissions
@@ -537,6 +559,17 @@ try {
   await check(a.page, '19e-party-profile');
   await d.page.goto(`${base}/`);
   await check(d.page, '34-desktop-dashboard-identity');
+  // the side menu keeps its place after a tap (it used to jump back to the top on every page)
+  await d.page.setViewportSize({ width: 1366, height: 500 });
+  const side = d.page.getByRole('navigation', { name: 'منوی اصلی' });
+  const scrolled = await side.evaluate((el) => { el.scrollTop = el.scrollHeight; el.dispatchEvent(new Event('scroll')); return el.scrollTop; });
+  await side.getByRole('link', { name: 'تنظیمات' }).click();
+  await d.page.waitForURL(/\/settings$/);
+  await d.page.getByRole('link', { name: 'فهرست قیمت' }).waitFor();
+  const kept = await side.evaluate((el) => el.scrollTop);
+  if (scrolled > 0 && Math.abs(kept - scrolled) > 2) problems.push(`side menu jumped from ${scrolled} to ${kept} after a tap`);
+  if (scrolled === 0) problems.push('side menu does not scroll at 500 px; the scroll test checks nothing');
+  await d.page.setViewportSize({ width: 1366, height: 924 });
   await a.page.goto(`${base}/settings/appearance`);
   await a.tap(a.page.getByRole('radio', { name: /وزیرمتن/ }));
   await a.page.getByText('فونت عوض شد.').waitFor();

@@ -49,7 +49,8 @@ async function getNeed(deps: Deps, id: number): Promise<NeedRow> {
   return n;
 }
 
-async function checkNeedInput(deps: Deps, builderPartyId: number, input: NeedInput) {
+/** Checks one need's fields (also each item of a request) and returns the row to store. */
+export async function checkNeedInput(deps: Deps, builderPartyId: number, input: NeedInput) {
   const mode = input.modes ? modeOf(input.modes) : input.mode ?? null;
   if (mode != null) ensure(['barter', 'cash', 'both'].includes(mode), 'روش پرداخت را انتخاب کنید.', 'modes');
   if (input.estValueRials != null) ensure(isValidRials(input.estValueRials) && input.estValueRials >= 0, 'ارزش تقریبی را درست وارد کنید.', 'estValueRials');
@@ -78,7 +79,7 @@ async function checkNeedInput(deps: Deps, builderPartyId: number, input: NeedInp
   };
 }
 
-/** Records a need of a builder (quick: only the builder and what it needs are required). */
+/** Records a need of a builder (quick: only the builder and what it needs are required). A need without a request gets its own one-item request. */
 export async function createNeed(deps: Deps, actor: Actor, input: NeedInput & { requestId?: number | null }): Promise<number> {
   requirePerm(actor, 'offers.write');
   ensure(input.builderPartyId, 'سازنده را انتخاب کنید.', 'builderPartyId');
@@ -86,12 +87,26 @@ export async function createNeed(deps: Deps, actor: Actor, input: NeedInput & { 
   await assertParty(deps, builder, 'builderPartyId');
   const v = await checkNeedInput(deps, builder, input);
   const party = await deps.db.q.selectFrom('parties').select('account_owner_user_id').where('id', '=', builder).executeTakeFirstOrThrow();
-  const id = idOf(await deps.db.q.insertInto('needs').values({
-    ...v, builder_party_id: builder, owner_user_id: input.ownerUserId ?? party.account_owner_user_id ?? actor.userId, request_id: input.requestId ?? null,
-    created_by: actor.userId, created_at: nowIso(deps), updated_at: nowIso(deps),
-  }).executeTakeFirstOrThrow());
-  await audit(deps, actor, 'need.create', 'need', id);
-  return id;
+  const now = nowIso(deps);
+  return deps.db.tx(async () => {
+    let requestId = input.requestId ?? null;
+    if (requestId) {
+      const r = await deps.db.q.selectFrom('requests').select(['party_id', 'direction']).where('id', '=', requestId).executeTakeFirst();
+      ensure(r && r.party_id === builder && r.direction === 'need', 'این قلم به این درخواست نمی‌خورد.', 'requestId');
+    } else {
+      const cat = v.category_id ? await deps.db.q.selectFrom('categories').select('name').where('id', '=', v.category_id).executeTakeFirst() : null;
+      requestId = idOf(await deps.db.q.insertInto('requests').values({
+        party_id: builder, project_id: v.project_id, direction: 'need', mode: v.mode, category: cat?.name ?? null, category_id: v.category_id, title: v.title,
+        est_value_rials: v.est_value_rials, status: 'in_case', source: 'staff', created_by: actor.userId, created_at: now,
+      }).executeTakeFirstOrThrow());
+    }
+    const id = idOf(await deps.db.q.insertInto('needs').values({
+      ...v, builder_party_id: builder, owner_user_id: input.ownerUserId ?? party.account_owner_user_id ?? actor.userId, request_id: requestId,
+      created_by: actor.userId, created_at: now, updated_at: now,
+    }).executeTakeFirstOrThrow());
+    await audit(deps, actor, 'need.create', 'need', id);
+    return id;
+  });
 }
 
 /** Changes a need that is still open. */
@@ -116,23 +131,40 @@ export async function setNeedDropped(deps: Deps, actor: Actor, needId: number, d
   await audit(deps, actor, dropped ? 'need.drop' : 'need.reopen', 'need', needId);
 }
 
-/** Takes an incoming request: a builder's need or a purchase becomes a need; a supplier's offer of goods is closed as noted. */
+/**
+ * Accepts a request that waits for review: its waiting items open as needs (an old one-line need request becomes one need); a
+ * supplier's offer adds the item to the supplier's activity scope, so it is suggested for matching needs; an asset on offer is noted.
+ * Returns the need to open next (the first item), if any.
+ */
 export async function takeRequest(deps: Deps, actor: Actor, requestId: number): Promise<{ needId: number | null }> {
   requirePerm(actor, 'offers.write');
   return deps.db.tx(async () => {
-    const r = await deps.db.q.selectFrom('requests').select(['id', 'party_id', 'direction', 'title', 'status', 'category_id', 'description', 'est_value_rials']).where('id', '=', requestId).forUpdate().executeTakeFirst();
+    const r = await deps.db.q.selectFrom('requests').select(['id', 'party_id', 'project_id', 'direction', 'mode', 'title', 'status', 'category_id', 'description', 'est_value_rials']).where('id', '=', requestId).forUpdate().executeTakeFirst();
     if (!r) throw new NotFound('درخواست پیدا نشد.');
     ensure(r.status === 'new', 'این درخواست قبلاً بررسی شده است.', 'form');
-    if (r.direction === 'offer') {
-      await deps.db.q.updateTable('requests').set({ status: 'closed' }).where('id', '=', r.id).execute();
+    if (r.direction === 'offer' || r.direction === 'asset') {
+      let note = 'دیده شد';
+      if (r.direction === 'offer' && r.category_id) {
+        await deps.db.q.insertInto('party_categories').ignore().values({ party_id: r.party_id, category_id: r.category_id }).execute();
+        note = 'به حوزهٔ کار تأمین‌کننده افزوده شد';
+      }
+      await deps.db.q.updateTable('requests').set({ status: 'closed', closed_note: note }).where('id', '=', r.id).execute();
+      await audit(deps, actor, 'request.take', 'request', r.id, { direction: r.direction });
       return { needId: null };
     }
-    const projects = await deps.db.q.selectFrom('projects').select('id').where('builder_party_id', '=', r.party_id).limit(2).execute();
-    const needId = await createNeed(deps, actor, {
-      builderPartyId: r.party_id, title: r.title, categoryId: r.category_id, mode: r.direction === 'purchase' ? 'cash' : null, estValueRials: r.est_value_rials,
-      note: r.description, projectId: projects.length === 1 ? projects[0]!.id : null, requestId: r.id,
-    });
+    const waiting = await deps.db.q.selectFrom('needs').select('id').where('request_id', '=', r.id).where('status', '=', 'new').orderBy('id').execute();
+    let needId: number | null = waiting[0]?.id ?? null;
+    if (waiting.length) {
+      await deps.db.q.updateTable('needs').set({ status: 'open', updated_at: nowIso(deps) }).where('request_id', '=', r.id).where('status', '=', 'new').execute();
+    } else {
+      const projects = r.project_id ? [{ id: r.project_id }] : await deps.db.q.selectFrom('projects').select('id').where('builder_party_id', '=', r.party_id).limit(2).execute();
+      needId = await createNeed(deps, actor, {
+        builderPartyId: r.party_id, title: r.title, categoryId: r.category_id, mode: (r.mode as NeedMode | null) ?? null, estValueRials: r.est_value_rials,
+        note: r.description, projectId: projects.length === 1 ? projects[0]!.id : null, requestId: r.id,
+      });
+    }
     await deps.db.q.updateTable('requests').set({ status: 'in_case' }).where('id', '=', r.id).execute();
+    await audit(deps, actor, 'request.take', 'request', r.id, { direction: r.direction });
     return { needId };
   });
 }
@@ -313,9 +345,9 @@ export async function listNeeds(deps: Deps, actor: Actor, filter: { status?: 'op
   let q = deps.db.q.selectFrom('needs as n').innerJoin('parties as b', 'b.id', 'n.builder_party_id').leftJoin('projects as p', 'p.id', 'n.project_id')
     .leftJoin('users as u', 'u.id', 'n.owner_user_id').leftJoin('cases as c', 'c.id', 'n.agreement_id')
     .select(['n.id', 'n.title', 'n.status', 'n.mode', 'n.quantity', 'n.est_value_rials as estValueRials', 'n.agreement_id', 'n.builder_party_id as builderPartyId', 'b.name as builderName',
-      'n.project_id as projectId', 'p.name as projectName', 'n.owner_user_id as ownerUserId', 'u.display_name as ownerName', 'c.number as agreementNumber', 'n.updated_at as updatedAt',
+      'n.project_id as projectId', 'p.name as projectName', 'n.owner_user_id as ownerUserId', 'u.display_name as ownerName', 'c.number as agreementNumber', 'n.updated_at as updatedAt', 'n.request_id as requestId',
       counts.asked.as('asked'), counts.current.as('current'), counts.unsent.as('unsent'), counts.waiting.as('waiting'), counts.liked.as('liked')]);
-  q = filter.status === 'closed' ? q.where('n.status', '<>', 'open') : q.where('n.status', '=', 'open');
+  q = filter.status === 'closed' ? q.where('n.status', 'in', ['done', 'dropped']) : q.where('n.status', '=', 'open');
   if (filter.mine) q = q.where('n.owner_user_id', '=', actor.userId);
   if (filter.builderPartyId) q = q.where('n.builder_party_id', '=', filter.builderPartyId);
   if (filter.projectId) q = q.where('n.project_id', '=', filter.projectId);

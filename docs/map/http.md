@@ -33,7 +33,7 @@
 - inbox.today
 - nav.counts ← Components/Shell.tsx
 - needs.ask ← Pages/NeedShow.tsx
-- needs.create ← Pages/Needs.tsx
+- needs.create
 - needs.delete ← Pages/NeedShow.tsx
 - needs.drop ← Pages/NeedShow.tsx
 - needs.list
@@ -63,12 +63,13 @@
 - projects.amenities ← Pages/ProjectShow.tsx
 - projects.create ← Components/QuickCreate.tsx
 - projects.facts ← Pages/ProjectShow.tsx
-- projects.list ← Components/QuickCreate.tsx, Pages/Investors.tsx
+- projects.list ← Components/QuickCreate.tsx, Pages/Investors.tsx, Pages/RequestWizard.tsx
 - projects.progress ← Pages/Projects.tsx
 - projects.show
 - projects.units ← Pages/ProjectShow.tsx
 - projects.wizard ← Pages/ProjectWizard.tsx
-- requests.create ← Pages/Requests.tsx
+- requests.create
+- requests.drop ← Pages/Requests.tsx
 - requests.list
 - requests.take ← Pages/Requests.tsx
 - roles.active ← Pages/Roles.tsx
@@ -185,7 +186,7 @@
 - portal.case
 - portal.export ← Pages/Portal.tsx
 - portal.home
-- portal.request ← Pages/Portal.tsx
+- portal.request
 - positions.close ← Pages/Investors.tsx
 - requests.matches ← Pages/Requests.tsx
 

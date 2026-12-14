@@ -9,7 +9,7 @@
  * Never: shows a menu item whose page the server would refuse; shows an icon without its word.
  */
 import { NewMenu } from './NewMenu.tsx';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, navigate } from '../lib/router.tsx';
 import { get, post } from '../lib/api.ts';
 import { Icon, type IconName } from '../lib/icons.tsx';
@@ -22,7 +22,7 @@ import { NAV_GROUP_LABEL, NAV_LABEL, STAFF_ROLE_LABEL, STATUS_LABEL } from '../.
 
 type Group = keyof typeof NAV_GROUP_LABEL;
 type CountKey = 'today' | 'requests' | 'review' | 'notifications';
-interface Item { key: keyof typeof NAV_LABEL; icon?: IconName; to: string; group: Group; perm?: string; count?: CountKey; also?: string[]; feature?: string }
+export interface Item { key: keyof typeof NAV_LABEL; icon?: IconName; to: string; group: Group; perm?: string; count?: CountKey; also?: string[]; feature?: string }
 
 function staffItems(me: Me): Item[] {
   // the dashboard is home for the system manager and for someone who only follows (viewer)
@@ -30,9 +30,8 @@ function staffItems(me: Me): Item[] {
   return [
     { key: 'dashboard', to: admin ? '/' : '/reports', group: 'daily', perm: 'reports.read', also: admin ? ['/reports'] : [] },
     { key: 'today', to: admin ? '/today' : '/', group: 'daily', perm: 'tasks.write', count: 'today', also: admin ? [] : ['/today'] },
-    { key: 'needs', to: '/needs', group: 'daily', perm: 'cases.read' },
+    { key: 'requests', icon: 'needs', to: '/requests', group: 'daily', perm: 'cases.read', count: 'requests', also: ['/needs'] },
     { key: 'cases', to: '/agreements', group: 'daily', perm: 'cases.read' },
-    { key: 'requests', to: '/requests', group: 'daily', perm: 'cases.read', count: 'requests' },
     { key: 'review', to: '/inspect', group: 'daily', perm: 'obligations.review', count: 'review' },
     { key: 'notifications', to: '/notifications', group: 'daily', count: 'notifications' },
     { key: 'disputes', to: '/disputes', group: 'daily', perm: 'cases.read' },
@@ -41,33 +40,47 @@ function staffItems(me: Me): Item[] {
     { key: 'catalog', to: '/catalog', group: 'people', perm: 'cases.read' },
     { key: 'liquidity', to: '/liquidity', group: 'money', perm: 'cases.read', feature: 'liquidity' },
     { key: 'investors', to: '/investors', group: 'money', perm: 'ledger.read', feature: 'investors' },
-    { key: 'users', to: '/users', group: 'admin', perm: 'users.manage' },
-    { key: 'roles', to: '/settings/roles', group: 'admin', perm: 'users.manage' },
-    { key: 'categories', icon: 'category', to: '/settings/categories', group: 'admin', perm: 'settings.write' },
-    { key: 'contracts', to: '/settings/contracts', group: 'admin', perm: 'contracts.write' },
-    { key: 'prices', to: '/settings/prices', group: 'money', perm: 'prices.write' },
-    { key: 'currencies', icon: 'prices', to: '/settings/currencies', group: 'money', perm: 'prices.write' },
-    { key: 'updates', to: '/settings/updates', group: 'admin', perm: 'system.update' },
-    { key: 'bale', to: '/settings/bale', group: 'admin' },
-    { key: 'appearance', to: '/settings/appearance', group: 'admin' },
+    ...settingsEntry(settingsItems(me)),
   ];
 }
 
 /** The order of the bottom bar for a role; the first four the person can open are shown. */
 function barOrder(me: Me): Item['key'][] {
-  if (me.roles.includes('admin')) return ['dashboard', 'today', 'needs', 'cases'];
-  if (me.roles.includes('inspector')) return ['review', 'today', 'cases', 'needs'];
-  if (me.roles.includes('broker')) return ['today', 'needs', 'cases', 'parties'];
-  if (me.roles.length === 1 && me.roles[0] === 'viewer') return ['dashboard', 'cases', 'needs', 'parties'];
-  return ['today', 'cases', 'needs', 'review', 'dashboard'];
+  if (me.roles.includes('admin')) return ['dashboard', 'today', 'requests', 'cases'];
+  if (me.roles.includes('inspector')) return ['review', 'today', 'cases', 'requests'];
+  if (me.roles.includes('broker')) return ['today', 'requests', 'cases', 'parties'];
+  if (me.roles.length === 1 && me.roles[0] === 'viewer') return ['dashboard', 'cases', 'requests', 'parties'];
+  return ['today', 'cases', 'requests', 'review', 'dashboard'];
 }
 
 const PARTY_ITEMS: Item[] = [
   { key: 'portal', icon: 'cases', to: '/', group: 'daily', also: ['/portal'] },
   { key: 'notifications', to: '/notifications', group: 'daily', count: 'notifications' },
-  { key: 'bale', to: '/settings/bale', group: 'admin' },
-  { key: 'appearance', to: '/settings/appearance', group: 'admin' },
 ];
+
+/** Everything under «تنظیمات» (the settings page lists these; the menu shows only one «تنظیمات» item). */
+export function settingsItems(me: Me): Item[] {
+  const all: Item[] = me.kind === 'party' ? [
+    { key: 'bale', to: '/settings/bale', group: 'admin' },
+    { key: 'appearance', to: '/settings/appearance', group: 'admin' },
+  ] : [
+    { key: 'prices', to: '/settings/prices', group: 'money', perm: 'prices.write' },
+    { key: 'currencies', icon: 'prices', to: '/settings/currencies', group: 'money', perm: 'prices.write' },
+    { key: 'categories', icon: 'category', to: '/settings/categories', group: 'admin', perm: 'settings.write' },
+    { key: 'contracts', to: '/settings/contracts', group: 'admin', perm: 'contracts.write' },
+    { key: 'users', to: '/users', group: 'admin', perm: 'users.manage' },
+    { key: 'roles', to: '/settings/roles', group: 'admin', perm: 'users.manage' },
+    { key: 'updates', to: '/settings/updates', group: 'admin', perm: 'system.update' },
+    { key: 'bale', to: '/settings/bale', group: 'admin' },
+    { key: 'appearance', to: '/settings/appearance', group: 'admin' },
+  ];
+  return all.filter((i) => (!i.perm || me.permissions.includes(i.perm)) && (!i.feature || (me.features ?? []).includes(i.feature)));
+}
+
+/** The one «تنظیمات» menu item; it stays lit on every settings page. */
+function settingsEntry(list: Item[]): Item[] {
+  return list.length ? [{ key: 'settings', to: '/settings', group: 'admin', also: list.map((i) => i.to) }] : [];
+}
 
 /** Waiting counts for the badges, refreshed on navigation at most every 30 seconds; missing when offline. */
 function useCounts(me: Me, path: string): Partial<Record<CountKey, number>> {
@@ -119,11 +132,16 @@ export function BrandMark(props: { brand: Brand | null; size?: 'sm' | 'lg' }) {
   );
 }
 
+/** Where the side menu was scrolled: the frame is drawn again on every page, so the place is kept here and put back. */
+let sideScroll = 0;
+
 export function Shell(props: { me: Me; brand: Brand | null; path: string; children?: ReactNode }) {
   const [more, setMore] = useState(false);
+  const side = useRef<HTMLElement>(null);
+  useLayoutEffect(() => { if (side.current) side.current.scrollTop = sideScroll; }, []);
   const counts = useCounts(props.me, props.path);
   useEffect(() => setMore(false), [props.path]);
-  const items = (props.me.kind === 'party' ? PARTY_ITEMS : staffItems(props.me)).filter((i) => (!i.perm || props.me.permissions.includes(i.perm)) && (!i.feature || (props.me.features ?? []).includes(i.feature)));
+  const items = (props.me.kind === 'party' ? [...PARTY_ITEMS, ...settingsEntry(settingsItems(props.me))] : staffItems(props.me)).filter((i) => (!i.perm || props.me.permissions.includes(i.perm)) && (!i.feature || (props.me.features ?? []).includes(i.feature)));
   const bar = props.me.kind === 'party' ? items.filter((i) => i.group === 'daily') : barOrder(props.me).map((k) => items.find((i) => i.key === k)).filter((i): i is Item => !!i).slice(0, 4);
   const isActive = (i: Item) => [i.to, ...(i.also ?? [])].some((to) => (to === '/' ? props.path === '/' : props.path.startsWith(to)));
   const iconOf = (i: Item): IconName => i.icon ?? (i.key as IconName);
@@ -139,7 +157,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
     if (!shown.length) return null;
     return (
       <div key={g} className="mb-3">
-        {groups.length > 1 && <p className="px-3 pb-1 text-xs text-muted">{NAV_GROUP_LABEL[g]}</p>}
+        {groups.length > 1 && g !== 'admin' && <p className="px-3 pb-1 text-xs text-muted">{NAV_GROUP_LABEL[g]}</p>}
         {shown.map((i) => (
           <Link key={i.key} to={i.to} aria-current={isActive(i) ? 'page' : undefined}
             className={cx('press flex min-h-11 items-center gap-3 rounded-ctl px-3 text-sm', isActive(i) ? 'bg-sunken font-bold text-brand' : 'hover:bg-sunken')}>
@@ -160,7 +178,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
             <p className="mt-1 text-xs text-muted">{props.me.name}، {roleText}</p>
           </div>
           <NewMenu me={props.me} variant="side" />
-          <nav className="flex-1 overflow-y-auto" aria-label="منوی اصلی">{menuList()}</nav>
+          <nav ref={side} onScroll={(e) => { sideScroll = e.currentTarget.scrollTop; }} className="flex-1 overflow-y-auto" aria-label="منوی اصلی">{menuList()}</nav>
           <button className="flex min-h-11 items-center gap-3 rounded-ctl px-3 text-start text-sm text-muted hover:bg-sunken" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
         </div>
       </aside>

@@ -17,7 +17,10 @@ test('counts match the lists, and a party sees only its unread notices', async (
   const before = await navCounts(w.deps, broker);
   assert.equal(before.today, (await todayInbox(w.deps, broker)).length);
   assert.equal(typeof before.review, 'number', 'the case expert approves evidence too (0041), so it gets a count');
-  await createRequest(w.deps, broker, { partyId: party, direction: 'need', category: 'آسانسور', title: 'آسانسور برج', urgency: 'soon' });
+  // a request from the portal waits for review and is counted; one the expert files is already in progress (0043)
+  await createRequest(w.deps, await w.portal(party), { direction: 'need', category: 'آسانسور', title: 'آسانسور برج', urgency: 'soon' });
+  assert.equal((await navCounts(w.deps, broker)).requests, (before.requests ?? 0) + 1);
+  await createRequest(w.deps, broker, { partyId: party, direction: 'need', category: 'آسانسور', title: 'آسانسور دوم' });
   assert.equal((await navCounts(w.deps, broker)).requests, (before.requests ?? 0) + 1);
   assert.deepEqual(await navCounts(w.deps, await w.portal(party)), { notifications: 0 }, 'a party sees only its own unread notices, no staff counts');
   const inspector = await w.staff(['inspector']);

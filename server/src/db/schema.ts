@@ -707,15 +707,18 @@ export interface Projects {
 
 export interface Requests {
   case_id: Generated<number | null>;
-  category: string;
+  category: Generated<string | null>;
   category_id: Generated<number | null>;
+  closed_note: Generated<string | null>;
   created_at: string;
   created_by: Generated<number | null>;
   description: Generated<string | null>;
   direction: string;
   est_value_rials: Generated<number | null>;
   id: Generated<number>;
+  mode: Generated<string | null>;
   party_id: number;
+  project_id: Generated<number | null>;
   region: Generated<string | null>;
   source: Generated<string>;
   status: Generated<string>;

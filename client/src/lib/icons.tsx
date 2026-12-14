@@ -102,6 +102,17 @@ import IconDownload from '@tabler/icons-react/icons/IconDownload';
 import IconAward from '@tabler/icons-react/icons/IconAward';
 import IconAlertOctagon from '@tabler/icons-react/icons/IconAlertOctagon';
 import IconTrendingUp from '@tabler/icons-react/icons/IconTrendingUp';
+import IconSettings from '@tabler/icons-react/icons/IconSettings';
+import IconWall from '@tabler/icons-react/icons/IconWall';
+import IconStack2 from '@tabler/icons-react/icons/IconStack2';
+import IconElevator from '@tabler/icons-react/icons/IconElevator';
+import IconDroplet from '@tabler/icons-react/icons/IconDroplet';
+import IconBolt from '@tabler/icons-react/icons/IconBolt';
+import IconDoor from '@tabler/icons-react/icons/IconDoor';
+import IconPaint from '@tabler/icons-react/icons/IconPaint';
+import IconBuildingCommunity from '@tabler/icons-react/icons/IconBuildingCommunity';
+import IconHomeDollar from '@tabler/icons-react/icons/IconHomeDollar';
+import IconTemplate from '@tabler/icons-react/icons/IconTemplate';
 
 type TablerIcon = ComponentType<{ size?: number; stroke?: number; className?: string; 'aria-hidden'?: boolean }>;
 
@@ -120,6 +131,7 @@ const ICONS = {
   liquidity: IconCash,
   investors: IconBuildingBank,
   users: IconUserCog,
+  settings: IconSettings,
   updates: IconRefresh,
   more: IconDots,
   logout: IconLogout,
@@ -202,6 +214,16 @@ const ICONS = {
   signParty: IconWritingSign,
   score: IconStar,
   agreement: IconFileDescription,
+  assetOffer: IconHomeDollar,
+  bundle: IconTemplate,
+  catBasics: IconWall,
+  catSteel: IconStack2,
+  catElevator: IconElevator,
+  catMechanical: IconDroplet,
+  catElectrical: IconBolt,
+  catDoors: IconDoor,
+  catFinish: IconPaint,
+  catFacade: IconBuildingCommunity,
 } satisfies Record<string, TablerIcon>;
 
 export type IconName = keyof typeof ICONS;

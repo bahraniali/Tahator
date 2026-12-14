@@ -31,7 +31,22 @@ export const ASSET_KIND_LABEL: Record<string, string> = {
 export const ASSET_STATUS_LABEL: Record<string, string> = { free: 'آزاد', reserved: 'رزرو', locked: 'در معامله', transferred: 'منتقل‌شده' };
 export const TASK_STATE_LABEL: Record<string, string> = { todo: 'برای انجام', doing: 'در حال انجام', review: 'در بازبینی', done: 'انجام‌شده', blocked: 'مسدود', skipped: 'نامرتبط' };
 export const OFFERING_KIND_LABEL: Record<string, string> = { goods: 'کالا', service: 'خدمت', package: 'بسته کالا و خدمت' };
-export const DIRECTION_LABEL: Record<string, string> = { offer: 'عرضه کالا یا خدمت', need: 'نیاز به کالا یا خدمت', purchase: 'خرید نقدی' };
+export const DIRECTION_LABEL: Record<string, string> = { need: 'نیاز به کالا یا خدمت', offer: 'عرضهٔ کالا یا خدمت', asset: 'عرضهٔ دارایی', purchase: 'نیاز نقدی' };
+/** What each kind of request means, under its card in the request wizard (decision 0043). */
+export const DIRECTION_HINT: Record<string, string> = { need: 'سازنده چیزی لازم دارد', offer: 'تأمین‌کننده چیزی می‌فروشد یا انجام می‌دهد', asset: 'ملک، خودرو، سکه، ارز یا کالایی برای تهاتر' };
+/**
+ * Ready bundles in the request wizard: the usual items of one stage of building, by the names of the goods-and-services table
+ * (a name not in the table is left out). Owner 2026-12-14; later they move to Settings.
+ */
+export const REQUEST_BUNDLES: { key: string; label: string; items: string[] }[] = [
+  { key: 'skeleton', label: 'سفت‌کاری اسکلت', items: ['میلگرد', 'تیرآهن', 'سیمان', 'شن و ماسه', 'بتن آماده', 'سیم و توری'] },
+  { key: 'walls', label: 'دیوارچینی', items: ['آجر', 'بلوک سفالی', 'بلوک سیمانی', 'گچ'] },
+  { key: 'mechanical', label: 'موتورخانه و لوله‌کشی', items: ['موتورخانه', 'لوله و اتصالات', 'پکیج و رادیاتور', 'پمپ و منبع', 'آبگرمکن'] },
+  { key: 'electrical', label: 'برق ساختمان', items: ['سیم و کابل', 'تابلو برق', 'کلید و پریز', 'روشنایی', 'دوربین و آیفون'] },
+  { key: 'facade', label: 'نما', items: ['سنگ نما', 'کامپوزیت', 'شیشهٔ نما', 'پنجرهٔ UPVC', 'پنجرهٔ آلومینیوم'] },
+  { key: 'finishing', label: 'نازک‌کاری', items: ['کاشی', 'سرامیک', 'پارکت و لمینت', 'درب داخلی', 'درب ضدسرقت', 'شیرآلات'] },
+  { key: 'elevator', label: 'آسانسور', items: ['آسانسور مسافربر', 'آسانسور خودرو'] },
+];
 export const URGENCY_LABEL: Record<string, string> = { normal: 'عادی', soon: 'زود', urgent: 'فوری' };
 export const LEG_KIND_LABEL: Record<string, string> = { goods: 'کالا', service: 'خدمت', cash: 'پول نقد', asset_share: 'سهم از دارایی', credit: 'اعتبار' };
 export const VALUATION_LABEL: Record<string, string> = { fixed: 'مبلغ ثابت به ریال', indexed: 'شاخص‌دار با بند تعدیل', area: 'متراژ ثابت' };
@@ -58,16 +73,16 @@ export const STATUS_LABEL = {
 export const UI_LABEL = { choose: 'انتخاب کنید', close: 'بستن', save: 'ثبت', edit: 'ویرایش', add: 'افزودن', remove: 'حذف', back: 'بازگشت' } as const;
 export const CASE_STATUS_LABEL: Record<string, string> = { active: 'فعال', closed: 'بسته شد', rejected: 'رد شد', cancelled: 'فسخ شد' };
 export const SHARE_STATUS_LABEL: Record<string, string> = { provisional: 'موقت', final: 'قطعی', blocked: 'در اختلاف', transferred: 'واگذار شد' };
-export const REQUEST_STATUS_LABEL: Record<string, string> = { new: 'تازه', in_case: 'نیاز شد', closed: 'بسته' };
+export const REQUEST_STATUS_LABEL: Record<string, string> = { new: 'تازه', in_case: 'در جریان', closed: 'بسته' };
 export const COMMITTEE_DECISION_LABEL: Record<string, string> = { approve: 'تأیید', revise: 'برگشت برای اصلاح', reject: 'رد' };
 export const CONTRACT_STATUS_LABEL: Record<string, string> = { draft: 'پیش‌نویس', signed: 'امضاشده', registered: 'ثبت در دفترخانه', void: 'جایگزین شد' };
 export const LINE_KIND_LABEL: Record<string, string> = { goods: 'کالا', service: 'خدمت' };
 
 /** Menu labels (one or two words; the icon for each is the same key in client/src/lib/icons.tsx). */
 export const NAV_LABEL = {
-  today: 'کارهای من', dashboard: 'داشبورد', needs: 'نیازها', cases: 'توافق‌ها', requests: 'درخواست‌های رسیده', parties: 'طرف‌ها', review: 'تأیید مدرک',
+  today: 'کارهای من', dashboard: 'داشبورد', needs: 'درخواست‌ها', cases: 'توافق‌ها', requests: 'درخواست‌ها', parties: 'طرف‌ها', review: 'تأیید مدرک',
   projects: 'پروژه‌ها', catalog: 'کالا و خدمات', disputes: 'اختلاف‌ها', liquidity: 'نقدشوندگی', investors: 'سرمایه‌گذاری',
-  users: 'کاربران', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', contracts: 'قراردادها', prices: 'فهرست قیمت', currencies: 'واحدهای پول', notifications: 'اعلان‌ها', bale: 'اتصال بله', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'توافق‌های من',
+  users: 'کاربران', settings: 'تنظیمات', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', contracts: 'قراردادها', prices: 'فهرست قیمت', currencies: 'واحدهای پول', notifications: 'اعلان‌ها', bale: 'اتصال بله', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'توافق‌های من',
 } as const;
 export const NAV_GROUP_LABEL = { daily: 'کار روزانه', people: 'طرف‌ها و دارایی‌ها', money: 'پول', admin: 'تنظیمات' } as const;
 /** What each permission lets a person do, in a few words; grouped for the roles page. */
@@ -105,12 +120,13 @@ export const PHASE_LABEL: Record<string, string> = { request: 'درخواست', 
 export const PRICE_REVIEW_LABEL: Record<string, string> = { fair: 'قیمت مناسب', high: 'گران', low: 'ارزان؛ کیفیت بررسی شود' };
 export const NEED_MODE_LABEL: Record<string, string> = { barter: 'تهاتری', cash: 'نقدی', both: 'نقدی و تهاتری' };
 export const NEED_AGAINST_LABEL: Record<string, string> = { own_property: 'در برابر ملک همین پروژه', other_asset: 'در برابر دارایی دیگر' };
-export const NEED_STATUS_LABEL: Record<string, string> = { open: 'باز', done: 'به اجرا رسید', dropped: 'کنار رفت' };
+export const NEED_STATUS_LABEL: Record<string, string> = { new: 'منتظر بررسی', open: 'باز', done: 'به اجرا رسید', dropped: 'کنار رفت' };
 /** Where an offer came from. */
 export const OFFER_SOURCE_LABEL: Record<string, string> = { portal: 'از درگاه', phone: 'تلفنی', file: 'فایل پیشنهاد', price_list: 'فهرست قیمت', visit: 'حضوری' };
 /** The builder's answer to an offer. */
 export const OFFER_RESPONSE_LABEL: Record<string, string> = { liked: 'سازنده پسندید', declined: 'سازنده نپسندید' };
 /** The stages of an agreement's life (decision 0037). */
+export const AGREEMENT_STAGE_LABEL: Record<string, string> = { terms: 'معامله', approval: 'تأیید', contract: 'قرارداد و تضامین', execution: 'اجرا و تحویل', settlement: 'تسویه' };
 export const AGREEMENT_KIND_LABEL: Record<string, string> = { barter: 'تهاتری', purchase: 'خرید نقدی' };
 
 /** 0.5 process review (decision 0036): the flowchart of one need card, and the one timeline of a case. */
