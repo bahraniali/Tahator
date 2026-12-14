@@ -3,6 +3,11 @@
 ## How to resume
 Read CLAUDE.md, then this file. `npm run gate -- --e2e` must pass before any change is called done. Open questions are at the bottom.
 
+## State on 2026-12-14 (one «درخواست‌ها», decision 0043)
+Requests and needs merged: a request holds items, each item is a need; portal requests wait as «تازه» until accepted. New request wizard
+(kind cards, basket of items, ready bundles, payment cards) for staff and portal. Migration 0029. Team proposals still to build: asset
+types in Settings, the pre-agreement dashboard. Tested only with fakes.
+
 ## State on 2026-12-14 (owner's notes after 0.6.4)
 Fixed: the dashboard showed the raw stage key «Terms» (labels now from AGREEMENT_STAGE_LABEL, checked against the lifecycle by a test);
 the side menu jumped to the top on every tap (scroll kept across pages); price list and every settings item left the menu for one

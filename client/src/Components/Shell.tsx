@@ -30,9 +30,8 @@ function staffItems(me: Me): Item[] {
   return [
     { key: 'dashboard', to: admin ? '/' : '/reports', group: 'daily', perm: 'reports.read', also: admin ? ['/reports'] : [] },
     { key: 'today', to: admin ? '/today' : '/', group: 'daily', perm: 'tasks.write', count: 'today', also: admin ? [] : ['/today'] },
-    { key: 'needs', to: '/needs', group: 'daily', perm: 'cases.read' },
+    { key: 'requests', icon: 'needs', to: '/requests', group: 'daily', perm: 'cases.read', count: 'requests', also: ['/needs'] },
     { key: 'cases', to: '/agreements', group: 'daily', perm: 'cases.read' },
-    { key: 'requests', to: '/requests', group: 'daily', perm: 'cases.read', count: 'requests' },
     { key: 'review', to: '/inspect', group: 'daily', perm: 'obligations.review', count: 'review' },
     { key: 'notifications', to: '/notifications', group: 'daily', count: 'notifications' },
     { key: 'disputes', to: '/disputes', group: 'daily', perm: 'cases.read' },
@@ -47,11 +46,11 @@ function staffItems(me: Me): Item[] {
 
 /** The order of the bottom bar for a role; the first four the person can open are shown. */
 function barOrder(me: Me): Item['key'][] {
-  if (me.roles.includes('admin')) return ['dashboard', 'today', 'needs', 'cases'];
-  if (me.roles.includes('inspector')) return ['review', 'today', 'cases', 'needs'];
-  if (me.roles.includes('broker')) return ['today', 'needs', 'cases', 'parties'];
-  if (me.roles.length === 1 && me.roles[0] === 'viewer') return ['dashboard', 'cases', 'needs', 'parties'];
-  return ['today', 'cases', 'needs', 'review', 'dashboard'];
+  if (me.roles.includes('admin')) return ['dashboard', 'today', 'requests', 'cases'];
+  if (me.roles.includes('inspector')) return ['review', 'today', 'cases', 'requests'];
+  if (me.roles.includes('broker')) return ['today', 'requests', 'cases', 'parties'];
+  if (me.roles.length === 1 && me.roles[0] === 'viewer') return ['dashboard', 'cases', 'requests', 'parties'];
+  return ['today', 'cases', 'requests', 'review', 'dashboard'];
 }
 
 const PARTY_ITEMS: Item[] = [

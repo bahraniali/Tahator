@@ -6,16 +6,15 @@
  */
 import { on, b, idParam } from '../router.ts';
 import { portalCase, portalExport, portalHome } from '../../domain/portal/portal.ts';
-import { createRequest, type Direction } from '../../domain/requests/requests.ts';
+import { createRequest } from '../../domain/requests/requests.ts';
+import { requestInput } from './core.ts';
 import { executeLiquidity, listLiquidity, makeOffer, requestLiquidity, startFullIntermediary } from '../../domain/liquidity/liquidity.ts';
 import { closePosition, contribute, investorsOverview, platformGuarantee, setLimit, type Scope } from '../../domain/liquidity/capital.ts';
 import { matchesFor } from '../../domain/requests/matching.ts';
 
 on('portal.home', { kind: 'party' }, async (ctx) => await portalHome(ctx.deps, ctx.actor));
 on('portal.case', { kind: 'party' }, async (ctx) => await portalCase(ctx.deps, ctx.actor, idParam(ctx)));
-on('portal.request', { kind: 'party' }, async (ctx) => ({
-  id: await createRequest(ctx.deps, ctx.actor, { direction: b.str(ctx, 'direction') as Direction, categoryId: b.optNum(ctx, 'categoryId'), category: b.optStr(ctx, 'category'), title: b.str(ctx, 'title'), description: b.optStr(ctx, 'description'), estValueRials: b.optNum(ctx, 'estValueRials'), region: b.optStr(ctx, 'region'), urgency: (b.optStr(ctx, 'urgency') as 'normal') ?? 'normal' }),
-}));
+on('portal.request', { kind: 'party' }, async (ctx) => ({ id: await createRequest(ctx.deps, ctx.actor, requestInput(ctx)) }));
 on('portal.export', { kind: 'party' }, async (ctx) => ({ $raw: { type: 'application/json; charset=utf-8', body: JSON.stringify(await portalExport(ctx.deps, ctx.actor), null, 2), filename: 'my-data.json' } }));
 
 on('liquidity.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listLiquidity(ctx.deps, ctx.actor));

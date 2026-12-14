@@ -12,7 +12,7 @@ import { createOffering, listOfferings, type OfferingLineInput } from '../../dom
 import { addCategory, listCategories, setCategoryActive, setCategoryUnits, type CategoryKind } from '../../domain/catalog/categories.ts';
 import { deleteAgreement, deleteNeed } from '../../domain/work/deletion.ts';
 import { setPartyScope } from '../../domain/parties/scope.ts';
-import { createRequest, listRequests, type Direction } from '../../domain/requests/requests.ts';
+import { createRequest, dropRequest, listRequests, type Direction, type RequestInput } from '../../domain/requests/requests.ts';
 import { advanceStage, exitCase, moveBack, setHold } from '../../domain/board/cases.ts';
 import { askForOffers, createNeed, listNeeds, needDetail, recordOffer, respondToOffer, reviewOfferPrice, sendOffersToBuilder, setAccountOwner, setNeedDropped, takeRequest, updateNeed, withdrawOffer, type NeedInput, type NeedMode, type OfferInput, type OfferSource } from '../../domain/work/needs.ts';
 import { agreementDetail, createAgreement, linkAgreements, listAgreements } from '../../domain/work/agreements.ts';
@@ -139,9 +139,20 @@ on('offerings.create', { kind: 'staff', perm: 'catalog.write' }, async (ctx) => 
 }));
 
 on('requests.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listRequests(ctx.deps, ctx.actor, (ctx.query.get('status') as 'new') ?? 'new'));
-on('requests.create', { kind: 'staff', perm: 'requests.write' }, async (ctx) => ({
-  id: await createRequest(ctx.deps, ctx.actor, { partyId: b.num(ctx, 'partyId'), direction: b.str(ctx, 'direction') as Direction, categoryId: b.optNum(ctx, 'categoryId'), category: b.optStr(ctx, 'category'), title: b.str(ctx, 'title'), description: b.optStr(ctx, 'description'), estValueRials: b.optNum(ctx, 'estValueRials'), region: b.optStr(ctx, 'region'), urgency: (b.optStr(ctx, 'urgency') as 'normal') ?? 'normal' }),
-}));
+/** A request's fields from the body: the envelope, and for a need its items (each one a need). Used by staff and portal routes. */
+export const requestInput = (ctx: Ctx): RequestInput => ({
+  direction: (b.optStr(ctx, 'direction') as Direction | undefined) ?? 'need', projectId: b.optNum(ctx, 'projectId') ?? null,
+  modes: ctx.body.modes == null ? null : b.arr<string>(ctx, 'modes').map(String) as ('cash' | 'barter')[],
+  items: b.arr<Record<string, unknown>>(ctx, 'items').map((i) => ({
+    categoryId: i.categoryId == null || i.categoryId === '' ? null : Number(i.categoryId), title: typeof i.title === 'string' ? i.title : '', spec: typeof i.spec === 'string' ? i.spec : null,
+    qty: i.qty == null || i.qty === '' ? null : String(i.qty), unit: typeof i.unit === 'string' ? i.unit : null,
+    estValueRials: i.estValueRials == null || i.estValueRials === '' ? null : Number(i.estValueRials), note: typeof i.note === 'string' ? i.note : null,
+  })),
+  categoryId: b.optNum(ctx, 'categoryId'), category: b.optStr(ctx, 'category'), title: b.optStr(ctx, 'title'), description: b.optStr(ctx, 'description'),
+  estValueRials: b.optNum(ctx, 'estValueRials'), region: b.optStr(ctx, 'region'), urgency: (b.optStr(ctx, 'urgency') as 'normal') ?? 'normal',
+});
+on('requests.create', { kind: 'staff', perm: 'requests.write' }, async (ctx) => ({ id: await createRequest(ctx.deps, ctx.actor, { ...requestInput(ctx), partyId: b.num(ctx, 'partyId') }) }));
+on('requests.drop', { kind: 'staff', perm: 'offers.write' }, async (ctx) => { await dropRequest(ctx.deps, ctx.actor, idParam(ctx), b.str(ctx, 'reason')); return { ok: true }; });
 on('requests.take', { kind: 'staff', perm: 'offers.write' }, async (ctx) => await takeRequest(ctx.deps, ctx.actor, idParam(ctx)));
 on('parties.accountOwner', { kind: 'staff', perm: 'parties.write' }, async (ctx) => { await setAccountOwner(ctx.deps, ctx.actor, idParam(ctx), b.optNum(ctx, 'userId') ?? null); return { ok: true }; });
 

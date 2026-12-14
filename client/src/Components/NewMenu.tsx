@@ -16,13 +16,12 @@ import type { Me } from '../main.tsx';
 interface NewItem { key: string; label: string; text: string; icon: IconName; to: string; perm?: string; party?: boolean }
 
 const ITEMS: NewItem[] = [
-  { key: 'need', label: 'نیاز سازنده', text: 'کالا یا خدمتی که سازنده لازم دارد', icon: 'needs', to: '/needs?new=1', perm: 'offers.write' },
-  { key: 'request', label: 'درخواست', text: 'پیشنهاد یا نیاز یک طرف', icon: 'requests', to: '/requests?new=1', perm: 'requests.write' },
+  { key: 'request', label: 'درخواست', text: 'نیاز سازنده، عرضهٔ کالا یا دارایی؛ با چند قلم', icon: 'needs', to: '/requests/new', perm: 'requests.write' },
   { key: 'party', label: 'طرف', text: 'سازنده، تأمین‌کننده، مالک زمین…', icon: 'parties', to: '/parties?new=1', perm: 'parties.write' },
   { key: 'project', label: 'پروژه', text: 'پروژه با واحدها و دارایی‌ها', icon: 'projects', to: '/project-wizard', perm: 'projects.write' },
   { key: 'offering', label: 'کالا یا خدمت', text: 'به فهرست تأمین‌کننده', icon: 'catalog', to: '/catalog?new=1', perm: 'catalog.write' },
   { key: 'dispute', label: 'اختلاف', text: 'ثبت دستی از تماس، بازدید یا نامه', icon: 'disputes', to: '/disputes?new=1', perm: 'disputes.write' },
-  { key: 'myRequest', label: 'درخواست تازه', text: 'پیشنهاد یا نیاز خودتان', icon: 'requests', to: '/?new=1', party: true },
+  { key: 'myRequest', label: 'درخواست تازه', text: 'آنچه لازم دارید یا عرضه می‌کنید', icon: 'needs', to: '/requests/new', party: true },
 ];
 
 /** The cards this person may start. */

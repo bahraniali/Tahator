@@ -8,16 +8,15 @@
  */
 import { useState } from 'react';
 import { href, post } from '../lib/api.ts';
-import { Link, useQuery } from '../lib/router.tsx';
-import { Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Textarea, useForm, useToast, type StatusKey } from '../Components/ui.tsx';
-import { CategoryPicker } from '../Components/CategoryPicker.tsx';
+import { Link } from '../lib/router.tsx';
+import { Badge, Button, Card, Empty, ErrorBox, Field, MetaRow, Money, PageHeader, Skeleton, StatusPill, Textarea, useToast, type StatusKey } from '../Components/ui.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { ObligationCard, type Obligation } from '../Components/Obligation.tsx';
 import { HealthBar, type Health } from '../Components/Health.tsx';
 import { OfferDialog } from '../Components/OfferDialog.tsx';
 import { InlineReason } from '../Components/InlineReason.tsx';
 import { useMe } from '../main.tsx';
-import { DIRECTION_LABEL, LEG_KIND_LABEL, LIQUIDITY_STATUS_LABEL, NAV_LABEL, REQUEST_STATUS_LABEL, SHARE_STATUS_LABEL, SIDE_LABEL, UI_LABEL, URGENCY_LABEL, ASSET_KIND_LABEL } from '../../../shared/glossary.ts';
+import { DIRECTION_LABEL, LEG_KIND_LABEL, LIQUIDITY_STATUS_LABEL, NAV_LABEL, REQUEST_STATUS_LABEL, SHARE_STATUS_LABEL, SIDE_LABEL, UI_LABEL, ASSET_KIND_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
 import { usePageData } from '../lib/page.ts';
 
@@ -41,7 +40,6 @@ const HEALTH_STATUS: Record<'green' | 'yellow' | 'red', StatusKey> = { green: 'o
 
 export function PortalHome() {
   const q = usePageData<Home>();
-  const [reqOpen, setReqOpen] = useState(useQuery('new') === '1');
   const [offerFor, setOfferFor] = useState<{ needId: number; revise: boolean } | null>(null);
   const toast = useToast();
   if (q.error) return <ErrorBox message={q.error} retry={q.reload} />;
@@ -53,7 +51,7 @@ export function PortalHome() {
   return (
     <div className="space-y-4">
       <PageHeader title={h.party.name}
-        actions={<><Button onClick={() => setReqOpen(true)}>درخواست تازه</Button><a className="inline-flex min-h-11 items-center gap-1 px-2 text-sm text-brand" href={href('portal.export')} download aria-label="دریافت همه داده‌های من"><Icon of="download" size="badge" />داده‌های من</a></>} />
+        actions={<><Link to="/requests/new" className="press inline-flex min-h-11 items-center rounded-ctl bg-brand px-4 font-bold text-on-brand">+ درخواست تازه</Link><a className="inline-flex min-h-11 items-center gap-1 px-2 text-sm text-brand" href={href('portal.export')} download aria-label="دریافت همه داده‌های من"><Icon of="download" size="badge" />داده‌های من</a></>} />
       {h.score && <MetaRow className="-mt-2" items={[{ icon: 'tier', text: <>رتبه {h.score.tier}</> }, { icon: 'due', label: 'اعتبار تا', text: showDay(h.score.validUntil) }]} />}
       {h.todo.length > 0 && (
         <Card title="کارهای من">
@@ -125,29 +123,8 @@ export function PortalHome() {
       {h.notifications.length > 0 && (
         <Card title="پیام‌ها"><ul className="space-y-2 text-sm">{h.notifications.map((n) => <li key={n.id}><p className="font-medium">{n.title}</p><p className="text-muted">{n.body}</p><MetaRow items={[{ icon: 'when', text: showInstant(n.createdAt) }]} /></li>)}</ul></Card>
       )}
-      <NewRequest open={reqOpen} onClose={() => setReqOpen(false)} onDone={() => { setReqOpen(false); q.reload(); }} />
       {offerFor && <OfferDialog portal needId={offerFor.needId} revise={offerFor.revise} onClose={() => setOfferFor(null)} onDone={() => { setOfferFor(null); toast({ tone: 'ok', text: 'قیمت شما رسید.' }); q.reload(); }} />}
     </div>
-  );
-}
-
-function NewRequest(props: { open: boolean; onClose: () => void; onDone: () => void }) {
-  const toast = useToast();
-  const f = useForm({ direction: 'offer', categoryId: '', title: '', description: '', estValueRials: null as number | null, region: '', urgency: 'normal' });
-  return (
-    <Dialog open={props.open} onClose={props.onClose} title="درخواست تازه">
-      <form className="space-y-3" onSubmit={f.submit(async (v, key) => { await post('portal.request', {}, { ...v, categoryId: Number(v.categoryId) || undefined, estValueRials: v.estValueRials ?? undefined }, key); toast({ tone: 'ok', text: 'درخواست رسید.' }); f.reset(); props.onDone(); })}>
-        <Field label="نوع"><Select value={f.values.direction} onChange={(v) => f.set('direction', v)} options={[{ value: 'offer', label: 'می‌دهم، در برابر ملک' }, { value: 'need', label: 'لازم دارم، در برابر ملک' }, { value: 'purchase', label: 'خرید نقدی' }]} /></Field>
-        <Field label="دسته" error={f.errors.category}><CategoryPicker value={f.values.categoryId} onChange={(id) => f.set('categoryId', id)} /></Field>
-        <Field label="عنوان" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} /></Field>
-        <Field label="توضیح"><Textarea value={f.values.description} onChange={(v) => f.set('description', v)} /></Field>
-        <Field label="ارزش تقریبی"><MoneyInput rials={f.values.estValueRials} onChange={(v) => f.set('estValueRials', v)} /></Field>
-        <Field label="شهر"><Input value={f.values.region} onChange={(v) => f.set('region', v)} /></Field>
-        <Field label="فوریت"><Select value={f.values.urgency} onChange={(v) => f.set('urgency', v)} options={Object.entries(URGENCY_LABEL).map(([value, label]) => ({ value, label }))} /></Field>
-        <FormError message={f.errors.form} />
-        <div className="flex gap-2"><Button type="submit" busy={f.busy}>فرستادن</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>
-      </form>
-    </Dialog>
   );
 }
 

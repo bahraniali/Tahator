@@ -55,15 +55,14 @@
 - `client/src/Pages/MonthlyReport.tsx` — The monthly report of a case (Persian calendar month) — exports: MonthlyReport
 - `client/src/Pages/NeedShow.tsx` — One need — exports: NeedShow
   - calls: agreements.create, documents.download, needs.ask, needs.delete, needs.drop, needs.send, offers.respond, offers.reviewPrice, offers.withdraw
-- `client/src/Pages/Needs.tsx` — «نیازها» — exports: NeedRow, Needs, NewNeed
-  - calls: needs.create
+- `client/src/Pages/Needs.tsx` — «درخواست‌ها» → «در جریان» and «بسته» — exports: NeedRow, RequestTabs, Needs
 - `client/src/Pages/NotFound.tsx` — The page for an address that does not exist or is not yours — exports: NotFound
 - `client/src/Pages/Notifications.tsx` — «اعلان‌ها» — exports: Notifications
   - calls: notifications.read
 - `client/src/Pages/Parties.tsx` — Parties (builders, suppliers, service providers, landowners, investors, buyers, referrers) — exports: Parties, PartyShow
   - calls: parties.accountOwner, parties.contactAdd, parties.contactRemove, parties.portalUser, parties.profile, parties.reveal, parties.score, todos.people
 - `client/src/Pages/Portal.tsx` — The party portal (builder, supplier, investor, buyer) — exports: PortalHome, PortalCase
-  - calls: liquidity.request, portal.amendDecide, portal.export, portal.offerRespond, portal.request
+  - calls: liquidity.request, portal.amendDecide, portal.export, portal.offerRespond
 - `client/src/Pages/Prices.tsx` — Settings → «فهرست قیمت» — exports: Prices
   - calls: prices.set
 - `client/src/Pages/ProjectShow.tsx` — One project — exports: ProjectShow
@@ -74,8 +73,10 @@
   - calls: assets.create, projects.progress
 - `client/src/Pages/Reports.tsx` — The owner's one-screen summary — exports: Reports
   - calls: reports.export
-- `client/src/Pages/Requests.tsx` — «ورودی» — exports: Requests
-  - calls: requests.create, requests.matches, requests.take
+- `client/src/Pages/RequestWizard.tsx` — «درخواست تازه» — exports: RequestWizard
+  - calls: projects.list
+- `client/src/Pages/Requests.tsx` — «درخواست‌ها» → «تازه» — exports: Requests
+  - calls: requests.drop, requests.matches, requests.take
 - `client/src/Pages/Roles.tsx` — Settings → «نقش‌ها» — exports: RoleInfo, roleLabel, Roles
   - calls: roles.active, roles.create, roles.reset, roles.save, settings.committeeLimit, settings.features, settings.setCommitteeLimit, settings.setFeatures
 - `client/src/Pages/Settings.tsx` — «تنظیمات» — exports: Settings
@@ -108,7 +109,7 @@
 - `client/src/lib/plan.ts` — The arithmetic of the floor plan — exports: unitShares
 - `client/src/lib/router.tsx` — Navigation over Inertia — exports: navigate, usePath, matchPath, registerPrefetch, Link, useQuery
 - `client/src/main.tsx` — The app entry — exports: Me, useMe, can
-- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, AXIS_LABEL, SCORE_ROLE_LABEL, AMENITY_OPTIONS, UNIT_EXTRA_LABEL, USAGE_KIND_LABEL, CONSTRUCTION_STAGE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, PRICE_REVIEW_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL, OFFER_SOURCE_LABEL, OFFER_RESPONSE_LABEL, AGREEMENT_STAGE_LABEL, AGREEMENT_KIND_LABEL, NEED_FLOW_LABEL, CASE_TIMELINE_LABEL, CASE_DOCUMENTS
+- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, AXIS_LABEL, SCORE_ROLE_LABEL, AMENITY_OPTIONS, UNIT_EXTRA_LABEL, USAGE_KIND_LABEL, CONSTRUCTION_STAGE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, DIRECTION_HINT, REQUEST_BUNDLES, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, PRICE_REVIEW_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL, OFFER_SOURCE_LABEL, OFFER_RESPONSE_LABEL, AGREEMENT_STAGE_LABEL, AGREEMENT_KIND_LABEL, NEED_FLOW_LABEL, CASE_TIMELINE_LABEL, CASE_DOCUMENTS
 - `shared/money.ts` — Money rules shared by server and client — exports: MAX_RIALS, isValidRials, formatToman, compactToman, compactParts, parseTomanToRials, FULL_SHARE_BP, applyBp
 - `shared/persian.ts` — Persian text and Iranian identifiers, shared by server and client — exports: latinDigits, onlyDigits, foldForSearch, fixKeyboardLayout, looksLikeWrongLayout, searchForms, matchesSearch, BIDI_CONTROLS, stripBidiControls, numberToWords, tomanWords, isValidIban, isValidCardNumber, BankAccountKind, checkBankAccount, formatIban, isValidPersonNationalId, isValidCompanyId, normalizeMobile, looksLikeMobile, holidayOf
 - `shared/routes.ts` — Named routes shared by server and client — exports: PAGES, API, ROUTES, PageName, ApiName, RouteName, route
