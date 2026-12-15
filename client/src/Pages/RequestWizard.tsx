@@ -9,6 +9,7 @@
  * replaced; once an expert has started, the page offers «درخواست تغییر» instead.
  * Never: decides who may file for whom (the server does); sends without at least one item.
  */
+import { CitySelect } from '../Components/PlacePicker.tsx';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { get, post } from '../lib/api.ts';
 import { navigate, useQuery } from '../lib/router.tsx';
@@ -171,7 +172,7 @@ function Wizard(props: { edit?: OwnRequest }) {
             {d.direction === 'offer' && <Field label="دسته"><CategoryPicker id="rw-offer-cat" value={d.categoryId} onChange={(id) => set('categoryId', id)} /></Field>}
             <Field label="عنوان"><Input id="rw-title" value={d.title} onChange={(v) => set('title', v)} placeholder={d.direction === 'offer' ? 'مثلاً میلگرد ذوب‌آهن سایز ۱۶' : 'مثلاً پژو ۲۰۷ مدل ۱۴۰۲، یا ۱۰ سکهٔ بهار آزادی'} /></Field>
             <Field label="ارزش تقریبی (اختیاری)"><MoneyInput rials={d.estValueRials} onChange={(v) => set('estValueRials', v)} /></Field>
-            <Field label="شهر یا منطقه (اختیاری)"><Input value={d.region} onChange={(v) => set('region', v)} /></Field>
+            <Field label="شهر یا استان (اختیاری)"><CitySelect id="rw-region" value={d.region} onChange={(v) => set('region', v)} /></Field>
           </div></Card>
         </Section>
       )}

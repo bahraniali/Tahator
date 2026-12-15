@@ -19,11 +19,13 @@ import { FloorPlan } from '../Components/FloorPlan.tsx';
 import { PartyPicker } from '../Components/QuickCreate.tsx';
 import { formatToman } from '../../../shared/money.ts';
 import { useMe } from '../main.tsx';
-import { AMENITY_OPTIONS, UI_LABEL, UNIT_EXTRA_LABEL } from '../../../shared/glossary.ts';
+import { AMENITY_OPTIONS, PLACE_DEFAULT, UI_LABEL, UNIT_EXTRA_LABEL } from '../../../shared/glossary.ts';
+import { PlacePicker } from '../Components/PlacePicker.tsx';
+import { MapPicker } from '../Components/MapPicker.tsx';
 
 interface Unit { floor: number; title: string; areaM2: string; baseValueRials: number; landowner: boolean; parkingCount: number; storageCount: number; byHand?: boolean }
 interface Draft {
-  name: string; city: string; address: string; builderPartyId: string; landownerPartyId: string; permitNo: string; supervisor: string; progressPct: string; plannedDeliveryDay: string;
+  name: string; province: string; city: string; lat: number | null; lng: number | null; address: string; builderPartyId: string; landownerPartyId: string; permitNo: string; supervisor: string; progressPct: string; plannedDeliveryDay: string;
   fromFloor: string; toFloor: string; perFloor: string; areaM2: string; priceM2Rials: number | null;
   parkingPer: string; parkingPriceRials: number | null; storagePer: string; storagePriceRials: number | null; units: Unit[]; amenities: string[];
 }
@@ -31,7 +33,7 @@ interface Draft {
 const KEY = 'tahator.projectWizard';
 const STEPS = ['نام و جا', 'سازنده', 'پروانه', 'طبقه‌ها', 'واحدها', UNIT_EXTRA_LABEL.amenities, 'مرور'];
 const blank: Draft = {
-  name: '', city: '', address: '', builderPartyId: '', landownerPartyId: '', permitNo: '', supervisor: '', progressPct: '0', plannedDeliveryDay: '', fromFloor: '1', toFloor: '5', perFloor: '2',
+  name: '', province: PLACE_DEFAULT.province, city: PLACE_DEFAULT.city, lat: null, lng: null, address: '', builderPartyId: '', landownerPartyId: '', permitNo: '', supervisor: '', progressPct: '0', plannedDeliveryDay: '', fromFloor: '1', toFloor: '5', perFloor: '2',
   areaM2: '100', priceM2Rials: null, parkingPer: '1', parkingPriceRials: null, storagePer: '1', storagePriceRials: null, units: [], amenities: [],
 };
 const fa = (n: number) => n.toLocaleString('fa-IR', { maximumFractionDigits: 2 });
@@ -82,7 +84,7 @@ export function ProjectWizard() {
     setBusy(true); setErr({});
     try {
       const r = await post<{ id: number }>('projects.wizard', {}, {
-        name: d.name, city: d.city || undefined, address: d.address || undefined, permitNo: d.permitNo || undefined, supervisor: d.supervisor || undefined,
+        name: d.name, city: d.city || undefined, province: d.province || undefined, lat: d.lat, lng: d.lng, address: d.address || undefined, permitNo: d.permitNo || undefined, supervisor: d.supervisor || undefined,
         builderPartyId: portal ? undefined : Number(d.builderPartyId), landownerPartyId: !portal && d.landownerPartyId ? Number(d.landownerPartyId) : undefined, progressPct: Number(d.progressPct || 0),
         plannedDeliveryDay: d.plannedDeliveryDay || undefined, priceM2Rials: d.priceM2Rials ?? undefined, parkingPriceRials: d.parkingPriceRials ?? undefined, storagePriceRials: d.storagePriceRials ?? undefined,
         amenities: d.amenities,
@@ -104,7 +106,13 @@ export function ProjectWizard() {
         <div className="space-y-3">
           {step === 0 && <>
             <Field label="نام پروژه"><Input id="pw-name" value={d.name} onChange={(v) => set('name', v)} placeholder="برج نارون" /></Field>
-            <Field label="شهر"><Input value={d.city} onChange={(v) => set('city', v)} /></Field>
+            <PlacePicker id="pw-place" province={d.province} city={d.city} onChange={(p) => setD((x) => ({ ...x, ...p }))} />
+            <div role="group" aria-labelledby="pw-map-label">
+              <span id="pw-map-label" className="mb-1 block text-sm font-medium text-ink">جای پروژه روی نقشه (اختیاری)</span>
+              <MapPicker lat={d.lat} lng={d.lng} province={d.province}
+                onPick={(p) => setD((x) => ({ ...x, lat: p.lat, lng: p.lng, province: p.province ?? x.province, city: p.province ? (p.city ?? '') : x.city, address: x.address || p.address || '' }))}
+                onClear={() => setD((x) => ({ ...x, lat: null, lng: null }))} />
+            </div>
             <Field label="نشانی"><Input value={d.address} onChange={(v) => set('address', v)} /></Field>
           </>}
           {step === 1 && portal && <p className="flex items-center gap-2 rounded-ctl bg-sunken p-3 text-sm"><span className="font-bold">سازنده: {me.name}</span><span className="text-muted">· اگر مالک زمین جداست، به کارشناس‌تان بگویید.</span></p>}
@@ -145,7 +153,7 @@ export function ProjectWizard() {
           </>}
           {step === 6 && (
             <dl className="grid grid-cols-2 gap-2 text-sm">
-              <dt className="text-muted">پروژه</dt><dd>{d.name}{d.city ? ` · ${d.city}` : ''}</dd>
+              <dt className="text-muted">پروژه</dt><dd>{d.name}{d.city ? ` · ${d.city}` : ''}{d.province ? ` · ${d.province}` : ''}</dd>
               <dt className="text-muted">واحدها</dt><dd>{fa(d.units.length)} واحد در {fa(new Set(d.units.map((u) => u.floor)).size)} طبقه</dd>
               <dt className="text-muted">{UNIT_EXTRA_LABEL.parking} و {UNIT_EXTRA_LABEL.storage}</dt><dd>{fa(d.units.reduce((s, u) => s + u.parkingCount, 0))} پارکینگ · {fa(d.units.reduce((s, u) => s + u.storageCount, 0))} انباری</dd>
               <dt className="text-muted">ارزش پایه</dt><dd>{formatToman(total)}</dd>

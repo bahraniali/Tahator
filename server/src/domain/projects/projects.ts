@@ -8,6 +8,7 @@
  * locking a share runs under the database write lock with an idempotency key, so one asset is never given twice.
  * Never: changes the share of a transferred asset; lets a party actor see assets of others.
  */
+import { isProvince } from '../../../../shared/places.ts';
 import { freeQuantityX100, quantityAsset, quantityToBp } from './assetPrices.ts';
 import type { Actor, Deps } from '../context.ts';
 import { audit, nowIso, requirePerm } from '../context.ts';
@@ -64,6 +65,7 @@ export async function projectWriter(deps: Deps, actor: Actor, own: { ownerPartyI
 export async function createProject(deps: Deps, actor: Actor, input: { name: string; city?: string; province?: string; lat?: number | null; lng?: number | null; address?: string; permitNo?: string; builderPartyId: number; landownerPartyId?: number; progressPct?: number; supervisor?: string; plannedDeliveryDay?: string } & ProjectFacts): Promise<number> {
   const review = await projectWriter(deps, actor, { ownerPartyId: input.builderPartyId });
   ensure(input.name.trim().length >= 2, 'نام پروژه را بنویسید.', 'name');
+  ensure(!input.province?.trim() || isProvince(input.province.trim()), 'استان را از فهرست انتخاب کنید.', 'province');
   await assertParty(deps, input.builderPartyId, 'builderPartyId');
   await assertRole(deps, input.builderPartyId, 'builder');
   if (input.landownerPartyId) await assertParty(deps, input.landownerPartyId, 'landownerPartyId');

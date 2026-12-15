@@ -97,7 +97,7 @@ on('parties.create', { kind: 'staff', perm: 'parties.write' }, async (ctx) => ({
       }),
 }));
 function profileOf(ctx: Ctx): ProfileInput {
-  return { phone: b.optStr(ctx, 'phone'), city: b.optStr(ctx, 'city'), notes: b.optStr(ctx, 'notes'), address: b.optStr(ctx, 'address'), managerName: b.optStr(ctx, 'managerName'),
+  return { phone: b.optStr(ctx, 'phone'), city: b.optStr(ctx, 'city'), province: b.optStr(ctx, 'province'), notes: b.optStr(ctx, 'notes'), address: b.optStr(ctx, 'address'), managerName: b.optStr(ctx, 'managerName'),
     managerPhone: b.optStr(ctx, 'managerPhone'), activity: b.optStr(ctx, 'activity'), referrerPartyId: b.optNum(ctx, 'referrerPartyId') ?? null, commissionBp: b.optNum(ctx, 'commissionBp') ?? null };
 }
 on('parties.profile', { kind: 'staff', perm: 'parties.write' }, async (ctx) => { await updatePartyProfile(ctx.deps, ctx.actor, idParam(ctx), profileOf(ctx)); return { ok: true }; });

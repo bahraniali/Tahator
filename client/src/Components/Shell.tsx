@@ -82,6 +82,7 @@ export function settingsItems(me: Me): Item[] {
     { key: 'updates', to: '/settings/updates', group: 'admin', perm: 'system.update' },
     { key: 'bale', to: '/settings/bale', group: 'admin' },
     { key: 'appearance', to: '/settings/appearance', group: 'admin' },
+    { key: 'map', to: '/settings/map', group: 'admin', perm: 'settings.write' },
   ];
   return all.filter((i) => (!i.perm || me.permissions.includes(i.perm)) && (!i.feature || (me.features ?? []).includes(i.feature)));
 }

@@ -30,6 +30,8 @@
 - documents.download ← Components/Attach.tsx, Components/Files.tsx, Components/Mandate.tsx, Components/Obligation.tsx, Pages/NeedShow.tsx
 - documents.list ← Components/Attach.tsx, Components/Files.tsx
 - documents.put
+- documents.remove ← Components/Attach.tsx
+- documents.restore ← Components/Attach.tsx
 - documents.upload ← lib/offline.ts
 - inbox.today
 - nav.counts ← Components/Shell.tsx
@@ -44,7 +46,7 @@
 - needs.update
 - notifications.list
 - notifications.read ← Pages/Notifications.tsx
-- offerings.active ← Components/SupplierCatalog.tsx
+- offerings.active ← Components/SupplierCatalog.tsx, Pages/PortalOwn.tsx
 - offerings.create ← Components/Offerings.tsx
 - offerings.list
 - offers.respond ← Pages/NeedShow.tsx
@@ -186,11 +188,17 @@
 - liquidity.request ← Pages/Portal.tsx
 - liquidity.transfer
 - portal.case
-- portal.export ← Pages/Account.tsx, Pages/Portal.tsx
+- portal.export ← Pages/Account.tsx
 - portal.home
+- portal.own
 - portal.request
+- portal.requestChange ← Pages/RequestWizard.tsx
+- portal.requestShow ← Pages/RequestWizard.tsx
+- portal.requestUpdate ← Pages/RequestWizard.tsx
 - positions.close ← Pages/Investors.tsx
 - requests.matches ← Pages/Requests.tsx
+- review.decide ← Components/ReviewQueue.tsx
+- review.queue ← Components/ReviewQueue.tsx
 
 ## `server/src/http/controllers/system.ts`
 
@@ -204,6 +212,11 @@
 - identity.logo
 - identity.logoRemove ← Pages/Appearance.tsx
 - identity.name ← Pages/Appearance.tsx
+- map.picture ← Components/MapPicker.tsx
+- map.reverse ← Components/MapPicker.tsx
+- map.search ← Components/MapPicker.tsx
+- map.setKey ← Pages/MapSettings.tsx
+- map.status ← Components/MapPicker.tsx
 - setup.complete ← Pages/Setup.tsx
 - setup.status
 - updates.cancel ← Pages/Updates.tsx
@@ -233,6 +246,7 @@
 - `server/src/domain/disputes/disputes.ts` ← execution.ts
 - `server/src/domain/documents/access.ts` ← core.ts
 - `server/src/domain/documents/documents.ts` ← core.ts
+- `server/src/domain/documents/removal.ts` ← core.ts
 - `server/src/domain/execution/monitoring.ts` ← execution.ts
 - `server/src/domain/execution/obligations.ts` ← execution.ts
 - `server/src/domain/ledger/currencies.ts` ← deals.ts
@@ -247,16 +261,19 @@
 - `server/src/domain/projects/assetPrices.ts` ← core.ts
 - `server/src/domain/projects/assetTypes.ts` ← core.ts
 - `server/src/domain/projects/projects.ts` ← core.ts
+- `server/src/domain/projects/review.ts` ← portal.ts
 - `server/src/domain/qualification/qualification.ts` ← core.ts, deals.ts
 - `server/src/domain/register.ts` ← index.ts
 - `server/src/domain/reports/export.ts` ← execution.ts
 - `server/src/domain/reports/reports.ts` ← execution.ts
 - `server/src/domain/requests/matching.ts` ← portal.ts
+- `server/src/domain/requests/ownRequests.ts` ← portal.ts
 - `server/src/domain/requests/requests.ts` ← core.ts, portal.ts
 - `server/src/domain/system/appearance.ts` ← system.ts
 - `server/src/domain/system/features.ts` ← deals.ts
 - `server/src/domain/system/firstRun.ts` ← system.ts
 - `server/src/domain/system/identity.ts` ← system.ts
+- `server/src/domain/system/neshan.ts` ← system.ts
 - `server/src/domain/system/updates.ts` ← system.ts
 - `server/src/domain/tasks/todos.ts` ← core.ts
 - `server/src/domain/work/agreements.ts` ← core.ts

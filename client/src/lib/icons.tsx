@@ -127,6 +127,10 @@ import IconBulldozer from '@tabler/icons-react/icons/IconBulldozer';
 import IconReceipt2 from '@tabler/icons-react/icons/IconReceipt2';
 import IconListDetails from '@tabler/icons-react/icons/IconListDetails';
 import IconPaperclip from '@tabler/icons-react/icons/IconPaperclip';
+import IconMap from '@tabler/icons-react/icons/IconMap';
+import IconCurrentLocation from '@tabler/icons-react/icons/IconCurrentLocation';
+import IconZoomIn from '@tabler/icons-react/icons/IconZoomIn';
+import IconZoomOut from '@tabler/icons-react/icons/IconZoomOut';
 
 type TablerIcon = ComponentType<{ size?: number; stroke?: number; className?: string; 'aria-hidden'?: boolean }>;
 
@@ -242,6 +246,10 @@ const ICONS = {
   account: IconUserCircle,
   password: IconKey,
   replace: IconReplace,
+  map: IconMap,
+  myLocation: IconCurrentLocation,
+  zoomIn: IconZoomIn,
+  zoomOut: IconZoomOut,
   famShare: IconChartPie,
   famVehicle: IconCarSuv,
   famMetal: IconCoin,

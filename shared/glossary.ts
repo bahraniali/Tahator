@@ -82,7 +82,7 @@ export const LINE_KIND_LABEL: Record<string, string> = { goods: 'کالا', serv
 export const NAV_LABEL = {
   today: 'کارهای من', dashboard: 'داشبورد', needs: 'درخواست‌ها', cases: 'توافق‌ها', requests: 'درخواست‌ها', parties: 'طرف‌ها', review: 'تأیید مدرک',
   projects: 'پروژه‌ها و دارایی‌ها', catalog: 'کاتالوگ تأمین‌کنندگان', disputes: 'اختلاف‌ها', liquidity: 'نقدشوندگی', investors: 'سرمایه‌گذاری',
-  users: 'کاربران', settings: 'تنظیمات', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', assetTypes: 'انواع دارایی', contracts: 'قراردادها', prices: 'فهرست قیمت', currencies: 'واحدهای پول', notifications: 'اعلان‌ها', bale: 'اتصال بله', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'خانه', account: 'حساب من', night: 'حالت شب', day: 'حالت روز', myProjects: 'پروژه‌ها و دارایی‌های من', myCatalog: 'کالا و خدمات من', myOwn: 'ثبت‌شده‌های من',
+  users: 'کاربران', settings: 'تنظیمات', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', assetTypes: 'انواع دارایی', contracts: 'قراردادها', prices: 'فهرست قیمت', currencies: 'واحدهای پول', notifications: 'اعلان‌ها', bale: 'اتصال بله', updates: 'به‌روزرسانی', appearance: 'ظاهر', map: 'نقشهٔ نشان', more: 'بیشتر', logout: 'خروج', portal: 'خانه', account: 'حساب من', night: 'حالت شب', day: 'حالت روز', myProjects: 'پروژه‌ها و دارایی‌های من', myCatalog: 'کالا و خدمات من', myOwn: 'ثبت‌شده‌های من',
 } as const;
 /** What a party added itself, as an expert sees it (decision 0048). */
 export const REVIEW_STATUS_LABEL: Record<string, string> = { pending: 'منتظر بررسی', ok: 'تأیید شد', rejected: 'نیاز به اصلاح' };
@@ -171,3 +171,6 @@ export const ATTR_KIND_LABEL: Record<string, string> = {
 export const ASSET_VALUATION_LABEL: Record<string, string> = {
   appraisal: 'کارشناسی', unit_price: 'قیمت روز هر واحد', fx_rate: 'نرخ ارز', face_value: 'مبلغ اسمی',
 };
+
+/** Where a new project, party or request is, until someone picks another place (owner, 2026-12-15). */
+export const PLACE_DEFAULT = { province: 'فارس', city: 'شیراز' } as const;

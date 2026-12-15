@@ -11,7 +11,8 @@ import { get, post } from '../lib/api.ts';
 import { Button, DateField, Dialog, Field, FormError, Input, Select, Textarea, useForm, useLoad } from './ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { CategoryPicker } from './CategoryPicker.tsx';
-import { NAV_LABEL, PARTY_ROLE_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
+import { NAV_LABEL, PARTY_ROLE_LABEL, PLACE_DEFAULT, UI_LABEL } from '../../../shared/glossary.ts';
+import { PlacePicker, RegionPicker } from './PlacePicker.tsx';
 import { checkBankAccount } from '../../../shared/persian.ts';
 
 /** What the typed account is while typing: the bank of a right IBAN or card, or what is wrong with it (the server checks again). */
@@ -26,7 +27,7 @@ export interface PartyOpt { id: number; name: string; roles: string[]; isPlatfor
 interface ProjectOpt { id: number; name: string }
 
 export function NewParty(props: { open: boolean; onClose: () => void; onDone: (id: number) => void; roles?: string[] }) {
-  const blank = { kind: 'company', name: '', nationalId: '', phone: '', bankAccount: '', city: '', address: '', activity: '', referrerPartyId: '', notes: '', roles: props.roles ?? ([] as string[]), scopeId: '', regions: '' };
+  const blank = { kind: 'company', name: '', nationalId: '', phone: '', bankAccount: '', province: PLACE_DEFAULT.province as string, city: PLACE_DEFAULT.city as string, address: '', activity: '', referrerPartyId: '', notes: '', roles: props.roles ?? ([] as string[]), scopeId: '', regions: [] as string[] };
   const f = useForm(blank);
   const supplier = f.values.roles.includes('supplier') || f.values.roles.includes('service_provider');
   const toggle = (r: string) => f.set('roles', f.values.roles.includes(r) ? f.values.roles.filter((x) => x !== r) : [...f.values.roles, r]);
@@ -34,7 +35,7 @@ export function NewParty(props: { open: boolean; onClose: () => void; onDone: (i
     <Dialog open={props.open} onClose={props.onClose} title="طرف تازه">
       <form className="space-y-3" onSubmit={f.submit(async ({ referrerPartyId, scopeId, regions, ...v }, key) => {
         const r = await post<{ id: number }>('parties.create', {}, { ...v, referrerPartyId: referrerPartyId ? Number(referrerPartyId) : undefined }, key);
-        if (supplier && (scopeId || regions.trim())) await post('parties.scope', { id: r.id }, { categoryIds: scopeId ? [Number(scopeId)] : [], regions: regions.split(/[،,]/).map((x) => x.trim()).filter(Boolean) });
+        if (supplier && (scopeId || regions.length)) await post('parties.scope', { id: r.id }, { categoryIds: scopeId ? [Number(scopeId)] : [], regions });
         f.setValues(blank); props.onDone(r.id);
       })}>
         <Field label="نوع"><Select value={f.values.kind} onChange={(v) => f.set('kind', v)} options={[{ value: 'company', label: 'شرکت (حقوقی)' }, { value: 'person', label: 'شخص (حقیقی)' }]} /></Field>
@@ -53,11 +54,11 @@ export function NewParty(props: { open: boolean; onClose: () => void; onDone: (i
         <Field label={f.values.kind === 'person' ? 'کد ملی' : 'شناسه ملی'} error={f.errors.nationalId}><Input value={f.values.nationalId} onChange={(v) => f.set('nationalId', v)} inputMode="numeric" dir="ltr" /></Field>
         <Field label="تلفن" error={f.errors.phone}><Input value={f.values.phone} onChange={(v) => f.set('phone', v)} inputMode="tel" dir="ltr" /></Field>
         <Field label="شماره شبا" error={f.errors.bankAccount} hint={bankHint(f.values.bankAccount)}><Input value={f.values.bankAccount} onChange={(v) => f.set('bankAccount', v)} dir="ltr" /></Field>
-        <Field label="شهر"><Input value={f.values.city} onChange={(v) => f.set('city', v)} /></Field>
+        <PlacePicker id="np-place" province={f.values.province} city={f.values.city} errors={{ province: f.errors.province }} onChange={(p) => f.setValues({ ...f.values, ...p })} />
         <Field label="نشانی"><Input value={f.values.address} onChange={(v) => f.set('address', v)} /></Field>
         {supplier ? <>
           <Field label="حوزهٔ کار (از فهرست کالا و خدمات)" hint="بقیهٔ حوزه‌ها را بعداً در صفحهٔ همین طرف اضافه کنید." error={f.errors.categoryIds}><CategoryPicker id="np-scope" value={f.values.scopeId} onChange={(id) => f.set('scopeId', id)} /></Field>
-          <Field label="شهرها یا استان‌هایی که کار می‌کند" hint="با «،» جدا کنید؛ خالی یعنی همه‌جا." error={f.errors.regions}><Input id="np-regions" value={f.values.regions} onChange={(v) => f.set('regions', v)} /></Field>
+          <Field label="شهرها یا استان‌هایی که کار می‌کند" hint="خالی یعنی همه‌جا." error={f.errors.regions}><RegionPicker id="np-regions" value={f.values.regions} onChange={(v) => f.set('regions', v)} /></Field>
         </> : <Field label="زمینهٔ کار"><Input id="np-activity" value={f.values.activity} onChange={(v) => f.set('activity', v)} /></Field>}
         {!f.values.roles.includes('referrer') && <Field label={PARTY_ROLE_LABEL.referrer} error={f.errors.referrerPartyId}><ReferrerSelect active={props.open} value={f.values.referrerPartyId} onChange={(v) => f.set('referrerPartyId', v)} /></Field>}
         <Field label="یادداشت"><Textarea value={f.values.notes} onChange={(v) => f.set('notes', v)} /></Field>
@@ -75,7 +76,7 @@ function ReferrerSelect(props: { value: string; onChange: (v: string) => void; a
 }
 
 export function NewProject(props: { open: boolean; onClose: () => void; onDone: (id: number) => void; builderPartyId?: string }) {
-  const blank = { name: '', city: '', address: '', permitNo: '', builderPartyId: props.builderPartyId ?? '', progressPct: '0', supervisor: '', plannedDeliveryDay: '' };
+  const blank = { name: '', province: PLACE_DEFAULT.province as string, city: PLACE_DEFAULT.city as string, address: '', permitNo: '', builderPartyId: props.builderPartyId ?? '', progressPct: '0', supervisor: '', plannedDeliveryDay: '' };
   const f = useForm(blank);
   return (
     <Dialog open={props.open} onClose={props.onClose} title="پروژه تازه">
@@ -85,7 +86,7 @@ export function NewProject(props: { open: boolean; onClose: () => void; onDone: 
       })}>
         <Field label="نام" error={f.errors.name}><Input id="nj-name" value={f.values.name} onChange={(v) => f.set('name', v)} /></Field>
         <Field label="سازنده" error={f.errors.builderPartyId}><PartyPicker id="nj-builder" active={props.open} roles={['builder']} value={f.values.builderPartyId} onChange={(v) => f.set('builderPartyId', v)} /></Field>
-        <Field label="شهر"><Input value={f.values.city} onChange={(v) => f.set('city', v)} /></Field>
+        <PlacePicker id="nj-place" province={f.values.province} city={f.values.city} errors={{ province: f.errors.province }} onChange={(p) => f.setValues({ ...f.values, ...p })} />
         <Field label="نشانی"><Input value={f.values.address} onChange={(v) => f.set('address', v)} /></Field>
         <Field label="شماره پروانه" error={f.errors.permitNo}><Input value={f.values.permitNo} onChange={(v) => f.set('permitNo', v)} dir="ltr" /></Field>
         <Field label="ناظر"><Input value={f.values.supervisor} onChange={(v) => f.set('supervisor', v)} /></Field>

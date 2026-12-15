@@ -79,6 +79,8 @@ export interface Deps {
   notifier: Notifier;
   /** Where the web app drops update requests and uploaded releases for the server's updater (UPDATE_DIR; decision 0012). */
   updateDir?: string;
+  /** Outbound HTTP for the map service (Neshan); tests pass a fake, production uses the global fetch. */
+  fetch?: typeof fetch;
 }
 
 /** True when the actor holds the permission. */

@@ -33,6 +33,7 @@
 - `server/migrations/0029_requests_hold_needs.sql` — One entry for everything incoming (owner 2026-12-14): a request is the envelope (who, which project, how paid, how urgent, from where)
 - `server/migrations/0030_asset_types.sql` — Asset types (owner 2026-12-14, decision 0044): not every asset is a unit of a project, and not every asset has an area. Each type has a
 - `server/migrations/0031_asset_prices_quantity_shares.sql` — Daily prices and shares by quantity (owner 2026-12-15, decision 0047): a coin, gold gram or other unit-priced asset type gets a price of the day
+- `server/migrations/0032_party_self_service.sql` — The party dashboard meeting (owner 2026-12-15, decision 0048).
 
 ## Scripts
 
