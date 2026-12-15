@@ -648,7 +648,7 @@ try {
   await b.page.getByText('منتظر سازنده', { exact: true }).first().waitFor();
   record('کارشناس: فرستادن پیشنهاد برای سازنده', b.taps(), 'یک لمس روی «کار بعدی»');
   const bu2 = await session('builder2');
-  await bu2.page.getByText('پیشنهادها برای نیازهای شما').waitFor();
+  await bu2.page.getByText('پیشنهادهای رسیده').waitFor();
   await bu2.page.getByText('پیشنهاددهندهٔ ۱').first().waitFor();
   if (await bu2.page.getByText('تأسیسات پارس').count()) throw new Error('the builder sees a supplier name before its brokerage contract');
   await check(bu2.page, '41-builder-sees-offer');

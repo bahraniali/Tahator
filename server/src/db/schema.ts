@@ -58,6 +58,7 @@ export interface Assets {
   area_m2_x100: Generated<number | null>;
   base_value_rials: Generated<number>;
   created_at: string;
+  created_by: Generated<number | null>;
   floor: Generated<number | null>;
   id: Generated<number>;
   kind: string;
@@ -66,6 +67,9 @@ export interface Assets {
   parking_price_rials: Generated<number>;
   project_id: Generated<number | null>;
   quantity_x100: Generated<number | null>;
+  review_note: Generated<string | null>;
+  review_status: Generated<string>;
+  reviewed_by: Generated<number | null>;
   status: Generated<string>;
   storage_count: Generated<number>;
   storage_price_rials: Generated<number>;
@@ -363,6 +367,9 @@ export interface Documents {
   name: string;
   owner_id: number;
   owner_type: string;
+  removed_at: Generated<string | null>;
+  removed_by: Generated<number | null>;
+  replaced_by: Generated<number | null>;
   sha256: string;
   size: number;
   storage_key: string;
@@ -576,10 +583,14 @@ export interface Offerings {
   category: string;
   category_id: Generated<number | null>;
   created_at: string;
+  created_by: Generated<number | null>;
   id: Generated<number>;
   kind: string;
   monthly_capacity: Generated<number | null>;
   region: Generated<string | null>;
+  review_note: Generated<string | null>;
+  review_status: Generated<string>;
+  reviewed_by: Generated<number | null>;
   supplier_party_id: number;
   title: string;
   unit: Generated<string | null>;
@@ -642,6 +653,7 @@ export interface Parties {
   national_id_sealed: Generated<string | null>;
   notes: Generated<string | null>;
   phone: Generated<string | null>;
+  province: Generated<string | null>;
   referrer_party_id: Generated<number | null>;
   regions: Generated<string | null>;
 }
@@ -735,14 +747,21 @@ export interface Projects {
   city: Generated<string | null>;
   construction_stage: Generated<string | null>;
   created_at: string;
+  created_by: Generated<number | null>;
   id: Generated<number>;
   landowner_party_id: Generated<number | null>;
+  lat_e6: Generated<number | null>;
+  lng_e6: Generated<number | null>;
   name: string;
   parking_price_rials: Generated<number | null>;
   permit_no: Generated<string | null>;
   planned_delivery_day: Generated<string | null>;
   price_m2_rials: Generated<number | null>;
   progress_pct: Generated<number>;
+  province: Generated<string | null>;
+  review_note: Generated<string | null>;
+  review_status: Generated<string>;
+  reviewed_by: Generated<number | null>;
   storage_price_rials: Generated<number | null>;
   supervisor: Generated<string | null>;
   total_area_m2_x100: Generated<number | null>;

@@ -3,6 +3,12 @@
 ## How to resume
 Read CLAUDE.md, then this file. `npm run gate -- --e2e` must pass before any change is called done. Open questions are at the bottom.
 
+## State on 2026-12-15 (0.7.0: party dashboard, decision 0048)
+Party home as cards with «قدم بعدی شما», offer and agreement cards; own requests editable while new, own files taken off or replaced with
+undo; builders and suppliers add their own projects, assets and catalog, approved by another expert before any deal (migration 0032);
+«حساب من» with password change, day/night button, no settings for parties; provinces and cities in population order (Fars, Shiraz first);
+Neshan map through the server once its key is pasted in Settings → «نقشهٔ نشان». Neshan tested only with a fake; everything with fakes.
+
 ## State on 2026-12-15 (0.6.8: attachments and quantity shares, decision 0047)
 Proforma on offers (staff and portal), the builder's reply file (staff only), item photos in the request wizard, appraisal report on a
 valuation, supplier price sheet on a price, rate source on a currency rate and on a coin price. Daily price of coin and gold typed by finance

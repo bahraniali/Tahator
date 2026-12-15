@@ -7,20 +7,25 @@
  *        (each with its price), then each unit can be changed by tap and floors added above or below; a unit's value is area × price per m²
  *        + its parking spaces and storerooms until someone types a value by hand; a unit belongs to the builder or (tap) to the landowner;
  *        everything is saved in one go by the server, which checks it.
+ * A builder on the portal uses the same guide for its own project (decision 0048): it is the builder, the landowner is told to the expert,
+ * and the project waits «منتظر بررسی» until an expert approves it.
  * Never: saves a half-made project; keeps a draft anywhere but this device's storage.
  */
 import { useEffect, useState } from 'react';
 import { post } from '../lib/api.ts';
 import { navigate } from '../lib/router.tsx';
-import { Badge, Button, Card, Chips, DateField, Field, FormError, Input, MoneyInput, PageHeader, Stepper } from '../Components/ui.tsx';
+import { Badge, Button, Card, Chips, DateField, Field, FormError, Input, MoneyInput, PageHeader, Stepper, WizardFooter } from '../Components/ui.tsx';
 import { FloorPlan } from '../Components/FloorPlan.tsx';
 import { PartyPicker } from '../Components/QuickCreate.tsx';
 import { formatToman } from '../../../shared/money.ts';
-import { AMENITY_OPTIONS, UI_LABEL, UNIT_EXTRA_LABEL } from '../../../shared/glossary.ts';
+import { useMe } from '../main.tsx';
+import { AMENITY_OPTIONS, PLACE_DEFAULT, UI_LABEL, UNIT_EXTRA_LABEL } from '../../../shared/glossary.ts';
+import { PlacePicker } from '../Components/PlacePicker.tsx';
+import { MapPicker } from '../Components/MapPicker.tsx';
 
 interface Unit { floor: number; title: string; areaM2: string; baseValueRials: number; landowner: boolean; parkingCount: number; storageCount: number; byHand?: boolean }
 interface Draft {
-  name: string; city: string; address: string; builderPartyId: string; landownerPartyId: string; permitNo: string; supervisor: string; progressPct: string; plannedDeliveryDay: string;
+  name: string; province: string; city: string; lat: number | null; lng: number | null; address: string; builderPartyId: string; landownerPartyId: string; permitNo: string; supervisor: string; progressPct: string; plannedDeliveryDay: string;
   fromFloor: string; toFloor: string; perFloor: string; areaM2: string; priceM2Rials: number | null;
   parkingPer: string; parkingPriceRials: number | null; storagePer: string; storagePriceRials: number | null; units: Unit[]; amenities: string[];
 }
@@ -28,7 +33,7 @@ interface Draft {
 const KEY = 'tahator.projectWizard';
 const STEPS = ['نام و جا', 'سازنده', 'پروانه', 'طبقه‌ها', 'واحدها', UNIT_EXTRA_LABEL.amenities, 'مرور'];
 const blank: Draft = {
-  name: '', city: '', address: '', builderPartyId: '', landownerPartyId: '', permitNo: '', supervisor: '', progressPct: '0', plannedDeliveryDay: '', fromFloor: '1', toFloor: '5', perFloor: '2',
+  name: '', province: PLACE_DEFAULT.province, city: PLACE_DEFAULT.city, lat: null, lng: null, address: '', builderPartyId: '', landownerPartyId: '', permitNo: '', supervisor: '', progressPct: '0', plannedDeliveryDay: '', fromFloor: '1', toFloor: '5', perFloor: '2',
   areaM2: '100', priceM2Rials: null, parkingPer: '1', parkingPriceRials: null, storagePer: '1', storagePriceRials: null, units: [], amenities: [],
 };
 const fa = (n: number) => n.toLocaleString('fa-IR', { maximumFractionDigits: 2 });
@@ -55,6 +60,8 @@ function generate(d: Draft): Unit[] {
 }
 
 export function ProjectWizard() {
+  const me = useMe();
+  const portal = me.kind === 'party';
   const [d, setD] = useState<Draft>(() => {
     try {
       const x = { ...blank, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } as Draft;
@@ -68,7 +75,7 @@ export function ProjectWizard() {
   const [other, setOther] = useState('');
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify(d)); }, [d]);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
-  const ready = [d.name.trim().length >= 2, !!d.builderPartyId, true, generate(d).length > 0 || d.units.length > 0, d.units.length > 0, true, true];
+  const ready = [d.name.trim().length >= 2, portal || !!d.builderPartyId, true, generate(d).length > 0 || d.units.length > 0, d.units.length > 0, true, true];
   const next = () => {
     if (step === 3 && (!d.units.length || d.units.length !== generate(d).length)) set('units', generate(d));
     setStep(step + 1);
@@ -77,15 +84,15 @@ export function ProjectWizard() {
     setBusy(true); setErr({});
     try {
       const r = await post<{ id: number }>('projects.wizard', {}, {
-        name: d.name, city: d.city || undefined, address: d.address || undefined, permitNo: d.permitNo || undefined, supervisor: d.supervisor || undefined,
-        builderPartyId: Number(d.builderPartyId), landownerPartyId: d.landownerPartyId ? Number(d.landownerPartyId) : undefined, progressPct: Number(d.progressPct || 0),
+        name: d.name, city: d.city || undefined, province: d.province || undefined, lat: d.lat, lng: d.lng, address: d.address || undefined, permitNo: d.permitNo || undefined, supervisor: d.supervisor || undefined,
+        builderPartyId: portal ? undefined : Number(d.builderPartyId), landownerPartyId: !portal && d.landownerPartyId ? Number(d.landownerPartyId) : undefined, progressPct: Number(d.progressPct || 0),
         plannedDeliveryDay: d.plannedDeliveryDay || undefined, priceM2Rials: d.priceM2Rials ?? undefined, parkingPriceRials: d.parkingPriceRials ?? undefined, storagePriceRials: d.storagePriceRials ?? undefined,
         amenities: d.amenities,
         units: d.units.map((u) => ({ floor: u.floor, title: u.title, areaM2: u.areaM2 ? num(u.areaM2) : undefined, baseValueRials: u.baseValueRials, ownerPartyId: u.landowner && d.landownerPartyId ? Number(d.landownerPartyId) : undefined,
           parkingCount: u.parkingCount, storageCount: u.storageCount, parkingPriceRials: d.parkingPriceRials ?? 0, storagePriceRials: d.storagePriceRials ?? 0 })),
       });
       localStorage.removeItem(KEY);
-      navigate(`/projects/${r.id}`);
+      navigate(portal ? '/portal/own' : `/projects/${r.id}`);
     } catch (e) { setErr({ form: (e as Error).message }); } finally { setBusy(false); }
   };
   const total = d.units.reduce((s, u) => s + u.baseValueRials, 0);
@@ -99,10 +106,17 @@ export function ProjectWizard() {
         <div className="space-y-3">
           {step === 0 && <>
             <Field label="نام پروژه"><Input id="pw-name" value={d.name} onChange={(v) => set('name', v)} placeholder="برج نارون" /></Field>
-            <Field label="شهر"><Input value={d.city} onChange={(v) => set('city', v)} /></Field>
+            <PlacePicker id="pw-place" province={d.province} city={d.city} onChange={(p) => setD((x) => ({ ...x, ...p }))} />
+            <div role="group" aria-labelledby="pw-map-label">
+              <span id="pw-map-label" className="mb-1 block text-sm font-medium text-ink">جای پروژه روی نقشه (اختیاری)</span>
+              <MapPicker lat={d.lat} lng={d.lng} province={d.province}
+                onPick={(p) => setD((x) => ({ ...x, lat: p.lat, lng: p.lng, province: p.province ?? x.province, city: p.province ? (p.city ?? '') : x.city, address: x.address || p.address || '' }))}
+                onClear={() => setD((x) => ({ ...x, lat: null, lng: null }))} />
+            </div>
             <Field label="نشانی"><Input value={d.address} onChange={(v) => set('address', v)} /></Field>
           </>}
-          {step === 1 && <>
+          {step === 1 && portal && <p className="flex items-center gap-2 rounded-ctl bg-sunken p-3 text-sm"><span className="font-bold">سازنده: {me.name}</span><span className="text-muted">· اگر مالک زمین جداست، به کارشناس‌تان بگویید.</span></p>}
+          {step === 1 && !portal && <>
             <Field label="سازنده"><PartyPicker id="pw-builder" roles={['builder']} value={d.builderPartyId} onChange={(v) => set('builderPartyId', v)} /></Field>
             <Field label="مالک زمین (اگر جداست)"><PartyPicker roles={['landowner']} placeholder="ندارد" value={d.landownerPartyId} onChange={(v) => set('landownerPartyId', v)} /></Field>
           </>}
@@ -139,7 +153,7 @@ export function ProjectWizard() {
           </>}
           {step === 6 && (
             <dl className="grid grid-cols-2 gap-2 text-sm">
-              <dt className="text-muted">پروژه</dt><dd>{d.name}{d.city ? ` · ${d.city}` : ''}</dd>
+              <dt className="text-muted">پروژه</dt><dd>{d.name}{d.city ? ` · ${d.city}` : ''}{d.province ? ` · ${d.province}` : ''}</dd>
               <dt className="text-muted">واحدها</dt><dd>{fa(d.units.length)} واحد در {fa(new Set(d.units.map((u) => u.floor)).size)} طبقه</dd>
               <dt className="text-muted">{UNIT_EXTRA_LABEL.parking} و {UNIT_EXTRA_LABEL.storage}</dt><dd>{fa(d.units.reduce((s, u) => s + u.parkingCount, 0))} پارکینگ · {fa(d.units.reduce((s, u) => s + u.storageCount, 0))} انباری</dd>
               <dt className="text-muted">ارزش پایه</dt><dd>{formatToman(total)}</dd>
@@ -148,10 +162,9 @@ export function ProjectWizard() {
             </dl>
           )}
           <FormError message={err.form} />
-          <div className="flex gap-2">
+          <WizardFooter inline step={step} total={STEPS.length} back={step > 0 ? { label: UI_LABEL.back, onClick: () => setStep(step - 1) } : { label: UI_LABEL.close, onClick: () => navigate(portal ? '/portal/own' : '/projects') }}>
             {step < STEPS.length - 1 ? <Button onClick={next} disabled={!ready[step]}>بعدی</Button> : <Button busy={busy} onClick={() => void save()}>ثبت پروژه</Button>}
-            {step > 0 ? <Button variant="secondary" onClick={() => setStep(step - 1)}>{UI_LABEL.back}</Button> : <Button variant="secondary" onClick={() => navigate('/projects')}>{UI_LABEL.close}</Button>}
-          </div>
+          </WizardFooter>
           {step === 0 && (d.name || d.units.length > 0) && <button type="button" className="min-h-11 text-sm text-muted underline" onClick={() => { setD(blank); localStorage.removeItem(KEY); }}>شروع از اول</button>}
         </div>
       </Card>

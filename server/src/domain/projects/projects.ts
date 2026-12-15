@@ -3,13 +3,16 @@
  * with the project's facts as the builder tells them (usage, stage, areas, unit value) and which units are open to trade (decision 0031).
  *
  * Rules: an asset's unique id (شناسه یکتا) is unique in the organisation; shares of one asset never exceed 100 %;
+ * a builder on the portal adds its own project, its units and its own assets (decision 0048): they start «منتظر بررسی» and cannot go into a
+ * deal until a staff member approves them (review.ts); staff-made rows are approved from the start;
  * locking a share runs under the database write lock with an idempotency key, so one asset is never given twice.
  * Never: changes the share of a transferred asset; lets a party actor see assets of others.
  */
+import { isProvince } from '../../../../shared/places.ts';
 import { freeQuantityX100, quantityAsset, quantityToBp } from './assetPrices.ts';
 import type { Actor, Deps } from '../context.ts';
 import { audit, nowIso, requirePerm } from '../context.ts';
-import { DomainError, ensure, NotFound } from '../../lib/errors.ts';
+import { DomainError, ensure, Forbidden, NotFound } from '../../lib/errors.ts';
 import { assertParty, assertRole } from '../parties/parties.ts';
 import { FULL_SHARE_BP, isValidRials } from '../../../../shared/money.ts';
 import { changed, idOf } from '../../db/db.ts';
@@ -43,26 +46,50 @@ function factValues(f: ProjectFacts) {
   };
 }
 
+/**
+ * Who may write: staff with projects.write (rows are approved at once), or a party for its own rows (they wait for review).
+ * A party reaches only its own project; another's answers 404.
+ */
+export async function projectWriter(deps: Deps, actor: Actor, own: { ownerPartyId?: number | null; projectId?: number | null }): Promise<'ok' | 'pending'> {
+  if (actor.kind === 'staff') { requirePerm(actor, 'projects.write'); return 'ok'; }
+  if (!actor.partyId) throw new Forbidden();
+  if (own.ownerPartyId != null && own.ownerPartyId !== actor.partyId) throw new NotFound();
+  if (own.projectId != null) {
+    const p = await deps.db.q.selectFrom('projects').select('builder_party_id').where('id', '=', own.projectId).executeTakeFirst();
+    if (!p || p.builder_party_id !== actor.partyId) throw new NotFound('پروژه پیدا نشد.');
+  }
+  return 'pending';
+}
+
 /** Registers a building project of a builder. */
-export async function createProject(deps: Deps, actor: Actor, input: { name: string; city?: string; address?: string; permitNo?: string; builderPartyId: number; landownerPartyId?: number; progressPct?: number; supervisor?: string; plannedDeliveryDay?: string } & ProjectFacts): Promise<number> {
-  requirePerm(actor, 'projects.write');
+export async function createProject(deps: Deps, actor: Actor, input: { name: string; city?: string; province?: string; lat?: number | null; lng?: number | null; address?: string; permitNo?: string; builderPartyId: number; landownerPartyId?: number; progressPct?: number; supervisor?: string; plannedDeliveryDay?: string } & ProjectFacts): Promise<number> {
+  const review = await projectWriter(deps, actor, { ownerPartyId: input.builderPartyId });
   ensure(input.name.trim().length >= 2, 'نام پروژه را بنویسید.', 'name');
+  ensure(!input.province?.trim() || isProvince(input.province.trim()), 'استان را از فهرست انتخاب کنید.', 'province');
   await assertParty(deps, input.builderPartyId, 'builderPartyId');
   await assertRole(deps, input.builderPartyId, 'builder');
   if (input.landownerPartyId) await assertParty(deps, input.landownerPartyId, 'landownerPartyId');
   const pct = input.progressPct ?? 0;
   ensure(Number.isInteger(pct) && pct >= 0 && pct <= 100, 'درصد پیشرفت بین ۰ تا ۱۰۰ باشد.', 'progressPct');
   const id = idOf(await deps.db.q.insertInto('projects').values({
-    name: input.name.trim(), city: input.city ?? null, address: input.address ?? null, permit_no: input.permitNo ?? null, builder_party_id: input.builderPartyId,
+    name: input.name.trim(), city: input.city?.trim() || null, province: input.province?.trim() || null, address: input.address ?? null,
+    lat_e6: geo(input.lat, -90, 90, 'lat'), lng_e6: geo(input.lng, -180, 180, 'lng'), review_status: review, created_by: actor.userId, permit_no: input.permitNo ?? null, builder_party_id: input.builderPartyId,
     landowner_party_id: input.landownerPartyId ?? null, progress_pct: pct, supervisor: input.supervisor ?? null, planned_delivery_day: input.plannedDeliveryDay ?? null, ...factValues(input), created_at: nowIso(deps),
   }).executeTakeFirstOrThrow());
   await audit(deps, actor, 'project.create', 'project', id);
   return id;
 }
 
+/** A point on the map in degrees, stored as degrees × 10^6 (null when not picked). */
+function geo(v: number | null | undefined, min: number, max: number, field: string): number | null {
+  if (v == null || (v as unknown) === '') return null;
+  ensure(Number.isFinite(Number(v)) && Number(v) >= min && Number(v) <= max, 'جای روی نقشه درست نیست.', field);
+  return Math.round(Number(v) * 1_000_000);
+}
+
 /** Changes a project's facts (usage, stage, areas, unit value, what is open to trade). */
 export async function updateProjectFacts(deps: Deps, actor: Actor, projectId: number, facts: ProjectFacts): Promise<void> {
-  requirePerm(actor, 'projects.write');
+  await projectWriter(deps, actor, { projectId });
   const v = factValues(facts);
   const p = await deps.db.q.selectFrom('projects').select('id').where('id', '=', projectId).executeTakeFirst();
   if (!p) throw new NotFound('پروژه پیدا نشد.');
@@ -101,7 +128,7 @@ export async function setProgress(deps: Deps, actor: Actor, projectId: number, p
 export async function listProjects(deps: Deps, actor: Actor) {
   requirePerm(actor, 'cases.read');
   return deps.db.q.selectFrom('projects as p').innerJoin('parties as b', 'b.id', 'p.builder_party_id')
-    .select(['p.id', 'p.name', 'p.city', 'p.permit_no as permitNo', 'p.progress_pct as progressPct', 'p.planned_delivery_day as plannedDeliveryDay', 'b.name as builderName', 'p.builder_party_id as builderPartyId',
+    .select(['p.id', 'p.name', 'p.city', 'p.province', 'p.review_status as reviewStatus', 'p.permit_no as permitNo', 'p.progress_pct as progressPct', 'p.planned_delivery_day as plannedDeliveryDay', 'b.name as builderName', 'p.builder_party_id as builderPartyId',
       sql<number>`(SELECT COUNT(*) FROM assets a WHERE a.project_id = p.id)`.as('assetCount'),
       sql<number>`(SELECT COUNT(*) FROM assets a WHERE a.project_id = p.id AND a.status <> 'free')`.as('committedCount')])
     .orderBy('p.id', 'desc').execute();
@@ -128,7 +155,7 @@ export interface AssetInput {
  * With a type, its attributes are checked against the type and its quantity is in the type's unit; area and floor come from those attributes.
  */
 export async function createAsset(deps: Deps, actor: Actor, input: AssetInput & UnitExtras): Promise<number> {
-  requirePerm(actor, 'projects.write');
+  const review = await projectWriter(deps, actor, { ownerPartyId: input.ownerPartyId, projectId: input.projectId ?? null });
   ensure(input.title.trim().length >= 2, 'عنوان دارایی را بنویسید.', 'title');
   ensure(isValidRials(input.baseValueRials) && input.baseValueRials >= 0, 'ارزش پایه را درست وارد کنید.', 'baseValueRials');
   const type = input.typeId ? await assetTypeById(deps, actor, input.typeId) : null;
@@ -170,7 +197,7 @@ export async function createAsset(deps: Deps, actor: Actor, input: AssetInput & 
     const id = idOf(await deps.db.q.insertInto('assets').values({ ...extras,
       project_id: input.projectId ?? null, owner_party_id: input.ownerPartyId, kind, type_id: type?.id ?? typeIdOfKind(kind), quantity_x100: quantity,
       title: input.title.trim(), unique_id: input.uniqueId?.trim() || null,
-      area_m2_x100: area, floor: input.floor ?? num('floor') ?? null, base_value_rials: input.baseValueRials, created_at: nowIso(deps),
+      area_m2_x100: area, floor: input.floor ?? num('floor') ?? null, base_value_rials: input.baseValueRials, created_at: nowIso(deps), review_status: review, created_by: actor.userId,
     }).executeTakeFirstOrThrow());
     if (checked.rows.length) await deps.db.q.insertInto('asset_attr_values').values(checked.rows.map((r) => ({ asset_id: id, attr_id: r.attrId, value: r.value }))).execute();
     await audit(deps, actor, 'asset.create', 'asset', id);
@@ -205,7 +232,7 @@ const committedBp = sql<number>`COALESCE((SELECT SUM(s.share_bp) FROM asset_shar
 export async function listAssets(deps: Deps, actor: Actor, filter: { projectId?: number; ownerPartyId?: number } = {}) {
   requirePerm(actor, 'cases.read');
   let q = deps.db.q.selectFrom('assets as a').innerJoin('parties as o', 'o.id', 'a.owner_party_id').leftJoin('asset_types as t', 't.id', 'a.type_id')
-    .select(['a.type_id as typeId', 't.name as typeName', 't.family', 't.measure_unit as measureUnit', 'a.quantity_x100 as quantityX100', 'a.id', 'a.project_id as projectId', 'a.owner_party_id as ownerPartyId', 'o.name as ownerName', 'a.kind', 'a.title', 'a.unique_id as uniqueId', 'a.area_m2_x100 as areaM2x100',
+    .select(['a.review_status as reviewStatus', 'a.type_id as typeId', 't.name as typeName', 't.family', 't.measure_unit as measureUnit', 'a.quantity_x100 as quantityX100', 'a.id', 'a.project_id as projectId', 'a.owner_party_id as ownerPartyId', 'o.name as ownerName', 'a.kind', 'a.title', 'a.unique_id as uniqueId', 'a.area_m2_x100 as areaM2x100',
       'a.floor', 'a.base_value_rials as baseValueRials', 'a.status', 'a.tradable', 'a.parking_count as parkingCount', 'a.storage_count as storageCount',
       'a.parking_price_rials as parkingPriceRials', 'a.storage_price_rials as storagePriceRials', committedBp.as('committedBp')]);
   if (filter.projectId) q = q.where('a.project_id', '=', filter.projectId);
@@ -257,7 +284,7 @@ export interface UnitInput extends UnitExtras { floor: number; title: string; ar
 
 /** Adds units to a project in one go (the floor table); each belongs to the builder unless another owner (the landowner) is named. */
 export async function addUnits(deps: Deps, actor: Actor, projectId: number, units: UnitInput[]): Promise<number[]> {
-  requirePerm(actor, 'projects.write');
+  await projectWriter(deps, actor, { projectId });
   ensure(units.length > 0 && units.length <= 500, 'دست‌کم یک واحد و حداکثر ۵۰۰ واحد.', 'units');
   return deps.db.tx(async () => {
     const p = await deps.db.q.selectFrom('projects').select(['id', 'builder_party_id', 'landowner_party_id']).where('id', '=', projectId).executeTakeFirst();
@@ -280,7 +307,7 @@ export async function addUnits(deps: Deps, actor: Actor, projectId: number, unit
 
 /** The project wizard's last step: the project and its floor table in one transaction. */
 export async function createProjectWithUnits(deps: Deps, actor: Actor, input: Parameters<typeof createProject>[2] & ProjectPrices & { units: UnitInput[]; amenities?: string[] }): Promise<number> {
-  requirePerm(actor, 'projects.write');
+  await projectWriter(deps, actor, { ownerPartyId: input.builderPartyId });
   return deps.db.tx(async () => {
     const id = await createProject(deps, actor, input);
     await setProjectPrices(deps, actor, id, input);
@@ -294,7 +321,7 @@ export async function createProjectWithUnits(deps: Deps, actor: Actor, input: Pa
 export interface ProjectPrices { priceM2Rials?: number | null; parkingPriceRials?: number | null; storagePriceRials?: number | null }
 
 export async function setProjectPrices(deps: Deps, actor: Actor, projectId: number, x: ProjectPrices): Promise<void> {
-  requirePerm(actor, 'projects.write');
+  await projectWriter(deps, actor, { projectId });
   const v = (n: number | null | undefined, field: string) => {
     if (n == null) return null;
     ensure(isValidRials(n) && n >= 0, 'قیمت را درست وارد کنید.', field);
@@ -306,7 +333,7 @@ export async function setProjectPrices(deps: Deps, actor: Actor, projectId: numb
 
 /** Replaces the project's shared spaces («مشاعات»: pool, hall, …); each label once, 2–80 letters, at most 40. */
 export async function setAmenities(deps: Deps, actor: Actor, projectId: number, labels: string[]): Promise<void> {
-  requirePerm(actor, 'projects.write');
+  await projectWriter(deps, actor, { projectId });
   const clean = [...new Set(labels.map((l) => String(l).replace(/\s+/g, ' ').trim()).filter(Boolean))];
   ensure(clean.length <= 40, 'حداکثر ۴۰ مورد مشاعات.', 'amenities');
   for (const l of clean) ensure(l.length >= 2 && l.length <= 80, `«${l.slice(0, 20)}» باید ۲ تا ۸۰ حرف باشد.`, 'amenities');

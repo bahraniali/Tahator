@@ -595,6 +595,22 @@ export function Stepper(props: { steps: string[]; current: number; label: string
   );
 }
 
+/**
+ * The «قبلی / بعدی» bar of every wizard (owner, 2026-12-15): on a phone a bar that sticks above the bottom menu with a wide main button;
+ * on a desktop a plain row under the form with «گام ۲ از ۴», normal-size buttons and no shadow. `inline` keeps it in the flow (inside a dialog).
+ */
+export function WizardFooter(props: { step: number; total: number; back?: { label: string; onClick: () => void }; children: ReactNode; inline?: boolean }) {
+  const fa = (n: number) => n.toLocaleString('fa-IR');
+  return (
+    <div className={cx('wizard-foot flex items-center gap-2',
+      props.inline ? 'pt-1' : 'sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 rounded-card border border-line bg-surface p-2 shadow-xl md:static md:rounded-none md:border-0 md:border-t md:bg-transparent md:px-0 md:pb-0 md:pt-3 md:shadow-none')}>
+      <span className="hidden flex-1 text-sm text-muted md:block">گام {fa(props.step + 1)} از {fa(props.total)}</span>
+      {props.back && <Button variant="secondary" onClick={props.back.onClick}>{props.back.label}</Button>}
+      <div className={cx('flex min-w-0 gap-2 md:flex-none [&>button]:flex-1 md:[&>button]:min-w-32', props.inline ? '' : 'flex-1')}>{props.children}</div>
+    </div>
+  );
+}
+
 /** A progress ring that draws itself once: done out of total, with the count in the middle. */
 export function Ring(props: { done: number; total: number; label: string; size?: number }) {
   const size = props.size ?? 112;

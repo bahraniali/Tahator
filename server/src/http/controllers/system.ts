@@ -12,6 +12,7 @@ import { completeFirstRun, firstRunStatus } from '../../domain/system/firstRun.t
 import { sessionCookie } from './core.ts';
 import { appearance, setBrand } from '../../domain/system/appearance.ts';
 import { fontFile, logoFile, MAX_FONT_BYTES, MAX_LOGO_BYTES, removeCustomFont, removeLogo, setCompanyName, setFont, setFontFile, setLogo } from '../../domain/system/identity.ts';
+import { mapKeyStatus, mapPicture, reversePlace, searchPlaces, setMapKey } from '../../domain/system/neshan.ts';
 import { cancelRequest, MAX_RELEASE_BYTES, requestInstall, requestRollback, updatesOverview, uploadRelease } from '../../domain/system/updates.ts';
 
 const admin = { kind: 'staff', perm: 'system.update' } as const;
@@ -39,9 +40,17 @@ page('page.setup', { kind: 'public' }, 'Setup', async (ctx) => ({ status: await 
 
 on('appearance.show', { kind: 'auth' }, async (ctx) => await appearance(ctx.deps, ctx.actor));
 on('appearance.brand', { kind: 'staff', perm: 'settings.write' }, async (ctx) => await setBrand(ctx.deps, ctx.actor, b.str(ctx, 'brand')));
-page('page.appearance', { kind: 'auth' }, 'Appearance', async (ctx) => ({ data: await callRoute('appearance.show', ctx) }));
+page('page.appearance', { kind: 'staff' }, 'Appearance', async (ctx) => ({ data: await callRoute('appearance.show', ctx) }));
 
 const settingsWrite = { kind: 'staff', perm: 'settings.write' } as const;
+
+const qn = (ctx: { query: URLSearchParams }, k: string) => Number(ctx.query.get(k) ?? NaN);
+on('map.status', { kind: 'auth' }, async (ctx) => await mapKeyStatus(ctx.deps, ctx.actor));
+on('map.setKey', settingsWrite, async (ctx) => await setMapKey(ctx.deps, ctx.actor, b.str(ctx, 'key')));
+on('map.reverse', { kind: 'auth' }, async (ctx) => await reversePlace(ctx.deps, ctx.actor, qn(ctx, 'lat'), qn(ctx, 'lng')));
+on('map.search', { kind: 'auth' }, async (ctx) => ({ items: await searchPlaces(ctx.deps, ctx.actor, ctx.query.get('term') ?? '', qn(ctx, 'lat'), qn(ctx, 'lng')) }));
+on('map.picture', { kind: 'auth' }, async (ctx) => ({ $raw: { ...(await mapPicture(ctx.deps, ctx.actor, qn(ctx, 'lat'), qn(ctx, 'lng'), qn(ctx, 'zoom'), qn(ctx, 'w'), qn(ctx, 'h'))), cache: 'private, max-age=86400' } }));
+page('page.mapSettings', { kind: 'staff' }, 'MapSettings', async (ctx) => ({ data: await callRoute('map.status', ctx) }));
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 on('identity.name', settingsWrite, async (ctx) => await setCompanyName(ctx.deps, ctx.actor, b.str(ctx, 'name')));
 on('identity.logo', settingsWrite, async (ctx) => await setLogo(ctx.deps, ctx.actor, ctx.raw), { raw: true, maxBody: MAX_LOGO_BYTES + 1 });

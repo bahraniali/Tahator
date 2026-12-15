@@ -6,10 +6,11 @@
  * Rules: a whole group or single items may be picked; no area means everywhere; the server checks every id and the permission.
  * Never: free text in place of an item of the table; decides who may edit (the server refuses without parties.write).
  */
+import { RegionPicker } from './PlacePicker.tsx';
 import { useEffect, useState } from 'react';
 import { post } from '../lib/api.ts';
 import { Icon } from '../lib/icons.tsx';
-import { Badge, Button, Card, Chips, Dialog, Field, FormError, Input, Select, useForm } from './ui.tsx';
+import { Badge, Button, Card, Chips, Dialog, Field, FormError, Select, useForm } from './ui.tsx';
 import { loadCategories, type CategoryNode } from './CategoryPicker.tsx';
 import { showInstant } from '../../../shared/time.ts';
 import { UI_LABEL } from '../../../shared/glossary.ts';
@@ -49,13 +50,13 @@ export function ScopeCard(props: { partyId: number; scope: Scope; canEdit: boole
 }
 
 function ScopeDialog(props: { partyId: number; scope: Scope; tree: CategoryNode[]; onClose: () => void; onDone: () => void }) {
-  const f = useForm({ ids: props.scope.categoryIds.map(String), regions: props.scope.regions.join('، ') });
+  const f = useForm({ ids: props.scope.categoryIds.map(String), regions: props.scope.regions });
   const [kind, setKind] = useState<'goods' | 'service'>('goods');
   const groups = props.tree.filter((t) => t.kind === kind);
   return (
     <Dialog open onClose={props.onClose} title="حوزهٔ کار">
       <form className="space-y-3" onSubmit={f.submit(async (v, key) => {
-        await post('parties.scope', { id: props.partyId }, { categoryIds: v.ids.map(Number), regions: v.regions.split(/[،,]/).map((x) => x.trim()).filter(Boolean) }, key);
+        await post('parties.scope', { id: props.partyId }, { categoryIds: v.ids.map(Number), regions: v.regions }, key);
         props.onDone();
       })}>
         <Select label="کالا یا خدمات" value={kind} onChange={(x) => setKind(x as 'goods')}
@@ -86,8 +87,8 @@ function ScopeDialog(props: { partyId: number; scope: Scope; tree: CategoryNode[
           })}
         </div>
         {f.errors.categoryIds && <p className="text-sm text-bad" role="alert">{f.errors.categoryIds}</p>}
-        <Field label="شهرها یا استان‌ها" hint="با «،» جدا کنید؛ خالی یعنی همه‌جا کار می‌کند." error={f.errors.regions}>
-          <Input id="scope-regions" value={f.values.regions} onChange={(x) => f.set('regions', x)} placeholder="مثلاً تهران، کرج" />
+        <Field label="شهرها یا استان‌ها" hint="خالی یعنی همه‌جا کار می‌کند." error={f.errors.regions}>
+          <RegionPicker id="scope-regions" value={f.values.regions} onChange={(x) => f.set('regions', x)} />
         </Field>
         <FormError message={f.errors.form} />
         <div className="flex gap-2"><Button type="submit" icon="selected" busy={f.busy}>{UI_LABEL.save}</Button><Button variant="secondary" onClick={props.onClose}>{UI_LABEL.close}</Button></div>

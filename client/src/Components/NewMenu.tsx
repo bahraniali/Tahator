@@ -2,7 +2,8 @@
  * «+ جدید»: one button on every page (a round button above the bottom bar on a phone, at the top of the side menu on desktop)
  * that opens a sheet of cards for everything the person may start: a case, a purchase, a request, a party, a project, an offering, a dispute.
  *
- * Rules: a card shows only when the person has the permission the server checks for that action; a card opens the page that owns
+ * Rules: with a single card the button opens it directly, so «+ جدید» never repeats «+ درخواست تازه» (owner, 2026-12-15);
+ *        a card shows only when the person has the permission the server checks for that action; a card opens the page that owns
  *        the form with ?new=1, and that page opens its form (one form per thing, never a copy here).
  * Never: decides a permission here beyond hiding a card; the server still refuses.
  */
@@ -13,7 +14,7 @@ import { navigate } from '../lib/router.tsx';
 import { cx } from './ui.tsx';
 import type { Me } from '../main.tsx';
 
-interface NewItem { key: string; label: string; text: string; icon: IconName; to: string; perm?: string; party?: boolean }
+interface NewItem { key: string; label: string; text: string; icon: IconName; to: string; perm?: string; party?: boolean; roles?: string[] }
 
 const ITEMS: NewItem[] = [
   { key: 'request', label: 'درخواست', text: 'نیاز سازنده، عرضهٔ کالا یا دارایی؛ با چند قلم', icon: 'needs', to: '/requests/new', perm: 'requests.write' },
@@ -22,11 +23,14 @@ const ITEMS: NewItem[] = [
   { key: 'offering', label: 'کالا یا خدمت', text: 'به فهرست تأمین‌کننده', icon: 'catalog', to: '/catalog?new=1', perm: 'catalog.write' },
   { key: 'dispute', label: 'اختلاف', text: 'ثبت دستی از تماس، بازدید یا نامه', icon: 'disputes', to: '/disputes?new=1', perm: 'disputes.write' },
   { key: 'myRequest', label: 'درخواست تازه', text: 'آنچه لازم دارید یا عرضه می‌کنید', icon: 'needs', to: '/requests/new', party: true },
+  { key: 'myProject', label: 'پروژه', text: 'ساختمانی که می‌سازید، با واحدها', icon: 'projects', to: '/project-wizard', party: true, roles: ['builder'] },
+  { key: 'myAsset', label: 'دارایی', text: 'ملک، خودرو، سکه یا هر دارایی دیگر', icon: 'assetOffer', to: '/portal/own?new=asset', party: true, roles: ['builder', 'landowner', 'investor', 'buyer'] },
+  { key: 'myOffering', label: 'کالا یا خدمت', text: 'به فهرست کالاها و خدمات شما', icon: 'catalog', to: '/portal/own?new=offering', party: true, roles: ['supplier', 'service_provider'] },
 ];
 
 /** The cards this person may start. */
 export function newItemsFor(me: Me): NewItem[] {
-  return ITEMS.filter((i) => (me.kind === 'party' ? i.party : !i.party && (!i.perm || me.permissions.includes(i.perm))));
+  return ITEMS.filter((i) => (me.kind === 'party' ? i.party && (!i.roles || i.roles.some((r) => (me.partyRoles ?? []).includes(r))) : !i.party && (!i.perm || me.permissions.includes(i.perm))));
 }
 
 export function NewMenu(props: { me: Me; variant: 'fab' | 'side' }) {
@@ -41,12 +45,14 @@ export function NewMenu(props: { me: Me; variant: 'fab' | 'side' }) {
   }, [open]);
   if (!items.length) return null;
   const go = (to: string) => { setOpen(false); navigate(to); };
+  // one choice needs no sheet: «+ جدید» opens it straight away (a party with only «درخواست تازه»)
+  const tap = () => (items.length === 1 ? navigate(items[0]!.to) : setOpen(true));
   return (
     <>
       {props.variant === 'fab'
-        ? <button type="button" aria-label="جدید" aria-haspopup="dialog" onClick={() => setOpen(true)}
+        ? <button type="button" aria-label="جدید" aria-haspopup="dialog" onClick={tap}
             className="press fixed bottom-[calc(6.25rem+env(safe-area-inset-bottom))] end-4 z-40 grid size-14 place-items-center rounded-full bg-brand text-3xl font-black leading-none text-on-brand shadow-xl md:hidden [html[data-cartbar]_&]:hidden">+</button>
-        : <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}
+        : <button type="button" aria-haspopup="dialog" onClick={tap}
             className="press mb-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-ctl bg-brand px-3 text-[15px] font-bold text-on-brand">+ جدید</button>}
       {createPortal(
         <dialog ref={ref} dir="rtl" aria-label="جدید" onClose={(e) => { e.stopPropagation(); setOpen(false); }}

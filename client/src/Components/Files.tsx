@@ -11,9 +11,10 @@ import { get, href, postFile } from '../lib/api.ts';
 import { Badge, Button, Card, cx, Empty, Field, Input, Select, useLoad, useToast } from './ui.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { DOC_KIND_LABEL } from '../../../shared/glossary.ts';
+import { DocActions } from './Attach.tsx';
 import { showInstant } from '../../../shared/time.ts';
 
-interface Doc { id: number; name: string; mime: string; kind: string; floor: number | null; size: number; createdAt: string; inherited?: boolean }
+interface Doc { id: number; name: string; mime: string; kind: string; floor: number | null; size: number; createdAt: string; inherited?: boolean; removable?: boolean }
 
 export async function fileToBase64(file: File): Promise<string> {
   const buf = new Uint8Array(await file.arrayBuffer());
@@ -68,10 +69,13 @@ export function Files(props: { ownerType: string; ownerId: number; title?: strin
           {gallery.length > 0 && (
             <div className="mb-3 grid grid-cols-3 gap-2" role="list" aria-label="گالری">
               {gallery.map((d) => (
-                <a key={d.id} role="listitem" href={href('documents.download', { id: d.id })} target="_blank" rel="noopener" className="relative block aspect-square overflow-hidden rounded-ctl bg-sunken">
-                  <img src={href('documents.download', { id: d.id })} alt={d.name} loading="lazy" className="size-full object-cover" />
-                  <span className="absolute bottom-1 start-1 rounded bg-black/60 px-1 text-[11px] text-white">{DOC_KIND_LABEL[d.kind] ?? d.kind}</span>
-                </a>
+                <div key={d.id} role="listitem">
+                  <a href={href('documents.download', { id: d.id })} target="_blank" rel="noopener" className="relative block aspect-square overflow-hidden rounded-ctl bg-sunken">
+                    <img src={href('documents.download', { id: d.id })} alt={d.name} loading="lazy" className="size-full object-cover" />
+                    <span className="absolute bottom-1 start-1 rounded bg-black/60 px-1 text-[11px] text-white">{DOC_KIND_LABEL[d.kind] ?? d.kind}</span>
+                  </a>
+                  {d.removable && <DocActions doc={d} ownerType={props.ownerType} ownerId={props.ownerId} onChange={q.reload} />}
+                </div>
               ))}
             </div>
           )}
@@ -87,7 +91,7 @@ export function Files(props: { ownerType: string; ownerId: number; title?: strin
                     <span>{size(d.size)}</span>
                   </span>
                 </span>
-                <span className="shrink-0 text-xs text-muted">{showInstant(d.createdAt)}</span>
+                <span className="flex shrink-0 flex-col items-end text-xs text-muted">{showInstant(d.createdAt)}{d.removable && <DocActions doc={d} ownerType={props.ownerType} ownerId={props.ownerId} onChange={q.reload} />}</span>
               </li>
             ))}
           </ul>

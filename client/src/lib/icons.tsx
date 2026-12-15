@@ -114,6 +114,10 @@ import IconBuildingCommunity from '@tabler/icons-react/icons/IconBuildingCommuni
 import IconHomeDollar from '@tabler/icons-react/icons/IconHomeDollar';
 import IconTemplate from '@tabler/icons-react/icons/IconTemplate';
 import IconHome from '@tabler/icons-react/icons/IconHome';
+import IconHome2 from '@tabler/icons-react/icons/IconHome2';
+import IconUserCircle from '@tabler/icons-react/icons/IconUserCircle';
+import IconKey from '@tabler/icons-react/icons/IconKey';
+import IconReplace from '@tabler/icons-react/icons/IconReplace';
 import IconChartPie from '@tabler/icons-react/icons/IconChartPie';
 import IconCarSuv from '@tabler/icons-react/icons/IconCarSuv';
 import IconCoin from '@tabler/icons-react/icons/IconCoin';
@@ -123,6 +127,10 @@ import IconBulldozer from '@tabler/icons-react/icons/IconBulldozer';
 import IconReceipt2 from '@tabler/icons-react/icons/IconReceipt2';
 import IconListDetails from '@tabler/icons-react/icons/IconListDetails';
 import IconPaperclip from '@tabler/icons-react/icons/IconPaperclip';
+import IconMap from '@tabler/icons-react/icons/IconMap';
+import IconCurrentLocation from '@tabler/icons-react/icons/IconCurrentLocation';
+import IconZoomIn from '@tabler/icons-react/icons/IconZoomIn';
+import IconZoomOut from '@tabler/icons-react/icons/IconZoomOut';
 
 type TablerIcon = ComponentType<{ size?: number; stroke?: number; className?: string; 'aria-hidden'?: boolean }>;
 
@@ -234,6 +242,14 @@ const ICONS = {
   catDoors: IconDoor,
   catFinish: IconPaint,
   famRealEstate: IconHome,
+  home: IconHome2,
+  account: IconUserCircle,
+  password: IconKey,
+  replace: IconReplace,
+  map: IconMap,
+  myLocation: IconCurrentLocation,
+  zoomIn: IconZoomIn,
+  zoomOut: IconZoomOut,
   famShare: IconChartPie,
   famVehicle: IconCarSuv,
   famMetal: IconCoin,

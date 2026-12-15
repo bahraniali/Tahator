@@ -6,6 +6,7 @@
  * opening a sealed value needs the sealed.read permission and writes an audit row.
  * Never: returns sealed plaintext in a list; lets a party actor read another party.
  */
+import { isProvince } from '../../../../shared/places.ts';
 import { checkBankAccount, foldForSearch, isValidCompanyId, isValidPersonNationalId, looksLikeMobile, normalizeMobile, searchForms } from '../../../../shared/persian.ts';
 import type { Actor, Deps } from '../context.ts';
 import { audit, nowIso, requirePerm } from '../context.ts';
@@ -24,6 +25,7 @@ export interface PartyInput {
   phone?: string;
   bankAccount?: string;
   city?: string;
+  province?: string;
   notes?: string;
   roles: PartyRole[];
   /** Profile (0031): where they are, who runs them, what they do, who introduced them; a referrer's own commission. */
@@ -35,7 +37,7 @@ export interface PartyInput {
   commissionBp?: number | null;
 }
 
-export type ProfileInput = Pick<PartyInput, 'phone' | 'city' | 'notes' | 'address' | 'managerName' | 'managerPhone' | 'activity' | 'referrerPartyId' | 'commissionBp'>;
+export type ProfileInput = Pick<PartyInput, 'phone' | 'city' | 'province' | 'notes' | 'address' | 'managerName' | 'managerPhone' | 'activity' | 'referrerPartyId' | 'commissionBp'>;
 
 /** Checks the profile fields and returns the row values. */
 async function profileValues(deps: Deps, input: ProfileInput, selfId?: number) {
@@ -44,9 +46,10 @@ async function profileValues(deps: Deps, input: ProfileInput, selfId?: number) {
     ensure(input.referrerPartyId !== selfId, 'طرف معرف خودش نمی‌شود.', 'referrerPartyId');
     ensure(await deps.db.q.selectFrom('party_roles').select('party_id').where('party_id', '=', input.referrerPartyId).where('role', '=', 'referrer').executeTakeFirst(), 'معرف را از فهرست معرف‌ها انتخاب کنید.', 'referrerPartyId');
   }
+  ensure(!input.province?.trim() || isProvince(input.province.trim()), 'استان را از فهرست انتخاب کنید.', 'province');
   if (input.commissionBp != null) ensure(Number.isInteger(input.commissionBp) && input.commissionBp >= 0 && input.commissionBp <= 10000, 'درصد کمیسیون بین ۰ تا ۱۰۰ است.', 'commissionBp');
   return {
-    phone: phoneValue(input.phone, 'phone'), city: t(input.city, 80), notes: input.notes?.trim() || null, address: t(input.address, 300), manager_name: t(input.managerName, 120),
+    phone: phoneValue(input.phone, 'phone'), city: t(input.city, 80), province: t(input.province, 40), notes: input.notes?.trim() || null, address: t(input.address, 300), manager_name: t(input.managerName, 120),
     manager_phone: phoneValue(input.managerPhone, 'managerPhone'), activity: t(input.activity, 300), referrer_party_id: input.referrerPartyId || null, commission_bp: input.commissionBp ?? null,
   };
 }

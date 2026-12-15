@@ -36,7 +36,7 @@ page('page.party', staff, 'PartyShow', async (ctx) => {
 });
 page('page.projects', staff, 'Projects', async (ctx) => ({ projects: await callRoute('projects.list', ctx), assets: await callRoute('assets.list', ctx) }));
 page('page.project', staff, 'ProjectShow', async (ctx) => ({ id: id(ctx.params), data: await callRoute('projects.show', ctx) }));
-page('page.projectWizard', staff, 'ProjectWizard', async () => ({}));
+page('page.projectWizard', { kind: 'auth' }, 'ProjectWizard', async () => ({}));
 /** The request wizard: big cards for the kind, the items as a basket, ready bundles; staff and portal parties alike (the server checks who files for whom). */
 page('page.requestWizard', { kind: 'auth' }, 'RequestWizard', async () => ({}));
 page('page.catalog', staff, 'Catalog', async (ctx) => ({ data: await callRoute('offerings.list', ctx) }));
@@ -47,7 +47,9 @@ page('page.prices', staff, 'Prices', async (ctx) => ({ data: await callRoute('pr
 page('page.bale', { kind: 'auth' }, 'Bale', async (ctx) => ({ data: await callRoute('bale.status', ctx) }));
 /** Settings: one page that lists every settings page the person can open (the list itself is built from the same items as the menu). */
 page('page.assetTypes', staff, 'AssetTypes', async (ctx) => { ctx.query.set('all', '1'); return { types: await callRoute('assetTypes.list', ctx) }; });
-page('page.settings', { kind: 'auth' }, 'Settings', async () => ({}));
+page('page.settings', staff, 'Settings', async () => ({}));
+/** «حساب من»: own password for everyone; for a party also the Bale link and «داده‌های من» (decision 0048). */
+page('page.account', { kind: 'auth' }, 'Account', async () => ({}));
 page('page.notifications', { kind: 'auth' }, 'Notifications', async (ctx) => ({ data: await callRoute('notifications.list', ctx) }));
 page('page.currencies', staff, 'Currencies', async (ctx) => ({ data: await callRoute('currencies.list', ctx) }));
 page('page.roles', staff, 'Roles', async (ctx) => ({ data: await callRoute('roles.show', ctx) }));
@@ -58,6 +60,7 @@ page('page.liquidity', staff, 'Liquidity', async (ctx) => ({ data: await callRou
 page('page.investors', staff, 'Investors', async (ctx) => ({ data: await callRoute('investors.overview', ctx) }));
 page('page.reports', staff, 'Reports', async (ctx) => ({ data: await callRoute('reports.summary', ctx) }));
 page('page.portal', party, 'PortalHome', async (ctx) => ({ data: await callRoute('portal.home', ctx) }));
+page('page.portalOwn', party, 'PortalOwn', async (ctx) => ({ tab: ctx.query.get('tab') ?? '', data: await callRoute('portal.own', ctx) }));
 page('page.portalReport', party, 'MonthlyReport', async (ctx) => ({ data: await callRoute('cases.report', ctx) }));
 page('page.caseReport', staff, 'MonthlyReport', async (ctx) => ({ data: await callRoute('cases.report', ctx) }));
 page('page.portalCase', party, 'PortalCase', async (ctx) => ({ id: id(ctx.params), data: await callRoute('portal.case', ctx) }));

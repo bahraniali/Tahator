@@ -13,11 +13,11 @@ import { post } from '../lib/api.ts';
 import { Badge, Button, Card, Dialog, Field, FormError, Input, MetaRow, Money, MoneyInput, Select, useForm } from './ui.tsx';
 import { CategoryPicker } from './CategoryPicker.tsx';
 import { Icon } from '../lib/icons.tsx';
-import { LINE_KIND_LABEL, OFFERING_KIND_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
+import { LINE_KIND_LABEL, OFFERING_KIND_LABEL, UI_LABEL, REVIEW_STATUS_LABEL } from '../../../shared/glossary.ts';
 import { PartyPicker } from './QuickCreate.tsx';
 
 interface Line { id?: number; lineKind: 'goods' | 'service'; title: string; priceRials: number }
-export interface Offering { id: number; supplierPartyId: number; supplierName: string; category: string; groupName: string; title: string; kind: string; unit: string | null; cashPriceRials: number | null; barterPriceRials: number | null; monthlyCapacity: number | null; region: string | null; active: boolean; lines: Line[] }
+export interface Offering { id: number; supplierPartyId: number; supplierName: string; category: string; groupName: string; title: string; kind: string; unit: string | null; cashPriceRials: number | null; barterPriceRials: number | null; monthlyCapacity: number | null; region: string | null; active: boolean; lines: Line[]; reviewStatus?: string }
 
 /** Items grouped by their top category, in the order of the category table. */
 export function groupOfferings(list: Offering[]): { name: string; items: Offering[] }[] {
@@ -36,7 +36,7 @@ export function OfferingCard(props: { o: Offering; canEdit: boolean; showSupplie
     <li className="rounded-card border border-line bg-surface p-3">
       <div className="flex items-start justify-between gap-2">
         <div><p className="font-medium">{o.title}</p><MetaRow items={[props.showSupplier !== false && { icon: 'parties', text: o.supplierName }, o.category !== o.groupName && { icon: 'category', label: 'دسته', text: o.category }, !!o.region && { icon: 'place', label: 'منطقه', text: o.region }]} /></div>
-        <Badge tone={o.kind === 'package' ? 'brand' : 'neutral'}>{OFFERING_KIND_LABEL[o.kind]}</Badge>
+        <span className="flex flex-wrap justify-end gap-1">{o.reviewStatus && o.reviewStatus !== 'ok' && <Badge tone={o.reviewStatus === 'rejected' ? 'bad' : 'warn'}>{REVIEW_STATUS_LABEL[o.reviewStatus]}</Badge>}<Badge tone={o.kind === 'package' ? 'brand' : 'neutral'}>{OFFERING_KIND_LABEL[o.kind]}</Badge></span>
       </div>
       <p className="mt-2 text-sm"><span className="text-muted">نقدی</span> <Money rials={o.cashPriceRials} /> · <span className="text-muted">تهاتری</span> <Money rials={o.barterPriceRials} />{o.unit && <span className="text-muted"> / {o.unit}</span>}</p>
       {o.lines.length > 0 && (

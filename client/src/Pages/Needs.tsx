@@ -5,8 +5,8 @@
  * Rules: the step label comes from the server (needStep); «مال من» shows the items whose owner I am; the list is the place to start the day after «کارهای من».
  * Never: decides an item's step here; shows a closed item as open.
  */
-import { Link } from '../lib/router.tsx';
-import { Badge, Empty, ErrorBox, MetaRow, Money, PageHeader, Segmented, Skeleton } from '../Components/ui.tsx';
+import { Link, navigate } from '../lib/router.tsx';
+import { Badge, Button, Empty, ErrorBox, MetaRow, Money, PageHeader, Segmented, Skeleton } from '../Components/ui.tsx';
 import { can, useMe } from '../main.tsx';
 import { NAV_LABEL, NEED_STATUS_LABEL, REQUEST_STATUS_LABEL } from '../../../shared/glossary.ts';
 import { usePageData, useQueryState } from '../lib/page.ts';
@@ -44,7 +44,7 @@ export function Needs(props: { status: string; mine: string }) {
       {q.loading && !q.data && <Skeleton />}
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {q.data && (q.data.length === 0
-        ? <Empty icon="needs" title={status === 'open' ? 'قلمی در جریان نیست' : 'قلم بسته‌ای نیست'} text={status === 'open' ? 'با «درخواست تازه» اقلام سازنده را ثبت کنید، یا درخواست‌های «تازه» را بپذیرید.' : undefined} />
+        ? <Empty icon="needs" title={status === 'open' ? 'قلمی در جریان نیست' : 'قلم بسته‌ای نیست'} text={status === 'open' ? 'درخواست‌های «تازه» را بپذیرید یا خودتان درخواست ثبت کنید.' : undefined} action={status === 'open' && can(me, 'requests.write') ? <Button icon="add" onClick={() => navigate('/requests/new')}>درخواست تازه</Button> : undefined} />
         : <ul className="space-y-2">{q.data.map((n) => <NeedCard key={n.id} n={n} />)}</ul>)}
     </div>
   );

@@ -1,8 +1,8 @@
 # Client modules
 
 - `client/src/Components/AssetTypes.ts` — Asset types as the pages see them (decision 0044) — exports: AssetAttr, AssetType, FAMILY_ICON, loadAssetTypes
-- `client/src/Components/Attach.tsx` — Small attachments beside a form (decision 0047) — exports: uploadAll, AttachPicker, AttachedFiles
-  - calls: documents.download, documents.list
+- `client/src/Components/Attach.tsx` — Small attachments beside a form (decision 0047) — exports: uploadAll, AttachPicker, DocActions, AttachedFiles
+  - calls: documents.download, documents.list, documents.remove, documents.restore
 - `client/src/Components/CategoryPicker.tsx` — Picks a category from the fixed tree in two taps — exports: CategoryNode, loadCategories, OTHER, CategoryPicker
   - calls: categories.list
 - `client/src/Components/Currency.tsx` — Foreign amounts in forms — exports: CurrencyRow, RIAL, useCurrencies, toMinor, AmountField
@@ -14,6 +14,8 @@
 - `client/src/Components/InlineReason.tsx` — A one-line reason asked in place (under the row that needs it), instead of a dialog — exports: InlineReason
 - `client/src/Components/Mandate.tsx` — A party's brokerage contract (decisions 0033, 0037) — exports: MandateCard
   - calls: documents.download, parties.mandate, parties.mandateDraft, parties.mandateSign
+- `client/src/Components/MapPicker.tsx` — «جای پروژه روی نقشه» — exports: PickedPlace, MapPicker
+  - calls: map.picture, map.reverse, map.search, map.status
 - `client/src/Components/NewMenu.tsx` — «+ جدید» — exports: newItemsFor, NewMenu
 - `client/src/Components/Obligation.tsx` — One obligation as a card, used on the case page, the inspector's page and the portal — exports: Obligation, ObligationCard
   - calls: disputes.open, documents.download, obligations.progress, obligations.received, obligations.review
@@ -24,9 +26,12 @@
   - calls: offerings.create
 - `client/src/Components/PartyScope.tsx` — A supplier's activity scope on its page (decision 0039) — exports: Scope, ScopeCard, DeletedLine, DeletedHistory
   - calls: parties.scope
+- `client/src/Components/PlacePicker.tsx` — Province and city pickers with Iran's places in population order (decision 0048) — exports: usePlaces, PlacePicker, RegionPicker, CitySelect
 - `client/src/Components/QuickCreate.tsx` — Make a party or a project without leaving the form you are in — exports: PartyOpt, NewParty, NewProject, PartyPicker, ProjectPicker
   - calls: parties.create, parties.list, parties.scope, projects.create, projects.list
-- `client/src/Components/Shell.tsx` — The frame around every page — exports: Item, settingsItems, Brand, BrandMark, Shell
+- `client/src/Components/ReviewQueue.tsx` — «منتظر بررسی» — exports: ReviewQueue
+  - calls: review.decide, review.queue
+- `client/src/Components/Shell.tsx` — The frame around every page — exports: Item, partyItems, settingsItems, Brand, BrandMark, Shell
   - calls: auth.logout, nav.counts
 - `client/src/Components/SupplierCatalog.tsx` — A supplier's catalog on its own page (decision 0046) — exports: SupplierCatalog
   - calls: offerings.active
@@ -34,7 +39,9 @@
   - calls: parties.list
 - `client/src/Components/Todos.tsx` — Free tasks on a phone — exports: Todo, TodoList, TodoForm
   - calls: todos.check, todos.create, todos.list, todos.people, todos.state, todos.tick, todos.update
-- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, triggerCls, Input, Textarea, FieldLabelCtx, CreateOpt, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, formErrors, scrollToError, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Chips, Stepper, Ring
+- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, triggerCls, Input, Textarea, FieldLabelCtx, CreateOpt, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, formErrors, scrollToError, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Chips, Stepper, WizardFooter, Ring
+- `client/src/Pages/Account.tsx` — «حساب من» — exports: Account
+  - calls: account.password, portal.export
 - `client/src/Pages/AgreementShow.tsx` — One agreement — exports: AgreementShow
   - calls: agreements.approvePurchase, agreements.delete, agreements.link, agreements.list, cases.advance, cases.back, cases.exit, cases.hold
 - `client/src/Pages/Agreements.tsx` — «توافق‌ها» — exports: Agreements
@@ -59,6 +66,8 @@
   - calls: liquidity.offer
 - `client/src/Pages/Login.tsx` — Sign-in for staff and parties — exports: Login
   - calls: auth.login
+- `client/src/Pages/MapSettings.tsx` — Settings → «نقشهٔ نشان» — exports: MapSettings
+  - calls: map.setKey
 - `client/src/Pages/MonthlyReport.tsx` — The monthly report of a case (Persian calendar month) — exports: MonthlyReport
 - `client/src/Pages/NeedShow.tsx` — One need — exports: NeedShow
   - calls: agreements.create, documents.download, needs.ask, needs.delete, needs.drop, needs.send, offers.respond, offers.reviewPrice, offers.withdraw
@@ -69,19 +78,21 @@
 - `client/src/Pages/Parties.tsx` — Parties (builders, suppliers, service providers, landowners, investors, buyers, referrers) — exports: Parties, PartyShow
   - calls: parties.accountOwner, parties.contactAdd, parties.contactRemove, parties.portalUser, parties.profile, parties.reveal, parties.score, todos.people
 - `client/src/Pages/Portal.tsx` — The party portal (builder, supplier, investor, buyer) — exports: PortalHome, PortalCase
-  - calls: liquidity.request, portal.amendDecide, portal.export, portal.offerRespond
+  - calls: liquidity.request, portal.amendDecide, portal.offerRespond
+- `client/src/Pages/PortalOwn.tsx` — «ثبت‌شده‌های من» on the portal (owner 2026-12-15, decision 0048) — exports: PortalOwn
+  - calls: offerings.active
 - `client/src/Pages/Prices.tsx` — Settings → «فهرست قیمت» — exports: Prices
   - calls: prices.set
 - `client/src/Pages/ProjectShow.tsx` — One project — exports: ProjectShow
   - calls: assets.tradable, projects.amenities, projects.facts, projects.units, valuations.property
 - `client/src/Pages/ProjectWizard.tsx` — «پروژه تازه» as a step-by-step guide on the phone — exports: unitValue, ProjectWizard, FloorTable
   - calls: projects.wizard
-- `client/src/Pages/Projects.tsx` — Projects and assets — exports: Projects
+- `client/src/Pages/Projects.tsx` — Projects and assets — exports: Projects, NewAsset
   - calls: assets.create, projects.progress
 - `client/src/Pages/Reports.tsx` — The owner's one-screen summary — exports: Reports
   - calls: reports.export
 - `client/src/Pages/RequestWizard.tsx` — «درخواست تازه» — exports: RequestWizard
-  - calls: projects.list
+  - calls: portal.requestChange, portal.requestShow, portal.requestUpdate, projects.list
 - `client/src/Pages/Requests.tsx` — «درخواست‌ها» → «تازه» — exports: Requests
   - calls: requests.drop, requests.matches, requests.take
 - `client/src/Pages/Roles.tsx` — Settings → «نقش‌ها» — exports: RoleInfo, roleLabel, Roles
@@ -115,10 +126,12 @@
 - `client/src/lib/page.ts` — Page props from Inertia — exports: usePageData, useQueryState
 - `client/src/lib/plan.ts` — The arithmetic of the floor plan — exports: unitShares
 - `client/src/lib/router.tsx` — Navigation over Inertia — exports: navigate, usePath, matchPath, registerPrefetch, Link, useQuery
+- `client/src/lib/theme.ts` — The person's day/night choice on this device — exports: readMode, applyMode, isNight, toggleMode
 - `client/src/main.tsx` — The app entry — exports: Me, useMe, can
-- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, AXIS_LABEL, SCORE_ROLE_LABEL, AMENITY_OPTIONS, UNIT_EXTRA_LABEL, USAGE_KIND_LABEL, CONSTRUCTION_STAGE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, DIRECTION_HINT, REQUEST_BUNDLES, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, PRICE_REVIEW_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL, OFFER_SOURCE_LABEL, OFFER_RESPONSE_LABEL, AGREEMENT_STAGE_LABEL, AGREEMENT_KIND_LABEL, NEED_FLOW_LABEL, CASE_TIMELINE_LABEL, CASE_DOCUMENTS, ASSET_FAMILY_LABEL, ATTR_KIND_LABEL, ASSET_VALUATION_LABEL
+- `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, AXIS_LABEL, SCORE_ROLE_LABEL, AMENITY_OPTIONS, UNIT_EXTRA_LABEL, USAGE_KIND_LABEL, CONSTRUCTION_STAGE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, DIRECTION_HINT, REQUEST_BUNDLES, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, REVIEW_STATUS_LABEL, NEXT_STEP_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, PRICE_REVIEW_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL, OFFER_SOURCE_LABEL, OFFER_RESPONSE_LABEL, AGREEMENT_STAGE_LABEL, AGREEMENT_KIND_LABEL, NEED_FLOW_LABEL, CASE_TIMELINE_LABEL, CASE_DOCUMENTS, ASSET_FAMILY_LABEL, ATTR_KIND_LABEL, ASSET_VALUATION_LABEL, PLACE_DEFAULT
 - `shared/money.ts` — Money rules shared by server and client — exports: MAX_RIALS, isValidRials, formatToman, compactToman, compactParts, parseTomanToRials, FULL_SHARE_BP, applyBp
 - `shared/persian.ts` — Persian text and Iranian identifiers, shared by server and client — exports: latinDigits, onlyDigits, foldForSearch, fixKeyboardLayout, looksLikeWrongLayout, searchForms, matchesSearch, BIDI_CONTROLS, stripBidiControls, numberToWords, tomanWords, isValidIban, isValidCardNumber, BankAccountKind, checkBankAccount, formatIban, isValidPersonNationalId, isValidCompanyId, normalizeMobile, looksLikeMobile, holidayOf
+- `shared/places.ts` — Iran's provinces and cities in population order, for every place picker — exports: DEFAULT_PROVINCE, DEFAULT_CITY, Province, PROVINCES, provinceNames, citiesOf, provinceOfCity, isProvince
 - `shared/routes.ts` — Named routes shared by server and client — exports: PAGES, API, ROUTES, PageName, ApiName, RouteName, route
 - `shared/theme.ts` — Appearance — exports: BrandPreset, BRAND_PRESETS, DEFAULT_BRAND, THEME_MODES, ThemeMode, THEME_COOKIE, DEFAULT_MODE, SURFACES, mix, brandVars, presetOf, FONT_WEIGHTS, FontWeight, FontPreset, FONT_PRESETS, DEFAULT_FONT, CUSTOM_FONT_FAMILY, FONT_FALLBACK
 - `shared/time.ts` — Business time — exports: BUSINESS_TZ, todayTehran, addDays, daysBetween, showDay, showInstant, JALALI_MONTHS, toJalali, fromJalali, jalaliMonthLength
