@@ -80,7 +80,7 @@ export function PortalHome() {
         </Card>
       )}
       {h.offers.needs.length > 0 && <BuilderOffers o={h.offers} onChange={q.reload} />}
-      <Card title={NAV_LABEL.portal}>
+      <Card title="توافق‌های من">
         {h.cases.length === 0 ? <Empty icon="cases" title="توافقی ندارید" /> : (
           <ul className="space-y-2">
             {h.cases.map((c) => (

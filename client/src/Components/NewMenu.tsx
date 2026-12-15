@@ -2,7 +2,8 @@
  * «+ جدید»: one button on every page (a round button above the bottom bar on a phone, at the top of the side menu on desktop)
  * that opens a sheet of cards for everything the person may start: a case, a purchase, a request, a party, a project, an offering, a dispute.
  *
- * Rules: a card shows only when the person has the permission the server checks for that action; a card opens the page that owns
+ * Rules: with a single card the button opens it directly, so «+ جدید» never repeats «+ درخواست تازه» (owner, 2026-12-15);
+ *        a card shows only when the person has the permission the server checks for that action; a card opens the page that owns
  *        the form with ?new=1, and that page opens its form (one form per thing, never a copy here).
  * Never: decides a permission here beyond hiding a card; the server still refuses.
  */
@@ -41,12 +42,14 @@ export function NewMenu(props: { me: Me; variant: 'fab' | 'side' }) {
   }, [open]);
   if (!items.length) return null;
   const go = (to: string) => { setOpen(false); navigate(to); };
+  // one choice needs no sheet: «+ جدید» opens it straight away (a party with only «درخواست تازه»)
+  const tap = () => (items.length === 1 ? navigate(items[0]!.to) : setOpen(true));
   return (
     <>
       {props.variant === 'fab'
-        ? <button type="button" aria-label="جدید" aria-haspopup="dialog" onClick={() => setOpen(true)}
+        ? <button type="button" aria-label="جدید" aria-haspopup="dialog" onClick={tap}
             className="press fixed bottom-[calc(6.25rem+env(safe-area-inset-bottom))] end-4 z-40 grid size-14 place-items-center rounded-full bg-brand text-3xl font-black leading-none text-on-brand shadow-xl md:hidden [html[data-cartbar]_&]:hidden">+</button>
-        : <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}
+        : <button type="button" aria-haspopup="dialog" onClick={tap}
             className="press mb-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-ctl bg-brand px-3 text-[15px] font-bold text-on-brand">+ جدید</button>}
       {createPortal(
         <dialog ref={ref} dir="rtl" aria-label="جدید" onClose={(e) => { e.stopPropagation(); setOpen(false); }}

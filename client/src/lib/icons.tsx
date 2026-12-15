@@ -114,6 +114,9 @@ import IconBuildingCommunity from '@tabler/icons-react/icons/IconBuildingCommuni
 import IconHomeDollar from '@tabler/icons-react/icons/IconHomeDollar';
 import IconTemplate from '@tabler/icons-react/icons/IconTemplate';
 import IconHome from '@tabler/icons-react/icons/IconHome';
+import IconHome2 from '@tabler/icons-react/icons/IconHome2';
+import IconUserCircle from '@tabler/icons-react/icons/IconUserCircle';
+import IconKey from '@tabler/icons-react/icons/IconKey';
 import IconChartPie from '@tabler/icons-react/icons/IconChartPie';
 import IconCarSuv from '@tabler/icons-react/icons/IconCarSuv';
 import IconCoin from '@tabler/icons-react/icons/IconCoin';
@@ -234,6 +237,9 @@ const ICONS = {
   catDoors: IconDoor,
   catFinish: IconPaint,
   famRealEstate: IconHome,
+  home: IconHome2,
+  account: IconUserCircle,
+  password: IconKey,
   famShare: IconChartPie,
   famVehicle: IconCarSuv,
   famMetal: IconCoin,

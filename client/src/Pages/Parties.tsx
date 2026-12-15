@@ -51,7 +51,7 @@ export function Parties(props: { role: string; q: string }) {
       {q.loading && !q.data && <Skeleton />}
       {q.data && (
         <DataList rows={q.data.filter((p) => !p.isPlatform)} rowKey={(p) => p.id} onRow={(p) => navigate(`/parties/${p.id}`)}
-          empty={<Empty icon="parties" title="طرفی نیست" />}
+          empty={<Empty icon="parties" title={text || role ? 'طرفی با این جستجو پیدا نشد' : 'هنوز طرفی ثبت نشده'} action={can(me, 'parties.write') ? <Button icon="add" onClick={() => setOpen(true)}>افزودن طرف</Button> : undefined} />}
           columns={[
             { label: 'نام', primary: true, cell: (p) => p.name },
             { label: 'نقش', cell: (p) => p.roles.map((r) => PARTY_ROLE_LABEL[r] ?? r).join('، ') },

@@ -6,6 +6,7 @@
  * the system manager's first place is «داشبورد», an inspector's «تأیید مدرک», other staff «امروز»; counts are the length of the list
  * the page shows (nav.counts) and are simply left out when they cannot be loaded.
  * A part the system manager switched off (decision 0037) has no menu item.
+ * A party's menu has no «تنظیمات»: its foot row is «حساب من», the day/night switch and «خروج» (owner, 2026-12-15).
  * Never: shows a menu item whose page the server would refuse; shows an icon without its word.
  */
 import { NewMenu } from './NewMenu.tsx';
@@ -14,6 +15,7 @@ import { Link, navigate } from '../lib/router.tsx';
 import { get, post } from '../lib/api.ts';
 import { Icon, type IconName } from '../lib/icons.tsx';
 import { useNetwork } from '../lib/network.ts';
+import { isNight, readMode, toggleMode } from '../lib/theme.ts';
 import { flush, useQueuedEvidence } from '../lib/offline.ts';
 import { router } from '@inertiajs/react';
 import type { Me } from '../main.tsx';
@@ -54,16 +56,14 @@ function barOrder(me: Me): Item['key'][] {
 }
 
 const PARTY_ITEMS: Item[] = [
-  { key: 'portal', icon: 'cases', to: '/', group: 'daily', also: ['/portal'] },
+  { key: 'portal', icon: 'home', to: '/', group: 'daily', also: ['/portal'] },
   { key: 'notifications', to: '/notifications', group: 'daily', count: 'notifications' },
 ];
 
 /** Everything under «تنظیمات» (the settings page lists these; the menu shows only one «تنظیمات» item). */
 export function settingsItems(me: Me): Item[] {
-  const all: Item[] = me.kind === 'party' ? [
-    { key: 'bale', to: '/settings/bale', group: 'admin' },
-    { key: 'appearance', to: '/settings/appearance', group: 'admin' },
-  ] : [
+  // a party has no settings (owner, 2026-12-15): Bale and the password are in «حساب من», day/night is a button in the menu
+  const all: Item[] = me.kind === 'party' ? [] : [
     { key: 'prices', to: '/settings/prices', group: 'money', perm: 'prices.write' },
     { key: 'currencies', icon: 'prices', to: '/settings/currencies', group: 'money', perm: 'prices.write' },
     { key: 'categories', icon: 'category', to: '/settings/categories', group: 'admin', perm: 'settings.write' },
@@ -133,6 +133,24 @@ export function BrandMark(props: { brand: Brand | null; size?: 'sm' | 'lg' }) {
   );
 }
 
+/** The last row of the menu: «حساب من», the one-tap day/night switch and «خروج», side by side. */
+function MenuFoot(props: { path: string; onLogout: () => void }) {
+  const [night, setNight] = useState(() => typeof document !== 'undefined' && isNight(readMode()));
+  return (
+    <div className="flex items-center gap-1 border-t border-line pt-2">
+      <Link to="/account" aria-current={props.path.startsWith('/account') ? 'page' : undefined}
+        className={cx('press flex min-h-11 flex-1 items-center gap-2 rounded-ctl px-3 text-sm', props.path.startsWith('/account') ? 'bg-sunken font-bold text-brand' : 'text-muted hover:bg-sunken')}>
+        <Icon of="account" /> {NAV_LABEL.account}
+      </Link>
+      <button type="button" id="theme-toggle" className="press flex min-h-11 items-center gap-1 rounded-ctl px-2 text-sm text-muted hover:bg-sunken" aria-label={night ? NAV_LABEL.day : NAV_LABEL.night}
+        onClick={() => setNight(toggleMode() === 'dark')}>
+        <Icon of={night ? 'themeLight' : 'themeDark'} /><span aria-hidden="true">{night ? 'روز' : 'شب'}</span>
+      </button>
+      <button type="button" className="press flex min-h-11 items-center gap-2 rounded-ctl px-3 text-sm text-muted hover:bg-sunken" onClick={props.onLogout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
+    </div>
+  );
+}
+
 /** Where the side menu was scrolled: the frame is drawn again on every page, so the place is kept here and put back. */
 let sideScroll = 0;
 
@@ -142,7 +160,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
   useLayoutEffect(() => { if (side.current) side.current.scrollTop = sideScroll; }, []);
   const counts = useCounts(props.me, props.path);
   useEffect(() => setMore(false), [props.path]);
-  const items = (props.me.kind === 'party' ? [...PARTY_ITEMS, ...settingsEntry(settingsItems(props.me))] : staffItems(props.me)).filter((i) => (!i.perm || props.me.permissions.includes(i.perm)) && (!i.feature || (props.me.features ?? []).includes(i.feature)));
+  const items = (props.me.kind === 'party' ? PARTY_ITEMS : staffItems(props.me)).filter((i) => (!i.perm || props.me.permissions.includes(i.perm)) && (!i.feature || (props.me.features ?? []).includes(i.feature)));
   const bar = props.me.kind === 'party' ? items.filter((i) => i.group === 'daily') : barOrder(props.me).map((k) => items.find((i) => i.key === k)).filter((i): i is Item => !!i).slice(0, 4);
   const isActive = (i: Item) => [i.to, ...(i.also ?? [])].some((to) => (to === '/' ? props.path === '/' : props.path.startsWith(to)));
   const iconOf = (i: Item): IconName => i.icon ?? (i.key as IconName);
@@ -180,7 +198,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
           </div>
           <NewMenu me={props.me} variant="side" />
           <nav ref={side} onScroll={(e) => { sideScroll = e.currentTarget.scrollTop; }} className="flex-1 overflow-y-auto" aria-label="منوی اصلی">{menuList()}</nav>
-          <button className="flex min-h-11 items-center gap-3 rounded-ctl px-3 text-start text-sm text-muted hover:bg-sunken" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
+          <MenuFoot path={props.path} onLogout={logout} />
         </div>
       </aside>
 
@@ -195,7 +213,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
           <div className="max-h-[60dvh] overflow-y-auto border-b border-line p-2" onClick={() => setMore(false)}>
             <div className="px-3 py-2"><BrandMark brand={props.brand} /><p className="mt-1 text-xs text-muted">{props.me.name}، {roleText}</p></div>
             {menuList(bar)}
-            <button className="flex min-h-11 w-full items-center gap-3 rounded-ctl px-3 text-sm text-muted" onClick={logout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
+            <div onClick={(e) => e.stopPropagation()}><MenuFoot path={props.path} onLogout={logout} /></div>
           </div>
         )}
         <div className="flex p-1.5">

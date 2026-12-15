@@ -74,8 +74,8 @@ function ReferrerSelect(props: { value: string; onChange: (v: string) => void; a
   return <Select id="np-referrer" value={props.value} onChange={props.onChange} placeholder="بدون معرف" options={(list.data ?? []).map((p) => ({ value: String(p.id), label: p.name }))} />;
 }
 
-export function NewProject(props: { open: boolean; onClose: () => void; onDone: (id: number) => void }) {
-  const blank = { name: '', city: '', address: '', permitNo: '', builderPartyId: '', progressPct: '0', supervisor: '', plannedDeliveryDay: '' };
+export function NewProject(props: { open: boolean; onClose: () => void; onDone: (id: number) => void; builderPartyId?: string }) {
+  const blank = { name: '', city: '', address: '', permitNo: '', builderPartyId: props.builderPartyId ?? '', progressPct: '0', supervisor: '', plannedDeliveryDay: '' };
   const f = useForm(blank);
   return (
     <Dialog open={props.open} onClose={props.onClose} title="پروژه تازه">

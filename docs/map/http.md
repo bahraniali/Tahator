@@ -2,6 +2,7 @@
 
 ## `server/src/http/controllers/core.ts`
 
+- account.password ← Pages/Account.tsx
 - agreements.approvePurchase ← Pages/AgreementShow.tsx
 - agreements.approveTerms ← Pages/case/DealSimple.tsx
 - agreements.create ← Pages/NeedShow.tsx
@@ -185,7 +186,7 @@
 - liquidity.request ← Pages/Portal.tsx
 - liquidity.transfer
 - portal.case
-- portal.export ← Pages/Portal.tsx
+- portal.export ← Pages/Account.tsx, Pages/Portal.tsx
 - portal.home
 - portal.request
 - positions.close ← Pages/Investors.tsx

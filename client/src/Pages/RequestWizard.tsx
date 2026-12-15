@@ -10,12 +10,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { get, post } from '../lib/api.ts';
 import { navigate } from '../lib/router.tsx';
-import { Button, Card, cx, Dialog, Empty, ErrorBox, Field, FormError, Input, MoneyInput, PageHeader, Segmented, Select, Skeleton, Stepper, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
+import { Button, Card, cx, Dialog, Empty, ErrorBox, Field, FormError, Input, MoneyInput, PageHeader, Segmented, Select, Skeleton, Stepper, Textarea, useForm, useLoad, useToast, WizardFooter } from '../Components/ui.tsx';
 import { CategoryPicker, loadCategories, type CategoryNode } from '../Components/CategoryPicker.tsx';
 import { AttachPicker, uploadAll } from '../Components/Attach.tsx';
-import { PartyPicker } from '../Components/QuickCreate.tsx';
+import { NewProject, PartyPicker } from '../Components/QuickCreate.tsx';
 import { Icon, type IconName } from '../lib/icons.tsx';
-import { useMe } from '../main.tsx';
+import { can, useMe } from '../main.tsx';
 import { DIRECTION_HINT, DIRECTION_LABEL, REQUEST_BUNDLES, UI_LABEL, URGENCY_LABEL } from '../../../shared/glossary.ts';
 
 type Direction = 'need' | 'offer' | 'asset';
@@ -133,12 +133,11 @@ export function RequestWizard() {
 
       {(stepErr || (step === last && sendError)) && <FormError message={stepErr || sendError} />}
       {step > 0 && (
-        <div className="sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 rounded-card border border-line bg-surface p-2 shadow-xl md:bottom-4">
-          <Button variant="secondary" onClick={back}>قبلی</Button>
+        <WizardFooter step={step} total={steps.length} back={{ label: 'قبلی', onClick: back }}>
           {step < last
-            ? <Button className="flex-1" onClick={next}>بعدی</Button>
-            : <Button className="flex-1" icon="send" busy={f.busy} onClick={() => void send()}>ثبت درخواست</Button>}
-        </div>
+            ? <Button onClick={next}>بعدی</Button>
+            : <Button icon="send" busy={f.busy} onClick={() => void send()}>ثبت درخواست</Button>}
+        </WizardFooter>
       )}
     </div>
   );
@@ -182,6 +181,8 @@ function PartyStep(props: { d: Draft; set: <K extends keyof Draft>(k: K, v: Draf
   const { d, set } = props;
   const projects = useLoad(() => (d.direction === 'need' && d.partyId ? get<ProjectOpt[]>('projects.list') : Promise.resolve([] as ProjectOpt[])), [d.partyId, d.direction]);
   const own = (projects.data ?? []).filter((p) => p.builderPartyId === Number(d.partyId));
+  const me = useMe();
+  const [making, setMaking] = useState(false);
   return (
     <Section title={d.direction === 'need' ? 'برای کدام سازنده و پروژه؟' : d.direction === 'offer' ? 'کدام تأمین‌کننده عرضه می‌کند؟' : 'دارایی مال کیست؟'}>
       <Card><Field label={d.direction === 'need' ? 'سازنده' : d.direction === 'offer' ? 'تأمین‌کننده' : 'صاحب دارایی'}>
@@ -191,9 +192,12 @@ function PartyStep(props: { d: Draft; set: <K extends keyof Draft>(k: K, v: Draf
       {d.direction === 'need' && d.partyId && (projects.loading ? <Skeleton lines={2} /> : (
         <div role="radiogroup" aria-label="پروژه" className="space-y-2">
           {own.map((p) => <BigCard key={p.id} radio on={d.projectId === String(p.id)} icon="projects" title={p.name} text={p.city ?? undefined} onClick={() => set('projectId', String(p.id))} />)}
-          <BigCard radio on={!d.projectId} icon="otherItem" title={own.length ? 'بدون پروژه' : 'این سازنده پروژهٔ ثبت‌شده ندارد'} text={own.length === 1 ? 'اگر خالی بماند همان یک پروژه انتخاب می‌شود' : undefined} onClick={() => set('projectId', '')} />
+          <BigCard radio on={!d.projectId} icon="otherItem" title={own.length ? 'بدون پروژه' : 'این سازنده هنوز پروژه‌ای ندارد'} text={own.length === 1 ? 'اگر خالی بماند همان یک پروژه انتخاب می‌شود' : own.length ? undefined : 'بدون پروژه هم می‌شود ادامه داد.'} onClick={() => set('projectId', '')} />
+          {can(me, 'projects.write') && <button type="button" id="rw-add-project" onClick={() => setMaking(true)}
+            className="press flex min-h-14 w-full items-center justify-center gap-2 rounded-card border-2 border-dashed border-brand px-4 font-bold text-brand"><Icon of="add" />افزودن پروژه برای این سازنده</button>}
         </div>
       ))}
+      {making && <NewProject open builderPartyId={d.partyId} onClose={() => setMaking(false)} onDone={(id) => { setMaking(false); projects.reload(); set('projectId', String(id)); }} />}
     </Section>
   );
 }

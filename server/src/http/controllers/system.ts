@@ -39,7 +39,7 @@ page('page.setup', { kind: 'public' }, 'Setup', async (ctx) => ({ status: await 
 
 on('appearance.show', { kind: 'auth' }, async (ctx) => await appearance(ctx.deps, ctx.actor));
 on('appearance.brand', { kind: 'staff', perm: 'settings.write' }, async (ctx) => await setBrand(ctx.deps, ctx.actor, b.str(ctx, 'brand')));
-page('page.appearance', { kind: 'auth' }, 'Appearance', async (ctx) => ({ data: await callRoute('appearance.show', ctx) }));
+page('page.appearance', { kind: 'staff' }, 'Appearance', async (ctx) => ({ data: await callRoute('appearance.show', ctx) }));
 
 const settingsWrite = { kind: 'staff', perm: 'settings.write' } as const;
 const IMMUTABLE = 'public, max-age=31536000, immutable';

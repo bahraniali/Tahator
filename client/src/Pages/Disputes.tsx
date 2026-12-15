@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { get, href, post } from '../lib/api.ts';
 import { Link, navigate, useQuery } from '../lib/router.tsx';
 import { can, useMe } from '../main.tsx';
-import { DateField, Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Stepper, Tabs, Textarea, useForm, useLoad, useToast } from '../Components/ui.tsx';
+import { DateField, Badge, Button, Card, Dialog, Empty, ErrorBox, Field, FormError, Input, MetaRow, Money, MoneyInput, PageHeader, Select, Skeleton, StatusPill, Stepper, Tabs, Textarea, useForm, useLoad, useToast, WizardFooter } from '../Components/ui.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, DISPUTE_STEP_LABEL, NAV_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay, showInstant } from '../../../shared/time.ts';
@@ -121,10 +121,9 @@ function NewDispute(props: { open: boolean; onClose: () => void }) {
             <p className="text-xs text-muted">با ثبت، تعهد متوقف می‌شود و اخطار رسمی برای طرف می‌رود.</p>
           </>}
           <FormError message={f.errors.form ?? f.errors.againstPartyId ?? f.errors.channel} />
-          <div className="flex gap-2">
+          <WizardFooter inline step={step} total={4} back={step > 0 ? { label: UI_LABEL.back, onClick: () => setStep(step - 1) } : { label: UI_LABEL.close, onClick: close }}>
             {step < 3 ? <Button onClick={() => setStep(step + 1)} disabled={!ready[step]}>بعدی</Button> : <Button type="submit" busy={f.busy} disabled={!ready[3]}>ثبت و فرستادن اخطار</Button>}
-            {step > 0 ? <Button variant="secondary" onClick={() => setStep(step - 1)}>{UI_LABEL.back}</Button> : <Button variant="secondary" onClick={close}>{UI_LABEL.close}</Button>}
-          </div>
+          </WizardFooter>
           {!ready[step] && <p className="text-xs text-muted">{['پرونده را انتخاب کنید.', 'تعهد را انتخاب کنید.', 'یک طرف را انتخاب کنید.', 'شرح را دست‌کم در یک جمله بنویسید.'][step]}</p>}
         </form>
       )}

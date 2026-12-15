@@ -37,7 +37,7 @@ export function Requests(props: { status: string }) {
       {q.loading && !q.data && <Skeleton />}
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {q.data && (q.data.length === 0
-        ? <Empty icon="requests" title={closed ? 'درخواست بسته‌ای نیست' : 'درخواست تازه‌ای منتظر بررسی نیست'} text={closed ? undefined : 'درخواست‌های درگاه اینجا می‌آیند تا بررسی شوند.'} />
+        ? <Empty icon="requests" title={closed ? 'درخواست بسته‌ای نیست' : 'درخواست تازه‌ای منتظر بررسی نیست'} text={closed ? undefined : 'درخواست‌های درگاه اینجا می‌آیند تا بررسی شوند.'} action={closed || !can(me, 'requests.write') ? undefined : <Button icon="add" onClick={() => navigate('/requests/new')}>درخواست تازه</Button>} />
         : <ul className="space-y-2">{q.data.map((r) => <RequestCard key={r.id} r={r} open={!closed} onMatch={() => setMatchFor(r)} onDone={q.reload} />)}</ul>)}
       {closed
         ? <p className="mt-3 text-sm"><Link to="/needs?status=closed" className="text-brand underline">اقلام بسته</Link></p>

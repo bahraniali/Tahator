@@ -3,7 +3,8 @@
  *
  * Rules: sign-in never reveals whether a username exists (same work and same answer); five failures lock the account for 15 minutes;
  * session tokens are stored only as hashes; the system serves one company, created once at install; there is always at least one active admin;
- * nobody changes their own roles, turns themselves off or sets their own password here; turning someone off or giving them a new password
+ * nobody changes their own roles, turns themselves off or sets someone's password without users.manage; their own password
+ * only with the current one; turning someone off or giving them a new password
  * ends all their sessions at once.
  * Never: stores or logs a password or a raw session token.
  */
@@ -138,6 +139,32 @@ export async function setUserPassword(deps: Deps, actor: Actor, userId: number, 
     await deps.db.q.updateTable('users').set({ password_hash: hashPassword(password), failed_count: 0, locked_until: null }).where('id', '=', userId).execute();
     await deps.db.q.deleteFrom('sessions').where('user_id', '=', userId).execute();
     await audit(deps, actor, 'user.password', 'user', userId);
+  });
+}
+
+/**
+ * A signed-in person changes their own password (staff and party alike): the current one first (a wrong one counts toward the
+ * same five-try lock as sign-in), the new one at least 10 characters and different; every other session of theirs ends.
+ */
+export async function changeOwnPassword(deps: Deps, actor: Actor, current: string, next: string, keepSessionRaw?: string): Promise<void> {
+  ensure(next.length >= 10, 'رمز تازه دست‌کم ۱۰ نویسه باشد.', 'next');
+  ensure(next !== current, 'رمز تازه با رمز فعلی یکی است.', 'next');
+  const u = await deps.db.q.selectFrom('users').select(USER_COLUMNS).where('id', '=', actor.userId).where('active', '=', 1).executeTakeFirst() as UserRow | undefined;
+  if (!u) throw new Unauthenticated();
+  const now = deps.clock();
+  if (u.locked_until && Date.parse(u.locked_until) > now.getTime()) throw new DomainError('چند تلاش ناموفق؛ چند دقیقه بعد دوباره امتحان کنید.', 'current');
+  if (!verifyPassword(current, u.password_hash)) {
+    const failed = u.failed_count + 1;
+    const lock = failed >= LOCK_AFTER ? new Date(now.getTime() + LOCK_MINUTES * 60_000).toISOString() : null;
+    await deps.db.q.updateTable('users').set({ failed_count: lock ? 0 : failed, locked_until: lock }).where('id', '=', u.id).execute();
+    throw new DomainError('رمز فعلی درست نیست.', 'current');
+  }
+  await deps.db.tx(async () => {
+    await deps.db.q.updateTable('users').set({ password_hash: hashPassword(next), failed_count: 0, locked_until: null }).where('id', '=', u.id).execute();
+    let del = deps.db.q.deleteFrom('sessions').where('user_id', '=', u.id);
+    if (keepSessionRaw) del = del.where('id_hash', '!=', sha256(keepSessionRaw));
+    await del.execute();
+    await audit(deps, actor, 'user.password.own', 'user', u.id);
   });
 }
 

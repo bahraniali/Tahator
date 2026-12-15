@@ -23,7 +23,7 @@ export function Catalog() {
         actions={can(me, 'catalog.write') ? <Button onClick={() => setOpen(true)}>قلم تازه</Button> : undefined} />
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {!q.data && !q.error && <Skeleton />}
-      {q.data && (q.data.length === 0 ? <Empty icon="catalog" title="چیزی ثبت نشده" text="قلم‌ها را از صفحهٔ هر تأمین‌کننده یا با «قلم تازه» اضافه کنید." /> : (
+      {q.data && (q.data.length === 0 ? <Empty icon="catalog" title="هنوز کالا یا خدمتی ثبت نشده" action={can(me, 'catalog.write') ? <Button icon="add" onClick={() => setOpen(true)}>افزودن کالا یا خدمت</Button> : undefined} /> : (
         <div className="space-y-4">
           {groupOfferings(q.data).map((g) => (
             <section key={g.name} aria-label={g.name}>

@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react';
 import { post } from '../lib/api.ts';
 import { navigate } from '../lib/router.tsx';
-import { Badge, Button, Card, Chips, DateField, Field, FormError, Input, MoneyInput, PageHeader, Stepper } from '../Components/ui.tsx';
+import { Badge, Button, Card, Chips, DateField, Field, FormError, Input, MoneyInput, PageHeader, Stepper, WizardFooter } from '../Components/ui.tsx';
 import { FloorPlan } from '../Components/FloorPlan.tsx';
 import { PartyPicker } from '../Components/QuickCreate.tsx';
 import { formatToman } from '../../../shared/money.ts';
@@ -148,10 +148,9 @@ export function ProjectWizard() {
             </dl>
           )}
           <FormError message={err.form} />
-          <div className="flex gap-2">
+          <WizardFooter inline step={step} total={STEPS.length} back={step > 0 ? { label: UI_LABEL.back, onClick: () => setStep(step - 1) } : { label: UI_LABEL.close, onClick: () => navigate('/projects') }}>
             {step < STEPS.length - 1 ? <Button onClick={next} disabled={!ready[step]}>بعدی</Button> : <Button busy={busy} onClick={() => void save()}>ثبت پروژه</Button>}
-            {step > 0 ? <Button variant="secondary" onClick={() => setStep(step - 1)}>{UI_LABEL.back}</Button> : <Button variant="secondary" onClick={() => navigate('/projects')}>{UI_LABEL.close}</Button>}
-          </div>
+          </WizardFooter>
           {step === 0 && (d.name || d.units.length > 0) && <button type="button" className="min-h-11 text-sm text-muted underline" onClick={() => { setD(blank); localStorage.removeItem(KEY); }}>شروع از اول</button>}
         </div>
       </Card>

@@ -3,7 +3,7 @@
 ## Domain
 
 - `server/src/domain/alerts.ts` — Alerts — exports: alert
-- `server/src/domain/auth/auth.ts` — Sign-in, sessions and users; what roles may do lives in roles.ts — exports: bootstrapCompany, isBootstrapped, createStaffUser, createPartyUser, setRoles, setUserActive, setUserPassword, LoginResult, login, actorFromSession, logout, listUsers
+- `server/src/domain/auth/auth.ts` — Sign-in, sessions and users; what roles may do lives in roles.ts — exports: bootstrapCompany, isBootstrapped, createStaffUser, createPartyUser, setRoles, setUserActive, setUserPassword, changeOwnPassword, LoginResult, login, actorFromSession, logout, listUsers
 - `server/src/domain/auth/roles.ts` — Roles and what they may do (Settings → «نقش‌ها») — exports: READY_ROLES, resolveRoles, assignableRoles, rolesOverview, saveRole, resetRole, setRoleActive
 - `server/src/domain/board/cases.ts` — Agreements (decision 0037) — exports: CaseKind, Side, CaseRow, GateCheck, registerGate, CLOSED, ENDED, StageHook, onBackTo, onEnterStage, SkipRule, registerSkipRule, getCaseRow, assertCaseVisible, stageOf, OpenCaseInput, openCase, joinCase, gateBlockers, advanceStage, moveOn, moveOnIfReady, moveBack, sendBack, setHold, holdCase, exitCase, endCase, casePartyNames, partyOnSide, lifecycle, stageTitle
 - `server/src/domain/board/inbox.ts` — «کارهای من» — exports: InboxItem, InboxProvider, registerInboxProvider, urgencyOf, todayInbox

@@ -43,7 +43,7 @@ export function Projects() {
       <Tabs tabs={[{ key: 'projects', label: 'پروژه‌ها', count: projects.data?.length }, { key: 'assets', label: 'دارایی‌ها', count: assets.data?.length }]} active={tab} onChange={setTab} />
       {tab === 'projects' && (projects.error ? <ErrorBox message={projects.error} retry={projects.reload} /> : !projects.data ? <Skeleton /> : (
         <DataList rows={projects.data} rowKey={(p) => p.id} onRow={(p) => navigate(`/projects/${p.id}`)}
-          empty={<Empty icon="projects" title="پروژه‌ای نیست" />}
+          empty={<Empty icon="projects" title="هنوز پروژه‌ای ثبت نشده" action={can(me, 'projects.write') ? <Button icon="add" onClick={() => navigate('/project-wizard')}>افزودن پروژه</Button> : undefined} />}
           columns={[
             { label: 'پروژه', primary: true, cell: (p) => p.name },
             { label: 'سازنده', cell: (p) => p.builderName },
@@ -54,7 +54,7 @@ export function Projects() {
       ))}
       {tab === 'assets' && (assets.error ? <ErrorBox message={assets.error} retry={assets.reload} /> : !assets.data ? <Skeleton /> : (
         <DataList rows={assets.data} rowKey={(a) => a.id}
-          empty={<Empty icon="projects" title="دارایی‌ای نیست" />}
+          empty={<Empty icon="projects" title="هنوز دارایی‌ای ثبت نشده" action={can(me, 'projects.write') ? <Button icon="add" onClick={() => setNewAsset(true)}>افزودن دارایی</Button> : undefined} />}
           columns={[
             { label: 'دارایی', primary: true, cell: (a) => a.title },
             { label: 'نوع', cell: (a) => a.typeName ?? ASSET_KIND_LABEL[a.kind] },

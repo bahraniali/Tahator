@@ -34,7 +34,9 @@
   - calls: parties.list
 - `client/src/Components/Todos.tsx` — Free tasks on a phone — exports: Todo, TodoList, TodoForm
   - calls: todos.check, todos.create, todos.list, todos.people, todos.state, todos.tick, todos.update
-- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, triggerCls, Input, Textarea, FieldLabelCtx, CreateOpt, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, formErrors, scrollToError, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Chips, Stepper, Ring
+- `client/src/Components/ui.tsx` — Shared UI primitives — exports: Button, Field, triggerCls, Input, Textarea, FieldLabelCtx, CreateOpt, Select, SheetPicker, MoneyInput, DateField, Card, Badge, PageHeader, Empty, ErrorBox, Skeleton, Tabs, Dialog, useToast, ToastHost, useLoad, useForm, formErrors, scrollToError, FormError, DataList, Money, StatusKey, StatusPill, MetaRow, StatCard, Segmented, Chips, Stepper, WizardFooter, Ring
+- `client/src/Pages/Account.tsx` — «حساب من» — exports: Account
+  - calls: account.password, portal.export
 - `client/src/Pages/AgreementShow.tsx` — One agreement — exports: AgreementShow
   - calls: agreements.approvePurchase, agreements.delete, agreements.link, agreements.list, cases.advance, cases.back, cases.exit, cases.hold
 - `client/src/Pages/Agreements.tsx` — «توافق‌ها» — exports: Agreements
@@ -115,6 +117,7 @@
 - `client/src/lib/page.ts` — Page props from Inertia — exports: usePageData, useQueryState
 - `client/src/lib/plan.ts` — The arithmetic of the floor plan — exports: unitShares
 - `client/src/lib/router.tsx` — Navigation over Inertia — exports: navigate, usePath, matchPath, registerPrefetch, Link, useQuery
+- `client/src/lib/theme.ts` — The person's day/night choice on this device — exports: readMode, applyMode, isNight, toggleMode
 - `client/src/main.tsx` — The app entry — exports: Me, useMe, can
 - `shared/glossary.ts` — The glossary — exports: PARTY_ROLE_LABEL, AXIS_LABEL, SCORE_ROLE_LABEL, AMENITY_OPTIONS, UNIT_EXTRA_LABEL, USAGE_KIND_LABEL, CONSTRUCTION_STAGE_LABEL, STAFF_ROLE_LABEL, SIDE_LABEL, ASSET_KIND_LABEL, ASSET_STATUS_LABEL, TASK_STATE_LABEL, OFFERING_KIND_LABEL, DIRECTION_LABEL, DIRECTION_HINT, REQUEST_BUNDLES, URGENCY_LABEL, LEG_KIND_LABEL, VALUATION_LABEL, DEAL_STATUS_LABEL, OBLIGATION_KIND_LABEL, OBLIGATION_STATE_LABEL, HEALTH_LABEL, GUARANTEE_KIND_LABEL, DISPUTE_STEP_LABEL, DISPUTE_CHANNEL_LABEL, DISPUTE_OUTCOME_LABEL, LIQUIDITY_METHOD_LABEL, LIQUIDITY_STATUS_LABEL, POSITION_KIND_LABEL, STATUS_LABEL, UI_LABEL, CASE_STATUS_LABEL, SHARE_STATUS_LABEL, REQUEST_STATUS_LABEL, COMMITTEE_DECISION_LABEL, CONTRACT_STATUS_LABEL, LINE_KIND_LABEL, NAV_LABEL, NAV_GROUP_LABEL, PERMISSION_LABEL, PERMISSION_GROUPS, DOC_KIND_LABEL, PROFORMA_STATUS_LABEL, BOARD_KIND_LABEL, BANNED_WORDS, TODO_PRIORITY_LABEL, TODO_RECUR_LABEL, TODO_VIEW_LABEL, PHASE_LABEL, PRICE_REVIEW_LABEL, NEED_MODE_LABEL, NEED_AGAINST_LABEL, NEED_STATUS_LABEL, OFFER_SOURCE_LABEL, OFFER_RESPONSE_LABEL, AGREEMENT_STAGE_LABEL, AGREEMENT_KIND_LABEL, NEED_FLOW_LABEL, CASE_TIMELINE_LABEL, CASE_DOCUMENTS, ASSET_FAMILY_LABEL, ATTR_KIND_LABEL, ASSET_VALUATION_LABEL
 - `shared/money.ts` — Money rules shared by server and client — exports: MAX_RIALS, isValidRials, formatToman, compactToman, compactParts, parseTomanToRials, FULL_SHARE_BP, applyBp

@@ -5,7 +5,7 @@
  * Never: filters private data here instead of in the domain.
  */
 import { on, b, idParam, SESSION_COOKIE, type Ctx } from '../router.ts';
-import { createPartyUser, createStaffUser, listUsers, login, logout, setRoles, setUserActive, setUserPassword, type LoginResult } from '../../domain/auth/auth.ts';
+import { changeOwnPassword, createPartyUser, createStaffUser, listUsers, login, logout, setRoles, setUserActive, setUserPassword, type LoginResult } from '../../domain/auth/auth.ts';
 import { addContact, createParty, listParties, removeContact, revealSealed, updatePartyProfile, type PartyRole, type ProfileInput } from '../../domain/parties/parties.ts';
 import { addUnits, createAsset, createProject, createProjectWithUnits, listAssets, listProjects, projectDetail, setAmenities, setAssetTradable, setProgress, updateProjectFacts, type AssetKind, type ConstructionStage, type ProjectFacts, type ProjectPrices, type UnitInput, type UsageKind } from '../../domain/projects/projects.ts';
 import { createOffering, listOfferings, setOfferingActive, type OfferingLineInput } from '../../domain/catalog/catalog.ts';
@@ -58,6 +58,12 @@ on('auth.login', { kind: 'public' }, async (ctx) => {
   ctx.setCookie(sessionCookie(r.token, 14 * 86400));
   return { ok: true, csrf: r.csrf };
 }, { idempotent: false });
+
+on('account.password', { kind: 'auth' }, async (ctx) => {
+  const raw = /tahator_session=([^;]+)/.exec(String(ctx.req.headers.cookie ?? ''))?.[1];
+  await changeOwnPassword(ctx.deps, ctx.actor, b.str(ctx, 'current'), b.str(ctx, 'next'), raw ? decodeURIComponent(raw) : undefined);
+  return { ok: true };
+});
 
 on('auth.logout', { kind: 'auth' }, async (ctx) => {
   const raw = /tahator_session=([^;]+)/.exec(String(ctx.req.headers.cookie ?? ''))?.[1];
