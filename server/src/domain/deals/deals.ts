@@ -112,7 +112,8 @@ export async function addLeg(deps: Deps, actor: Actor, dealId: number, input: Le
     }).executeTakeFirstOrThrow());
 
     if (input.offeringId) {
-      const o = await deps.db.q.selectFrom('offerings').select(['id', 'supplier_party_id', 'kind', 'title', 'barter_price_rials', 'cash_price_rials']).where('id', '=', input.offeringId).executeTakeFirst();
+      const o = await deps.db.q.selectFrom('offerings').select(['id', 'supplier_party_id', 'kind', 'title', 'barter_price_rials', 'cash_price_rials', 'review_status']).where('id', '=', input.offeringId).executeTakeFirst();
+      if (o) ensure(o.review_status === 'ok', 'این قلم را خود تأمین‌کننده ثبت کرده و هنوز کارشناس تأییدش نکرده است.', 'offeringId');
       if (!o) throw new NotFound('کالا یا خدمت پیدا نشد.');
       ensure(o.supplier_party_id === input.fromPartyId, 'این کالا یا خدمت مال طرف دهنده نیست.', 'offeringId');
       if (o.kind === 'package') {
@@ -153,8 +154,9 @@ export async function addLeg(deps: Deps, actor: Actor, dealId: number, input: Le
 }
 /** The asset of an asset leg, checked: it exists, its owner gives it for barter, and it belongs to the giving side. */
 async function ownAsset(deps: Deps, input: LegInput) {
-  const a = await deps.db.q.selectFrom('assets').select(['owner_party_id', 'title', 'status', 'tradable']).where('id', '=', input.assetId!).executeTakeFirst();
+  const a = await deps.db.q.selectFrom('assets').select(['owner_party_id', 'title', 'status', 'tradable', 'review_status']).where('id', '=', input.assetId!).executeTakeFirst();
   if (!a) throw new NotFound('دارایی پیدا نشد.');
+  ensure(a.review_status === 'ok', 'این دارایی را خود طرف ثبت کرده و هنوز کارشناس تأییدش نکرده است.', 'assetId');
   ensure(!!a.tradable, 'سازنده این دارایی را برای تهاتر نمی‌دهد.', 'assetId');
   ensure(a.owner_party_id === input.fromPartyId, 'این دارایی مال طرف دهنده نیست.', 'assetId');
   return a;
@@ -376,7 +378,7 @@ export async function getDealForCase(deps: Deps, actor: Actor, caseId: number) {
   const partyIds = parties.length ? parties.map((p) => p.partyId) : [0];
   const d = await dealOfCase(deps, caseId);
   const assets = await q.selectFrom('assets as a').select(['a.id', 'a.title', 'a.kind', 'a.owner_party_id as ownerPartyId', 'a.base_value_rials as baseValueRials', 'a.status', 'a.area_m2_x100 as areaM2x100'])
-    .where('a.owner_party_id', 'in', partyIds).where('a.status', '<>', 'transferred').orderBy('a.id').execute();
+    .where('a.owner_party_id', 'in', partyIds).where('a.status', '<>', 'transferred').where('a.review_status', '=', 'ok').orderBy('a.id').execute();
   const base = {
     caseId, caseKind: c.kind, stageKey: c.stage_key, parties,
     assets: await mapAsync(assets, async (a) => {
@@ -386,7 +388,7 @@ export async function getDealForCase(deps: Deps, actor: Actor, caseId: number) {
       return { ...a, freeBp: await freeShareBp(deps, a.id), byQty };
     }),
     offerings: await q.selectFrom('offerings').select(['id', 'title', 'kind', 'supplier_party_id as supplierPartyId', 'barter_price_rials as barterPriceRials', 'cash_price_rials as cashPriceRials'])
-      .where('active', '=', 1).where('supplier_party_id', 'in', partyIds).orderBy('title').execute(),
+      .where('active', '=', 1).where('review_status', '=', 'ok').where('supplier_party_id', 'in', partyIds).orderBy('title').execute(),
   };
   const id = d?.id ?? 0;
   const legs = await q.selectFrom('deal_legs as l').innerJoin('parties as f', 'f.id', 'l.from_party_id').innerJoin('parties as t', 't.id', 'l.to_party_id').leftJoin('assets as a', 'a.id', 'l.asset_id')

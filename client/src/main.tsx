@@ -22,7 +22,7 @@ import { Agreements } from './Pages/Agreements.tsx';
 import { AgreementShow } from './Pages/AgreementShow.tsx';
 import { NotFound } from './Pages/NotFound.tsx';
 
-export interface Me { userId: number; name: string; kind: 'staff' | 'party'; roles: string[]; roleNames?: string[]; partyId: number | null; permissions: string[]; features?: string[]; csrf?: string }
+export interface Me { userId: number; name: string; kind: 'staff' | 'party'; roles: string[]; roleNames?: string[]; partyId: number | null; permissions: string[]; features?: string[]; csrf?: string; partyRoles?: string[] }
 const MeCtx = createContext<Me | null>(null);
 export const useMe = () => useContext(MeCtx)!;
 export const can = (me: Me, perm: string) => me.permissions.includes(perm);
@@ -48,6 +48,7 @@ const load = {
   appearance: () => import('./Pages/Appearance.tsx'),
   settings: () => import('./Pages/Settings.tsx'),
   account: () => import('./Pages/Account.tsx'),
+  portalOwn: () => import('./Pages/PortalOwn.tsx'),
   requestWizard: () => import('./Pages/RequestWizard.tsx'),
   roles: () => import('./Pages/Roles.tsx'),
   categories: () => import('./Pages/Categories.tsx'),
@@ -106,6 +107,7 @@ const PAGES: Record<string, () => AnyPage | Promise<AnyPage>> = {
   Appearance: () => load.appearance().then((m) => m.Appearance),
   Settings: () => load.settings().then((m) => m.Settings),
   Account: () => load.account().then((m) => m.Account),
+  PortalOwn: () => load.portalOwn().then((m) => m.PortalOwn),
   RequestWizard: () => load.requestWizard().then((m) => m.RequestWizard),
   Roles: () => load.roles().then((m) => m.Roles),
   Categories: () => load.categories().then((m) => m.Categories),

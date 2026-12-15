@@ -20,6 +20,7 @@ import { askForOffers, createNeed, listNeeds, needDetail, recordOffer, respondTo
 import { agreementDetail, createAgreement, linkAgreements, listAgreements } from '../../domain/work/agreements.ts';
 import { approvePurchase, approveTerms } from '../../domain/deals/approval.ts';
 import { todayInbox } from '../../domain/board/inbox.ts';
+import { removeDocument, restoreDocument } from '../../domain/documents/removal.ts';
 import { documentMeta, listDocuments, MAX_FILE_BYTES, OWNER_TYPES, readDocument, storeDocument, type OwnerType } from '../../domain/documents/documents.ts';
 import { assertOwnerAccess } from '../../domain/documents/access.ts';
 import { partyProfile } from '../../domain/qualification/qualification.ts';
@@ -44,6 +45,7 @@ export function me(ctx: Ctx, csrf?: string) {
     userId: a.userId, name: a.name, kind: a.kind, roles: a.roles, roleNames: a.roleNames ?? [], partyId: a.partyId, csrf,
     permissions: a.kind === 'staff' ? ALL_PERMISSIONS.filter((p) => can(a, p)) : [],
     features: a.features ?? [],
+    partyRoles: a.partyRoles ?? [],
   };
 }
 
@@ -106,8 +108,11 @@ on('parties.reveal', { kind: 'staff', perm: 'sealed.read' }, async (ctx) => ({ v
 on('parties.portalUser', { kind: 'staff', perm: 'parties.write' }, async (ctx) => ({ id: await createPartyUser(ctx.deps, ctx.actor, { partyId: idParam(ctx), username: b.str(ctx, 'username'), displayName: b.str(ctx, 'displayName'), password: b.str(ctx, 'password') }) }));
 
 on('projects.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listProjects(ctx.deps, ctx.actor));
-on('projects.create', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({
-  id: await createProject(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), city: b.optStr(ctx, 'city'), address: b.optStr(ctx, 'address'), permitNo: b.optStr(ctx, 'permitNo'), builderPartyId: b.num(ctx, 'builderPartyId'), landownerPartyId: b.optNum(ctx, 'landownerPartyId'), progressPct: b.optNum(ctx, 'progressPct'), supervisor: b.optStr(ctx, 'supervisor'), plannedDeliveryDay: b.optStr(ctx, 'plannedDeliveryDay'), ...factsOf(ctx) }),
+/** The party a portal user writes for is always its own; staff name it in the body (decision 0048: builders add their projects). */
+const ownOr = (ctx: Ctx, key: string): number => (ctx.actor.kind === 'party' ? ctx.actor.partyId ?? 0 : b.num(ctx, key));
+const placeOf = (ctx: Ctx) => ({ city: b.optStr(ctx, 'city'), province: b.optStr(ctx, 'province'), lat: b.optNum(ctx, 'lat') ?? null, lng: b.optNum(ctx, 'lng') ?? null });
+on('projects.create', { kind: 'auth' }, async (ctx) => ({
+  id: await createProject(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), ...placeOf(ctx), address: b.optStr(ctx, 'address'), permitNo: b.optStr(ctx, 'permitNo'), builderPartyId: ownOr(ctx, 'builderPartyId'), landownerPartyId: b.optNum(ctx, 'landownerPartyId'), progressPct: b.optNum(ctx, 'progressPct'), supervisor: b.optStr(ctx, 'supervisor'), plannedDeliveryDay: b.optStr(ctx, 'plannedDeliveryDay'), ...factsOf(ctx) }),
 }));
 function factsOf(ctx: Ctx): ProjectFacts {
   return { usageKind: (b.optStr(ctx, 'usageKind') as UsageKind | undefined) ?? null, constructionStage: (b.optStr(ctx, 'constructionStage') as ConstructionStage | undefined) ?? null,
@@ -125,15 +130,15 @@ const unitsOf = (ctx: Ctx): UnitInput[] => b.arr<Record<string, unknown>>(ctx, '
 const pricesOf = (ctx: Ctx): ProjectPrices => ({ priceM2Rials: b.optNum(ctx, 'priceM2Rials') ?? null, parkingPriceRials: b.optNum(ctx, 'parkingPriceRials') ?? null, storagePriceRials: b.optNum(ctx, 'storagePriceRials') ?? null });
 const amenitiesOf = (ctx: Ctx): string[] => b.arr(ctx, 'amenities').map((x) => String(x));
 on('projects.show', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await projectDetail(ctx.deps, ctx.actor, idParam(ctx)));
-on('projects.wizard', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({
-  id: await createProjectWithUnits(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), city: b.optStr(ctx, 'city'), address: b.optStr(ctx, 'address'), permitNo: b.optStr(ctx, 'permitNo'), builderPartyId: b.num(ctx, 'builderPartyId'), landownerPartyId: b.optNum(ctx, 'landownerPartyId'), progressPct: b.optNum(ctx, 'progressPct'), supervisor: b.optStr(ctx, 'supervisor'), plannedDeliveryDay: b.optStr(ctx, 'plannedDeliveryDay'), ...factsOf(ctx), ...pricesOf(ctx), units: unitsOf(ctx), amenities: amenitiesOf(ctx) }),
+on('projects.wizard', { kind: 'auth' }, async (ctx) => ({
+  id: await createProjectWithUnits(ctx.deps, ctx.actor, { name: b.str(ctx, 'name'), ...placeOf(ctx), address: b.optStr(ctx, 'address'), permitNo: b.optStr(ctx, 'permitNo'), builderPartyId: ownOr(ctx, 'builderPartyId'), landownerPartyId: b.optNum(ctx, 'landownerPartyId'), progressPct: b.optNum(ctx, 'progressPct'), supervisor: b.optStr(ctx, 'supervisor'), plannedDeliveryDay: b.optStr(ctx, 'plannedDeliveryDay'), ...factsOf(ctx), ...pricesOf(ctx), units: unitsOf(ctx), amenities: amenitiesOf(ctx) }),
 }));
 on('projects.amenities', { kind: 'staff', perm: 'projects.write' }, async (ctx) => { await setAmenities(ctx.deps, ctx.actor, idParam(ctx), amenitiesOf(ctx)); return { ok: true }; });
 on('projects.units', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({ ids: await addUnits(ctx.deps, ctx.actor, idParam(ctx), unitsOf(ctx)) }));
 on('projects.progress', { kind: 'staff', perm: 'projects.write' }, async (ctx) => { await setProgress(ctx.deps, ctx.actor, idParam(ctx), b.num(ctx, 'progressPct')); return { ok: true }; });
 on('assets.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listAssets(ctx.deps, ctx.actor, { projectId: Number(ctx.query.get('projectId')) || undefined, ownerPartyId: Number(ctx.query.get('ownerPartyId')) || undefined }));
-on('assets.create', { kind: 'staff', perm: 'projects.write' }, async (ctx) => ({
-  id: await createAsset(ctx.deps, ctx.actor, { projectId: b.optNum(ctx, 'projectId'), ownerPartyId: b.num(ctx, 'ownerPartyId'), kind: (b.optStr(ctx, 'kind') as AssetKind | undefined), typeId: b.optNum(ctx, 'typeId'), attrs: attrsOf(ctx), quantity: b.optNum(ctx, 'quantity'), title: b.str(ctx, 'title'), uniqueId: b.optStr(ctx, 'uniqueId'), areaM2: b.optNum(ctx, 'areaM2'), floor: b.optNum(ctx, 'floor'), baseValueRials: b.num(ctx, 'baseValueRials') }),
+on('assets.create', { kind: 'auth' }, async (ctx) => ({
+  id: await createAsset(ctx.deps, ctx.actor, { projectId: b.optNum(ctx, 'projectId'), ownerPartyId: ownOr(ctx, 'ownerPartyId'), kind: (b.optStr(ctx, 'kind') as AssetKind | undefined), typeId: b.optNum(ctx, 'typeId'), attrs: attrsOf(ctx), quantity: b.optNum(ctx, 'quantity'), title: b.str(ctx, 'title'), uniqueId: b.optStr(ctx, 'uniqueId'), areaM2: b.optNum(ctx, 'areaM2'), floor: b.optNum(ctx, 'floor'), baseValueRials: b.num(ctx, 'baseValueRials') }),
 }));
 
 const attrsOf = (ctx: Ctx): Record<string, unknown> => { const v = ctx.body.attrs; return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {}; };
@@ -156,10 +161,10 @@ on('categories.add', { kind: 'staff', perm: 'settings.write' }, async (ctx) => (
   id: await addCategory(ctx.deps, ctx.actor, { parentId: b.optNum(ctx, 'parentId') ?? null, kind: b.optStr(ctx, 'kind') as CategoryKind | undefined, name: b.str(ctx, 'name'), units: b.optStr(ctx, 'units') }),
 }));
 on('categories.active', { kind: 'staff', perm: 'settings.write' }, async (ctx) => { await setCategoryActive(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'active')); return { ok: true }; });
-on('offerings.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listOfferings(ctx.deps, ctx.actor, { category: ctx.query.get('category') ?? undefined, supplierPartyId: Number(ctx.query.get('supplierPartyId')) || undefined, includeInactive: ctx.query.get('all') === '1' }));
-on('offerings.active', { kind: 'staff', perm: 'catalog.write' }, async (ctx) => { await setOfferingActive(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'active')); return { ok: true }; });
-on('offerings.create', { kind: 'staff', perm: 'catalog.write' }, async (ctx) => ({
-  id: await createOffering(ctx.deps, ctx.actor, { supplierPartyId: b.num(ctx, 'supplierPartyId'), categoryId: b.optNum(ctx, 'categoryId'), category: b.optStr(ctx, 'category'), title: b.optStr(ctx, 'title'), spec: b.optStr(ctx, 'spec'), kind: b.str(ctx, 'kind') as 'goods', unit: b.optStr(ctx, 'unit'), cashPriceRials: b.optNum(ctx, 'cashPriceRials'), barterPriceRials: b.optNum(ctx, 'barterPriceRials'), monthlyCapacity: b.optNum(ctx, 'monthlyCapacity'), region: b.optStr(ctx, 'region'), lines: b.arr<OfferingLineInput>(ctx, 'lines') }),
+on('offerings.list', { kind: 'auth' }, async (ctx) => await listOfferings(ctx.deps, ctx.actor, { category: ctx.query.get('category') ?? undefined, supplierPartyId: Number(ctx.query.get('supplierPartyId')) || undefined, includeInactive: ctx.query.get('all') === '1' }));
+on('offerings.active', { kind: 'auth' }, async (ctx) => { await setOfferingActive(ctx.deps, ctx.actor, idParam(ctx), b.bool(ctx, 'active')); return { ok: true }; });
+on('offerings.create', { kind: 'auth' }, async (ctx) => ({
+  id: await createOffering(ctx.deps, ctx.actor, { supplierPartyId: ownOr(ctx, 'supplierPartyId'), categoryId: b.optNum(ctx, 'categoryId'), category: b.optStr(ctx, 'category'), title: b.optStr(ctx, 'title'), spec: b.optStr(ctx, 'spec'), kind: b.str(ctx, 'kind') as 'goods', unit: b.optStr(ctx, 'unit'), cashPriceRials: b.optNum(ctx, 'cashPriceRials'), barterPriceRials: b.optNum(ctx, 'barterPriceRials'), monthlyCapacity: b.optNum(ctx, 'monthlyCapacity'), region: b.optStr(ctx, 'region'), lines: b.arr<OfferingLineInput>(ctx, 'lines') }),
 }));
 
 on('requests.list', { kind: 'staff', perm: 'cases.read' }, async (ctx) => await listRequests(ctx.deps, ctx.actor, (ctx.query.get('status') as 'new') ?? 'new'));
@@ -270,13 +275,15 @@ on('documents.put', { kind: 'auth' }, async (ctx) => {
 on('documents.list', { kind: 'auth' }, async (ctx) => {
   const o = owner(ctx, 'query');
   await assertOwnerAccess(ctx.deps, ctx.actor, o.type, o.id);
-  return await listDocuments(ctx.deps, o);
+  return await listDocuments(ctx.deps, o, ctx.actor);
 });
 on('documents.download', { kind: 'auth' }, async (ctx) => {
   const d = await documentMeta(ctx.deps, idParam(ctx));
   await assertOwnerAccess(ctx.deps, ctx.actor, d.owner_type, d.owner_id);
   return { $raw: { type: d.mime, body: await readDocument(ctx.deps, ctx.actor, d), filename: d.name } };
 });
+on('documents.remove', { kind: 'auth' }, async (ctx) => { await removeDocument(ctx.deps, ctx.actor, idParam(ctx), b.optNum(ctx, 'replacedBy') ?? null); return { ok: true }; });
+on('documents.restore', { kind: 'auth' }, async (ctx) => { await restoreDocument(ctx.deps, ctx.actor, idParam(ctx)); return { ok: true }; });
 on('notifications.list', { kind: 'auth' }, async (ctx) => await listNotifications(ctx.deps, ctx.actor));
 on('notifications.read', { kind: 'auth' }, async (ctx) => ({ marked: await markRead(ctx.deps, ctx.actor, b.optNum(ctx, 'id')) }));
 on('bale.status', { kind: 'auth' }, async (ctx) => await baleStatus(ctx.deps, ctx.actor));

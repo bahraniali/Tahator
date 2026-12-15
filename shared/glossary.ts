@@ -82,8 +82,23 @@ export const LINE_KIND_LABEL: Record<string, string> = { goods: 'کالا', serv
 export const NAV_LABEL = {
   today: 'کارهای من', dashboard: 'داشبورد', needs: 'درخواست‌ها', cases: 'توافق‌ها', requests: 'درخواست‌ها', parties: 'طرف‌ها', review: 'تأیید مدرک',
   projects: 'پروژه‌ها و دارایی‌ها', catalog: 'کاتالوگ تأمین‌کنندگان', disputes: 'اختلاف‌ها', liquidity: 'نقدشوندگی', investors: 'سرمایه‌گذاری',
-  users: 'کاربران', settings: 'تنظیمات', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', assetTypes: 'انواع دارایی', contracts: 'قراردادها', prices: 'فهرست قیمت', currencies: 'واحدهای پول', notifications: 'اعلان‌ها', bale: 'اتصال بله', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'خانه', account: 'حساب من', night: 'حالت شب', day: 'حالت روز',
+  users: 'کاربران', settings: 'تنظیمات', roles: 'نقش‌ها', categories: 'دسته‌بندی‌ها', assetTypes: 'انواع دارایی', contracts: 'قراردادها', prices: 'فهرست قیمت', currencies: 'واحدهای پول', notifications: 'اعلان‌ها', bale: 'اتصال بله', updates: 'به‌روزرسانی', appearance: 'ظاهر', more: 'بیشتر', logout: 'خروج', portal: 'خانه', account: 'حساب من', night: 'حالت شب', day: 'حالت روز', myProjects: 'پروژه‌ها و دارایی‌های من', myCatalog: 'کالا و خدمات من', myOwn: 'ثبت‌شده‌های من',
 } as const;
+/** What a party added itself, as an expert sees it (decision 0048). */
+export const REVIEW_STATUS_LABEL: Record<string, string> = { pending: 'منتظر بررسی', ok: 'تأیید شد', rejected: 'نیاز به اصلاح' };
+/** The «قدم بعدی شما» card on a party's first page (decision 0048): a title and its one button. */
+export const NEXT_STEP_LABEL: Record<string, { title: string; text: string; action: string }> = {
+  amendment: { title: 'تغییر قرارداد منتظر شماست', text: 'متن تازه را بخوانید و بگویید می‌پذیرید یا نه.', action: 'خواندن تغییر' },
+  evidence: { title: 'وقت تحویل است', text: 'عکس یا رسید تحویل را بفرستید تا تأیید شود.', action: 'فرستادن مدرک' },
+  price: { title: 'منتظر قیمت شما هستند', text: 'برای اقلامی که از شما پرسیده‌اند قیمت بدهید.', action: 'دادن قیمت' },
+  offers: { title: 'پیشنهاد تازه رسید', text: 'پیشنهادها را ببینید و یکی را بپسندید.', action: 'دیدن پیشنهادها' },
+  contract: { title: 'پیش‌نویس قرارداد آماده است', text: 'متن را بخوانید؛ اگر بندی را قبول ندارید به کارشناس بگویید.', action: 'خواندن قرارداد' },
+  addProject: { title: 'پروژه‌تان را اضافه کنید', text: 'با پروژهٔ ثبت‌شده، پیشنهادها دقیق‌تر و تهاتر با واحدها ممکن می‌شود.', action: 'افزودن پروژه' },
+  addCatalog: { title: 'کالا و خدمات‌تان را اضافه کنید', text: 'با فهرست کالاها، برای نیازهای مناسب از شما قیمت می‌خواهند.', action: 'افزودن کالا یا خدمت' },
+  firstRequest: { title: 'اولین درخواست‌تان را ثبت کنید', text: 'بگویید چه لازم دارید یا چه عرضه می‌کنید؛ کارشناس پیگیری می‌کند.', action: 'درخواست تازه' },
+  waiting: { title: 'درخواست شما رسید', text: 'کارشناس بررسی می‌کند؛ تا آن وقت می‌توانید ویرایشش کنید.', action: 'ویرایش درخواست' },
+  allGood: { title: 'همه‌چیز طبق برنامه است', text: 'کاری منتظر شما نیست.', action: 'درخواست تازه' },
+};
 export const NAV_GROUP_LABEL = { daily: 'کار روزانه', people: 'طرف‌ها و دارایی‌ها', money: 'پول', admin: 'تنظیمات' } as const;
 /** What each permission lets a person do, in a few words; grouped for the roles page. */
 export const PERMISSION_LABEL: Record<string, string> = {

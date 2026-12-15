@@ -216,7 +216,10 @@ export async function actorFromSession(deps: Deps, raw: string | undefined): Pro
     await deps.db.q.updateTable('sessions').set({ last_seen_at: now.toISOString() }).where('id_hash', '=', sha256(raw)).execute();
   }
   const keys = (await deps.db.q.selectFrom('user_roles').select('role').where('user_id', '=', u.id).execute()).map((r) => r.role as Role);
-  if (u.kind !== 'staff') return { actor: { userId: u.id, kind: u.kind, roles: keys, partyId: u.party_id, name: u.display_name }, csrf: s.csrf };
+  if (u.kind !== 'staff') {
+    const partyRoles = u.party_id ? (await deps.db.q.selectFrom('party_roles').select('role').where('party_id', '=', u.party_id).execute()).map((r) => r.role) : [];
+    return { actor: { userId: u.id, kind: u.kind, roles: keys, partyId: u.party_id, name: u.display_name, partyRoles }, csrf: s.csrf };
+  }
   const { permissions, roles, names } = await resolveRoles(deps, keys);
   return { actor: { userId: u.id, kind: u.kind, roles, partyId: u.party_id, name: u.display_name, permissions, roleNames: names, features: await enabledFeatures(deps) }, csrf: s.csrf };
 }

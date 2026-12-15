@@ -15,6 +15,7 @@ import { audit, nowIso } from '../context.ts';
 import { sealBytes, sha256, token, unsealBytes } from '../../lib/crypto.ts';
 import { ensure, NotFound } from '../../lib/errors.ts';
 import { idOf } from '../../db/db.ts';
+import { removeRefusal } from './removal.ts';
 
 export const MAX_FILE_BYTES = 85 * 1024 * 1024;
 
@@ -88,15 +89,23 @@ export async function readDocument(deps: Deps, actor: Actor, d: DocumentRow): Pr
 
 const DOC_COLUMNS = ['id', 'name', 'mime', 'kind', 'floor', 'size', 'sha256', 'created_at as createdAt'] as const;
 
-/** Lists documents of one owner; a unit also lists its project's plans for its floor (or for every floor) as inherited. */
-export async function listDocuments(deps: Deps, owner: { type: OwnerType; id: number }) {
-  const own = (await deps.db.q.selectFrom('documents').select([...DOC_COLUMNS])
-    .where('owner_type', '=', owner.type).where('owner_id', '=', owner.id).orderBy('id').execute()).map((d) => ({ ...d, inherited: false }));
+/**
+ * Lists the files of one owner that were not taken off, each with whether this actor may take it off or replace it (removal.ts);
+ * a unit also lists its project's plans for its floor (or for every floor) as inherited.
+ */
+export async function listDocuments(deps: Deps, owner: { type: OwnerType; id: number }, actor?: Actor) {
+  const rows = await deps.db.q.selectFrom('documents').select([...DOC_COLUMNS, 'uploaded_by', 'owner_type', 'owner_id', 'removed_at'])
+    .where('owner_type', '=', owner.type).where('owner_id', '=', owner.id).where('removed_at', 'is', null).orderBy('id').execute();
+  const own = [];
+  for (const { uploaded_by, owner_type, owner_id, removed_at, ...d } of rows) {
+    const removable = actor ? !(await removeRefusal(deps, actor, { id: d.id, owner_type, owner_id, uploaded_by, removed_at })) : false;
+    own.push({ ...d, inherited: false, removable });
+  }
   if (owner.type !== 'asset') return own;
   const a = await deps.db.q.selectFrom('assets').select(['project_id', 'floor']).where('id', '=', owner.id).executeTakeFirst();
   if (!a?.project_id) return own;
   const plans = await deps.db.q.selectFrom('documents').select([...DOC_COLUMNS])
-    .where('owner_type', '=', 'project').where('owner_id', '=', a.project_id).where('kind', 'like', 'plan_%')
+    .where('owner_type', '=', 'project').where('owner_id', '=', a.project_id).where('kind', 'like', 'plan_%').where('removed_at', 'is', null)
     .where((eb) => a.floor == null ? eb('floor', 'is', null) : eb.or([eb('floor', 'is', null), eb('floor', '=', a.floor)])).orderBy('id').execute();
-  return [...own, ...plans.map((d) => ({ ...d, inherited: true }))];
+  return [...own, ...plans.map((d) => ({ ...d, inherited: true, removable: false }))];
 }

@@ -11,6 +11,7 @@ import { useQuery } from '../lib/router.tsx';
 import { can, useMe } from '../main.tsx';
 import { NAV_LABEL } from '../../../shared/glossary.ts';
 import { usePageData } from '../lib/page.ts';
+import { ReviewQueue } from '../Components/ReviewQueue.tsx';
 import { groupOfferings, NewOffering, OfferingCard, type Offering } from '../Components/Offerings.tsx';
 
 export function Catalog() {
@@ -21,6 +22,7 @@ export function Catalog() {
     <div>
       <PageHeader title={NAV_LABEL.catalog} subtitle="آنچه هر تأمین‌کننده می‌تواند بدهد، با قیمت نقدی و تهاتری؛ برای پیدا کردن تأمین‌کننده، فهرست قیمت و ساختن معامله."
         actions={can(me, 'catalog.write') ? <Button onClick={() => setOpen(true)}>قلم تازه</Button> : undefined} />
+      {can(me, 'catalog.write') && <ReviewQueue kinds={['offering']} onChange={q.reload} />}
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {!q.data && !q.error && <Skeleton />}
       {q.data && (q.data.length === 0 ? <Empty icon="catalog" title="هنوز کالا یا خدمتی ثبت نشده" action={can(me, 'catalog.write') ? <Button icon="add" onClick={() => setOpen(true)}>افزودن کالا یا خدمت</Button> : undefined} /> : (

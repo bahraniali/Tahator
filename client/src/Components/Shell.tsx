@@ -55,10 +55,18 @@ function barOrder(me: Me): Item['key'][] {
   return ['today', 'cases', 'requests', 'review', 'dashboard'];
 }
 
-const PARTY_ITEMS: Item[] = [
-  { key: 'portal', icon: 'home', to: '/', group: 'daily', also: ['/portal'] },
-  { key: 'notifications', to: '/notifications', group: 'daily', count: 'notifications' },
-];
+/** A builder (or landowner) has its projects, a supplier its catalog; both in one place («ثبت‌شده‌های من») when it is both. */
+export function partyItems(me: Me): Item[] {
+  const r = me.partyRoles ?? [];
+  const builds = r.includes('builder') || r.includes('landowner');
+  const sells = r.includes('supplier') || r.includes('service_provider');
+  const own: Item[] = builds || sells ? [{ key: builds && sells ? 'myOwn' : builds ? 'myProjects' : 'myCatalog', icon: builds ? 'projects' : 'catalog', to: '/portal/own', group: 'daily' }] : [];
+  return [
+    { key: 'portal', icon: 'home', to: '/', group: 'daily', also: ['/portal/cases'] },
+    ...own,
+    { key: 'notifications', to: '/notifications', group: 'daily', count: 'notifications' },
+  ];
+}
 
 /** Everything under «تنظیمات» (the settings page lists these; the menu shows only one «تنظیمات» item). */
 export function settingsItems(me: Me): Item[] {
@@ -160,7 +168,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
   useLayoutEffect(() => { if (side.current) side.current.scrollTop = sideScroll; }, []);
   const counts = useCounts(props.me, props.path);
   useEffect(() => setMore(false), [props.path]);
-  const items = (props.me.kind === 'party' ? PARTY_ITEMS : staffItems(props.me)).filter((i) => (!i.perm || props.me.permissions.includes(i.perm)) && (!i.feature || (props.me.features ?? []).includes(i.feature)));
+  const items = (props.me.kind === 'party' ? partyItems(props.me) : staffItems(props.me)).filter((i) => (!i.perm || props.me.permissions.includes(i.perm)) && (!i.feature || (props.me.features ?? []).includes(i.feature)));
   const bar = props.me.kind === 'party' ? items.filter((i) => i.group === 'daily') : barOrder(props.me).map((k) => items.find((i) => i.key === k)).filter((i): i is Item => !!i).slice(0, 4);
   const isActive = (i: Item) => [i.to, ...(i.also ?? [])].some((to) => (to === '/' ? props.path === '/' : props.path.startsWith(to)));
   const iconOf = (i: Item): IconName => i.icon ?? (i.key as IconName);

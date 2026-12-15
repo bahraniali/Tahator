@@ -14,13 +14,14 @@ import { navigate, useQuery } from '../lib/router.tsx';
 import { can, useMe } from '../main.tsx';
 import { Icon } from '../lib/icons.tsx';
 import { FAMILY_ICON, loadAssetTypes, type AssetAttr, type AssetType } from '../Components/AssetTypes.ts';
-import { ASSET_KIND_LABEL, ASSET_STATUS_LABEL, NAV_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
+import { ASSET_KIND_LABEL, ASSET_STATUS_LABEL, NAV_LABEL, REVIEW_STATUS_LABEL, UI_LABEL } from '../../../shared/glossary.ts';
 import { showDay } from '../../../shared/time.ts';
 import { usePageData } from '../lib/page.ts';
 import { PartyPicker, ProjectPicker } from '../Components/QuickCreate.tsx';
+import { ReviewQueue } from '../Components/ReviewQueue.tsx';
 
-interface Project { id: number; name: string; city: string | null; permitNo: string | null; progressPct: number; plannedDeliveryDay: string | null; builderName: string; builderPartyId: number; assetCount: number; committedCount: number }
-interface Asset { typeName: string | null; measureUnit: string | null; family: string | null; quantity: number | null; attrs: { key: string; label: string; value: string }[]; id: number; projectId: number | null; ownerPartyId: number; ownerName: string; kind: string; title: string; uniqueId: string | null; areaM2x100: number | null; floor: number | null; baseValueRials: number; status: string; committedBp: number }
+interface Project { id: number; name: string; city: string | null; reviewStatus?: string; permitNo: string | null; progressPct: number; plannedDeliveryDay: string | null; builderName: string; builderPartyId: number; assetCount: number; committedCount: number }
+interface Asset { reviewStatus?: string; typeName: string | null; measureUnit: string | null; family: string | null; quantity: number | null; attrs: { key: string; label: string; value: string }[]; id: number; projectId: number | null; ownerPartyId: number; ownerName: string; kind: string; title: string; uniqueId: string | null; areaM2x100: number | null; floor: number | null; baseValueRials: number; status: string; committedBp: number }
 
 const pct = (bp: number) => `${(bp / 100).toLocaleString('fa-IR', { maximumFractionDigits: 2 })}٪`;
 
@@ -40,12 +41,13 @@ export function Projects() {
           <Button onClick={() => setNewAsset(true)}>دارایی تازه</Button>
           {can(me, 'settings.write') && <Button variant="quiet" icon="assetTypes" onClick={() => navigate('/settings/asset-types')}>انواع دارایی</Button>}
         </> : undefined} />
+      {can(me, 'projects.write') && <ReviewQueue kinds={['project', 'asset']} onChange={() => { projects.reload(); assets.reload(); }} />}
       <Tabs tabs={[{ key: 'projects', label: 'پروژه‌ها', count: projects.data?.length }, { key: 'assets', label: 'دارایی‌ها', count: assets.data?.length }]} active={tab} onChange={setTab} />
       {tab === 'projects' && (projects.error ? <ErrorBox message={projects.error} retry={projects.reload} /> : !projects.data ? <Skeleton /> : (
         <DataList rows={projects.data} rowKey={(p) => p.id} onRow={(p) => navigate(`/projects/${p.id}`)}
           empty={<Empty icon="projects" title="هنوز پروژه‌ای ثبت نشده" action={can(me, 'projects.write') ? <Button icon="add" onClick={() => navigate('/project-wizard')}>افزودن پروژه</Button> : undefined} />}
           columns={[
-            { label: 'پروژه', primary: true, cell: (p) => p.name },
+            { label: 'پروژه', primary: true, cell: (p) => <>{p.name} {p.reviewStatus && p.reviewStatus !== 'ok' && <Badge tone={p.reviewStatus === 'rejected' ? 'bad' : 'warn'}>{REVIEW_STATUS_LABEL[p.reviewStatus]}</Badge>}</> },
             { label: 'سازنده', cell: (p) => p.builderName },
             { label: 'پیشرفت', cell: (p) => <ProgressCell p={p} onDone={projects.reload} /> },
             { label: 'در معامله / واحدها', cell: (p) => `${p.committedCount.toLocaleString('fa-IR')}/${p.assetCount.toLocaleString('fa-IR')}` },
@@ -63,7 +65,7 @@ export function Projects() {
             { label: 'مالک', cell: (a) => a.ownerName },
             { label: 'ارزش پایه', cell: (a) => <Money rials={a.baseValueRials} /> },
             { label: 'واگذارشده', cell: (a) => <span>{pct(a.committedBp)} {a.committedBp >= 10000 && <Badge tone="warn">کامل</Badge>}</span> },
-            { label: 'وضعیت', cell: (a) => <Badge tone={a.status === 'free' ? 'ok' : 'warn'}>{ASSET_STATUS_LABEL[a.status]}</Badge> },
+            { label: 'وضعیت', cell: (a) => a.reviewStatus && a.reviewStatus !== 'ok' ? <Badge tone={a.reviewStatus === 'rejected' ? 'bad' : 'warn'}>{REVIEW_STATUS_LABEL[a.reviewStatus]}</Badge> : <Badge tone={a.status === 'free' ? 'ok' : 'warn'}>{ASSET_STATUS_LABEL[a.status]}</Badge> },
           ]} />
       ))}
       <NewAsset open={newAsset} onClose={() => setNewAsset(false)} onDone={() => { setNewAsset(false); assets.reload(); projects.reload(); }} />
@@ -86,7 +88,8 @@ function ProgressCell(props: { p: Project; onDone: () => void }) {
   );
 }
 
-function NewAsset(props: { open: boolean; onClose: () => void; onDone: () => void }) {
+/** «دارایی تازه»: type cards, then that type's form. `own` is the portal's way (decision 0048): the owner is the party itself, its projects only. */
+export function NewAsset(props: { open: boolean; onClose: () => void; onDone: () => void; own?: { id: number; name: string }[] }) {
   const [type, setType] = useState<AssetType | null>(null);
   const types = useLoadTypes(props.open);
   const close = () => { setType(null); props.onClose(); };
@@ -105,7 +108,7 @@ function NewAsset(props: { open: boolean; onClose: () => void; onDone: () => voi
             ))}
           </div>
         )
-      ) : <AssetForm key={type.id} type={type} open={props.open} onBack={() => setType(null)} onClose={close} onDone={() => { setType(null); props.onDone(); }} />}
+      ) : <AssetForm key={type.id} type={type} open={props.open} own={props.own} onBack={() => setType(null)} onClose={close} onDone={() => { setType(null); props.onDone(); }} />}
     </Dialog>
   );
 }
@@ -120,7 +123,7 @@ function useLoadTypes(active: boolean) {
 
 const TITLE_HINT: Record<string, string> = { real_estate: 'واحد ۷، طبقه ۳', share: 'سهم مشارکت پروژهٔ …', vehicle: 'پژو ۲۰۷ سفید', precious_metal: '۱۰ سکهٔ بهار آزادی', currency: '۵٬۰۰۰ دلار', commodity: '۲۰ تن میلگرد ۱۴', equipment: 'بیل مکانیکی', receivable: 'چک …' };
 
-function AssetForm(props: { type: AssetType; open: boolean; onBack: () => void; onClose: () => void; onDone: () => void }) {
+function AssetForm(props: { type: AssetType; open: boolean; onBack: () => void; onClose: () => void; onDone: () => void; own?: { id: number; name: string }[] }) {
   const t = props.type;
   const realEstate = t.family === 'real_estate';
   const askQuantity = !realEstate && t.family !== 'share';
@@ -129,16 +132,19 @@ function AssetForm(props: { type: AssetType; open: boolean; onBack: () => void; 
   return (
     <form className="space-y-3" onSubmit={f.submit(async (v, key) => {
       const attrs = Object.fromEntries(Object.entries(v.attrs).filter(([, x]) => x !== ''));
-      await post('assets.create', {}, { typeId: t.id, projectId: v.projectId ? Number(v.projectId) : undefined, ownerPartyId: Number(v.ownerPartyId), title: v.title, uniqueId: v.uniqueId || undefined, quantity: v.quantity ? Number(v.quantity) : undefined, attrs, baseValueRials: v.baseValueRials ?? 0 }, key);
+      await post('assets.create', {}, { typeId: t.id, projectId: v.projectId ? Number(v.projectId) : undefined, ownerPartyId: props.own ? undefined : Number(v.ownerPartyId), title: v.title, uniqueId: v.uniqueId || undefined, quantity: v.quantity ? Number(v.quantity) : undefined, attrs, baseValueRials: v.baseValueRials ?? 0 }, key);
       f.reset(); props.onDone();
     })}>
       <button type="button" onClick={props.onBack} className="press flex min-h-11 w-full items-center gap-2 rounded-ctl bg-sunken px-3 text-sm">
         <Icon of={FAMILY_ICON[t.family] ?? 'assetOffer'} /> <span className="font-semibold">{t.name}</span> <span className="ms-auto text-brand">تغییر نوع</span>
       </button>
       {(realEstate || t.needsProject) && (
-        <Field label={t.needsProject ? 'پروژه' : 'پروژه (اگر واحد پروژه است)'} error={f.errors.projectId}><ProjectPicker active={props.open} value={f.values.projectId} onChange={(v) => f.set('projectId', v)} placeholder={t.needsProject ? UI_LABEL.choose : 'بدون پروژه'} /></Field>
+        <Field label={t.needsProject ? 'پروژه' : 'پروژه (اگر واحد پروژه است)'} error={f.errors.projectId}>
+          {props.own ? <Select value={f.values.projectId} onChange={(v) => f.set('projectId', v)} placeholder={t.needsProject ? UI_LABEL.choose : 'بدون پروژه'} options={props.own.map((p) => ({ value: String(p.id), label: p.name }))} />
+            : <ProjectPicker active={props.open} value={f.values.projectId} onChange={(v) => f.set('projectId', v)} placeholder={t.needsProject ? UI_LABEL.choose : 'بدون پروژه'} />}
+        </Field>
       )}
-      <Field label="مالک" error={f.errors.ownerPartyId}><PartyPicker active={props.open} value={f.values.ownerPartyId} onChange={(v) => f.set('ownerPartyId', v)} /></Field>
+      {!props.own && <Field label="مالک" error={f.errors.ownerPartyId}><PartyPicker active={props.open} value={f.values.ownerPartyId} onChange={(v) => f.set('ownerPartyId', v)} /></Field>}
       <Field label="عنوان" error={f.errors.title}><Input value={f.values.title} onChange={(v) => f.set('title', v)} placeholder={TITLE_HINT[t.family]} /></Field>
       {askQuantity && <Field label={t.divisible ? `مقدار (${t.measureUnit})` : `تعداد (${t.measureUnit})، اگر بیش از یکی است`} error={f.errors.quantity}><Input value={f.values.quantity} onChange={(v) => f.set('quantity', v)} inputMode={t.divisible ? 'decimal' : 'numeric'} dir="ltr" /></Field>}
       {t.attrs.map((a) => <AttrField key={a.id} attr={a} value={f.values.attrs[a.key] ?? ''} onChange={(v) => setAttr(a.key, v)} error={f.errors[`attrs.${a.key}`]} />)}

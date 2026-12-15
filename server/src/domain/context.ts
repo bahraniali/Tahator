@@ -59,6 +59,8 @@ export interface Actor {
   roleNames?: string[];
   /** The switchable parts that are on (decision 0037), read with the session; absent for party actors. */
   features?: string[];
+  /** A party actor's roles (builder, supplier…), read with the session: they shape the portal menu (decision 0048). */
+  partyRoles?: string[];
 }
 
 /** A notification channel (the owner reads Bale); tests use a fake. */

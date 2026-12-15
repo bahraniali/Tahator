@@ -5,11 +5,13 @@
  *
  * Rules: a package keeps goods and service lines separate, each with its own price, because tax and evidence differ;
  * the package price is the sum of its lines.
+ * A supplier or service provider on the portal adds and takes off its own items (decision 0048); its new items wait «منتظر بررسی» and
+ * are not offered in a deal or matched until a staff member approves them (review.ts); its prices never feed the price list.
  * Never: lets a party actor edit another supplier's offering.
  */
 import type { Actor, Deps } from '../context.ts';
 import { audit, nowIso, requirePerm } from '../context.ts';
-import { ensure, NotFound } from '../../lib/errors.ts';
+import { ensure, Forbidden, NotFound } from '../../lib/errors.ts';
 import { sql } from 'kysely';
 import { assertParty } from '../parties/parties.ts';
 import { isValidRials } from '../../../../shared/money.ts';
@@ -19,9 +21,19 @@ import { resolveCategory } from './categories.ts';
 
 export interface OfferingLineInput { lineKind: 'goods' | 'service'; title: string; priceRials: number }
 
+/** Staff need catalog.write (their items are approved at once); a party writes only its own items, which wait for review. */
+async function catalogWriter(deps: Deps, actor: Actor, supplierPartyId: number): Promise<'ok' | 'pending'> {
+  if (actor.kind === 'staff') { requirePerm(actor, 'catalog.write'); return 'ok'; }
+  if (!actor.partyId) throw new Forbidden();
+  if (supplierPartyId !== actor.partyId) throw new NotFound();
+  const r = await deps.db.q.selectFrom('party_roles').select('role').where('party_id', '=', actor.partyId).where('role', 'in', ['supplier', 'service_provider']).executeTakeFirst();
+  if (!r) throw new Forbidden('کاتالوگ برای تأمین‌کننده‌ها و پیمانکارهای خدمات است.');
+  return 'pending';
+}
+
 /** Adds an offering; for a package, the lines are required and the prices are summed. */
 export async function createOffering(deps: Deps, actor: Actor, input: { supplierPartyId: number; categoryId?: number | null; category?: string; title?: string; spec?: string; kind: 'goods' | 'service' | 'package'; unit?: string; cashPriceRials?: number; barterPriceRials?: number; monthlyCapacity?: number; region?: string; lines?: OfferingLineInput[] }): Promise<number> {
-  requirePerm(actor, 'catalog.write');
+  const review = await catalogWriter(deps, actor, input.supplierPartyId);
   await assertParty(deps, input.supplierPartyId, 'supplierPartyId');
   const cat = await resolveCategory(deps, input);
   const spec = input.spec?.trim().slice(0, 120);
@@ -42,6 +54,7 @@ export async function createOffering(deps: Deps, actor: Actor, input: { supplier
     const id = idOf(await deps.db.q.insertInto('offerings').values({
       supplier_party_id: input.supplierPartyId, category: cat.name, category_id: cat.id, title, kind: input.kind, unit: input.unit ?? null,
       cash_price_rials: cash, barter_price_rials: barter, monthly_capacity: input.monthlyCapacity ?? null, region: input.region ?? null, created_at: nowIso(deps),
+      review_status: review, created_by: actor.userId,
     }).executeTakeFirstOrThrow());
     if (lines.length) await deps.db.q.insertInto('offering_lines').values(lines.map((l) => ({ offering_id: id, line_kind: l.lineKind, title: l.title.trim(), price_rials: l.priceRials }))).execute();
     await audit(deps, actor, 'offering.create', 'offering', id);
@@ -51,11 +64,12 @@ export async function createOffering(deps: Deps, actor: Actor, input: { supplier
 
 /** Lists offerings with supplier name, the group they belong to (the top category) and lines; taken-off ones only when asked (supplier page). */
 export async function listOfferings(deps: Deps, actor: Actor, filter: { category?: string; supplierPartyId?: number; includeInactive?: boolean } = {}) {
-  requirePerm(actor, 'cases.read');
+  if (actor.kind === 'party') filter = { ...filter, supplierPartyId: actor.partyId ?? -1 };
+  else requirePerm(actor, 'cases.read');
   let q = deps.db.q.selectFrom('offerings as o').innerJoin('parties as s', 's.id', 'o.supplier_party_id')
     .leftJoin('categories as c', 'c.id', 'o.category_id').leftJoin('categories as g', 'g.id', 'c.parent_id')
     .select(['o.id', 'o.supplier_party_id as supplierPartyId', 's.name as supplierName', 'o.category', 'o.category_id as categoryId', 'o.title', 'o.kind', 'o.unit',
-      'o.cash_price_rials as cashPriceRials', 'o.barter_price_rials as barterPriceRials', 'o.monthly_capacity as monthlyCapacity', 'o.region', 'o.active',
+      'o.cash_price_rials as cashPriceRials', 'o.barter_price_rials as barterPriceRials', 'o.monthly_capacity as monthlyCapacity', 'o.region', 'o.active', 'o.review_status as reviewStatus', 'o.review_note as reviewNote',
       sql<string>`COALESCE(g.name, c.name, o.category)`.as('groupName'), sql<number>`COALESCE(g.sort, c.sort, 999)`.as('groupSort')]);
   if (!filter.includeInactive) q = q.where('o.active', '=', 1);
   if (filter.category) q = q.where('o.category', '=', filter.category);
@@ -66,9 +80,9 @@ export async function listOfferings(deps: Deps, actor: Actor, filter: { category
 
 /** Takes an item off a supplier's catalog, or puts it back; old deals and prices keep pointing at it. */
 export async function setOfferingActive(deps: Deps, actor: Actor, id: number, active: boolean): Promise<void> {
-  requirePerm(actor, 'catalog.write');
   const o = await deps.db.q.selectFrom('offerings').select(['id', 'supplier_party_id']).where('id', '=', id).executeTakeFirst();
-  if (!o) throw new NotFound('این قلم پیدا نشد.');
+  if (!o || (actor.kind === 'party' && o.supplier_party_id !== actor.partyId)) throw new NotFound('این قلم پیدا نشد.');
+  await catalogWriter(deps, actor, o.supplier_party_id);
   await deps.db.q.updateTable('offerings').set({ active: active ? 1 : 0 }).where('id', '=', id).execute();
   await audit(deps, actor, active ? 'offering.restore' : 'offering.remove', 'offering', id, { partyId: o.supplier_party_id });
 }

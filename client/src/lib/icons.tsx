@@ -117,6 +117,7 @@ import IconHome from '@tabler/icons-react/icons/IconHome';
 import IconHome2 from '@tabler/icons-react/icons/IconHome2';
 import IconUserCircle from '@tabler/icons-react/icons/IconUserCircle';
 import IconKey from '@tabler/icons-react/icons/IconKey';
+import IconReplace from '@tabler/icons-react/icons/IconReplace';
 import IconChartPie from '@tabler/icons-react/icons/IconChartPie';
 import IconCarSuv from '@tabler/icons-react/icons/IconCarSuv';
 import IconCoin from '@tabler/icons-react/icons/IconCoin';
@@ -240,6 +241,7 @@ const ICONS = {
   home: IconHome2,
   account: IconUserCircle,
   password: IconKey,
+  replace: IconReplace,
   famShare: IconChartPie,
   famVehicle: IconCarSuv,
   famMetal: IconCoin,

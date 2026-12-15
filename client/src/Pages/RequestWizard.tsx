@@ -5,21 +5,24 @@
  *
  * Rules: one decision per screen with big cards; every item comes from the goods-and-services table (or «سایر» with a typed name);
  *        the draft stays on the phone until it is sent; the server checks every item and says which one is wrong.
+ * A party edits its own request here too (?edit=id, decision 0048) while it is «تازه»: items keep their photos, which can be taken off or
+ * replaced; once an expert has started, the page offers «درخواست تغییر» instead.
  * Never: decides who may file for whom (the server does); sends without at least one item.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { get, post } from '../lib/api.ts';
-import { navigate } from '../lib/router.tsx';
+import { navigate, useQuery } from '../lib/router.tsx';
 import { Button, Card, cx, Dialog, Empty, ErrorBox, Field, FormError, Input, MoneyInput, PageHeader, Segmented, Select, Skeleton, Stepper, Textarea, useForm, useLoad, useToast, WizardFooter } from '../Components/ui.tsx';
 import { CategoryPicker, loadCategories, type CategoryNode } from '../Components/CategoryPicker.tsx';
-import { AttachPicker, uploadAll } from '../Components/Attach.tsx';
+import { AttachedFiles, AttachPicker, uploadAll } from '../Components/Attach.tsx';
+import { InlineReason } from '../Components/InlineReason.tsx';
 import { NewProject, PartyPicker } from '../Components/QuickCreate.tsx';
 import { Icon, type IconName } from '../lib/icons.tsx';
 import { can, useMe } from '../main.tsx';
 import { DIRECTION_HINT, DIRECTION_LABEL, REQUEST_BUNDLES, UI_LABEL, URGENCY_LABEL } from '../../../shared/glossary.ts';
 
 type Direction = 'need' | 'offer' | 'asset';
-interface Item { key: string; categoryId: number | null; name: string; spec: string; qty: string; unit: string; units: string[] }
+interface Item { key: string; categoryId: number | null; name: string; spec: string; qty: string; unit: string; units: string[]; needId?: number | null }
 type Draft = {
   direction: Direction; partyId: string; projectId: string; items: Item[]; modes: string[]; urgency: string; note: string;
   categoryId: string; title: string; estValueRials: number | null; region: string;
@@ -46,18 +49,62 @@ function restore(): Draft {
   } catch { return EMPTY; }
 }
 
+interface OwnRequest {
+  id: number; direction: Direction; projectId: number | null; mode: string | null; title: string; description: string | null; categoryId: number | null;
+  estValueRials: number | null; region: string | null; urgency: string; status: string; editable: boolean; items: (Omit<Item, 'key'> & { needId: number })[];
+}
+const draftOf = (r: OwnRequest): Draft => ({
+  ...EMPTY, direction: r.direction, projectId: r.projectId ? String(r.projectId) : '', urgency: r.urgency, note: r.description ?? '',
+  modes: r.mode === 'both' ? ['cash', 'barter'] : r.mode === 'cash' ? ['cash'] : ['barter'],
+  items: r.items.map((i) => ({ ...i, key: `n${i.needId}` })), categoryId: r.categoryId ? String(r.categoryId) : '', title: r.direction === 'need' ? '' : r.title,
+  estValueRials: r.estValueRials, region: r.region ?? '',
+});
+
 export function RequestWizard() {
+  const me = useMe();
+  const portal = me.kind === 'party';
+  const editId = portal ? Number(useQuery('edit')) || null : null;
+  const own = useLoad(() => (editId ? get<OwnRequest>('portal.requestShow', { id: editId }) : Promise.resolve(null)), [editId]);
+  if (!editId) return <Wizard />;
+  if (own.error) return <ErrorBox message={own.error} retry={own.reload} />;
+  if (!own.data) return <Skeleton lines={6} />;
+  if (!own.data.editable) return <AskChange r={own.data} />;
+  return <Wizard edit={own.data} />;
+}
+
+/** A request an expert has already started on: say so, and send what should change as a note to the expert. */
+function AskChange(props: { r: OwnRequest }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const send = async (note: string) => {
+    setBusy(true);
+    try { await post('portal.requestChange', { id: props.r.id }, { note }); toast({ tone: 'ok', text: 'پیام شما به کارشناس رسید.' }); navigate('/'); }
+    catch (e) { toast({ tone: 'bad', text: (e as Error).message }); } finally { setBusy(false); }
+  };
+  return (
+    <div className="space-y-4">
+      <PageHeader title="درخواست تغییر" subtitle={props.r.title} />
+      <Card>
+        <p className="mb-3 text-sm text-muted">کارشناس کار روی این درخواست را شروع کرده؛ خودِ درخواست عوض نمی‌شود. بنویسید چه چیزی باید تغییر کند تا کارشناس هماهنگ کند.</p>
+        <InlineReason label="چه چیزی عوض شود؟" busy={busy} onCancel={() => navigate('/')} onSubmit={(t) => void send(t)} />
+      </Card>
+    </div>
+  );
+}
+
+function Wizard(props: { edit?: OwnRequest }) {
   const me = useMe();
   const toast = useToast();
   const portal = me.kind === 'party';
-  const f = useForm<Draft>(restore());
+  const edit = props.edit;
+  const f = useForm<Draft>(edit ? draftOf(edit) : restore());
   const d = f.values;
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(edit ? 1 : 0);
   const [stepErr, setStepErr] = useState('');
   // photos and plans per item, by item key; kept in memory only and sent once the request is saved
   const [itemFiles, setItemFiles] = useState<Record<string, File[]>>({});
   const tree = useLoad(() => loadCategories(), []);
-  useEffect(() => { localStorage.setItem(KEY, JSON.stringify(d)); }, [d]);
+  useEffect(() => { if (!edit) localStorage.setItem(KEY, JSON.stringify(d)); }, [d, edit]);
   // the wizard's own bar takes the place of the round «+» button
   useEffect(() => { document.documentElement.dataset.cartbar = '1'; return () => { delete document.documentElement.dataset.cartbar; }; }, []);
   const steps = portal ? ['نوع', d.direction === 'need' ? 'اقلام' : 'چه چیزی', 'مرور'] : ['نوع', 'طرف', d.direction === 'need' ? 'اقلام' : 'چه چیزی', 'مرور'];
@@ -79,15 +126,17 @@ export function RequestWizard() {
     const body = {
       direction: v.direction, partyId: portal ? undefined : Number(v.partyId) || undefined, projectId: Number(v.projectId) || null, urgency: v.urgency, description: v.note || undefined,
       ...(v.direction === 'need'
-        ? { modes: v.modes, items: v.items.map((i) => ({ categoryId: i.categoryId, title: i.categoryId ? '' : i.name, spec: i.categoryId ? i.spec || null : null, qty: i.qty || null, unit: i.qty ? i.unit || i.units[0] || null : null })) }
+        ? { modes: v.modes, items: v.items.map((i) => ({ needId: i.needId ?? null, categoryId: i.categoryId, title: i.categoryId ? '' : i.name, spec: i.categoryId ? i.spec || null : null, qty: i.qty || null, unit: i.qty ? i.unit || i.units[0] || null : null })) }
         : { categoryId: Number(v.categoryId) || undefined, title: v.title, estValueRials: v.estValueRials ?? undefined, region: v.region || undefined }),
     };
-    const r = await post<{ id: number; itemIds: number[] }>(portal ? 'portal.request' : 'requests.create', {}, body, key);
+    const r = edit
+      ? await post<{ itemIds: number[] }>('portal.requestUpdate', { id: edit.id }, { ...body, projectId: Number(v.projectId) || null }, key)
+      : await post<{ id: number; itemIds: number[] }>(portal ? 'portal.request' : 'requests.create', {}, body, key);
     if (v.direction === 'need') for (const [i, it] of v.items.entries()) { const id = r.itemIds[i]; if (id && itemFiles[it.key]?.length) await uploadAll('need', id, itemFiles[it.key]!, 'photo'); }
-    localStorage.removeItem(KEY);
+    if (!edit) localStorage.removeItem(KEY);
     setItemFiles({});
     const n = v.direction === 'need' ? v.items.length : 1;
-    toast({ tone: 'ok', text: v.direction === 'need' ? `درخواست با ${fa(n)} قلم ثبت شد.` : 'درخواست ثبت شد.' });
+    toast({ tone: 'ok', text: edit ? 'درخواست به‌روز شد.' : v.direction === 'need' ? `درخواست با ${fa(n)} قلم ثبت شد.` : 'درخواست ثبت شد.' });
     f.setValues(EMPTY);
     navigate(portal ? '/' : v.direction === 'need' && me.permissions.includes('offers.write') ? '/needs' : '/requests');
   });
@@ -95,9 +144,9 @@ export function RequestWizard() {
 
   return (
     <div className="space-y-4 pb-4">
-      <PageHeader title="درخواست تازه" actions={d.items.length || d.title || d.partyId
+      <PageHeader title={edit ? 'ویرایش درخواست' : 'درخواست تازه'} actions={!edit && (d.items.length || d.title || d.partyId)
         ? <Button variant="quiet" onClick={() => { f.setValues(EMPTY); setStep(0); localStorage.removeItem(KEY); }}>از نو</Button> : undefined} />
-      <Stepper label="گام‌ها" steps={steps} current={step} onStep={goTo} />
+      <Stepper label="گام‌ها" steps={steps} current={step} onStep={edit ? (i) => i > 0 && goTo(i) : goTo} />
 
       {step === 0 && (
         <Section title="چه می‌خواهید ثبت کنید؟">
@@ -133,10 +182,10 @@ export function RequestWizard() {
 
       {(stepErr || (step === last && sendError)) && <FormError message={stepErr || sendError} />}
       {step > 0 && (
-        <WizardFooter step={step} total={steps.length} back={{ label: 'قبلی', onClick: back }}>
+        <WizardFooter step={step} total={steps.length} back={edit && step === 1 ? { label: UI_LABEL.close, onClick: () => navigate('/') } : { label: 'قبلی', onClick: back }}>
           {step < last
             ? <Button onClick={next}>بعدی</Button>
-            : <Button icon="send" busy={f.busy} onClick={() => void send()}>ثبت درخواست</Button>}
+            : <Button icon="send" busy={f.busy} onClick={() => void send()}>{edit ? 'ذخیرهٔ تغییرها' : 'ثبت درخواست'}</Button>}
         </WizardFooter>
       )}
     </div>
@@ -300,7 +349,8 @@ function ItemSheet(props: { tree: CategoryNode[]; item: Item; files: File[]; onC
                 : <div className="w-28 shrink-0"><Input id="rw-unit" value={it.unit} onChange={(v) => setIt({ ...it, unit: v })} placeholder="واحد" /></div>}
             </div>
           </Field>
-          <AttachPicker files={files} onChange={setFiles} label="عکس یا نقشه (اختیاری)" hint="مثلاً نقشهٔ موتورخانه یا عکس نمونه؛ قیمت دقیق‌تر می‌شود." />
+          {it.needId ? <AttachedFiles ownerType="need" ownerId={it.needId} label="عکس و نقشه‌های فرستاده‌شده" /> : null}
+          <AttachPicker files={files} onChange={setFiles} label={it.needId ? 'عکس یا نقشهٔ دیگر' : 'عکس یا نقشه (اختیاری)'} hint="مثلاً نقشهٔ موتورخانه یا عکس نمونه؛ قیمت دقیق‌تر می‌شود." />
           {err && <FormError message={err} />}
           <Button className="w-full" icon={editing ? 'selected' : 'add'} onClick={ok}>{editing ? UI_LABEL.save : 'افزودن به درخواست'}</Button>
         </div>

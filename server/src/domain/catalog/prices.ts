@@ -49,7 +49,7 @@ export async function pricesOn(deps: Deps, offeringIds: number[], day = today(de
 export async function priceList(deps: Deps, actor: Actor) {
   requirePerm(actor, 'cases.read');
   const items = await deps.db.q.selectFrom('offerings as o').innerJoin('parties as s', 's.id', 'o.supplier_party_id')
-    .select(['o.id', 'o.title', 'o.kind', 'o.unit', 'o.category', 's.name as supplierName']).where('o.active', '=', 1)
+    .select(['o.id', 'o.title', 'o.kind', 'o.unit', 'o.category', 's.name as supplierName']).where('o.active', '=', 1).where('o.review_status', '=', 'ok')
     .orderBy('o.category').orderBy('o.title').execute();
   const now = await pricesOn(deps, items.map((i) => i.id));
   const hist = items.length ? await deps.db.q.selectFrom('price_list')

@@ -14,7 +14,7 @@ import { navigate } from '../lib/router.tsx';
 import { cx } from './ui.tsx';
 import type { Me } from '../main.tsx';
 
-interface NewItem { key: string; label: string; text: string; icon: IconName; to: string; perm?: string; party?: boolean }
+interface NewItem { key: string; label: string; text: string; icon: IconName; to: string; perm?: string; party?: boolean; roles?: string[] }
 
 const ITEMS: NewItem[] = [
   { key: 'request', label: 'درخواست', text: 'نیاز سازنده، عرضهٔ کالا یا دارایی؛ با چند قلم', icon: 'needs', to: '/requests/new', perm: 'requests.write' },
@@ -23,11 +23,14 @@ const ITEMS: NewItem[] = [
   { key: 'offering', label: 'کالا یا خدمت', text: 'به فهرست تأمین‌کننده', icon: 'catalog', to: '/catalog?new=1', perm: 'catalog.write' },
   { key: 'dispute', label: 'اختلاف', text: 'ثبت دستی از تماس، بازدید یا نامه', icon: 'disputes', to: '/disputes?new=1', perm: 'disputes.write' },
   { key: 'myRequest', label: 'درخواست تازه', text: 'آنچه لازم دارید یا عرضه می‌کنید', icon: 'needs', to: '/requests/new', party: true },
+  { key: 'myProject', label: 'پروژه', text: 'ساختمانی که می‌سازید، با واحدها', icon: 'projects', to: '/project-wizard', party: true, roles: ['builder'] },
+  { key: 'myAsset', label: 'دارایی', text: 'ملک، خودرو، سکه یا هر دارایی دیگر', icon: 'assetOffer', to: '/portal/own?new=asset', party: true, roles: ['builder', 'landowner', 'investor', 'buyer'] },
+  { key: 'myOffering', label: 'کالا یا خدمت', text: 'به فهرست کالاها و خدمات شما', icon: 'catalog', to: '/portal/own?new=offering', party: true, roles: ['supplier', 'service_provider'] },
 ];
 
 /** The cards this person may start. */
 export function newItemsFor(me: Me): NewItem[] {
-  return ITEMS.filter((i) => (me.kind === 'party' ? i.party : !i.party && (!i.perm || me.permissions.includes(i.perm))));
+  return ITEMS.filter((i) => (me.kind === 'party' ? i.party && (!i.roles || i.roles.some((r) => (me.partyRoles ?? []).includes(r))) : !i.party && (!i.perm || me.permissions.includes(i.perm))));
 }
 
 export function NewMenu(props: { me: Me; variant: 'fab' | 'side' }) {

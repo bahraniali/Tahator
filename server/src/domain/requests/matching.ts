@@ -22,7 +22,7 @@ export async function matchesFor(deps: Deps, actor: Actor, requestId: number) {
   const offerings = () => q.selectFrom('offerings as o').innerJoin('parties as p', 'p.id', 'o.supplier_party_id')
     .select([sql<null>`NULL`.as('requestId'), 'o.id as offeringId', 'p.id as partyId', 'p.name as partyName', 'o.category', 'o.category_id as categoryId', 'o.region',
       sql<number | null>`COALESCE(o.barter_price_rials, o.cash_price_rials)`.as('valueRials'), 'o.title'])
-    .where('o.active', '=', 1).where('p.id', '<>', r.party_id);
+    .where('o.active', '=', 1).where('o.review_status', '=', 'ok').where('p.id', '<>', r.party_id);
   const requests = (direction: 'offer' | 'need') => q.selectFrom('requests as x').innerJoin('parties as p', 'p.id', 'x.party_id')
     .select(['x.id as requestId', sql<null>`NULL`.as('offeringId'), 'p.id as partyId', 'p.name as partyName', 'x.category', 'x.category_id as categoryId', 'x.region', 'x.est_value_rials as valueRials', 'x.title'])
     .where('x.direction', '=', direction).where('x.status', 'in', direction === 'need' ? ['new', 'in_case'] : ['new']).where('x.party_id', '<>', r.party_id);
@@ -34,7 +34,7 @@ export async function matchesFor(deps: Deps, actor: Actor, requestId: number) {
     cands.push(...(await q.selectFrom('assets as a').innerJoin('parties as p', 'p.id', 'a.owner_party_id').leftJoin('projects as pr', 'pr.id', 'a.project_id')
       .select([sql<null>`NULL`.as('requestId'), sql<null>`NULL`.as('offeringId'), 'p.id as partyId', 'p.name as partyName', sql<string>`''`.as('category'), sql<null>`NULL`.as('categoryId'), 'pr.city as region',
         'a.base_value_rials as valueRials', sql<string>`CONCAT(a.title, ' — ', COALESCE(pr.name, 'بدون پروژه'))`.as('title')])
-      .where('a.status', 'in', ['free', 'locked']).where('p.id', '<>', r.party_id)
+      .where('a.status', 'in', ['free', 'locked']).where('a.review_status', '=', 'ok').where('p.id', '<>', r.party_id)
       .where(sql<number>`(SELECT COALESCE(SUM(s.share_bp), 0) FROM asset_shares s WHERE s.asset_id = a.id AND s.status IN ('provisional', 'final', 'blocked'))`, '<', 10000)
       .execute()));
   }
