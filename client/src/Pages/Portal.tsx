@@ -72,9 +72,9 @@ function NextStep(props: { n: Next }) {
     <section aria-label="قدم بعدی شما" id="next-step" className={cx('pop flex flex-col gap-3 rounded-card border-2 p-4 md:flex-row md:items-center', n.kind === 'evidence' && n.late ? 'border-bad bg-bad-soft' : 'border-brand bg-brand-soft')}>
       <span className="grid size-14 shrink-0 place-items-center rounded-card bg-brand text-on-brand"><Icon of={NEXT_ICON[n.kind] ?? 'done'} size="bar" /></span>
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-bold text-muted">قدم بعدی شما</p>
+        <p className="text-xs font-bold text-ink">قدم بعدی شما</p>
         <h2 className="text-lg font-black leading-7">{l.title}</h2>
-        <p className="text-sm text-muted">{detail ? <><span className="font-medium text-ink">{detail}</span> · </> : null}{l.text}</p>
+        <p className="text-sm text-ink">{detail ? <><span className="font-medium text-ink">{detail}</span> · </> : null}{l.text}</p>
       </div>
       {to.startsWith('#') ? <a href={to} className={cls}>{l.action}</a> : <Link to={to} className={cls}>{l.action}</Link>}
     </section>
