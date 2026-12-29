@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Connects a domain to this server: checks that its A record points here, gets a free Let's Encrypt certificate (webroot) and
+# serves it in place of the self-signed one; certbot's own timer renews it and reloads Nginx.
+#   tahator-domain <domain>    run by the updater when the owner taps «وصل کن» in Settings → «به‌روزرسانی» → «دامنه» (or once by hand as root)
+# Rules: the domain is checked against a strict pattern before use; www.<domain> is added only when it also points here;
+#        the self-signed files stay as server-ip.crt/.key and /etc/tahator/tls/server.crt|key become links to the certificate,
+#        so the Nginx site file (rewritten by the installer) never needs editing; every Nginx change is tested (nginx -t) and undone if it fails;
+#        the result goes to $STATUS_DIR/domain.json for the settings page; the reason of a failure is printed on stderr in Persian.
+# Never: asks for or stores an e-mail, a password or a private key outside /etc/letsencrypt; leaves Nginx with a config that fails nginx -t.
+set -euo pipefail
+umask 022
+STATUS_DIR="${STATUS_DIR:-${UPDATE_DIR:-/var/lib/tahator/updates}}"
+TLS_DIR="${TLS_DIR:-/etc/tahator/tls}"
+NGINX_SITE="${NGINX_SITE:-/etc/nginx/sites-available/tahator}"
+ACME_ROOT="${ACME_ROOT:-/var/lib/tahator-acme}"
+LE_LIVE="${LE_LIVE:-/etc/letsencrypt/live}"
+NOTIFY="${NOTIFY:-/opt/tahator/bin/tahator-notify}"
+CERT_NAME=tahator
+
+domain="$(printf '%s' "${1:-}" | tr 'A-Z' 'a-z')"
+domain="${domain#https://}"; domain="${domain#http://}"; domain="${domain%/}"
+ip="${SERVER_IP:-}"
+[ -n "$ip" ] || ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+
+status() { # ok detail [expires]
+  mkdir -p "$STATUS_DIR"
+  node -e 'const [f, ok, domain, ip, detail, expires] = process.argv.slice(1);
+    require("fs").writeFileSync(f + ".tmp", JSON.stringify({ ok: ok === "1", at: new Date().toISOString(), domain, ip, detail, ...(expires ? { expires } : {}) }) + "\n", { mode: 0o644 });
+    require("fs").renameSync(f + ".tmp", f);' "$STATUS_DIR/domain.json" "$1" "$domain" "$ip" "$2" "${3:-}"
+}
+fail() {
+  status 0 "$1"
+  [ -x "$NOTIFY" ] && "$NOTIFY" "وصل کردن دامنهٔ $domain انجام نشد: $1" || true
+  echo "$1" >&2
+  exit 1
+}
+
+[[ "$domain" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$ ]] && [ "${#domain}" -le 200 ] || fail "نام دامنه درست نیست (مثل example.ir)"
+
+points_here() { getent ahostsv4 "$1" 2>/dev/null | awk '{print $1}' | sort -u | grep -qxF "$ip"; }
+if ! points_here "$domain"; then
+  now="$(getent ahostsv4 "$domain" 2>/dev/null | awk '{print $1}' | sort -u | tr '\n' ' ' | sed 's/ $//' || true)"
+  fail "رکورد A دامنه هنوز به این سرور ($ip) اشاره نمی‌کند${now:+؛ الان به $now}. اگر تازه ساخته‌اید، تا چند ساعت صبر کنید و دوباره بزنید"
+fi
+names=(-d "$domain")
+points_here "www.$domain" && names+=(-d "www.$domain")
+
+# The ACME challenge on port 80: new installs have it in the site file; an older site file gets it once.
+mkdir -p "$ACME_ROOT/.well-known/acme-challenge"
+if ! grep -q 'acme-challenge' "$NGINX_SITE"; then
+  cp "$NGINX_SITE" "$NGINX_SITE.before-domain"
+  awk 'done != 1 && /server_name _;/ { print; print "    location ^~ /.well-known/acme-challenge/ { root '"$ACME_ROOT"'; default_type text/plain; }"; done = 1; next } { print }' \
+    "$NGINX_SITE.before-domain" > "$NGINX_SITE"
+  if ! nginx -t -q 2>/dev/null; then cp "$NGINX_SITE.before-domain" "$NGINX_SITE"; fail "تنظیم Nginx برای گرفتن گواهی پذیرفته نشد"; fi
+  systemctl reload nginx
+fi
+
+if ! command -v certbot >/dev/null 2>&1; then
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -q certbot >/dev/null 2>&1 \
+    || { DEBIAN_FRONTEND=noninteractive apt-get update -q >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -q certbot >/dev/null 2>&1; } \
+    || fail "برنامهٔ certbot نصب نشد (اینترنت سرور را بررسی کنید)"
+fi
+
+if ! out="$(certbot certonly --webroot -w "$ACME_ROOT" "${names[@]}" --cert-name "$CERT_NAME" --non-interactive --agree-tos \
+      --register-unsafely-without-email --keep-until-expiring --expand --deploy-hook 'systemctl reload nginx' 2>&1)"; then
+  why="$(printf '%s\n' "$out" | grep -iE 'detail|error|problem' | tail -n 2 | tr '\n' ' ' | cut -c1-240)"
+  fail "Let's Encrypt گواهی نداد${why:+: $why}"
+fi
+[ -f "$LE_LIVE/$CERT_NAME/fullchain.pem" ] && [ -f "$LE_LIVE/$CERT_NAME/privkey.pem" ] || fail "فایل گواهی پیدا نشد"
+
+# Serve it: keep the self-signed pair once, then point server.crt/key at the certificate (certbot renews behind the links).
+[ -f "$TLS_DIR/server-ip.crt" ] || { [ -f "$TLS_DIR/server.crt" ] && [ ! -L "$TLS_DIR/server.crt" ] && cp -p "$TLS_DIR/server.crt" "$TLS_DIR/server-ip.crt" && cp -p "$TLS_DIR/server.key" "$TLS_DIR/server-ip.key"; } || true
+ln -sfn "$LE_LIVE/$CERT_NAME/fullchain.pem" "$TLS_DIR/server.crt.new" && mv -Tf "$TLS_DIR/server.crt.new" "$TLS_DIR/server.crt"
+ln -sfn "$LE_LIVE/$CERT_NAME/privkey.pem" "$TLS_DIR/server.key.new" && mv -Tf "$TLS_DIR/server.key.new" "$TLS_DIR/server.key"
+if ! nginx -t -q 2>/dev/null; then
+  if [ -f "$TLS_DIR/server-ip.crt" ]; then
+    cp -p "$TLS_DIR/server-ip.crt" "$TLS_DIR/server.crt.new" && mv -Tf "$TLS_DIR/server.crt.new" "$TLS_DIR/server.crt"
+    cp -p "$TLS_DIR/server-ip.key" "$TLS_DIR/server.key.new" && mv -Tf "$TLS_DIR/server.key.new" "$TLS_DIR/server.key"
+  fi
+  fail "Nginx گواهی تازه را نپذیرفت؛ گواهی قبلی برگشت"
+fi
+systemctl reload nginx
+
+expires="$(openssl x509 -enddate -noout -in "$LE_LIVE/$CERT_NAME/fullchain.pem" 2>/dev/null | sed 's/^notAfter=//' || true)"
+expires_iso="$(date -u -d "$expires" +%FT%TZ 2>/dev/null || true)"
+shown="$domain"; [ "${#names[@]}" -gt 2 ] && shown="$domain و www.$domain"
+status 1 "گواهی برای $shown گرفته شد و خودکار تمدید می‌شود" "$expires_iso"
+[ -x "$NOTIFY" ] && "$NOTIFY" "دامنه وصل شد: https://$domain" || true
+echo "https://$domain"

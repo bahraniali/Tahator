@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { caught, world } from './helpers.ts';
 import { serve, usernameOf } from './http-helpers.ts';
-import { cancelRequest, requestInstall, requestRollback, updatesOverview } from '../src/domain/system/updates.ts';
+import { cancelRequest, requestDomain, requestInstall, requestRollback, updatesOverview } from '../src/domain/system/updates.ts';
 import { emptyState } from '../../deploy/updater/updater-core.mjs';
 
 function withState(dir: string, patch: object) {
@@ -87,4 +87,29 @@ test('the page shows the backup, restore drill and heartbeat reports, and a brok
   assert.equal(c.backup?.kb, 2048);
   assert.equal(c.heartbeat?.ok, false);
   assert.equal(c.drill, null);
+});
+
+test('domain: admin only, a clean name is queued for the updater and audited; what tahator-domain reported is shown', async () => {
+  const w = await world();
+  const dir = mkdtempSync(join(tmpdir(), 'upd-dom-'));
+  w.deps.updateDir = dir;
+  const broker = await w.staff(['broker']);
+  assert.equal((await caught(() => requestDomain(w.deps, broker, 'pollll.ir')))?.name, 'Forbidden');
+  assert.match((await caught(() => requestDomain(w.deps, w.admin, 'pollll.ir')))!.message, /راه نیفتاده/);
+  withState(dir, { running: { version: '1.0.0', slot: 'blue', since: 'x' } });
+  for (const bad of ['', 'pollll', 'a b.ir', 'pollll.ir;reboot', '-x.ir', 'x..ir', '$(id).ir']) {
+    assert.match((await caught(() => requestDomain(w.deps, w.admin, bad)))!.message, /مثل example\.ir/, bad);
+  }
+  const r = await requestDomain(w.deps, w.admin, ' https://PoLLLL.ir/ ');
+  assert.equal(r.domain, 'pollll.ir');
+  const files = readdirSync(join(dir, 'requests'));
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'requests', files[0]!), 'utf8')), { ...r });
+  assert.equal(updatesOverview(w.deps, w.admin).pending[0]?.action, 'domain');
+  assert.match((await caught(() => requestDomain(w.deps, w.admin, 'pollll.ir')))!.message, /در صف/);
+  assert.equal(updatesOverview(w.deps, w.admin).domain, null);
+  writeFileSync(join(dir, 'domain.json'), JSON.stringify({ ok: true, at: '2026-12-29T22:00:00Z', domain: 'pollll.ir', ip: '62.3.41.30', detail: 'گواهی گرفته شد', expires: '2027-03-29T22:00:00Z' }));
+  assert.equal(updatesOverview(w.deps, w.admin).domain?.ok, true);
+  const audits = await w.deps.db.q.selectFrom('audit_log').select(['action', 'meta']).where('action', '=', 'update.request').execute();
+  assert.equal(audits.length, 1);
+  assert.match(String(audits[0]!.meta), /pollll\.ir/);
 });

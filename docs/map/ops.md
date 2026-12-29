@@ -100,3 +100,4 @@
 - `docs/decisions/0046-supplier-catalog-named-from-categories.md` — 0046 «کاتالوگ تأمین‌کنندگان»: items named from the category table, kept on the supplier's page
 - `docs/decisions/0047-attachments-and-quantity-shares.md` — 0047 Attachments where a price comes from; coin, gold and currency shares by quantity at the price of the day
 - `docs/decisions/0048-party-dashboard-self-service.md` — 0048 The party dashboard: cards with one next step, own requests and files, own projects and catalog with review, places and Neshan
+- `docs/decisions/0049-domain-and-certificate.md` — 0049 A domain and its certificate from the settings page

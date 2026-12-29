@@ -7,7 +7,8 @@
  * installing it; the old slot keeps serving until the new one has answered /up three times in a row with the new version;
  * the old slot's files stay for one-tap rollback; every result goes to state.json (the settings page) and to Bale;
  * after a healthy switch the root tools (this updater, the bin scripts) and the trusted keys follow the release just installed
- * (it was verified with a key trusted before; the slot is root-owned, so the web app cannot change what is copied) — decision 0022.
+ * (it was verified with a key trusted before; the slot is root-owned, so the web app cannot change what is copied) — decision 0022;
+ * a «domain» request runs the root script tahator-domain with a name that matches DOMAIN_RE, as an argument, never through a shell (decision 0049).
  * Never: installs anything whose signature or hashes do not check out; deletes a backup; runs code from an uploaded file before verifying it.
  */
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -123,7 +124,7 @@ export function nextRequest(cfg) {
     let req = null;
     try { req = JSON.parse(readFileSync(file, 'utf8')); } catch { /* broken request: dropped below */ }
     rmSync(file, { force: true });
-    if (req && (req.action === 'install' || req.action === 'rollback')) return req;
+    if (req && (req.action === 'install' || req.action === 'rollback' || req.action === 'domain')) return req;
   }
   return null;
 }
@@ -248,6 +249,19 @@ async function rollback(sys, cfg, state) {
   return { result: 'rolled_back', message: `به نسخهٔ ${prev.version} برگشت.` };
 }
 
+export const DOMAIN_RE = /^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
+
+/** Runs tahator-domain (root script in binDir) for a «وصل کن» request; the script checks DNS, gets the certificate and reports domain.json. */
+async function connectDomain(sys, cfg, req) {
+  const d = String(req.domain ?? '').toLowerCase();
+  if (!DOMAIN_RE.test(d)) return { result: 'failed', message: 'نام دامنه درست نیست' };
+  if (!cfg.binDir) return { result: 'failed', message: 'ابزار دامنه روی این سرور نیست' };
+  const script = join(cfg.binDir, 'tahator-domain');
+  if (!existsSync(script)) return { result: 'failed', message: 'ابزار دامنه روی این سرور نیست؛ اول نسخهٔ تازه را نصب کنید' };
+  await sys.run(script, [d]);
+  return { result: 'done', message: `دامنهٔ ${d} وصل شد: https://${d}` };
+}
+
 /** One run of the timer: fetch, take uploads, carry out at most one request, report. */
 export async function runOnce(sys, cfg) {
   mkdirSync(cfg.storeDir, { recursive: true });
@@ -261,14 +275,16 @@ export async function runOnce(sys, cfg) {
     saveState(cfg, state);
     let outcome;
     try {
-      outcome = req.action === 'install' ? await install(sys, cfg, state, req) : await rollback(sys, cfg, state);
+      outcome = req.action === 'install' ? await install(sys, cfg, state, req)
+        : req.action === 'domain' ? await connectDomain(sys, cfg, req)
+        : await rollback(sys, cfg, state);
     } catch (e) {
       outcome = { result: 'failed', message: String(e.message ?? e).slice(0, 300) };
     }
-    addHistory(state, { id: req.id, action: req.action, version: req.version ?? state.running?.version ?? null, by: req.by ?? null, result: outcome.result, message: outcome.message, at: sys.now() });
+    addHistory(state, { id: req.id, action: req.action, version: req.action === 'domain' ? null : req.version ?? state.running?.version ?? null, ...(req.action === 'domain' ? { domain: String(req.domain ?? '') } : {}), by: req.by ?? null, result: outcome.result, message: outcome.message, at: sys.now() });
     state.current = null;
     saveState(cfg, state);
-    await sys.notify(`به‌روزرسانی تهاتر: ${outcome.message}`);
+    if (req.action !== 'domain') await sys.notify(`به‌روزرسانی تهاتر: ${outcome.message}`); // tahator-domain sends its own message
     return state;
   }
   saveState(cfg, state);

@@ -192,7 +192,7 @@ set -a; . "$ETC/updater.env"; set +a
 git ls-remote --exit-code "$RELEASES_GIT_URL" refs/heads/releases >/dev/null 2>&1 && reach=1
 
 say "result"
-echo "address: https://$ip  (self-signed certificate until there is a domain)"
+echo "address: https://$ip  (self-signed certificate until a domain is connected in Settings > Updates > Domain)"
 [ "$has_key" = 1 ] || echo "NOT READY: deploy/release-keys.pem has no public signing key yet; no release can be verified."
 if [ "$reach" = 0 ] && [ -z "$RELEASE_FILE" ]; then
   echo "Add this line on GitHub as a read-only deploy key of $REPO (Settings > Deploy keys), then run this script again:"

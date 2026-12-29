@@ -13,10 +13,11 @@ export interface UpdaterState {
   available: { version: string; notes: string; source: 'github' | 'upload'; verifiedAt: string; migrations: string[] }[];
   rejected: { name: string; reason: string; at: string; keys?: string }[];
   current: { id: string; action: string; version: string | null; by: string | null; step: string; startedAt: string } | null;
-  history: { id: string; action: string; version: string | null; by: string | null; result: 'installed' | 'rolled_back' | 'failed'; message: string; at: string }[];
+  history: { id: string; action: string; version: string | null; domain?: string; by: string | null; result: 'installed' | 'rolled_back' | 'done' | 'failed'; message: string; at: string }[];
   github: { ok: boolean; at: string; error?: string } | null;
 }
 export declare const SLOTS: string[];
+export declare const DOMAIN_RE: RegExp;
 export declare function emptyState(): UpdaterState;
 export declare function loadState(cfg: Cfg): UpdaterState;
 export declare function saveState(cfg: Cfg, state: UpdaterState): void;

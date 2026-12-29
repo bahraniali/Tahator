@@ -13,13 +13,14 @@ import { sessionCookie } from './core.ts';
 import { appearance, setBrand } from '../../domain/system/appearance.ts';
 import { fontFile, logoFile, MAX_FONT_BYTES, MAX_LOGO_BYTES, removeCustomFont, removeLogo, setCompanyName, setFont, setFontFile, setLogo } from '../../domain/system/identity.ts';
 import { mapKeyStatus, mapPicture, reversePlace, searchPlaces, setMapKey } from '../../domain/system/neshan.ts';
-import { cancelRequest, MAX_RELEASE_BYTES, requestInstall, requestRollback, updatesOverview, uploadRelease } from '../../domain/system/updates.ts';
+import { cancelRequest, MAX_RELEASE_BYTES, requestDomain, requestInstall, requestRollback, updatesOverview, uploadRelease } from '../../domain/system/updates.ts';
 
 const admin = { kind: 'staff', perm: 'system.update' } as const;
 
 on('updates.show', admin, (ctx) => updatesOverview(ctx.deps, ctx.actor));
 on('updates.install', admin, async (ctx) => await requestInstall(ctx.deps, ctx.actor, b.str(ctx, 'version')));
 on('updates.rollback', admin, async (ctx) => await requestRollback(ctx.deps, ctx.actor));
+on('updates.domain', admin, async (ctx) => await requestDomain(ctx.deps, ctx.actor, b.str(ctx, 'domain')));
 on('updates.cancel', admin, async (ctx) => { await cancelRequest(ctx.deps, ctx.actor, ctx.params.id ?? ''); return { ok: true }; });
 on('updates.upload', admin, async (ctx) => {
   await uploadRelease(ctx.deps, ctx.actor, decodeURIComponent(String(ctx.req.headers['x-file-name'] ?? '')), ctx.raw ?? Buffer.alloc(0));

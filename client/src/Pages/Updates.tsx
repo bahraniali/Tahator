@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { post, postFile } from '../lib/api.ts';
 import { usePageData } from '../lib/page.ts';
-import { Badge, Button, Card, Empty, ErrorBox, FormError, PageHeader, useToast } from '../Components/ui.tsx';
+import { Badge, Button, Card, Empty, ErrorBox, Field, FormError, Input, PageHeader, useToast } from '../Components/ui.tsx';
 import { showInstant } from '../../../shared/time.ts';
 import { NAV_LABEL } from '../../../shared/glossary.ts';
 
@@ -23,19 +23,21 @@ interface Overview {
   available: { version: string; notes: string; source: 'github' | 'upload'; verifiedAt: string; migrations: number }[];
   rejected: { name: string; reason: string; at: string }[];
   current: { action: string; version: string | null; step: string; startedAt: string } | null;
-  pending: { id: string; action: 'install' | 'rollback'; version: string | null; by: string; at: string }[];
+  pending: { id: string; action: 'install' | 'rollback' | 'domain'; version: string | null; domain?: string; by: string; at: string }[];
+  domain: { ok: boolean; at: string; domain: string; ip?: string; detail?: string; expires?: string } | null;
   checks: {
     backup: { ok: boolean; at: string; reason?: string; kb?: number; error?: string } | null;
     drill: { ok: boolean; at: string; detail?: string } | null;
     heartbeat: { ok: boolean; at: string; freePct?: number; problems?: string } | null;
   };
-  history: { id: string; action: string; version: string | null; by: string | null; result: 'installed' | 'rolled_back' | 'failed'; message: string; at: string }[];
+  history: { id: string; action: string; version: string | null; by: string | null; result: 'installed' | 'rolled_back' | 'done' | 'failed'; message: string; at: string }[];
 }
 
 const STEP: Record<string, string> = { start: 'شروع', backup: 'پشتیبان‌گیری', unpack: 'باز کردن نسخه', switch: 'جابه‌جایی' };
 const RESULT: Record<string, { text: string; tone: 'ok' | 'warn' | 'bad' }> = {
   installed: { text: 'نصب شد', tone: 'ok' },
   rolled_back: { text: 'برگشت خورد', tone: 'warn' },
+  done: { text: 'انجام شد', tone: 'ok' },
   failed: { text: 'انجام نشد', tone: 'bad' },
 };
 
@@ -87,13 +89,13 @@ export function Updates() {
         <Card title="در جریان">
           {d.current && (
             <p className="text-sm">
-              {d.current.action === 'install' ? `نصب نسخهٔ ${d.current.version}` : 'برگشت به نسخهٔ قبل'} — مرحلهٔ {STEP[d.current.step] ?? d.current.step}
+              {d.current.action === 'install' ? `نصب نسخهٔ ${d.current.version}` : d.current.action === 'domain' ? 'وصل کردن دامنه (تا چند دقیقه)' : 'برگشت به نسخهٔ قبل'} — مرحلهٔ {STEP[d.current.step] ?? d.current.step}
             </p>
           )}
           {d.pending.map((p) => (
             <div key={p.id} className="flex items-center justify-between gap-2 py-2">
               <p className="text-sm">
-                {p.action === 'install' ? `نصب ${p.version}` : `برگشت به ${p.version}`} · در صف (تا یک دقیقه)
+                {p.action === 'install' ? `نصب ${p.version}` : p.action === 'domain' ? <>وصل کردن <bdi dir="ltr">{p.domain}</bdi></> : `برگشت به ${p.version}`} · در صف (تا یک دقیقه)
               </p>
               <Button variant="secondary" busy={busy === p.id} onClick={() => act(p.id, () => post('updates.cancel', { id: p.id }, {}), 'درخواست لغو شد.')}>لغو</Button>
             </div>
@@ -141,6 +143,9 @@ export function Updates() {
           </div>
         </Card>
       )}
+
+      {d.configured && <DomainCard status={d.domain} waiting={waiting} busy={busy === 'domain'}
+        onConnect={(domain) => act('domain', () => post('updates.domain', {}, { domain }), 'درخواست وصل کردن دامنه در صف رفت.')} />}
 
       <Card title="فایل نسخه">
         <p className="mb-3 text-sm text-muted">فایل .release، وقتی گیت‌هاب در دسترس نیست</p>
@@ -201,6 +206,37 @@ function ServerChecks({ checks }: { checks: Overview['checks'] }) {
           </li>
         ))}
       </ul>
+    </Card>
+  );
+}
+
+/** The server's domain: what tahator-domain last reported, the A record to set, and one tap to get the certificate. */
+function DomainCard(props: { status: Overview['domain']; waiting: boolean; busy: boolean; onConnect: (domain: string) => void }) {
+  const s = props.status;
+  const [domain, setDomain] = useState(s?.domain ?? '');
+  const ip = s?.ip ?? (typeof window !== 'undefined' && /^\d+\.\d+\.\d+\.\d+$/.test(window.location.hostname) ? window.location.hostname : '');
+  return (
+    <Card title="دامنه">
+      {s && (
+        <div className="mb-3 text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={s.ok ? 'ok' : 'bad'}>{s.ok ? 'وصل است' : 'وصل نشد'}</Badge>
+            {s.ok ? <a className="font-medium underline" dir="ltr" href={`https://${s.domain}`}>{s.domain}</a> : <bdi dir="ltr">{s.domain}</bdi>}
+            <span className="text-muted">{showInstant(s.at)}</span>
+          </div>
+          {s.detail && <p className={`mt-1 ${s.ok ? 'text-muted' : 'text-bad'}`}>{s.detail}</p>}
+          {s.ok && s.expires && <p className="mt-1 text-muted">اعتبار گواهی تا {showInstant(s.expires)}؛ خودکار تمدید می‌شود</p>}
+        </div>
+      )}
+      <p className="mb-3 text-sm text-muted">
+        اول در پنل DNS دامنه یک رکورد A با نام @ {ip ? <>و مقدار <bdi dir="ltr" className="num">{ip}</bdi> </> : 'و مقدار IP همین سرور '}بسازید (برای www هم همین)، بعد این‌جا بزنید.
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Field label="دامنه" id="domain"><Input id="domain" value={domain} onChange={setDomain} dir="ltr" placeholder="example.ir" inputMode="url" autoComplete="off" /></Field>
+        </div>
+        <Button busy={props.busy} disabled={props.waiting || !domain.trim()} onClick={() => props.onConnect(domain)}>{s?.ok ? 'گواهی دوباره' : 'وصل کن'}</Button>
+      </div>
     </Card>
   );
 }

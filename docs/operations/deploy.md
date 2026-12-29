@@ -27,6 +27,9 @@ Needs a published release first («نسخه بساز»). Tested with bash under 
 ## First server by hand (Ubuntu 22.04/24.04)
 `sudo bash deploy/install.sh` from a copy of the repository or of a release (`--release <file>` to install from an uploaded file). It installs packages and Node 22 (NodeSource, else `NODE_MIRROR`), creates the tahator user, the database with a generated password, a self-signed certificate for the IP, Nginx, the systemd units and timers, the firewall (ssh, 80, 443), and a GitHub deploy key whose public line it prints; add that line as a read-only deploy key and run it again. It then installs the newest signed release. The admin account is made on the setup page (step ج).
 
+## Domain (decision 0049)
+Set the A records @ and www to the server's IP at the DNS provider, then type the domain in Settings → «به‌روزرسانی» → «دامنه» and tap «وصل کن». The updater runs `tahator-domain <domain>`: DNS check, Let's Encrypt certificate (webroot), /etc/tahator/tls/server.crt|key become links to it (the self-signed pair stays as server-ip.crt|key), `nginx -t` before every reload, result in domain.json and Bale. certbot.timer renews it. By hand as root: `sudo /opt/tahator/bin/tahator-domain example.ir`. Tested with stub commands only; real certbot, Let's Encrypt and Nginx have not run.
+
 ## On the server
 | what | where |
 |---|---|

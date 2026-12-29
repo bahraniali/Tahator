@@ -1,6 +1,6 @@
 /**
- * Settings → «به‌روزرسانی»: shows what the server's updater reports (running version, verified versions with their notes, results),
- * records an install or rollback request, cancels a request that has not started, and stores an uploaded release bundle for the updater.
+ * Settings → «به‌روزرسانی»: shows what the server's updater reports (running version, verified versions with their notes, results,
+ * the connected domain), records an install, rollback or «connect this domain» request, cancels a request that has not started, and stores an uploaded release bundle for the updater.
  *
  * Rules: admin only (system.update); the web app only writes request files and the uploaded bundle into UPDATE_DIR, and only reads
  * state.json; a request names a version the updater has already verified; one request at a time; every request is audited.
@@ -12,12 +12,15 @@ import { join } from 'node:path';
 import { audit, nowIso, requirePerm, type Actor, type Deps } from '../context.ts';
 import { DomainError, ensure, NotFound } from '../../lib/errors.ts';
 import { APP_VERSION } from '../../version.ts';
-import type { UpdaterState } from '../../../../deploy/updater/updater-core.mjs';
+import { DOMAIN_RE, type UpdaterState } from '../../../../deploy/updater/updater-core.mjs';
 
 export const MAX_RELEASE_BYTES = 80 * 1024 * 1024;
 const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 
-export interface UpdateRequest { id: string; action: 'install' | 'rollback'; version: string | null; by: string; at: string }
+export interface UpdateRequest { id: string; action: 'install' | 'rollback' | 'domain'; version: string | null; domain?: string; by: string; at: string }
+
+/** What tahator-domain last reported (domain.json next to state.json). */
+export interface DomainStatus { ok: boolean; at: string; domain: string; ip?: string; detail?: string; expires?: string }
 
 function dir(deps: Deps): string {
   return deps.updateDir ?? process.env.UPDATE_DIR ?? join(deps.dataDir, 'updates');
@@ -46,6 +49,15 @@ function serverChecks(deps: Deps): ServerChecks {
     } catch { return null; }
   };
   return { backup: read('backup.json'), drill: read('restore-drill.json'), heartbeat: read('heartbeat.json') } as ServerChecks;
+}
+
+function domainStatus(deps: Deps): DomainStatus | null {
+  const f = join(dir(deps), 'domain.json');
+  if (!existsSync(f)) return null;
+  try {
+    const v = JSON.parse(readFileSync(f, 'utf8')) as DomainStatus;
+    return typeof v.ok === 'boolean' && typeof v.at === 'string' && typeof v.domain === 'string' ? v : null;
+  } catch { return null; }
 }
 
 function pending(deps: Deps): (UpdateRequest & { file: string })[] {
@@ -82,6 +94,7 @@ export function updatesOverview(deps: Deps, actor: Actor) {
     pending: reqs,
     history: (s?.history ?? []).slice(0, 10),
     checks: serverChecks(deps),
+    domain: domainStatus(deps),
   };
 }
 
@@ -115,6 +128,19 @@ export async function requestRollback(deps: Deps, actor: Actor): Promise<UpdateR
   const r: UpdateRequest = { id: randomUUID(), action: 'rollback', version: s.previous.version, by: actor.name, at: nowIso(deps) };
   dropFile(join(dir(deps), 'requests'), `${Date.now()}-${r.id}.json`, JSON.stringify(r));
   await audit(deps, actor, 'update.request', 'update', null, { action: 'rollback', version: r.version });
+  return r;
+}
+
+/** Records «connect this domain»: the updater runs tahator-domain (DNS check, Let's Encrypt certificate, Nginx) within a minute. */
+export async function requestDomain(deps: Deps, actor: Actor, raw: string): Promise<UpdateRequest> {
+  requirePerm(actor, 'system.update');
+  const domain = String(raw ?? '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  ensure(DOMAIN_RE.test(domain), 'نام دامنه را بدون http و بدون www بنویسید، مثل example.ir', 'domain');
+  ensure(readState(deps), 'به‌روزرسان روی این سرور هنوز راه نیفتاده است.', 'form');
+  assertIdle(deps);
+  const r: UpdateRequest = { id: randomUUID(), action: 'domain', version: null, domain, by: actor.name, at: nowIso(deps) };
+  dropFile(join(dir(deps), 'requests'), `${Date.now()}-${r.id}.json`, JSON.stringify(r));
+  await audit(deps, actor, 'update.request', 'update', null, { action: 'domain', domain });
   return r;
 }
 
