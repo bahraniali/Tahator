@@ -102,7 +102,7 @@
   - calls: setup.complete
 - `client/src/Pages/Today.tsx` — «کارهای من» — exports: Today
 - `client/src/Pages/Updates.tsx` — Settings → «به‌روزرسانی» — exports: Updates
-  - calls: updates.cancel, updates.install, updates.rollback
+  - calls: updates.cancel, updates.domain, updates.install, updates.rollback
 - `client/src/Pages/Users.tsx` — Staff and portal users — exports: Users
   - calls: roles.show, users.active, users.create, users.password, users.roles
 - `client/src/Pages/Verify.tsx` — «استعلام قرارداد» (/verify/:code) — exports: Verify

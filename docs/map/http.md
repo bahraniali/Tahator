@@ -220,6 +220,7 @@
 - setup.complete ← Pages/Setup.tsx
 - setup.status
 - updates.cancel ← Pages/Updates.tsx
+- updates.domain ← Pages/Updates.tsx
 - updates.install ← Pages/Updates.tsx
 - updates.rollback ← Pages/Updates.tsx
 - updates.show

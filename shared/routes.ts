@@ -251,6 +251,7 @@ export const API = {
   'updates.rollback': ['POST', '/api/settings/updates/rollback'],
   'updates.cancel': ['POST', '/api/settings/updates/requests/:id/cancel'],
   'updates.upload': ['POST', '/api/settings/updates/upload'],
+  'updates.domain': ['POST', '/api/settings/updates/domain'],
   'appearance.show': ['GET', '/api/settings/appearance'],
   'appearance.brand': ['POST', '/api/settings/appearance/brand'],
   'identity.name': ['POST', '/api/settings/appearance/name'],

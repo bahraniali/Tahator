@@ -210,3 +210,32 @@ test('after a healthy install the trusted keys and the root tools follow the rel
   assert.equal(s.history[0]!.result, 'installed');
   assert.match(readFileSync(m.cfg.keysFile, 'utf8'), /BEGIN PUBLIC KEY/, 'a release without keys never empties the trusted keys');
 });
+
+test('a domain request runs tahator-domain with the checked name only; a bad name or a missing script fails without running anything', async () => {
+  const m = machine();
+  const bin = join(m.base, 'bin');
+  const cfg = { ...m.cfg, binDir: bin };
+  const ask = (domain: string) => writeFileSync(join(cfg.updateDir, 'requests', `${Date.now()}-${Math.random().toString(36).slice(2)}.json`), JSON.stringify({ id: 'd' + Math.random(), action: 'domain', domain, version: null, by: 'مدیر' }));
+  ask('pollll.ir');
+  let s = await runOnce(m.sys, cfg);
+  assert.equal(s.history[0]?.result, 'failed');
+  assert.match(s.history[0]!.message, /نسخهٔ تازه/);
+  mkdirSync(bin, { recursive: true });
+  const args = join(m.base, 'args.txt');
+  writeFileSync(join(bin, 'tahator-domain'), `#!/bin/sh\nprintf '%s\\n' "$@" > "${args}"\n`, { mode: 0o755 });
+  ask('pollll.ir;reboot');
+  s = await runOnce(m.sys, cfg);
+  assert.equal(s.history[0]?.result, 'failed');
+  assert.equal(existsSync(args), false, 'the script never saw the bad name');
+  ask('pollll.ir');
+  s = await runOnce(m.sys, cfg);
+  assert.equal(s.history[0]?.result, 'done');
+  assert.equal(s.history[0]?.domain, 'pollll.ir');
+  assert.equal(readFileSync(args, 'utf8'), 'pollll.ir\n');
+  writeFileSync(join(bin, 'tahator-domain'), '#!/bin/sh\necho "رکورد A هنوز به این سرور اشاره نمی‌کند" >&2\nexit 1\n', { mode: 0o755 });
+  ask('pollll.ir');
+  s = await runOnce(m.sys, cfg);
+  assert.equal(s.history[0]?.result, 'failed');
+  assert.match(s.history[0]!.message, /رکورد A/);
+  assert.equal(s.current, null);
+});
