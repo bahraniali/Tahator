@@ -134,7 +134,7 @@ function AddLink(props: { onClick: () => void; children: string }) {
 
 const LEG_ICON: Record<string, IconName> = { goods: 'kindGoods', service: 'kindService', cash: 'payCash', asset_share: 'builder', credit: 'otherItem' };
 
-/** One leg in one row: what, a short line under it, the amount; the row opens its sheet. */
+/** One leg in one row: what (up to two lines), a short line under it, the amount (under the name on a very small phone); the row opens its sheet. */
 function LegRow(props: { l: Leg; back?: boolean; onOpen: () => void }) {
   const { l } = props;
   const sub = [
@@ -145,13 +145,13 @@ function LegRow(props: { l: Leg; back?: boolean; onOpen: () => void }) {
   ].filter(Boolean).join(' · ');
   return (
     <li>
-      <button type="button" data-leg={l.kind} onClick={props.onOpen} className="press flex min-h-14 w-full items-center gap-3 py-2 text-start">
+      <button type="button" data-leg={l.kind} onClick={props.onOpen} className="press flex min-h-14 w-full items-center gap-x-3 gap-y-1 py-2 text-start max-[379px]:flex-wrap">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-ctl bg-sunken text-muted"><Icon of={LEG_ICON[l.kind] ?? 'otherItem'} /></span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">{l.title}</span>
-          <span className="block truncate text-xs text-muted">{sub}</span>
+          <span className="line-clamp-2 text-sm font-semibold">{l.title}</span>
+          <span className="line-clamp-2 text-xs text-muted">{sub}</span>
         </span>
-        <span className={`text-sm font-bold ${props.back ? 'text-warn' : ''}`}>{props.back ? '−' : ''}<Money rials={l.valueRials} /></span>
+        <span className={`text-sm font-bold max-[379px]:order-last max-[379px]:w-full max-[379px]:ps-12 ${props.back ? 'text-warn' : ''}`}>{props.back ? '−' : ''}<Money rials={l.valueRials} /></span>
         <Icon of="openDetail" className="text-muted" />
       </button>
     </li>
