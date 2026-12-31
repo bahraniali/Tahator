@@ -81,7 +81,7 @@ function ProgressCell(props: { p: Project; onDone: () => void }) {
   if (!edit) return <span>{props.p.progressPct.toLocaleString('fa-IR')}٪ {can(me, 'projects.write') && <button className="ms-1 min-h-11 px-1 text-xs text-brand underline" onClick={(e: { stopPropagation(): void }) => { e.stopPropagation(); setEdit(true); }}>تغییر</button>}</span>;
   return (
     <span className="inline-flex items-center gap-1" onClick={(e: { stopPropagation(): void }) => e.stopPropagation()}>
-      <input className="w-16 rounded border border-line bg-surface px-1" value={v} onChange={(e: { target: HTMLInputElement }) => setV(e.target.value)} inputMode="numeric" dir="ltr" />
+      <input className="w-16 rounded border border-field bg-surface px-1" value={v} onChange={(e: { target: HTMLInputElement }) => setV(e.target.value)} inputMode="numeric" dir="ltr" />
       <button className="text-xs text-brand" onClick={async () => { try { await post('projects.progress', { id: props.p.id }, { progressPct: Number(v) }); setEdit(false); props.onDone(); } catch (e) { setErr((e as Error).message); } }}>{UI_LABEL.save}</button>
       {err && <span className="text-xs text-bad">{err}</span>}
     </span>

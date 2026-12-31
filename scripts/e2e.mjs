@@ -1,7 +1,8 @@
 /**
- * Browser test on a phone-sized screen (390×844) and a desktop: seeds a temporary installation, starts the real server,
+ * Browser test on a phone-sized screen (390×844) and a desktop, then the main pages again by day and by night at 320, 390, 768, 1366 and
+ * 1920 px (nothing may scroll sideways or stick out of the screen): seeds a temporary installation, starts the real server,
  * and walks the main jobs the way people do them, counting taps; saves a screenshot of every page; fails on a console error,
- * a sideways scroll on the phone, a banned word on screen, a serious accessibility finding (axe, WCAG 2.2 AA), or a screenshot that
+ * a sideways scroll, a banned word on screen, a serious accessibility finding (axe, WCAG 2.2 AA), or a screenshot that
  * differs from its approved copy in e2e/screens by more than 0.2 % of its pixels (E2E_UPDATE_SCREENS=1 approves the new ones; pixels
  * count only on the same browser build, system and fonts that approved them, see RENDERER.txt).
  * The server, the seed and the browser all run on one fixed day (E2E_NOW), so dates on screen do not change from run to run.
@@ -81,22 +82,45 @@ async function check(page, name) {
   await page.waitForTimeout(150);
   const text = await page.evaluate(() => document.body.innerText);
   for (const w of BANNED) if (text.includes(w)) problems.push(`${name}: banned word «${w}» on screen`);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  if (overflow > 1 && (page.viewportSize()?.width ?? 0) < 600) problems.push(`${name}: sideways scroll of ${overflow}px on the phone`);
+  await checkFit(page, name);
   // from the top, so fixed bars sit in the same place; toasts come and go with timing and are covered like other [data-volatile] values
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: join(shots, `${name}.png`), fullPage: true, animations: 'disabled', caret: 'hide', mask: [page.locator('[data-volatile]')] });
   // [data-volatile] marks values that are random by design (verify codes, hashes); they are covered so screenshots compare
   await compareShot(name);
-  // accessibility (WCAG 2.2 A and AA, as Kashi checks its components): a serious or critical finding fails the run
-  axeRunning = true;
-  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze().finally(() => { axeRunning = false; });
+  await checkAxe(page, name);
+}
+
+/** Nothing scrolls the page sideways, and no control or its text is cut by the edge of the screen or of the side menu (a sideways-scrolling row is fine). */
+async function checkFit(page, name) {
+  const r = await page.evaluate(() => {
+    const cut = [];
+    for (const el of document.querySelectorAll('button, a, input, textarea, select, h1, h2')) {
+      const b = el.getBoundingClientRect();
+      if (b.width < 2 || b.height < 2 || el.closest('.sr-only') || !el.checkVisibility()) continue;
+      let left = 0; let right = document.documentElement.clientWidth; let rolls = false;
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        if (['auto', 'scroll'].includes(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth) { rolls = true; break; }
+        if (p.tagName === 'ASIDE') { const a = p.getBoundingClientRect(); left = Math.max(left, a.left); right = Math.min(right, a.right); }
+      }
+      if (!rolls && (b.left < left - 1 || b.right > right + 1)) cut.push((el.getAttribute('aria-label') || el.textContent || el.id).trim().slice(0, 40));
+    }
+    return { overflow: document.documentElement.scrollWidth - window.innerWidth, cut };
+  });
+  if (r.overflow > 1) problems.push(`${name}: sideways scroll of ${r.overflow}px`);
+  if (r.cut.length) problems.push(`${name}: cut by the edge: ${r.cut.slice(0, 4).join(' | ')}`);
+}
+
+/** Accessibility (WCAG 2.2 A and AA, as Kashi checks its components): a serious or critical finding fails the run. */
+async function checkAxe(page, name) {
+  axeRunning++;
+  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze().finally(() => { axeRunning--; });
   for (const v of axe.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical')) {
     a11y.push(`${name}: ${v.id} (${v.impact}) × ${v.nodes.length} — ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`);
   }
 }
 const a11y = [];
-let axeRunning = false;
+let axeRunning = 0; // how many pages are being checked right now (sizes run side by side)
 
 /** Compares a screenshot with its approved copy (e2e/screens) in a blank page's canvas; more than 0.2 % changed pixels is a problem. */
 const approved = join(root, 'e2e/screens');
@@ -693,6 +717,46 @@ try {
   // 7. a portal user typing a staff address sees «not found», never staff data
   await s.page.goto(`${base}/needs`);
   await s.page.getByText('این صفحه پیدا نشد').waitFor();
+
+  step('keyboard');
+  // 8. a row of a list opens with the keyboard, not only with a tap
+  await d.page.goto(`${base}/parties`);
+  await d.page.getByRole('row').getByRole('button', { name: 'ساختمان‌سازی نارون' }).focus();
+  await d.page.keyboard.press('Enter');
+  await d.page.waitForURL(/\/parties\/\d+/);
+
+  step('sizes');
+  // 9. the main pages at every width people use, by day and by night; one session per person, the sizes side by side
+  const staffPages = [['/', 'dashboard'], ['/today', 'today'], ['/requests', 'requests'], ['/requests/new', 'request-new'], ['/agreements', 'agreements'], [`/agreements/${seed.live}?tab=deal`, 'deal'], ['/parties', 'parties'], ['/projects', 'projects'], ['/users', 'users'], ['/settings', 'settings'], ['/settings/appearance', 'appearance']];
+  const partyPages = [['/', 'portal'], ['/portal/own', 'portal-own'], ['/notifications', 'portal-notices']];
+  const states = { staff: await d.ctx.storageState(), party: await s.ctx.storageState() };
+  // [width, height, mode]: 390 and 1366 by night are the flows above; the smallest and largest are seen in both modes
+  const sizes = [[320, 640, 'dark'], [320, 640, 'light'], [390, 844, 'light'], [768, 1024, 'light'], [768, 1024, 'dark'], [1366, 900, 'light'], [1920, 1080, 'light'], [1920, 1080, 'dark']];
+  const keep = new Set(['light-390-dashboard', 'light-390-portal', 'dark-320-deal', 'light-768-deal', 'light-1366-deal', 'light-1920-dashboard']);
+  const queue = [...sizes];
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let size = queue.shift(); size; size = queue.shift()) {
+      const [width, height, mode] = size;
+      for (const [who, pages] of [['staff', staffPages], ['party', partyPages]]) {
+        const ctx = await browser.newContext({ viewport: { width, height }, locale: 'fa-IR', hasTouch: width < 1000, isMobile: width < 1000, storageState: states[who] });
+        await ctx.clock.install({ time: new Date(Date.parse(E2E_NOW) + (Date.now() - E2E_START)) });
+        await ctx.clock.resume();
+        await ctx.addCookies([{ name: 'tahator_theme', value: mode, url: base }]);
+        const page = await ctx.newPage();
+        page.on('pageerror', (e) => problems.push(`${mode} ${width}: page error ${e.message}`));
+        for (const [path, key] of pages) {
+          const name = `${mode}-${width}-${key}`;
+          await page.goto(base + path);
+          if (keep.has(name)) { await check(page, `50-${name}`); continue; }
+          await page.waitForLoadState('networkidle');
+          await page.waitForTimeout(150);
+          await checkFit(page, name);
+          await checkAxe(page, name);
+        }
+        await ctx.close();
+      }
+    }
+  }));
 } catch (e) {
   problems.push(`flow failed at «${stepName}»: ${e.message.split('\n')[0]}`); if (process.env.E2E_DEBUG) console.error(e.stack);
   if (lastPage) await lastPage.screenshot({ path: join(shots, 'failure.png'), fullPage: true }).catch(() => {});
