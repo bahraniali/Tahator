@@ -48,7 +48,7 @@ export function Users() {
       {q.error && <ErrorBox message={q.error} retry={q.reload} />}
       {!q.data && !q.error && <Skeleton />}
       {q.data && (
-        <DataList rows={q.data} rowKey={(u) => u.id} onRow={(u) => u.id !== me.userId && setEdit(u)} empty={<Empty icon="users" title="کاربری نیست" />}
+        <DataList rows={q.data} rowKey={(u) => u.id} canOpen={(u) => u.id !== me.userId} onRow={setEdit} empty={<Empty icon="users" title="کاربری نیست" />}
           columns={[
             { label: 'نام', primary: true, cell: (u) => <span className={cx(!u.active && 'text-muted line-through')}>{u.display_name}</span> },
             { label: 'نام کاربری', cell: (u) => <span className="num">{u.username}</span> },

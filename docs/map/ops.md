@@ -42,7 +42,7 @@
 - `scripts/build-setup-page.mjs` — Builds the phone server-setup page (deploy/setup/server-setup.html) from its template, the user-data maker, the first-boot script
 - `scripts/db-types.ts` — Regenerates server/src/db/schema.ts (the Kysely types) from the migrations: migrates a scratch database, runs kysely-codegen on it,
 - `scripts/e2e-seed.ts` — Seeds an end-to-end test installation (a temporary folder only): staff with each role, two builders and a supplier with portal access,
-- `scripts/e2e.mjs` — Browser test on a phone-sized screen (390×844) and a desktop: seeds a temporary installation, starts the real server,
+- `scripts/e2e.mjs` — Browser test on a phone-sized screen (390×844) and a desktop, then the main pages again by day and by night at 320, 390, 768, 1366 and
 - `scripts/gate.mjs` — The local gate: typecheck (incremental), the Kysely types against the migrations, all tests (Vitest, one MariaDB database per worker),
 - `scripts/map.mjs` — Builds the code map in docs/map.md and docs/map/*.md from the code itself (parsed with the TypeScript compiler, never run):
 - `scripts/publish-release.mjs` — Publishes a signed release: adds release-out/<version>/ as the folder <version>/ on the append-only «releases» branch, tags the
@@ -101,3 +101,4 @@
 - `docs/decisions/0047-attachments-and-quantity-shares.md` — 0047 Attachments where a price comes from; coin, gold and currency shares by quantity at the price of the day
 - `docs/decisions/0048-party-dashboard-self-service.md` — 0048 The party dashboard: cards with one next step, own requests and files, own projects and catalog with review, places and Neshan
 - `docs/decisions/0049-domain-and-certificate.md` — 0049 A domain and its certificate from the settings page
+- `docs/decisions/0050-sizes-day-mode-and-field-edges.md` — 0050 Every size, day and night in the browser test; field edges at 3:1

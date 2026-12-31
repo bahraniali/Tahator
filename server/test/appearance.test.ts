@@ -4,6 +4,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { caught, world } from './helpers.ts';
 import { serve, usernameOf } from './http-helpers.ts';
 import { appearance, setBrand, themeCss } from '../src/domain/system/appearance.ts';
@@ -24,6 +25,16 @@ test('every ready colour reads at 4.5:1 by day and by night (on the surface, on 
         assert.ok(contrast(a, b) >= 4.5, `${p.key} ${mode} ${what}: ${contrast(a, b).toFixed(2)}`);
       }
     }
+  }
+});
+
+test('the edge of a field stands out at 3:1 from every surface it sits on, by day and in both places the night is written', () => {
+  const css = readFileSync(new URL('../../client/src/app.css', import.meta.url), 'utf8');
+  const all = (name: string) => [...css.matchAll(new RegExp(`--t-${name}: (#[0-9a-f]{6});`, 'g'))].map((m) => m[1]!);
+  const field = all('field');
+  assert.equal(field.length, 3);
+  for (const on of ['surface', 'bg', 'sunken']) {
+    all(on).forEach((c, i) => assert.ok(contrast(field[i]!, c) >= 3, `field on ${on} (${i}): ${contrast(field[i]!, c).toFixed(2)}`));
   }
 });
 

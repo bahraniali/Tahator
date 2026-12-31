@@ -61,8 +61,8 @@ export function Field(props: { label: string; error?: string; hint?: string; chi
     : <label className="block" htmlFor={props.id}>{body}</label>;
 }
 
-const inputCls = 'block min-h-11 w-full rounded-ctl border border-line bg-surface px-3 text-base text-ink placeholder:text-muted';
-export const triggerCls = 'press flex min-h-11 items-center justify-between gap-2 rounded-ctl border border-line bg-surface px-3 text-start text-base text-ink';
+const inputCls = 'block min-h-11 w-full rounded-ctl border border-field bg-surface px-3 text-base text-ink placeholder:text-muted';
+export const triggerCls = 'press flex min-h-11 items-center justify-between gap-2 rounded-ctl border border-field bg-surface px-3 text-start text-base text-ink';
 
 export function Input(props: { value: string; onChange: (v: string) => void; type?: string; inputMode?: HTMLAttributes<HTMLInputElement>['inputMode']; placeholder?: string; id?: string; autoComplete?: string; dir?: string; required?: boolean; name?: string }) {
   return <input id={props.id} name={props.name} className={inputCls} value={props.value} onChange={(e: { target: HTMLInputElement }) => props.onChange(e.target.value)} type={props.type ?? 'text'} inputMode={props.inputMode} placeholder={props.placeholder} autoComplete={props.autoComplete} dir={props.dir} required={props.required} />;
@@ -360,7 +360,7 @@ export function ToastHost(props: { children?: ReactNode }) {
         {toasts.map((t) => (
           <div key={t.id} data-volatile className={cx('toast-in flex min-h-12 w-full max-w-md items-center justify-between gap-3 rounded-ctl px-4 py-2 shadow-lg', t.tone === 'ok' ? 'bg-ink text-bg' : 'bg-bad text-on-brand')}>
             <span>{t.text}</span>
-            {t.undo && <button className="font-semibold underline" onClick={() => { t.undo!(); setToasts((xs) => xs.filter((x) => x.id !== t.id)); }}>برگرداندن</button>}
+            {t.undo && <button className="press -me-2 min-h-11 shrink-0 rounded-ctl px-2 font-semibold underline" onClick={() => { t.undo!(); setToasts((xs) => xs.filter((x) => x.id !== t.id)); }}>برگرداندن</button>}
           </div>
         ))}
       </div>
@@ -437,9 +437,16 @@ export function FormError(props: { message?: string }) {
   return props.message ? <p ref={ref} className="flex items-start gap-2 rounded-ctl bg-bad-soft p-3 text-sm text-bad" role="alert"><Icon of="warning" className="mt-0.5" />{props.message}</p> : null;
 }
 
-/** A list that is a table on desktop and cards on a phone. */
-export function DataList<T>(props: { rows: T[]; columns: { label: string; cell: (r: T) => ReactNode; primary?: boolean }[]; rowKey: (r: T) => string | number; onRow?: (r: T) => void; empty: ReactNode }) {
+/**
+ * A list that is a table on desktop and cards on a phone. A row that opens something carries a real button on its first column, so the
+ * keyboard and a screen reader can open it too; `canOpen` leaves out rows that open nothing.
+ */
+export function DataList<T>(props: { rows: T[]; columns: { label: string; cell: (r: T) => ReactNode; primary?: boolean }[]; rowKey: (r: T) => string | number; onRow?: (r: T) => void; canOpen?: (r: T) => boolean; empty: ReactNode }) {
   if (!props.rows.length) return <>{props.empty}</>;
+  const opens = (r: T) => !!props.onRow && (props.canOpen?.(r) ?? true);
+  const open = (r: T) => (opens(r) ? () => props.onRow!(r) : undefined);
+  // the click bubbles to the row, which opens it once
+  const cell = (r: T, c: { cell: (r: T) => ReactNode; primary?: boolean }) => (c.primary && opens(r) ? <button type="button" className="min-h-6 text-start">{c.cell(r)}</button> : c.cell(r));
   return (
     <>
       <div className="hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
@@ -447,8 +454,8 @@ export function DataList<T>(props: { rows: T[]; columns: { label: string; cell: 
           <thead className="bg-sunken text-muted"><tr>{props.columns.map((c) => <th key={c.label} className="px-3 py-2 text-start font-medium">{c.label}</th>)}</tr></thead>
           <tbody>
             {props.rows.map((r) => (
-              <tr key={props.rowKey(r)} className={cx('border-t border-line', props.onRow && 'cursor-pointer hover:bg-sunken')} onClick={props.onRow ? () => props.onRow!(r) : undefined}>
-                {props.columns.map((c) => <td key={c.label} className="px-3 py-2 align-top">{c.cell(r)}</td>)}
+              <tr key={props.rowKey(r)} className={cx('border-t border-line', opens(r) && 'cursor-pointer hover:bg-sunken')} onClick={open(r)}>
+                {props.columns.map((c) => <td key={c.label} className="px-3 py-2 align-top">{cell(r, c)}</td>)}
               </tr>
             ))}
           </tbody>
@@ -456,11 +463,11 @@ export function DataList<T>(props: { rows: T[]; columns: { label: string; cell: 
       </div>
       <ul className="space-y-2 md:hidden">
         {props.rows.map((r) => (
-          <li key={props.rowKey(r)} className={cx('rounded-card border border-line bg-surface p-3', props.onRow && 'cursor-pointer')} onClick={props.onRow ? () => props.onRow!(r) : undefined}>
+          <li key={props.rowKey(r)} className={cx('rounded-card border border-line bg-surface p-3', opens(r) && 'cursor-pointer')} onClick={open(r)}>
             {props.columns.map((c) => (
               <div key={c.label} className={cx('flex justify-between gap-3 py-0.5 text-sm', c.primary && 'text-base font-semibold')}>
                 {!c.primary && <span className="text-muted">{c.label}</span>}
-                <span className={c.primary ? '' : 'text-end'}>{c.cell(r)}</span>
+                <span className={c.primary ? '' : 'text-end'}>{cell(r, c)}</span>
               </div>
             ))}
           </li>

@@ -22,6 +22,8 @@
   --color-ink: var(--t-ink);
   --color-muted: var(--t-muted);
   --color-line: var(--t-line);
+  /* the edge of a field a person types in or opens: 3:1 against every surface (WCAG 1.4.11); --color-line is only a divider */
+  --color-field: var(--t-field);
   --color-brand: var(--t-brand);
   --color-brand-soft: var(--t-brand-soft);
   --color-on-brand: var(--t-on-brand);
@@ -44,6 +46,7 @@
   --t-ink: #15171a;
   --t-muted: #575c66;
   --t-line: #dfe2e7;
+  --t-field: #7e8490;
   --t-brand: #3f6b00;
   --t-brand-soft: #e7f2d4;
   --t-on-brand: #ffffff;
@@ -63,6 +66,7 @@
   --t-ink: #f1f2f4;
   --t-muted: #a9aeb8;
   --t-line: #2f333b;
+  --t-field: #747b87;
   --t-brand: #c8ff5a;
   --t-brand-soft: #2c3a16;
   --t-on-brand: #0f1114;
@@ -84,6 +88,7 @@
     --t-ink: #f1f2f4;
     --t-muted: #a9aeb8;
     --t-line: #2f333b;
+    --t-field: #747b87;
     --t-brand: #c8ff5a;
     --t-brand-soft: #2c3a16;
     --t-on-brand: #0f1114;
@@ -103,6 +108,8 @@ button, a, input, select, textarea { touch-action: manipulation; }
 input, select, textarea { font-size: 16px; }
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* muted text on the soft brand tint falls under 4.5:1 by night, so a chosen card shows its second line in full ink */
+.bg-brand-soft .text-muted { color: var(--color-ink); }
 dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .num { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 @media print { body { background: #fff; color: #000; } nav, .no-print { display: none !important; } }

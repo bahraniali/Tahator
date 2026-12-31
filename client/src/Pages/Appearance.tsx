@@ -150,7 +150,7 @@ function NameAndLogo(props: { id: Identity }) {
             <Button variant="secondary" busy={busy} onClick={saveName}>ذخیره</Button>
           </div>
         </Field>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-ctl border border-line bg-sunken">
             {id.logo ? <img src={id.logo} alt="لوگوی فعلی" className="max-h-14 max-w-14 object-contain" /> : <Icon of="logo" size="bar" />}
           </span>

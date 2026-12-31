@@ -142,20 +142,20 @@ export function BrandMark(props: { brand: Brand | null; size?: 'sm' | 'lg' }) {
   );
 }
 
-/** The last row of the menu: «حساب من», the one-tap day/night switch and «خروج», side by side. */
-function MenuFoot(props: { path: string; onLogout: () => void }) {
+/** The last row of the menu: «حساب من», the one-tap day/night switch and «خروج», side by side; the narrow side menu shows the sun or moon alone. */
+function MenuFoot(props: { side?: boolean; path: string; onLogout: () => void }) {
   const [night, setNight] = useState(() => typeof document !== 'undefined' && isNight(readMode()));
   return (
     <div className="flex items-center gap-1 border-t border-line pt-2">
       <Link to="/account" aria-current={props.path.startsWith('/account') ? 'page' : undefined}
-        className={cx('press flex min-h-11 flex-1 items-center gap-2 rounded-ctl px-3 text-sm', props.path.startsWith('/account') ? 'bg-sunken font-bold text-brand' : 'text-muted hover:bg-sunken')}>
+        className={cx('press flex min-h-11 flex-1 items-center gap-2 whitespace-nowrap rounded-ctl text-sm', props.side ? 'px-2' : 'px-3', props.path.startsWith('/account') ? 'bg-sunken font-bold text-brand' : 'text-muted hover:bg-sunken')}>
         <Icon of="account" /> {NAV_LABEL.account}
       </Link>
-      <button type="button" id="theme-toggle" className="press flex min-h-11 items-center gap-1 rounded-ctl px-2 text-sm text-muted hover:bg-sunken" aria-label={night ? NAV_LABEL.day : NAV_LABEL.night}
+      <button type="button" id="theme-toggle" className="press flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-ctl px-2 text-sm text-muted hover:bg-sunken" aria-label={night ? NAV_LABEL.day : NAV_LABEL.night}
         onClick={() => setNight(toggleMode() === 'dark')}>
-        <Icon of={night ? 'themeLight' : 'themeDark'} /><span aria-hidden="true">{night ? 'روز' : 'شب'}</span>
+        <Icon of={night ? 'themeLight' : 'themeDark'} />{!props.side && <span aria-hidden="true">{night ? 'روز' : 'شب'}</span>}
       </button>
-      <button type="button" className="press flex min-h-11 items-center gap-2 rounded-ctl px-3 text-sm text-muted hover:bg-sunken" onClick={props.onLogout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
+      <button type="button" className={cx('press flex min-h-11 items-center gap-2 whitespace-nowrap rounded-ctl text-sm text-muted hover:bg-sunken', props.side ? 'px-2' : 'px-3')} onClick={props.onLogout}><Icon of="logout" /> {NAV_LABEL.logout}</button>
     </div>
   );
 }
@@ -199,7 +199,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
   return (
     <div className="min-h-dvh md:flex">
       <a href="#main" className="sr-only focus:not-sr-only">رفتن به محتوا</a>
-      <aside className="hidden w-60 shrink-0 border-e border-line bg-surface md:block">
+      <aside className="hidden w-64 shrink-0 border-e border-line bg-surface md:block">
         <div className="sticky top-0 flex h-dvh flex-col p-3">
           <div className="mb-4 px-2">
             <BrandMark brand={props.brand} />
@@ -207,7 +207,7 @@ export function Shell(props: { me: Me; brand: Brand | null; path: string; childr
           </div>
           <NewMenu me={props.me} variant="side" />
           <nav ref={side} onScroll={(e) => { sideScroll = e.currentTarget.scrollTop; }} className="flex-1 overflow-y-auto" aria-label="منوی اصلی">{menuList()}</nav>
-          <MenuFoot path={props.path} onLogout={logout} />
+          <MenuFoot side path={props.path} onLogout={logout} />
         </div>
       </aside>
 

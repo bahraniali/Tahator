@@ -74,7 +74,7 @@ export function CategoryPicker(props: { value: string; onChange: (id: string, no
               <button type="button" className="press grid size-11 place-items-center rounded-ctl text-muted" aria-label="بستن" onClick={close}><Icon of="close" /></button>
             </div>
             <div className="space-y-3 p-3 pb-0">
-              <input className="block min-h-11 w-full rounded-ctl border border-line bg-surface px-3 text-base text-ink placeholder:text-muted" type="search" value={q} placeholder="جستجو: میلگرد، کاشی، نظارت…" aria-label="جستجوی دسته" onChange={(e: { target: HTMLInputElement }) => setQ(e.target.value)} />
+              <input className="block min-h-11 w-full rounded-ctl border border-field bg-surface px-3 text-base text-ink placeholder:text-muted" type="search" value={q} placeholder="جستجو: میلگرد، کاشی، نظارت…" aria-label="جستجوی دسته" onChange={(e: { target: HTMLInputElement }) => setQ(e.target.value)} />
               {!props.kind && !top && !q && <Segmented label="کالا یا خدمت" active={kind} onChange={(k) => setKind(k as 'goods')} options={[{ key: 'goods', label: 'کالا' }, { key: 'service', label: 'خدمات' }]} />}
             </div>
             <div className="overflow-y-auto p-3">
