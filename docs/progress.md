@@ -6,7 +6,8 @@ Read CLAUDE.md, then this file. `npm run gate -- --e2e` must pass before any cha
 ## State on 2026-12-31 (sizes, day mode and field edges, decision 0050)
 The owner pasted a design prompt and chose two parts of it: the side menu foot no longer runs off the edge, «برگرداندن» in a toast is
 44 px, list rows open with the keyboard, field edges pass 3:1; the browser test also walks 14 main pages at 320–1920 px by day and night.
-Offered, not asked for yet: one strong button per page, fewer cards, two columns on desktop, a fixed type scale. Tested only with fakes.
+Offered, not asked for yet: one strong button per page, fewer cards, two columns on desktop, a fixed type scale. Then the owner asked for the names
+of deal rows in two lines; under 380 px the amount moves below the name. Tested only with fakes.
 
 ## State on 2026-12-15 (0.7.0: party dashboard, decision 0048)
 Party home as cards with «قدم بعدی شما», offer and agreement cards; own requests editable while new, own files taken off or replaced with

@@ -77,9 +77,22 @@ async function session(username, viewport = { width: 390, height: 844 }) {
   return { ctx, page, tap, taps: () => taps, reset: () => { taps = 0; } };
 }
 
-async function check(page, name) {
+/** Waits until the page has stopped changing: no request, no loading placeholder, no entrance animation, and the same height three times. */
+async function settle(page) {
   await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(150);
+  let same = 0;
+  let last = -1;
+  for (let i = 0; i < 60 && same < 3; i++) {
+    const h = await page.evaluate(() => (document.querySelector('.animate-pulse')
+      || document.getAnimations().some((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity) ? -1 : document.documentElement.scrollHeight));
+    same = h >= 0 && h === last ? same + 1 : 0;
+    last = h;
+    await page.waitForTimeout(60);
+  }
+}
+
+async function check(page, name) {
+  await settle(page);
   const text = await page.evaluate(() => document.body.innerText);
   for (const w of BANNED) if (text.includes(w)) problems.push(`${name}: banned word «${w}» on screen`);
   await checkFit(page, name);
@@ -748,8 +761,7 @@ try {
           const name = `${mode}-${width}-${key}`;
           await page.goto(base + path);
           if (keep.has(name)) { await check(page, `50-${name}`); continue; }
-          await page.waitForLoadState('networkidle');
-          await page.waitForTimeout(150);
+          await settle(page);
           await checkFit(page, name);
           await checkAxe(page, name);
         }
